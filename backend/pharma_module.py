@@ -111,6 +111,12 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
     metadata.create_all(bind=engine, tables=[organizations, members, projects, library, cache, access])
 
 
+    if egress is None and build_egress is not None:
+        try:
+            egress = build_egress(database, metadata, engine)
+        except Exception:  # pragma: no cover
+            log.exception("Egress ledger could not be initialised")
+
     access_layer = build_access_layer(
         database=database,
         access=access,
@@ -121,10 +127,18 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
     # Entry/status and admin actions stay separately authenticated; every
     # existing Pharma API route is covered by the dependency on this router.
     root = APIRouter(prefix="/pharma", tags=["Pharma Research"])
-    router = APIRouter(dependencies=[Depends(require_pharma_access)])
+
+    async def bind_egress_user(user=Depends(get_current_user)):
+        if egress is not None:
+            egress.CURRENT_USER.set(user)
+
+    route_dependencies = [Depends(require_pharma_access)]
+    if egress is not None:
+        route_dependencies.append(Depends(bind_egress_user))
+    router = APIRouter(dependencies=route_dependencies)
     access_layer["register"](root)
 
-    runtime = build_runtime(database=database, cache=cache, members=members)
+    runtime = build_runtime(database=database, cache=cache, members=members, egress=egress)
     cached = runtime["cached"]
     load_drug = runtime["load_drug"]
     membership = runtime["membership"]
@@ -138,12 +152,6 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
         cached=cached,
         load_drug=load_drug,
     )
-
-    if egress is None and build_egress is not None:
-        try:
-            egress = build_egress(database, metadata, engine)
-        except Exception:  # pragma: no cover
-            log.exception("Egress ledger could not be initialised")
 
     if register_vaccine_routes is not None:
         try:
