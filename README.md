@@ -1,1 +1,99 @@
-# Primer AI Platform 
+# Primer AI
+
+Primer AI is a research platform with a Next.js frontend and a FastAPI backend. It provides molecular-biology and primer-design utilities, authenticated research workflows, and organization-scoped Pharma/Workspace features.
+
+## Architecture
+- Frontend: Next.js 16, React 19, TypeScript, Tailwind CSS.
+- Backend: FastAPI, SQLAlchemy, databases, PostgreSQL (asyncpg / psycopg).
+- Production database: Neon PostgreSQL. Do not use SQLite for persistent production data.
+- Hosting: Vercel (frontend) and Render (backend).
+- External research sources include Open Targets, Reactome, ClinicalTrials.gov, Europe PMC, ChEMBL, UniProt/RCSB and NCBI.
+
+## Repository layout
+- frontend/ — Next.js application.
+- backend/main.py — FastAPI application, authentication, core endpoints and startup lifecycle.
+- backend/pharma_*.py — Pharma research module.
+- backend/bio_tools.py — sequence, alignment and qPCR utilities.
+- backend/egress.py — external-data egress ledger and per-user private mode.
+- backend/workspace_tools.py — workspace validation and analysis helpers.
+- backend/schema_migrations.py — ordered, idempotent additive compatibility migrations.
+- .github/workflows/ci.yml — backend tests, byte-compilation and frontend build.
+
+## Local development
+### Backend
+Use Python 3.11 to match the production Docker image.
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --host 127.0.0.1 --port 8000
+```
+For local-only development, the application can use its documented SQLite fallback; never rely on that fallback in production.
+
+### Frontend
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+The frontend public API base URL must point to the backend URL used by the current environment.
+
+## Production configuration
+Configure secrets directly in the hosting provider. Never commit .env files or paste production credentials into issues or pull requests.
+
+Required backend variables:
+- SECRET_KEY — strong, randomly generated signing key.
+- DATABASE_URL — Neon PostgreSQL connection string.
+- ENTREZ_EMAIL — contact email for NCBI Entrez requests.
+
+Important optional variables:
+- ALLOWED_ORIGINS — comma-separated exact browser origins. For production use trusted BioAIFlow frontend origins, such as https://bioaiflow.ir and https://www.bioaiflow.ir; do not use *.
+- NCBI_API_KEY, ANTHROPIC_API_KEY, LLM_MODEL, MAX_SEQ_LEN.
+- SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, APP_BASE_URL.
+
+Backend health endpoints:
+- GET / — basic API identity.
+- GET /health/live — process liveness.
+- GET /health — readiness; returns HTTP 503 when the database is unavailable.
+
+Configure the Render web service health-check path as /health. Keep the service to one worker unless in-memory job state and caches are moved to shared infrastructure.
+
+## Database migrations
+The application retains legacy SQLAlchemy metadata bootstrap for existing installations. The migration ledger in backend/schema_migrations.py records ordered, idempotent additive compatibility changes. Existing columns are detected before alteration, and migrations must preserve existing user data.
+
+For future schema work:
+1. Add a new, uniquely named migration in order.
+2. Make it additive and safe to run more than once.
+3. Add a SQLite test for idempotency and data preservation.
+4. Validate against a disposable PostgreSQL branch before production.
+5. Do not add foreign keys, delete records, or rewrite ownership until existing rows have been checked for orphans and a rollback plan exists.
+
+A full Alembic baseline and migration-only deployment phase remain planned follow-up work; metadata.create_all is not a substitute for versioned schema evolution.
+
+## Privacy and external requests
+- Federated Pharma requests must pass through the egress guard.
+- Private Mode blocks outbound requests made on behalf of an authenticated user.
+- The egress ledger stores provider/operation metadata and a payload hash/size, not the raw submitted payload.
+- New external integrations must use the same guard and must not log secrets, full sequences or sensitive request bodies.
+
+## Tests and CI
+Run backend tests from backend/:
+```bash
+python -m unittest test_bio_tools test_vaccine_logic test_workspace_tools test_schema_migrations -v
+python -m compileall -q .
+```
+Run the frontend production build from frontend/:
+```bash
+npm ci
+npm run build
+```
+The GitHub Actions workflow runs backend unit tests, schema migration tests, backend byte-compilation and the frontend build for pull requests and pushes to main.
+
+## Operational follow-ups
+- Keep the Render health-check path set to /health.
+- Measure API-to-database round-trip latency before considering a regional move; moving Neon requires a planned backup/restore or supported migration, not a code-only change.
+- Add PostgreSQL integration tests for authentication, organization authorization, account deletion and external-provider Private Mode behavior.
+- Establish an audited Alembic baseline before relying on multi-step production schema changes.
+- Review admin approval configuration and production environment variable names in the hosting dashboard without exposing their values.
