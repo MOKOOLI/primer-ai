@@ -107,7 +107,15 @@ if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
 MAX_SEQ_LEN = int(os.getenv("MAX_SEQ_LEN", "30000"))
-ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+_DEFAULT_PROD_ORIGINS = ["https://bioaiflow.ir", "https://www.bioaiflow.ir"]
+_DEFAULT_DEV_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"]
+_configured_origins = os.getenv("ALLOWED_ORIGINS")
+ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in (_configured_origins or ",".join(_DEFAULT_PROD_ORIGINS if IS_PROD else _DEFAULT_DEV_ORIGINS)).split(",") if o.strip()]
+if IS_PROD and "*" in ALLOWED_ORIGINS:
+    log.warning("Ignoring wildcard ALLOWED_ORIGINS in production; using the canonical BioAIFlow origins.")
+    ALLOWED_ORIGINS = [origin for origin in ALLOWED_ORIGINS if origin != "*"]
+if not ALLOWED_ORIGINS:
+    ALLOWED_ORIGINS = _DEFAULT_PROD_ORIGINS if IS_PROD else _DEFAULT_DEV_ORIGINS
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 LLM_MODEL = os.getenv("LLM_MODEL", "claude-haiku-5-5")
 
@@ -255,10 +263,8 @@ engine = sqlalchemy.create_engine(
     connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
 )
 metadata.create_all(engine)
-# Existing deployments get a backwards-compatible verification flag: existing accounts stay usable.
-if "email_verified" not in {c["name"] for c in sqlalchemy.inspect(engine).get_columns("users")}:
-    with engine.begin() as conn:
-        conn.execute(text("ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT TRUE"))
+from schema_migrations import run_schema_migrations
+run_schema_migrations(engine)
 
 # =====================================================================
 # App, rate limiting, CORS
@@ -2570,33 +2576,75 @@ async def export_personal_data(current_user: dict = Depends(get_current_user)):
 @app.delete("/delete-account")
 @limiter.limit("3/minute")
 async def delete_account(request: Request, current_user: dict = Depends(get_current_user)):
+    """Delete personal data and safely hand shared Pharma organizations to a remaining member."""
     uid, email = current_user["id"], current_user["email"]
     async with database.transaction():
-        owned = sqlalchemy.select(classrooms_table.c.id).where(classrooms_table.c.owner_id == uid)
-        owned_assignment_ids = sqlalchemy.select(assignments_table.c.id).where(assignments_table.c.classroom_id.in_(owned))
+        owned_rooms = sqlalchemy.select(classrooms_table.c.id).where(classrooms_table.c.owner_id == uid)
+        owned_assignment_ids = sqlalchemy.select(assignments_table.c.id).where(assignments_table.c.classroom_id.in_(owned_rooms))
         await database.execute(submissions_table.delete().where(
             submissions_table.c.assignment_id.in_(owned_assignment_ids) | (submissions_table.c.user_id == uid)))
-        await database.execute(assignments_table.delete().where(assignments_table.c.classroom_id.in_(owned)))
+        await database.execute(assignments_table.delete().where(assignments_table.c.classroom_id.in_(owned_rooms)))
         await database.execute(classroom_members_table.delete().where(
-            classroom_members_table.c.classroom_id.in_(owned) | (classroom_members_table.c.user_id == uid)))
+            classroom_members_table.c.classroom_id.in_(owned_rooms) | (classroom_members_table.c.user_id == uid)))
         await database.execute(classrooms_table.delete().where(classrooms_table.c.owner_id == uid))
+
+        # Shared Pharma organizations are transferred, not deleted, when other members remain.
+        orgs, members = metadata.tables.get("pharma_organizations"), metadata.tables.get("pharma_organization_members")
+        if orgs is not None and members is not None:
+            owned_orgs = await database.fetch_all(orgs.select().where(orgs.c.owner_user_id == uid))
+            for org_row in owned_orgs:
+                org = row_to_dict(org_row)
+                successor_row = await database.fetch_one(
+                    members.select().where(
+                        (members.c.organization_id == org["id"]) & (members.c.user_id != uid)
+                    ).order_by(members.c.created_at.asc()).limit(1))
+                if successor_row:
+                    successor = row_to_dict(successor_row)
+                    await database.execute(orgs.update().where(orgs.c.id == org["id"]).values(owner_user_id=successor["user_id"]))
+                    await database.execute(members.update().where(
+                        (members.c.organization_id == org["id"]) & (members.c.user_id == successor["user_id"])
+                    ).values(role="owner"))
+                else:
+                    dossiers, versions = metadata.tables.get("ws_dossiers"), metadata.tables.get("ws_dossier_versions")
+                    reviews, audit = metadata.tables.get("ws_reviews"), metadata.tables.get("ws_audit")
+                    challenges, challenge_submissions = metadata.tables.get("ws_challenges"), metadata.tables.get("ws_submissions")
+                    projects, library = metadata.tables.get("pharma_projects_v2"), metadata.tables.get("pharma_library_items_v1")
+                    if dossiers is not None:
+                        dossier_ids = sqlalchemy.select(dossiers.c.id).where(dossiers.c.organization_id == org["id"])
+                        if versions is not None:
+                            await database.execute(versions.delete().where(versions.c.dossier_id.in_(dossier_ids)))
+                        if reviews is not None:
+                            await database.execute(reviews.delete().where(reviews.c.organization_id == org["id"]))
+                        await database.execute(dossiers.delete().where(dossiers.c.organization_id == org["id"]))
+                    if challenges is not None:
+                        challenge_ids = sqlalchemy.select(challenges.c.id).where(challenges.c.organization_id == org["id"])
+                        if challenge_submissions is not None:
+                            await database.execute(challenge_submissions.delete().where(challenge_submissions.c.challenge_id.in_(challenge_ids)))
+                        await database.execute(challenges.delete().where(challenges.c.organization_id == org["id"]))
+                    if audit is not None:
+                        await database.execute(audit.delete().where(audit.c.organization_id == org["id"]))
+                    if library is not None:
+                        await database.execute(library.delete().where(library.c.organization_id == org["id"]))
+                    if projects is not None:
+                        await database.execute(projects.delete().where(projects.c.organization_id == org["id"]))
+                    await database.execute(members.delete().where(members.c.organization_id == org["id"]))
+                    await database.execute(orgs.delete().where(orgs.c.id == org["id"]))
+            await database.execute(members.delete().where(members.c.user_id == uid))
+
+        for table_name in ("pharma_access_requests_v1", "egress_user_settings", "egress_log"):
+            table = metadata.tables.get(table_name)
+            if table is not None and "user_id" in table.c:
+                await database.execute(table.delete().where(table.c.user_id == uid))
         await database.execute(auth_tokens.delete().where(auth_tokens.c.user_id == uid))
         await database.execute(consent_events_table.delete().where(consent_events_table.c.user_id == uid))
         await database.execute(background_jobs_table.delete().where(background_jobs_table.c.user_id == uid))
         await database.execute(saved_primers_v2.delete().where(saved_primers_v2.c.user_id == uid))
         await database.execute(experimental_feedback_v2.delete().where(experimental_feedback_v2.c.user_id == uid))
         await database.execute(saved_primers_table.delete().where(saved_primers_table.c.user_email == email))
-        # Remove Pharma permission and memberships before deleting this account.
-        # Owned organization/project retention is not handled here; see README.
-        for table_name in ("pharma_access_requests_v1", "pharma_organization_members"):
-            table = metadata.tables.get(table_name)
-            if table is not None:
-                await database.execute(table.delete().where(table.c.user_id == uid))
         await database.execute(users_table.delete().where(users_table.c.id == uid))
-    return {"message": "Account and all associated data deleted successfully."}
+    return {"message": "Account and associated personal data deleted; shared organizations were transferred when other members remained."}
 
 
-# =====================================================================
 # Library & feedback
 # =====================================================================
 @app.post("/save-primer")
@@ -2657,9 +2705,20 @@ def read_root():
     return {"message": "Primer AI API is running", "version": VERSION}
 
 
+@app.get("/health/live")
+def health_live():
+    return {"ok": True, "status": "alive"}
+
+
 @app.get("/health")
-def health():
-    return {"ok": True}
+async def health():
+    """Readiness check used by Render; return 503 when PostgreSQL is unavailable."""
+    try:
+        await database.fetch_one(text("SELECT 1"))
+    except Exception as exc:
+        log.warning("Readiness check failed: %s", exc.__class__.__name__)
+        raise HTTPException(status_code=503, detail="Database is not ready") from exc
+    return {"ok": True, "status": "ready", "database": "connected"}
 
 
 @app.get("/config")
