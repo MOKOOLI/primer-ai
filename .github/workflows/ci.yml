@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.12"
       # Only what the unit tests import. The tests need no database, no network and no FastAPI.
-      - run: pip install requests biopython
+      - run: pip install requests biopython sqlalchemy
       - name: Unit tests
         working-directory: backend
         run: python -m unittest test_bio_tools test_vaccine_logic test_workspace_tools test_schema_migrations -v
