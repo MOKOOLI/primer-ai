@@ -43,7 +43,8 @@ def build_runtime(*, database, cache, members, egress=None):
                 return stale
         cache_event(key=key, outcome="miss")
         try:
-            payload = (await egress.run_external(lambda _cache_key: loader(), "Pharma research", "cached_lookup", (key,))\n                       if egress is not None else await run_in_threadpool(loader))
+            payload = (await egress.run_external(lambda _cache_key: loader(), "Pharma research", "cached_lookup", (key,))
+                       if egress is not None else await run_in_threadpool(loader))
         except UpstreamError as e:
             if stale:
                 cache_event(key=key, outcome="stale", error=str(e))
