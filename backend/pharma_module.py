@@ -151,6 +151,7 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
         get_current_user=get_current_user,
         cached=cached,
         load_drug=load_drug,
+        egress=egress,
     )
 
     if register_vaccine_routes is not None:
