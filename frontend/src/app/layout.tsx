@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Vazirmatn } from "next/font/google";
 import { primerMetadata } from "./primer-metadata";
 import "./globals.css";
 
@@ -9,6 +9,8 @@ const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
 });
+
+const persianFont = Vazirmatn({ variable: "--font-vazirmatn", subsets: ["arabic", "latin"], display: "swap" });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -76,7 +78,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${persianFont.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <script
@@ -92,6 +94,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <a href="/privacy" className="underline underline-offset-4">Privacy</a>
             <a href="/pricing" className="underline underline-offset-4">Plans</a>
             <a href="/orders" className="font-semibold text-emerald-800 underline underline-offset-4">ثبت سفارش خدمات پژوهشی</a>
+            <a href="/track" className="font-semibold text-emerald-800 underline underline-offset-4">پیگیری سفارش</a>
             <a href="/partners" className="underline underline-offset-4">Partnerships</a>
             <a href="/roadmap" className="underline underline-offset-4">Roadmap</a>
           </nav>
