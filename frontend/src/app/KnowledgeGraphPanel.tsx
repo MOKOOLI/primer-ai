@@ -36,6 +36,7 @@ export default function KnowledgeGraphPanel({ call, drug, lang = "en", orgId, ca
   const [dossiersLoading, setDossiersLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
+  const [saveError, setSaveError] = useState(false);
   const [savedDossierId, setSavedDossierId] = useState("");
 
   const loadDossiers = async () => {
@@ -45,6 +46,7 @@ export default function KnowledgeGraphPanel({ call, drug, lang = "en", orgId, ca
       const result = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/dossiers`);
       setDossiers(Array.isArray(result.items) ? result.items : []);
     } catch (e: any) {
+      setSaveError(true);
       setSaveMessage(L("Could not load the organization’s dossiers. You can still create a new dossier.", "دریافت پرونده‌های سازمان ممکن نشد؛ همچنان می‌توانید پرونده جدید بسازید."));
     } finally {
       setDossiersLoading(false);
@@ -114,7 +116,7 @@ export default function KnowledgeGraphPanel({ call, drug, lang = "en", orgId, ca
 
   const saveDirectly = async () => {
     if (!orgId || !canWrite || !items.length || saving) return;
-    setSaving(true); setSaveMessage("");
+    setSaving(true); setSaveMessage(""); setSaveError(false);
     try {
       const base = `/pharma/organizations/${encodeURIComponent(orgId)}/dossiers`;
       const section = graphSection();
@@ -122,7 +124,8 @@ export default function KnowledgeGraphPanel({ call, drug, lang = "en", orgId, ca
       let version = 1;
       if (dossierId) {
         const current = await call(`${base}/${encodeURIComponent(dossierId)}`);
-        const previous = current.latest?.content?.sections || [];
+        if (!current.latest || current.latest.integrity_ok !== true) throw new Error("The selected dossier has no verified latest version. Open it in Dossiers and check its integrity before appending.");
+        const previous = current.latest.content?.sections || [];
         const result = await call(`${base}/${encodeURIComponent(dossierId)}/versions`, {
           method: "POST",
           body: JSON.stringify({ sections: [...previous, section], note: `Added molecular knowledge graph for ${drug.name}` }),
@@ -139,8 +142,10 @@ export default function KnowledgeGraphPanel({ call, drug, lang = "en", orgId, ca
       setSavedDossierId(dossierId);
       setSelectedDossierId(dossierId);
       await loadDossiers();
+      setSaveError(false);
       setSaveMessage(L(`Saved to the versioned dossier (version ${version}).`, `در پرونده نسخه‌بندی‌شده ذخیره شد (نسخه ${version}).`));
     } catch (e: any) {
+      setSaveError(true);
       setSaveMessage(`${L("Save failed", "ذخیره ناموفق بود")}: ${String(e?.message || e)}`);
     } finally {
       setSaving(false);
@@ -189,7 +194,7 @@ export default function KnowledgeGraphPanel({ call, drug, lang = "en", orgId, ca
             <button type="button" onClick={() => void loadDossiers()} disabled={dossiersLoading || saving} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">{L("Refresh list", "تازه‌سازی فهرست")}</button>
           </div>
           {dossiersLoading && <p className="text-xs text-slate-600">{L("Loading organization dossiers…", "در حال دریافت پرونده‌های سازمان…")}</p>}
-          {saveMessage && <p role="status" className="text-sm text-emerald-900">{saveMessage}</p>}
+          {saveMessage && <p role={saveError ? "alert" : "status"} className={`text-sm ${saveError ? "text-amber-900" : "text-emerald-900"}`}>{saveMessage}</p>}
           {savedDossierId && <a href="#pharma-workspace" className="inline-block text-xs font-semibold text-emerald-900 underline">{L("Open Dossiers workspace", "رفتن به فضای پرونده‌ها")}</a>}
         </> : <p className="text-xs text-slate-700">{L("Select an organization and use a researcher, admin or owner account to save directly. You can still add this graph to the local queue.", "برای ذخیره مستقیم، سازمان انتخاب کنید و با نقش پژوهشگر، مدیر یا مالک وارد شوید. همچنان می‌توانید گراف را به صف محلی اضافه کنید.")}</p>}
         <div className="flex flex-wrap items-center gap-2">
