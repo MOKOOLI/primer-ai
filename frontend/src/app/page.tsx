@@ -1981,20 +1981,49 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
               </div>
               <div className="relative mb-4 flex min-h-[230px] items-center justify-center overflow-hidden rounded-2xl bg-[radial-gradient(circle_at_50%_48%,rgba(35,190,190,.17),transparent_52%),linear-gradient(145deg,#0c2638,#071421)]">
                 <div className="absolute inset-0 opacity-20 [background-image:linear-gradient(rgba(120,220,230,.15)_1px,transparent_1px),linear-gradient(90deg,rgba(120,220,230,.15)_1px,transparent_1px)] [background-size:32px_32px]" />
-                <svg viewBox="0 0 520 300" role="img" aria-label={lang === "fa" ? "تصویرسازی مولکولی و ساختار DNA" : "Abstract molecular and DNA visualization"} className="relative z-10 h-auto w-full max-w-[500px]">
+                <svg viewBox="0 0 560 340" role="img" aria-label={lang === "fa" ? "نمای سه‌بعدی پروتئین و اتصال لیگاند" : "3D protein structure and ligand-binding visualization"} className="relative z-10 h-auto w-full max-w-[540px]">
                   <defs>
-                    <linearGradient id="bioai-dna-a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8ff7eb"/><stop offset="1" stopColor="#328cff"/></linearGradient>
-                    <linearGradient id="bioai-dna-b" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#328cff"/><stop offset="1" stopColor="#8ff7eb"/></linearGradient>
-                    <filter id="bioai-glow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                    <linearGradient id="bioai-protein" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#b8fff5"/><stop offset=".42" stopColor="#48d9d0"/><stop offset="1" stopColor="#397dff"/></linearGradient>
+                    <linearGradient id="bioai-protein2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#2867c9"/><stop offset=".55" stopColor="#42d6d2"/><stop offset="1" stopColor="#c4fff8"/></linearGradient>
+                    <radialGradient id="bioai-core"><stop offset="0" stopColor="#bafff6" stopOpacity=".95"/><stop offset=".38" stopColor="#3de0d0" stopOpacity=".35"/><stop offset="1" stopColor="#3de0d0" stopOpacity="0"/></radialGradient>
+                    <linearGradient id="bioai-ligand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff1a8"/><stop offset=".55" stopColor="#ffb85c"/><stop offset="1" stopColor="#ff6f91"/></linearGradient>
+                    <filter id="bioai-soft-glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                    <filter id="bioai-shadow"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
                   </defs>
-                  <g fill="none" strokeLinecap="round">
-                    <path d="M150 24 C420 65 105 120 370 158 S105 245 370 278" stroke="url(#bioai-dna-a)" strokeWidth="5" filter="url(#bioai-glow)"/>
-                    <path d="M370 24 C105 65 420 120 150 158 S420 245 150 278" stroke="url(#bioai-dna-b)" strokeWidth="5" filter="url(#bioai-glow)"/>
-                    {Array.from({length:11},(_,i)=>{const y=34+i*23;const a=150+110*Math.sin(i*.62);const b=370-110*Math.sin(i*.62);return <line key={i} x1={a} y1={y} x2={b} y2={y} stroke="#b8fff6" strokeOpacity=".55" strokeWidth="2"/>;})}
-                    <circle cx="260" cy="150" r="112" stroke="#53dccc" strokeOpacity=".13" strokeWidth="1.5" />
-                    <circle cx="260" cy="150" r="78" stroke="#53dccc" strokeOpacity=".2" strokeWidth="1.5" strokeDasharray="4 8" />
-                    <circle cx="260" cy="150" r="14" fill="#8ff7eb" fillOpacity=".9" filter="url(#bioai-glow)"/>
-                    <circle cx="91" cy="80" r="5" fill="#8ff7eb"/><circle cx="425" cy="70" r="4" fill="#4c9dff"/><circle cx="432" cy="235" r="6" fill="#8ff7eb"/>
+                  <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                    <ellipse cx="286" cy="169" rx="214" ry="126" stroke="#62e8df" strokeOpacity=".12" strokeWidth="1.2" transform="rotate(-13 286 169)"/>
+                    <ellipse cx="286" cy="169" rx="177" ry="92" stroke="#69aaff" strokeOpacity=".16" strokeWidth="1" strokeDasharray="3 9" transform="rotate(24 286 169)"/>
+                    <ellipse cx="286" cy="169" rx="132" ry="58" stroke="#7df8e8" strokeOpacity=".13" strokeWidth="1" transform="rotate(-31 286 169)"/>
+                    <circle cx="287" cy="166" r="128" fill="url(#bioai-core)"/>
+                    <path d="M92 245 C130 192 118 111 174 83 C214 63 230 108 208 137 C182 171 160 202 194 224 C226 245 256 211 267 179 C281 139 256 93 294 70 C330 48 368 83 350 119 C331 156 302 174 325 204 C350 237 399 220 423 177" stroke="url(#bioai-protein)" strokeWidth="15" opacity=".92" filter="url(#bioai-shadow)"/>
+                    <path d="M112 268 C151 227 151 167 190 148 C222 132 244 151 235 177 C224 207 203 230 230 249 C261 270 292 236 303 206 C319 165 296 130 326 108 C356 86 390 110 374 139 C358 169 341 189 363 211 C386 233 421 216 450 185" stroke="url(#bioai-protein2)" strokeWidth="9" opacity=".82"/>
+                    <path d="M75 151 C119 128 130 68 179 56 C220 45 244 81 226 111 M333 263 C373 284 420 268 452 232" stroke="#7ceee2" strokeWidth="5" strokeOpacity=".5"/>
+                    <path d="M155 91 C183 103 198 121 201 143 M282 91 C300 111 303 132 292 153 M348 183 C363 197 383 204 403 199" stroke="#d3fff9" strokeWidth="2" strokeOpacity=".58"/>
+                    <path d="M246 173 C264 143 289 132 310 148 C327 161 324 186 306 199 C289 211 263 203 246 173Z" fill="#061c2b" fillOpacity=".78" stroke="#7af2e5" strokeOpacity=".7" strokeWidth="2"/>
+                    <path d="M258 172 L278 155 L300 164 L307 184 L287 196 L267 188Z" stroke="#ffcf78" strokeWidth="2.5" strokeDasharray="3 4" opacity=".9"/>
+                    <path d="M278 155 L288 137 M300 164 L321 151 M307 184 L328 194 M267 188 L250 205" stroke="#ffc46d" strokeWidth="2" strokeOpacity=".8"/>
+                  </g>
+                  <g filter="url(#bioai-soft-glow)">
+                    <circle cx="278" cy="155" r="8" fill="url(#bioai-ligand)"/><circle cx="300" cy="164" r="7" fill="#ffc56d"/>
+                    <circle cx="307" cy="184" r="8" fill="#ff8e83"/><circle cx="287" cy="196" r="6" fill="#ffd98b"/>
+                    <circle cx="267" cy="188" r="6" fill="#ff9d75"/><circle cx="288" cy="137" r="4.5" fill="#ffe4a0"/>
+                    <circle cx="321" cy="151" r="4.5" fill="#ffc56d"/><circle cx="328" cy="194" r="4" fill="#ff9b8a"/>
+                  </g>
+                  <g fill="#a9fff3">
+                    <circle cx="113" cy="82" r="3.5"/><circle cx="145" cy="267" r="3" opacity=".7"/><circle cx="414" cy="76" r="4"/>
+                    <circle cx="464" cy="239" r="3.5"/><circle cx="386" cy="286" r="2.5"/><circle cx="80" cy="203" r="2.5"/>
+                  </g>
+                  <g fill="none" stroke="#8ff7eb" strokeOpacity=".58">
+                    <path d="M113 82 L145 267 L80 203 M414 76 L464 239 L386 286" strokeWidth="1" strokeDasharray="2 7"/>
+                    <circle cx="113" cy="82" r="10" strokeOpacity=".22"/><circle cx="414" cy="76" r="12" strokeOpacity=".25"/>
+                    <circle cx="464" cy="239" r="9" strokeOpacity=".2"/>
+                  </g>
+                  <g fontFamily="ui-monospace,monospace" fontSize="10" letterSpacing="1.5" fill="#b7fff5">
+                    <text x="24" y="30" opacity="0">.</text>
+                    <text x="24" y="30" opacity="0">.</text>
+                    <text x="34" y="30" opacity="0">.</text>
+                    <text x="28" y="310" opacity=".68">PROTEIN FOLD</text>
+                    <text x="382" y="30" opacity="0">.</text>
                   </g>
                 </svg>
                 <span className="absolute bottom-3 left-4 rounded-lg border border-white/10 bg-[#061421]/80 px-3 py-1.5 font-mono text-[10px] text-slate-300">DNA · RNA · PROTEIN · AI</span>
