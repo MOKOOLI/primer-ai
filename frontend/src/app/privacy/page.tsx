@@ -8,6 +8,7 @@ export default function PrivacyPage() {
       <ul className="list-disc ps-6 space-y-1">
         <li>Sequence, primer, and qPCR values entered for a calculation are sent to the Primer AI server to perform that calculation.</li>
         <li>Account email, saved primers, experimental feedback, and classroom membership/submissions are stored in the app database when those features are used.</li>
+        <li>Research-service order submissions store the contact details, project description, selected services, requested deliverables, and any HTTPS file-sharing link in the persistent app database so the request can be reviewed and followed up. The form does not upload or store file contents. Do not submit identifiable patient data or confidential material without authorization.</li>
         <li>Unsaved primer/qPCR analysis input is not written to the app's account tables by these routes. Hosting or infrastructure logs may have separate retention rules.</li>
       </ul>
       <h2 className="text-xl font-bold">Website analytics and performance / تحلیل وب‌سایت و عملکرد</h2>
@@ -24,6 +25,7 @@ export default function PrivacyPage() {
       <h2 className="text-xl font-bold">Retention and controls / نگه‌داری و کنترل داده</h2>
       <ul className="list-disc ps-6 space-y-1">
         <li>Saved primers, feedback, classroom assignments and submissions remain in the app database until deleted with the account or by the relevant feature. Deleting a teacher account also deletes classes they own and their submissions.</li>
+        <li>Research-service order records are retained for request review and follow-up. They are not currently available for self-service deletion; contact the BioAIFlow team through the About page to request access or deletion.</li>
         <li>BLAST job records and results are scheduled for deletion after 7 days; if the service is stopped, cleanup runs when it next starts. qPCR inputs and results are returned for the active request and are not persisted in the app database by the analysis endpoint.</li>
         <li>Provider-consent audit records are kept for 12 months. Signed-in users can include their recorded consent events in the data export; records tied to an account are removed when that account is deleted.</li>
         <li>Use Account Security & Recovery to request a JSON export or delete the account. Do not opt in to an external service when you do not want the corresponding data sent.</li>
