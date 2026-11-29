@@ -5,6 +5,9 @@ import json
 import os
 import re
 import secrets
+import smtplib
+import logging
+from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
@@ -28,6 +31,40 @@ ORDER_STATUSES = {
 }
 ZARINPAL_API = "https://api.zarinpal.com/pg/v4/payment"
 ZARINPAL_SANDBOX_API = "https://sandbox.zarinpal.com/pg/v4/payment"
+log = logging.getLogger("primerai.orders")
+
+
+async def _send_order_email(to_email: str, subject: str, text_body: str, html_body: str) -> bool:
+    """Send transactional email when SMTP is configured; mail failure never loses an order."""
+    host = os.getenv("SMTP_HOST", "").strip()
+    sender = os.getenv("SMTP_FROM", os.getenv("SMTP_USER", "")).strip()
+    if not host or not sender:
+        return False
+    port = int(os.getenv("SMTP_PORT", "587"))
+    username = os.getenv("SMTP_USER", "").strip()
+    password = os.getenv("SMTP_PASSWORD", "")
+    starttls = os.getenv("SMTP_STARTTLS", "true").lower() == "true"
+
+    def _send():
+        message = EmailMessage()
+        message["Subject"] = subject
+        message["From"] = sender
+        message["To"] = to_email
+        message.set_content(text_body)
+        message.add_alternative(html_body, subtype="html")
+        with smtplib.SMTP(host, port, timeout=20) as server:
+            if starttls:
+                server.starttls()
+            if username:
+                server.login(username, password)
+            server.send_message(message)
+
+    try:
+        await asyncio.to_thread(_send)
+        return True
+    except Exception:
+        log.exception("Transactional email could not be sent to %s", to_email)
+        return False
 
 
 def _utcnow():
@@ -139,6 +176,18 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
                 raise ValueError("Invalid budget range.")
             return value
 
+    class TrackOrderRequest(BaseModel):
+        order_code: str = Field(min_length=6, max_length=20)
+        email: str = Field(min_length=5, max_length=254)
+
+        @validator("order_code")
+        def normalize_code(cls, value):
+            return value.strip().upper()
+
+        @validator("email")
+        def normalize_track_email(cls, value):
+            return value.strip().lower()
+
     class StatusUpdate(BaseModel):
         status: str
 
@@ -177,8 +226,54 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "status": "received",
         })
         await database.execute(orders_table.insert().values(**values))
-        return {"status": "received", "order_code": code,
+        base = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/")
+        text_body = (
+            f"سلام {payload.full_name}،\n\nدرخواست پژوهشی شما در BioAIFlow ثبت شد.\n"
+            f"کد پیگیری: {code}\nعنوان پروژه: {payload.project_title}\n\n"
+            f"پیگیری وضعیت: {base}/track\n\nثبت درخواست به معنی پذیرش نهایی یا پرداخت نیست."
+        )
+        html_body = (
+            '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:2;color:#172033">'
+            '<h2>درخواست شما ثبت شد</h2>'
+            f'<p>سلام {payload.full_name}، درخواست پژوهشی شما در BioAIFlow دریافت شد.</p>'
+            f'<div style="padding:16px;background:#ecfdf5;border-radius:12px"><div>کد پیگیری</div>'
+            f'<strong dir="ltr" style="font-size:22px">{code}</strong></div>'
+            f'<p>عنوان پروژه: {payload.project_title}</p><p><a href="{base}/track">پیگیری وضعیت سفارش</a></p>'
+            '<small>ثبت درخواست به معنی پذیرش نهایی یا پرداخت نیست.</small></div>'
+        )
+        email_sent = await _send_order_email(
+            payload.email, f"ثبت درخواست {code} | BioAIFlow", text_body, html_body
+        )
+        return {"status": "received", "order_code": code, "email_sent": email_sent,
                 "message": "Your request has been recorded. No payment has been taken."}
+
+    @router.post("/orders/track")
+    @limiter.limit("10/minute")
+    async def track_order(request: Request, payload: TrackOrderRequest):
+        row = await database.fetch_one(orders_table.select().where(
+            sqlalchemy.and_(
+                orders_table.c.order_code == payload.order_code,
+                sqlalchemy.func.lower(orders_table.c.email) == payload.email,
+            )
+        ))
+        if not row:
+            raise HTTPException(404, "سفارشی با این کد پیگیری و ایمیل پیدا نشد.")
+        quote = await database.fetch_one(
+            quotes_table.select().where(quotes_table.c.order_code == payload.order_code)
+        )
+        payment = await database.fetch_one(payments_table.select().where(
+            (payments_table.c.order_code == payload.order_code) &
+            (payments_table.c.status == "paid")
+        ).order_by(payments_table.c.created_at.desc()).limit(1))
+        return {
+            "order_code": row["order_code"],
+            "project_title": row["project_title"],
+            "status": row["status"],
+            "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+            "quote_amount_toman": quote["amount_toman"] if quote else None,
+            "quote_expires_at": quote["expires_at"].isoformat() if quote else None,
+            "paid": bool(payment),
+        }
 
     @router.get("/admin/orders")
     async def admin_list_orders(status: Optional[str] = None, discipline: Optional[str] = None,
