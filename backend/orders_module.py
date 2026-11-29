@@ -117,7 +117,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         @validator("email")
         def valid_email(cls, value):
             value = value.strip().lower()
-            if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", value):
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
                 raise ValueError("Enter a valid email address.")
             return value
 
