@@ -84,6 +84,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
         {children}
+        <footer className="border-t border-slate-200 bg-white px-4 py-8 text-sm text-slate-600">
+          <nav aria-label="Research resources" className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
+            <a href="/learn" className="font-semibold text-emerald-800 underline underline-offset-4">Molecular Biology Learning Hub</a>
+            <a href="/methodology" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Methodology</a>
+            <a href="/about" className="underline underline-offset-4">About BioAIFlow</a>
+            <a href="/privacy" className="underline underline-offset-4">Privacy</a>
+          </nav>
+          <p className="mx-auto mt-4 max-w-6xl text-center text-xs text-slate-400">Computational research support; results require independent review and appropriate experimental validation.</p>
+        </footer>
         <Analytics />
         <SpeedInsights />
       </body>
