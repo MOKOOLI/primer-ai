@@ -216,7 +216,6 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
     "@type": "SoftwareApplication",
     name: tool.title,
     applicationSubCategory: "Molecular biology and bioinformatics",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     applicationCategory: "ScienceApplication",
     operatingSystem: "Web",
     url: `${SITE_URL}/tools/${slug}`,
