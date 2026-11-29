@@ -8,6 +8,7 @@ import secrets
 import smtplib
 import logging
 from email.message import EmailMessage
+from html import escape as html_escape
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
@@ -369,12 +370,34 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             orders_table.c.order_code == order_code
         ).values(status="quoted"))
         base = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/")
+        payment_url = f"{base}/pay/{token}"
+        safe_name = html_escape(order["full_name"])
+        safe_note = html_escape(payload.note or "—")
+        safe_title = html_escape(order["project_title"])
+        quote_text = (
+            f"سلام {order['full_name']}،\n\nبرای سفارش {order_code} پیش‌فاکتور صادر شد.\n"
+            f"عنوان: {order['project_title']}\nمبلغ: {payload.amount_toman:,} تومان\n"
+            f"توضیحات: {payload.note or '—'}\nاعتبار تا: {values['expires_at'].isoformat()}\n"
+            f"لینک مشاهده پیش‌فاکتور و پرداخت: {payment_url}"
+        )
+        quote_html = (
+            '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:2;color:#172033">'
+            '<h2>پیش‌فاکتور سفارش شما</h2>'
+            f'<p>سلام {safe_name}، برای سفارش <b dir="ltr">{order_code}</b> پیش‌فاکتور صادر شد.</p>'
+            f'<p>عنوان پروژه: {safe_title}</p><p>مبلغ: <b>{payload.amount_toman:,} تومان</b></p>'
+            f'<p>توضیحات: {safe_note}</p><p>اعتبار تا: {values["expires_at"].isoformat()}</p>'
+            f'<p><a href="{payment_url}" style="display:inline-block;background:#0f766e;color:white;padding:12px 20px;border-radius:10px;text-decoration:none">مشاهده پیش‌فاکتور و پرداخت</a></p></div>'
+        )
+        email_sent = await _send_order_email(
+            order["email"], f"پیش‌فاکتور سفارش {order_code} | BioAIFlow", quote_text, quote_html
+        )
         return {
             "order_code": order_code,
             "amount_toman": payload.amount_toman,
             "expires_at": values["expires_at"].isoformat(),
-            "payment_url": f"{base}/pay/{token}",
-            "message": "Quote saved. Share the private payment link with the customer.",
+            "payment_url": payment_url,
+            "email_sent": email_sent,
+            "message": "Quote saved. Customer email notification attempted.",
         }
 
     @router.get("/orders/payment/{token}")
