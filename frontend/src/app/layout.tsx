@@ -90,6 +90,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <a href="/methodology" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Methodology</a>
             <a href="/about" className="underline underline-offset-4">About BioAIFlow</a>
             <a href="/privacy" className="underline underline-offset-4">Privacy</a>
+            <a href="/pricing" className="underline underline-offset-4">Plans</a>
+            <a href="/partners" className="underline underline-offset-4">Partnerships</a>
+            <a href="/roadmap" className="underline underline-offset-4">Roadmap</a>
           </nav>
           <p className="mx-auto mt-4 max-w-6xl text-center text-xs text-slate-400">Computational research support; results require independent review and appropriate experimental validation.</p>
         </footer>
