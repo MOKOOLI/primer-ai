@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import ClinicalStudyDetail from "./ClinicalStudyDetail";
 import TargetStructureSearch from "./TargetStructureSearch";
 import PharmaResearchNote from "./PharmaResearchNote";
+import KnowledgeGraphPanel from "./KnowledgeGraphPanel";
 
 const PharmaDashboard = dynamic(() => import("./PharmaDashboard"), { ssr: false });
 const PharmaStructureViewer = dynamic(() => import("./PharmaStructureViewer"), { ssr: false });
@@ -420,6 +421,7 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
       )}
 
       {drug && <DrugResearchPanel drug={drug} call={call} lang={lang} />}
+      {drug && <KnowledgeGraphPanel key={drug.id} drug={drug} call={call} lang={lang} />}
       {drug && <div key={drug.id}><PharmaCompoundProfile drugId={drug.id} call={call} lang={lang} /></div>}
       {drug && <div key={drug.id}><PharmaEvidencePanel drugId={drug.id} call={call} lang={lang} /></div>}
 
