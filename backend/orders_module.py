@@ -371,6 +371,9 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             await database.execute(payments_table.update().where(
                 payments_table.c.authority == Authority
             ).values(status="cancelled"))
+            await database.execute(orders_table.update().where(
+                orders_table.c.order_code == payment["order_code"]
+            ).values(status="quoted"))
             return RedirectResponse(f"{base}/pay/result?status=cancelled&order={payment['order_code']}")
         merchant = os.getenv("ZARINPAL_MERCHANT_ID", "").strip()
         sandbox = os.getenv("ZARINPAL_SANDBOX", "false").lower() == "true"
@@ -395,6 +398,9 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         await database.execute(payments_table.update().where(
             payments_table.c.authority == Authority
         ).values(status="failed", gateway_code=code))
+        await database.execute(orders_table.update().where(
+            orders_table.c.order_code == payment["order_code"]
+        ).values(status="quoted"))
         return RedirectResponse(f"{base}/pay/result?status=failed&order={payment['order_code']}")
 
     return router
