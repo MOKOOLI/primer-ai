@@ -207,14 +207,35 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
   if (!tool) notFound();
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: tool.title,
-    applicationSubCategory: "Molecular biology and bioinformatics",
-    applicationCategory: "ScienceApplication",
-    operatingSystem: "Web",
-    url: `${SITE_URL}/tools/${slug}`,
-    description: tool.description,
-    isPartOf: { "@type": "WebSite", name: "BioAIFlow", url: SITE_URL },
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${SITE_URL}/tools/${slug}#application`,
+        name: tool.title,
+        applicationSubCategory: "Molecular biology and bioinformatics",
+        applicationCategory: "ScienceApplication",
+        operatingSystem: "Web",
+        url: `${SITE_URL}/tools/${slug}`,
+        description: tool.description,
+        isPartOf: { "@type": "WebSite", name: "BioAIFlow", url: SITE_URL },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "BioAIFlow", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "Research tools", item: `${SITE_URL}/#tools` },
+          { "@type": "ListItem", position: 3, name: tool.title, item: `${SITE_URL}/tools/${slug}` },
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: tool.faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.question,
+          acceptedAnswer: { "@type": "Answer", text: faq.answer },
+        })),
+      },
+    ],
   };
 
   return (
