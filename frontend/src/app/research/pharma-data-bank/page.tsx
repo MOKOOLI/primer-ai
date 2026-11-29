@@ -57,6 +57,24 @@ export default function PharmaDataBankPage() {
             <li>Keep computational summaries separate from experimentally validated conclusions.</li>
           </ol>
         </section>
+        <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
+          <h2 className="text-2xl font-bold text-[#101a30]">How to evaluate pharmaceutical research evidence</h2>
+          <div className="mt-5 space-y-4 leading-8 text-slate-700">
+            <p><strong>Define the evidence question.</strong> Specify the disease area, biological target, compound or intervention, population and the type of evidence needed. A target–disease association, biochemical activity result and clinical outcome answer different questions and should not be treated as interchangeable.</p>
+            <p><strong>Trace records to their source.</strong> Use target and pathway resources to establish biological context, compound databases to inspect reported activity, literature indexes to locate publications, and trial registries to review study status and design. Check identifiers, species, assay conditions, dates and record versions before combining findings.</p>
+            <p><strong>Separate evidence levels.</strong> Computational predictions and database associations can help prioritize questions. They do not independently demonstrate mechanism, efficacy, safety or clinical benefit. Preclinical findings, observational evidence and interventional clinical results should be described distinctly.</p>
+            <p><strong>Keep an auditable trail.</strong> Record the database, accession or trial identifier, retrieval date, relevant endpoint and the original publication or registry entry. Review inclusion criteria, sample size, comparator, outcome definitions and limitations before drawing conclusions.</p>
+          </div>
+        </section>
+        <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
+          <h2 className="text-2xl font-bold text-[#101a30]">Related BioAIFlow research workflows</h2>
+          <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold">
+            <Link href="/tools/gene-protein-explorer" className="underline">Gene &amp; protein explorer</Link>
+            <Link href="/tools/primer-design" className="underline">Primer design</Link>
+            <Link href="/tools/crispr-guide-design" className="underline">CRISPR guide design</Link>
+            <Link href="/" className="underline">Open research workspace</Link>
+          </div>
+        </section>
         <p className="text-sm leading-6 text-slate-500">Research use only. External public databases have their own update schedules, coverage and licensing terms. Always verify primary records before relying on a finding.</p>
       </article>
     </main>
