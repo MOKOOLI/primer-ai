@@ -86,7 +86,8 @@ SMTP_USER = os.getenv("SMTP_USER", "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM = os.getenv("SMTP_FROM", SMTP_USER)
 SMTP_STARTTLS = os.getenv("SMTP_STARTTLS", "true").lower() == "true"
-APP_BASE_URL = os.getenv("APP_BASE_URL", "").rstrip("/")
+APP_BASE_URL = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/")
+ADMIN_EMAILS = {email.strip().lower() for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()}
 EMAIL_ENABLED = bool(SMTP_HOST and SMTP_FROM and APP_BASE_URL)
 if SMTP_HOST and not EMAIL_ENABLED:
     log.warning("Email workflows are disabled until SMTP_FROM and APP_BASE_URL are configured.")
@@ -435,8 +436,15 @@ async def get_optional_user(token: Optional[str] = Depends(oauth2_optional)):
     except HTTPException:
         return None
 
-# Public research-service order intake; submissions are stored in the persistent database.
-app.include_router(create_orders_router(database, metadata, engine, limiter, get_optional_user))
+
+async def get_admin_user(user: dict = Depends(get_current_user)):
+    # Admin access is granted only to explicitly allowlisted account emails.
+    if user.get("email", "").strip().lower() not in ADMIN_EMAILS:
+        raise HTTPException(status_code=403, detail="Administrator access required.")
+    return user
+
+# Research-service intake and administrator workflow.
+app.include_router(create_orders_router(database, metadata, engine, limiter, get_optional_user, get_admin_user))
 
 
 # Bioinformatics toolbox (public, rate-limited; research use only)
