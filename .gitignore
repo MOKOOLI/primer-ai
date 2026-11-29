@@ -10,3 +10,10 @@ dist/
 build/
 *.log
 .DS_Store
+
+# Local secrets and runtime databases
+.env.*
+!.env.example
+backend/primerai.db
+*.sqlite
+*.sqlite3
