@@ -8,6 +8,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "",
     "/about",
     "/privacy",
+    "/methodology",
+    "/learn",
+    "/learn/pcr-primer-design-guide",
+    "/learn/qpcr-delta-delta-ct-guide",
+    "/learn/multiplex-pcr-guide",
+    "/learn/gibson-assembly-guide",
+    "/learn/crispr-guide-selection",
     "/tools/primer-design",
     "/tools/qpcr-analysis",
     "/tools/multiplex-pcr",
@@ -20,7 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return routes.map((route) => ({
     url: `${SITE_URL}${route}`,
     lastModified: published,
-    changeFrequency: route === "" ? "weekly" : "monthly",
-    priority: route === "" ? 1 : route.startsWith("/tools/") ? 0.85 : 0.6,
+    changeFrequency: route === "" || route === "/learn" ? "weekly" : "monthly",
+    priority: route === "" ? 1 : route.startsWith("/tools/") ? 0.85 : route.startsWith("/learn/") ? 0.75 : 0.65,
   }));
 }
