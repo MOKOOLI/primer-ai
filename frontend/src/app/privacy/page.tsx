@@ -10,6 +10,9 @@ export default function PrivacyPage() {
         <li>Account email, saved primers, experimental feedback, and classroom membership/submissions are stored in the app database when those features are used.</li>
         <li>Unsaved primer/qPCR analysis input is not written to the app's account tables by these routes. Hosting or infrastructure logs may have separate retention rules.</li>
       </ul>
+      <h2 className="text-xl font-bold">Website analytics and performance / تحلیل وب‌سایت و عملکرد</h2>
+      <p>When enabled for this project, Vercel Web Analytics and Speed Insights measure aggregated page-view, referral and website-performance information, including Core Web Vitals. Vercel describes Web Analytics as using anonymized data without cookies. BioAIFlow does not intentionally send DNA/protein sequences, primer inputs, qPCR values, passwords, or account content as analytics events. Hosting and analytics providers may process technical request information under their own terms.</p>
+      <p>در صورت فعال بودن ابزارهای تحلیل ورسل، داده‌های تجمیعی بازدید، منبع ورود و شاخص‌های عملکرد وب‌سایت مانند Core Web Vitals اندازه‌گیری می‌شوند. طبق توضیحات ورسل، Web Analytics از داده‌های ناشناس و بدون کوکی استفاده می‌کند. توالی‌های زیستی، ورودی پرایمر، مقادیر qPCR، رمز عبور و محتوای حساب کاربری عمداً به‌عنوان رویداد تحلیلی ارسال نمی‌شوند.</p>
       <h2 className="text-xl font-bold">External providers / سرویس‌های بیرونی</h2>
       <ul className="list-disc ps-6 space-y-1">
         <li>Gene search sends a gene symbol and organism to NCBI; literature search sends a gene/topic query to Europe PMC. Protein accession lookups contact UniProt and AlphaFold DB.</li>
