@@ -1928,6 +1928,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
             <a href="#tools" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{L.nav_tools}</a>
             <a href="#classroom" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{L.nav_classroom}</a>
             <a href="#services" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{t.nav_services}</a>
+            <a href="/orders" className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-400/20">{lang === "fa" ? "ثبت سفارش" : "Order services"}</a>
             <a href="/about" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">
               {lang === "fa" ? "درباره ما" : "About us"}
             </a>
