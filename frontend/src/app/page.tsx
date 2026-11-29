@@ -1594,12 +1594,12 @@ function GelHero({ rtl }: { rtl: boolean }) {
   );
 }
 
-const SHELL_CSS = `@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+const SHELL_CSS = `
 @layer base{.pa-root *,.pa-root ::before,.pa-root ::after{border-color:#e2e8f0}}
-.pa-root{font-family:"Inter","Vazirmatn",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.pa-root[dir=rtl]{font-family:"Vazirmatn","Inter",system-ui,sans-serif}
+.pa-root{font-family:var(--font-geist-sans),Tahoma,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.pa-root[dir=rtl]{font-family:Tahoma,var(--font-geist-sans),Arial,sans-serif}
 .pa-root[lang=zh]{font-family:"Inter","PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
-.pa-root .font-mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+.pa-root .font-mono{font-family:var(--font-geist-mono),ui-monospace,Consolas,monospace}
 .pa-root table th{font-weight:600;color:#334155}
 .pa-root ::selection{background:#bbf7d0;color:#052e1c}
 @keyframes paBand{0%,100%{opacity:.55;filter:saturate(.8)}50%{opacity:1;filter:saturate(1.2)}}
@@ -1917,7 +1917,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-[2rem] bg-[#101a30] text-white shadow-2xl shadow-[#101a30]/30">
-        {/* eslint-disable-next-line @next/next/no-img-element */}<img src="/hero.jpg" alt="" aria-hidden="true" className={`pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45 ${isRtl(lang) ? "-scale-x-100" : ""}`} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}<img src="/hero.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" className={`pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45 ${isRtl(lang) ? "-scale-x-100" : ""}`} />
         <div className={`absolute inset-0 ${isRtl(lang) ? "bg-gradient-to-l" : "bg-gradient-to-r"} from-[#101a30] via-[#101a30]/85 to-[#101a30]/30`} />
         <div className="absolute inset-0 bg-[radial-gradient(700px_380px_at_80%_30%,rgba(94,240,168,.18),transparent_70%)]" />
         <div className="pa-lanes absolute inset-0 opacity-[0.035] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
