@@ -53,14 +53,15 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const loadList = useCallback(async () => { if (orgId) setList((await api(`/organizations/${orgId}/dossiers`)).items); }, [orgId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (orgId && tab === 0) { void loadList().catch(fail); void api(`/organizations/${orgId}/members`).then((r) => setMembers(r.items || [])).catch(() => setMembers([])); } }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const sectionsFromQueue = () => [...queue.map((q) => ({ kind: q.kind, title: q.title, data: q.data, text: q.text, added_at: q.added_at })), ...(noteText.trim() ? [{ kind: "note", title: L("Note", "یادداشت"), text: noteText.trim() }] : [])];
-  const openDossier = (id: string) => run("open", async () => { setMethods(null); setAudit(null); setOpen(await api(`/organizations/${orgId}/dossiers/${id}`)); });
+  const fetchDossier = async (id: string) => { setMethods(null); setAudit(null); setOpen(await api(`/organizations/${orgId}/dossiers/${id}`)); };
+  const openDossier = (id: string) => run("open", async () => { await fetchDossier(id); });
   const createDossier = () => run("create", async () => {
     const r = await api(`/organizations/${orgId}/dossiers`, { title, sections: sectionsFromQueue() });
-    clearQueue(); setTitle(""); setNoteText(""); await loadList(); await openDossier(r.id); setMsg(L("Dossier created (version 1).", "پرونده ساخته شد (نسخهٔ ۱)."));
+    const detail = await api(`/organizations/${orgId}/dossiers/${r.id}`); clearQueue(); setTitle(""); setNoteText(""); setOpen(detail); await loadList().catch(() => undefined); setMsg(L("Dossier created (version 1).", "پرونده ساخته شد (نسخهٔ ۱)."));
   });
   const addVersion = () => run("ver", async () => {
     await api(`/organizations/${orgId}/dossiers/${open.id}/versions`, { sections: [...(open.latest?.content?.sections || []), ...sectionsFromQueue()], note: versionNote });
-    clearQueue(); setNoteText(""); setVersionNote(""); await openDossier(open.id); await loadList(); setMsg(L("New version saved.", "نسخهٔ جدید ذخیره شد."));
+    const detail = await api(`/organizations/${orgId}/dossiers/${open.id}`); clearQueue(); setNoteText(""); setVersionNote(""); setOpen(detail); await loadList().catch(() => undefined); setMsg(L("New version saved.", "نسخهٔ جدید ذخیره شد."));
   });
   const loadMethods = () => run("methods", async () => setMethods(await api(`/organizations/${orgId}/dossiers/${open.id}/methods`)));
   const loadAudit = () => run("audit", async () => setAudit((await api(`/organizations/${orgId}/dossiers/${open.id}/audit`)).items));
@@ -132,7 +133,7 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
     {tab === 0 && !noOrg && <div className="space-y-3">
       <div className={card}>
         <div className="flex items-center justify-between gap-2"><h4 className="font-bold text-emerald-200">{L("Queue", "صف")} ({queue.length})</h4>{queue.length > 0 && <button type="button" className={btnG} onClick={clearQueue}>{L("Clear", "پاک کردن")}</button>}</div>
-        <p className={sub}>{L("Use “Add to dossier queue” in the vaccine and bioinformatics tools, then file the items here.", "در ابزارهای واکسن و بیوانفورماتیک «افزودن به صف پرونده» را بزنید و اینجا ثبتشان کنید.")}</p>
+        <p className={sub}>{L("Use “Add to local queue” in research tools, or save a knowledge graph directly to a versioned dossier.", "از ابزارهای پژوهشی «افزودن به صف محلی» را انتخاب کنید یا گراف دانش را مستقیماً در یک پرونده نسخه‌بندی‌شده ذخیره کنید.")}</p>
         <ul className="mt-2 space-y-1 text-sm">{queue.map((q) => <li key={q.id} className="flex items-center justify-between gap-2"><span>{q.title} <span className={sub}>({q.kind})</span></span>
           <button type="button" aria-label={L("Remove", "حذف")} className="text-amber-200" onClick={() => removeFromQueue(q.id)}>×</button></li>)}</ul>
         <label htmlFor="ws-note" className="mt-3 block text-sm">{L("Add a note section (optional)", "افزودن بخش یادداشت (اختیاری)")}</label>
