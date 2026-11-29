@@ -1,121 +1,266 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
+
 const groups = [
-  { id: "statistics", title: "آنالیز جامع آماری", desc: "از پاک‌سازی داده تا مدل‌سازی و گزارش قابل انتشار", items: ["آمار توصیفی و بررسی داده‌های پرت", "نرمالیتی، همگنی و بررسی مفروضات", "آزمون‌های t، کای‌دو و آزمون‌های ناپارامتری", "ANOVA، ANCOVA، MANOVA و پس‌آزمون‌ها", "همبستگی و رگرسیون خطی و لجستیک", "مدل‌های آمیخته و داده‌های تکرار سنجش", "تحلیل بقا: Kaplan–Meier و Cox", "ROC، AUC و ارزیابی مدل تشخیصی", "محاسبه حجم نمونه و توان آزمون", "متاآنالیز، ناهمگنی و تحلیل حساسیت", "پایایی، توافق ارزیابان و تحلیل پرسش‌نامه"] },
-  { id: "bioinformatics", title: "بیوانفورماتیک و زیست‌شناسی محاسباتی", desc: "تحلیل ژن، توالی، پروتئین، مسیر و شبکه", items: ["تحلیل توالی DNA/RNA و هم‌ترازی", "RNA-seq و بیان افتراقی ژن‌ها", "میکرواری و داده‌های GEO", "RNA-seq تک‌سلولی و scRNA-seq", "GO، KEGG، Reactome و GSEA", "PPI، شبکه ژنی و مسیرهای سیگنالینگ", "WGCNA و شناسایی ژن‌های کلیدی", "تحلیل واریانت و تفسیر VCF", "میکروبیوم و متاژنومیکس", "ساختار و عملکرد پروتئین", "داکینگ مولکولی و برهم‌کنش لیگاند–پروتئین"] },
-  { id: "omics", title: "اُمیکس و تحلیل داده‌های پرظرفیت", desc: "تحلیل مستقل یا یکپارچه لایه‌های مولکولی", items: ["ژنومیکس و ترنسکریپتومیکس", "پروتئومیکس و فسفوپروتئومیکس", "متابولومیکس و لیپیدومیکس", "اپی‌ژنومیکس و متیلاسیون DNA", "تحلیل یکپارچه Multi-omics", "شناسایی امضاهای مولکولی و بیومارکرها", "PCA، خوشه‌بندی و کاهش ابعاد"] },
-  { id: "experimental_data", title: "داده‌های آزمایشگاهی و بالینی", desc: "تحلیل داده‌های تجربی و مطالعات انسانی/حیوانی", items: ["RT-qPCR: ΔCt، ΔΔCt و Pfaffl", "ELISA و منحنی استاندارد", "Western blot و densitometry", "فلوسایتومتری و تحلیل جمعیت سلولی", "تصاویر میکروسکوپی و سنجش کمی", "داده‌های حیوانی و دوز–پاسخ", "کارآزمایی بالینی و مطالعات مشاهده‌ای", "داده‌های اپیدمیولوژیک و پرسش‌نامه‌ای"] },
-  { id: "study_design", title: "طراحی مطالعه و مشاوره روش‌شناسی", desc: "انتخاب طرح، متغیرها و روش تحلیل پیش از اجرا", items: ["طراحی مطالعه و تعریف پیامدها", "محاسبه حجم نمونه و طراحی گروه‌ها", "انتخاب آزمون و مدل آماری مناسب", "تدوین Statistical Analysis Plan", "بازبینی روش‌های آماری مقاله/پایان‌نامه", "بازتحلیل داده و پاسخ روش‌مند به داوران"] },
-  { id: "scientific_visualization", title: "شکل‌ها، جداول و گزارش علمی", desc: "خروجی شفاف، مستند و بازتولیدپذیر", items: ["نمودارها و شکل‌های publication-ready", "جداول نتایج و Supplementary tables", "کپشن شکل و شرح روش تحلیل", "تفسیر نتایج و بیان محدودیت‌ها", "کد و نوت‌بوک R / Python قابل بازتولید"] },
+  { id:"gene", icon:"01", title:"بیان ژن و ژنومیکس", en:"GENE EXPRESSION & GENOMICS", desc:"تحلیل دقیق داده‌های مولکولی از qPCR تا توالی‌یابی نسل جدید", featured:true, items:[
+    "آنالیز بیان ژن RT-qPCR (ΔCt، ΔΔCt، Pfaffl و کارایی پرایمر)",
+    "طراحی و ارزیابی پرایمر، اختصاصیت و منحنی ذوب",
+    "تحلیل چندژنی، نرمال‌سازی و انتخاب ژن مرجع",
+    "RNA-seq: کنترل کیفیت، trimming، alignment و quantification",
+    "بیان افتراقی ژن‌ها با DESeq2، edgeR و limma",
+    "تحلیل میکرواری و داده‌های GEO",
+    "تحلیل single-cell RNA-seq با Seurat و Scanpy",
+    "Spatial transcriptomics و تحلیل بیان مکانی",
+    "تحلیل واریانت، SNP، CNV و داده‌های VCF",
+    "ژنومیکس مقایسه‌ای، annotation و enrichment",
+    "تحلیل متیلاسیون DNA و اپی‌ژنتیک",
+    "شناسایی ژن‌های کاندید، امضاهای ژنی و biomarker"
+  ]},
+  { id:"crispr", icon:"02", title:"CRISPR و مهندسی ژنوم", en:"CRISPR & GENOME ENGINEERING", desc:"طراحی، ارزیابی محاسباتی و تحلیل داده‌های ویرایش ژن", items:[
+    "طراحی gRNA برای CRISPR-Cas9 و Cas12",
+    "ارزیابی on-target و پیش‌بینی off-target",
+    "مقایسه ابزارهای طراحی راهنمای RNA",
+    "طراحی CRISPRi، CRISPRa و base editing",
+    "تحلیل داده‌های amplicon sequencing و ویرایش ژن",
+    "اندازه‌گیری کارایی ویرایش و indel spectrum",
+    "تحلیل داده‌های غربالگری CRISPR (pooled screens)",
+    "اولویت‌بندی ژن‌های هدف و مسیرهای زیستی",
+    "طراحی محاسباتی آزمایش و کنترل‌های مناسب"
+  ]},
+  { id:"docking", icon:"03", title:"داکینگ مولکولی و شبیه‌سازی", en:"MOLECULAR DOCKING & SIMULATION", desc:"از آماده‌سازی ساختار تا تحلیل برهم‌کنش و پایداری کمپلکس", featured:true, items:[
+    "Molecular docking پروتئین–لیگاند",
+    "Protein–protein docking",
+    "آماده‌سازی ساختار پروتئین و لیگاند",
+    "شناسایی و تحلیل جایگاه فعال و binding pocket",
+    "Virtual screening و غربالگری کتابخانه ترکیبات",
+    "تحلیل برهم‌کنش‌ها: پیوند هیدروژنی، آب‌گریز و π interactions",
+    "Molecular dynamics با GROMACS و ابزارهای مرتبط",
+    "تحلیل RMSD، RMSF، Radius of gyration و SASA",
+    "محاسبات انرژی اتصال MM/PBSA و MM/GBSA",
+    "مقایسه لیگاندها و رتبه‌بندی کاندیدها",
+    "مدل‌سازی همولوژی و ارزیابی ساختار پروتئین",
+    "پیش‌بینی اثر جهش بر ساختار و عملکرد پروتئین"
+  ]},
+  { id:"bioinformatics", icon:"04", title:"بیوانفورماتیک و زیست‌شناسی سامانه‌ای", en:"BIOINFORMATICS & SYSTEMS BIOLOGY", desc:"تحلیل مسیرها، شبکه‌ها، توالی‌ها و سامانه‌های زیستی", items:[
+    "تحلیل توالی DNA، RNA و پروتئین",
+    "Sequence alignment و phylogenetic analysis",
+    "GO، KEGG، Reactome و GSEA",
+    "شبکه PPI، شبکه تنظیم ژن و Cytoscape",
+    "WGCNA و شناسایی ماژول‌های هم‌بیان",
+    "تحلیل مسیرهای سیگنالینگ و شبکه‌های زیستی",
+    "میکروبیوم و متاژنومیکس",
+    "تحلیل داده‌های 16S rRNA و shotgun metagenomics",
+    "پیش‌بینی عملکرد پروتئین و annotation",
+    "تحلیل داده‌های عمومی NCBI، GEO، SRA و TCGA",
+    "ادغام داده‌های چندمنبعی و بازتحلیل داده‌های عمومی"
+  ]},
+  { id:"omics", icon:"05", title:"Multi-omics و تحلیل‌های پیشرفته", en:"MULTI-OMICS", desc:"یکپارچه‌سازی لایه‌های مولکولی برای کشف سازوکار و نشانگر زیستی", items:[
+    "Transcriptomics و پروفایل بیان",
+    "Proteomics و phosphoproteomics",
+    "Metabolomics و lipidomics",
+    "Epigenomics و ChIP-seq",
+    "ATAC-seq و تحلیل دسترسی کروماتین",
+    "تحلیل یکپارچه ژنومیکس–ترنسکریپتومیکس–پروتئومیکس",
+    "PCA، UMAP، t-SNE و خوشه‌بندی",
+    "شناسایی biomarker و molecular signature",
+    "Pathway activity و network-based integration"
+  ]},
+  { id:"statistics", icon:"06", title:"آنالیز جامع آماری و متاآنالیز", en:"BIOSTATISTICS & META-ANALYSIS", desc:"از طراحی تحلیل تا مدل‌سازی پیشرفته و گزارش قابل انتشار", items:[
+    "آمار توصیفی، پاک‌سازی داده و مدیریت داده‌های پرت",
+    "بررسی نرمالیتی، همگنی و مفروضات مدل",
+    "آزمون‌های t، کای‌دو و آزمون‌های ناپارامتری",
+    "ANOVA، ANCOVA، MANOVA و post-hoc",
+    "همبستگی و رگرسیون خطی، لجستیک و چندمتغیره",
+    "مدل‌های آمیخته و repeated measures",
+    "تحلیل بقا: Kaplan–Meier، log-rank و Cox",
+    "ROC، AUC، حساسیت، ویژگی و اعتبارسنجی مدل",
+    "محاسبه حجم نمونه و توان آزمون",
+    "متاآنالیز، forest plot، funnel plot و meta-regression",
+    "ناهمگنی، publication bias و تحلیل حساسیت",
+    "پایایی، توافق ارزیابان و تحلیل پرسش‌نامه",
+    "Machine learning و ارزیابی عملکرد مدل"
+  ]},
+  { id:"lab", icon:"07", title:"داده‌های آزمایشگاهی و تصویربرداری", en:"EXPERIMENTAL DATA ANALYSIS", desc:"تحلیل داده‌های آزمایشگاهی، سلولی، حیوانی و بالینی", items:[
+    "تحلیل ELISA و منحنی استاندارد",
+    "Western blot و densitometry",
+    "Flow cytometry و تحلیل جمعیت‌های سلولی",
+    "تحلیل تصاویر میکروسکوپی و immunofluorescence",
+    "تحلیل داده‌های viability، apoptosis و proliferation",
+    "تحلیل داده‌های حیوانی، دوز–پاسخ و سمیت",
+    "تحلیل داده‌های کارآزمایی بالینی و مطالعات مشاهده‌ای",
+    "تحلیل داده‌های اپیدمیولوژیک و پرسش‌نامه‌ای",
+    "طراحی و تحلیل آزمایش‌های چندعاملی"
+  ]},
+  { id:"design", icon:"08", title:"طراحی مطالعه و مشاوره روش‌شناسی", en:"STUDY DESIGN & METHODS", desc:"انتخاب طرح و روش صحیح پیش از صرف زمان و هزینه آزمایش", items:[
+    "طراحی مطالعه و تعریف primary/secondary outcomes",
+    "تعیین متغیرها، گروه‌ها و کنترل‌ها",
+    "محاسبه حجم نمونه و power analysis",
+    "تدوین Statistical Analysis Plan",
+    "انتخاب آزمون آماری و مدل مناسب",
+    "بازبینی روش‌های آماری مقاله و پایان‌نامه",
+    "بازتحلیل داده و پاسخ علمی به داوران",
+    "ارزیابی کیفیت داده و reproducibility"
+  ]},
+  { id:"publication", icon:"09", title:"خروجی مقاله، شکل و گزارش علمی", en:"PUBLICATION-READY OUTPUTS", desc:"ارائه نتایج شفاف، مستند و قابل بازتولید", items:[
+    "نمودارهای publication-ready و graphical results",
+    "جداول اصلی و supplementary tables",
+    "شکل‌های مسیر زیستی و شبکه مولکولی",
+    "گزارش روش‌شناسی و نتایج فارسی یا انگلیسی",
+    "تفسیر علمی نتایج همراه با محدودیت‌ها",
+    "کد و نوت‌بوک قابل بازتولید R / Python",
+    "مستندسازی pipeline و پارامترهای تحلیل"
+  ]}
 ];
-const deliverableOptions = ["فایل داده پاک‌سازی‌شده", "جداول کامل و خروجی آماری", "نمودارها و شکل‌های باکیفیت انتشار", "گزارش روش و نتایج فارسی", "گزارش روش و نتایج انگلیسی", "کد یا نوت‌بوک بازتولیدپذیر", "تفسیر علمی نتایج", "فایل‌های Supplementary"];
-const inputClass = "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100";
-const labelClass = "block text-sm font-semibold text-slate-700";
+
+const deliverables = ["فایل داده پاک‌سازی‌شده","جداول کامل و خروجی آماری","نمودارها و شکل‌های باکیفیت انتشار","گزارش روش و نتایج فارسی","گزارش روش و نتایج انگلیسی","کد یا نوت‌بوک بازتولیدپذیر","تفسیر علمی نتایج","فایل‌های Supplementary","فایل‌های ساختاری و خروجی نرم‌افزار"];
+const inputClass = "mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10";
+const labelClass = "block text-sm font-bold text-slate-700";
+
+const initialForm = {full_name:"",email:"",phone:"",institution:"",project_title:"",discipline:"",project_summary:"",data_type:"",sample_size:"",methods_software:"",deadline:"flexible",budget_range:"to_be_discussed",target_journal:"",file_link:"",additional_notes:"",consent:false,website:""};
 
 export default function ResearchOrdersPage() {
-  const [form, setForm] = useState({ full_name: "", email: "", phone: "", institution: "", project_title: "", discipline: "", project_summary: "", data_type: "", sample_size: "", methods_software: "", deadline: "flexible", budget_range: "to_be_discussed", target_journal: "", file_link: "", additional_notes: "", consent: false, website: "" });
-  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
-  const [services, setServices] = useState<string[]>([]);
-  const [deliverables, setDeliverables] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<{ code?: string; error?: string } | null>(null);
+  const [form,setForm] = useState(initialForm);
+  const [selectedGroups,setSelectedGroups] = useState<string[]>([]);
+  const [services,setServices] = useState<string[]>([]);
+  const [selectedDeliverables,setSelectedDeliverables] = useState<string[]>([]);
+  const [search,setSearch] = useState("");
+  const [openGroups,setOpenGroups] = useState<string[]>(["gene","docking"]);
+  const [loading,setLoading] = useState(false);
+  const [result,setResult] = useState<{code?:string;error?:string}|null>(null);
 
-  function field(key: keyof typeof form, value: string | boolean) { setForm((old) => ({ ...old, [key]: value })); }
-  function toggle(list: string[], value: string, setter: (v: string[]) => void) { setter(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]); }
+  function field(key:keyof typeof form,value:string|boolean){setForm(old=>({...old,[key]:value}));}
+  function toggleService(groupId:string,item:string){
+    setServices(old=>old.includes(item)?old.filter(x=>x!==item):[...old,item]);
+    setSelectedGroups(old=>old.includes(groupId)?old.filter(x=>x!==groupId):[...old,groupId]);
+  }
+  function toggleDeliverable(item:string){setSelectedDeliverables(old=>old.includes(item)?old.filter(x=>x!==item):[...old,item]);}
+  function toggleGroup(id:string){setOpenGroups(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
+  const visibleGroups = useMemo(()=>groups.map(g=>({...g,items:g.items.filter(item=>(g.title+" "+g.en+" "+item).toLowerCase().includes(search.toLowerCase()))})).filter(g=>!search||g.items.length||g.title.toLowerCase().includes(search.toLowerCase())||g.en.toLowerCase().includes(search.toLowerCase())),[search]);
+  const progress = (Number(!!form.full_name)+Number(!!form.email)+Number(!!form.project_title)+Number(form.project_summary.length>=30)+Number(services.length>0)+Number(selectedDeliverables.length>0))/6*100;
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); setResult(null);
-    if (!selectedGroups.length || !services.length || !deliverables.length) { setResult({ error: "حداقل یک حوزه، یک خدمت و یک خروجی انتخاب کن." }); return; }
-    if (!form.consent) { setResult({ error: "تأیید اطلاعیه محرمانگی برای ثبت درخواست الزامی است." }); return; }
+  async function submit(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();setResult(null);
+    if(!selectedGroups.length||!services.length||!selectedDeliverables.length){setResult({error:"حداقل یک حوزه، یک خدمت و یک خروجی انتخاب کن."});return;}
+    if(!form.consent){setResult({error:"تأیید اطلاعیه محرمانگی برای ثبت درخواست الزامی است."});return;}
     setLoading(true);
-    try {
-      const response = await fetch(API + "/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, service_groups: selectedGroups, services, deliverables }) });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || "ثبت درخواست ناموفق بود. لطفاً دوباره تلاش کن.");
-      setResult({ code: data.order_code || "ثبت شد" });
-      setForm({ full_name: "", email: "", phone: "", institution: "", project_title: "", discipline: "", project_summary: "", data_type: "", sample_size: "", methods_software: "", deadline: "flexible", budget_range: "to_be_discussed", target_journal: "", file_link: "", additional_notes: "", consent: false, website: "" });
-      setSelectedGroups([]); setServices([]); setDeliverables([]);
-    } catch (err) { setResult({ error: err instanceof Error ? err.message : "خطای ارتباط با سرور." }); }
-    finally { setLoading(false); }
+    try{
+      const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.detail||"ثبت درخواست ناموفق بود. لطفاً دوباره تلاش کن.");
+      setResult({code:data.order_code||"ثبت شد"});
+      setForm(initialForm);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
+      window.scrollTo({top:0,behavior:"smooth"});
+    }catch(err){setResult({error:err instanceof Error?err.message:"خطای ارتباط با سرور."});}
+    finally{setLoading(false);}
   }
 
-  return (
-    <main dir="rtl" className="min-h-screen bg-[#f4f7f5] px-4 py-10 text-slate-900 sm:px-6 lg:py-14">
-      <div className="mx-auto max-w-6xl">
-        <Link href="/" className="text-sm font-bold text-emerald-800 hover:underline">← بازگشت به BioAIFlow</Link>
-        <header className="relative mt-7 overflow-hidden rounded-[2rem] bg-[#101b2d] px-6 py-10 text-white shadow-xl sm:px-10 lg:px-14">
-          <div className="pointer-events-none absolute -left-16 -top-20 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl" />
-          <div className="relative max-w-3xl">
-            <span className="inline-flex rounded-full border border-emerald-300/30 bg-emerald-300/10 px-4 py-2 text-xs font-bold text-emerald-200">BIOAIFLOW · RESEARCH SERVICES</span>
-            <h1 className="mt-5 text-3xl font-black leading-tight sm:text-5xl">ثبت سفارش خدمات آماری، بیوانفورماتیک و تحلیل داده</h1>
-            <p className="mt-5 text-sm leading-8 text-slate-300 sm:text-base">درخواستت را با جزئیات ثبت کن تا دامنه کار، داده‌های موردنیاز، روش مناسب، زمان‌بندی و برآورد هزینه بررسی شود. پیش از تأیید دامنه و هزینه، هیچ پرداختی دریافت نمی‌شود.</p>
-            <div className="mt-7 grid gap-3 text-sm sm:grid-cols-3">
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4"><b className="block text-emerald-200">تحلیل علمی</b><span className="mt-1 block text-slate-300">روش متناسب با سؤال پژوهش</span></div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4"><b className="block text-emerald-200">خروجی شفاف</b><span className="mt-1 block text-slate-300">جدول، شکل، گزارش و کد</span></div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4"><b className="block text-emerald-200">بازبینی انسانی</b><span className="mt-1 block text-slate-300">تعیین دامنه پیش از شروع</span></div>
-            </div>
+  return <main dir="rtl" className="min-h-screen overflow-hidden bg-[#f5f8f8] text-slate-900">
+    <div className="pointer-events-none fixed inset-0 -z-0 opacity-60" style={{backgroundImage:"radial-gradient(#cbd5e1 0.7px, transparent 0.7px)",backgroundSize:"22px 22px"}}/>
+    <div className="relative mx-auto max-w-[1320px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
+      <nav className="flex items-center justify-between gap-4">
+        <Link href="/" className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-slate-950 text-sm font-black text-teal-300 shadow-lg">B.</span><span><b className="block text-sm tracking-tight">BioAIFlow</b><span className="text-[11px] text-slate-500">Research services</span></span></Link>
+        <Link href="/" className="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:border-teal-300 hover:text-teal-800">بازگشت به صفحه اصلی ←</Link>
+      </nav>
+
+      <header className="relative mt-7 overflow-hidden rounded-[2rem] bg-[#101d2b] px-6 py-9 text-white shadow-2xl shadow-slate-900/10 sm:px-10 sm:py-12 lg:px-14">
+        <div className="absolute -left-24 -top-28 h-80 w-80 rounded-full bg-teal-400/20 blur-3xl"/>
+        <div className="absolute -bottom-40 right-1/3 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl"/>
+        <div className="relative grid gap-9 lg:grid-cols-[1.35fr_.65fr] lg:items-end">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-teal-300/25 bg-teal-300/10 px-3 py-2 text-[10px] font-extrabold tracking-[.18em] text-teal-200"><span className="h-1.5 w-1.5 rounded-full bg-teal-300"/> RESEARCH & COMPUTATIONAL BIOLOGY</span>
+            <h1 className="mt-5 max-w-3xl text-3xl font-black leading-[1.5] sm:text-5xl">از داده خام تا <span className="text-teal-300">کشف علمی</span></h1>
+            <p className="mt-4 max-w-2xl text-sm leading-8 text-slate-300 sm:text-base">خدمات تخصصی آمار زیستی، بیان ژن، بیوانفورماتیک، CRISPR، داکینگ مولکولی و تحلیل‌های پیشرفته اُمیکس. حوزه موردنیاز را انتخاب کن و جزئیات پروژه را برای ارزیابی تخصصی بفرست.</p>
+            <div className="mt-7 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-300">{["Biostatistics","Gene expression","CRISPR","Molecular docking","Multi-omics","RNA-seq"].map(x=><span key={x} dir="ltr" className="rounded-full border border-white/10 bg-white/5 px-3 py-2">{x}</span>)}</div>
           </div>
-        </header>
+          <div className="rounded-3xl border border-white/10 bg-white/[.06] p-5 backdrop-blur">
+            <div className="flex items-center justify-between text-xs"><span className="font-bold text-slate-200">پیشرفت تکمیل درخواست</span><b className="text-teal-300">{Math.round(progress)}٪</b></div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-l from-teal-300 to-cyan-300 transition-all" style={{width:progress+"%"}}/></div>
+            <div className="mt-5 grid grid-cols-2 gap-3 text-center"><div className="rounded-2xl bg-black/15 p-3"><b className="block text-2xl">{groups.length}</b><span className="mt-1 block text-[10px] text-slate-400">حوزه تخصصی</span></div><div className="rounded-2xl bg-black/15 p-3"><b className="block text-2xl">{groups.reduce((n,g)=>n+g.items.length,0)}+</b><span className="mt-1 block text-[10px] text-slate-400">خدمت قابل انتخاب</span></div></div>
+            <p className="mt-4 text-[11px] leading-6 text-slate-400">ثبت درخواست رایگان است؛ امکان اجرا، زمان‌بندی و هزینه پس از بررسی اعلام می‌شود.</p>
+          </div>
+        </div>
+      </header>
 
-        <section className="mt-8 grid gap-4 md:grid-cols-3">
-          {[["۱", "ثبت جزئیات پروژه", "موضوع، نوع داده، تعداد نمونه و خروجی موردنیاز را مشخص کن."], ["۲", "ارزیابی و برآورد", "امکان‌سنجی، روش تحلیل، زمان و هزینه بررسی می‌شود."], ["۳", "تأیید و شروع", "پس از توافق بر دامنه و هزینه، اجرا و پرداخت هماهنگ می‌شود."]].map(([n, title, desc]) => <article key={n} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><span className="text-sm font-black text-emerald-700">{n}</span><h2 className="mt-2 font-extrabold">{title}</h2><p className="mt-2 text-sm leading-7 text-slate-600">{desc}</p></article>)}
-        </section>
+      {result?.code&&<div role="status" className="mt-6 rounded-3xl border border-teal-200 bg-teal-50 p-6 text-teal-950"><b className="text-lg">درخواستت با موفقیت ثبت شد.</b><p className="mt-2 text-sm">کد پیگیری: <b dir="ltr">{result.code}</b></p><p className="mt-1 text-xs">این مرحله فقط ثبت درخواست است و هنوز پرداختی انجام نشده است.</p></div>}
+      {result?.error&&<div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{result.error}</div>}
 
-        <form onSubmit={submit} className="mt-8 space-y-7">
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold tracking-wider text-emerald-700">01 · SERVICE SCOPE</p><h2 className="mt-2 text-2xl font-black">انتخاب حوزه و خدمات موردنیاز</h2><p className="mt-2 text-sm text-slate-500">می‌توانی از چند حوزه، چند خدمت را هم‌زمان انتخاب کنی.</p></div><span className="rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800">{services.length} خدمت انتخاب شده</span></div>
-            <div className="grid gap-5 lg:grid-cols-2">
-              {groups.map((g) => <article key={g.id} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
-                <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={selectedGroups.includes(g.id)} onChange={() => toggle(selectedGroups, g.id, setSelectedGroups)} className="mt-1 h-4 w-4 accent-emerald-700" /><span><b className="block">{g.title}</b><span className="mt-1 block text-xs leading-6 text-slate-500">{g.desc}</span></span></label>
-                <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">{g.items.map((item) => <label key={item} className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-slate-700"><input type="checkbox" checked={services.includes(item)} onChange={() => { toggle(services, item, setServices); if (!selectedGroups.includes(g.id)) setSelectedGroups((old) => [...old, g.id]); }} className="mt-1 h-4 w-4 shrink-0 accent-emerald-700" /><span>{item}</span></label>)}</div>
-              </article>)}
+      <div className="mt-8 grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <form onSubmit={submit} className="min-w-0 space-y-6">
+          <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+            <div className="flex flex-wrap items-end justify-between gap-3"><div><span className="text-[10px] font-black tracking-[.18em] text-teal-700">01 / SELECT SERVICES</span><h2 className="mt-2 text-2xl font-black">کاتالوگ خدمات تخصصی</h2><p className="mt-2 text-xs leading-6 text-slate-500">دسته‌ها را باز کن، خدمت‌ها را انتخاب کن یا نام تحلیل را جست‌وجو کن.</p></div><span className="rounded-full bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800">{services.length} انتخاب</span></div>
+            <div className="relative mt-5"><input aria-label="جست‌وجوی خدمات" value={search} onChange={e=>setSearch(e.target.value)} placeholder="جست‌وجو: مثلاً qPCR، CRISPR، docking، RNA-seq..." className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-12 py-4 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-500/10"/><span className="absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">⌕</span><span className="absolute left-4 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">{visibleGroups.reduce((n,g)=>n+g.items.length,0)} نتیجه</span></div>
+            <div className="mt-5 space-y-3">
+              {visibleGroups.map((g)=>{const chosen=services.filter(x=>g.items.includes(x));const expanded=!!search||openGroups.includes(g.id);return <article key={g.id} className={"overflow-hidden rounded-2xl border transition "+(chosen.length?"border-teal-300 bg-teal-50/30":"border-slate-200 bg-white hover:border-slate-300")}>
+                <button type="button" onClick={()=>toggleGroup(g.id)} aria-expanded={expanded} className="flex w-full items-center gap-4 p-4 text-right sm:p-5">
+                  <span className={"grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-xs font-black "+(chosen.length?"bg-teal-700 text-white":"bg-slate-100 text-slate-500")}>{g.icon}</span>
+                  <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b className="text-sm sm:text-base">{g.title}</b>{g.featured&&<i className="rounded-full bg-amber-50 px-2 py-1 text-[9px] not-italic font-bold text-amber-700">پرکاربرد</i>}</span><span dir="ltr" className="mt-1 block text-right text-[9px] font-bold tracking-[.12em] text-slate-400">{g.en}</span><span className="mt-1 block text-[11px] leading-5 text-slate-500">{g.desc}</span></span>
+                  <span className="flex shrink-0 flex-col items-center gap-1"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{chosen.length}/{g.items.length}</span><span className={"text-lg text-slate-400 transition "+(expanded?"rotate-180":"")}>⌄</span></span>
+                </button>
+                {expanded&&<div className="border-t border-slate-100 px-4 pb-4 pt-2 sm:px-5"><div className="grid gap-2 sm:grid-cols-2">{g.items.map(item=><label key={item} className={"flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs leading-6 transition "+(services.includes(item)?"border-teal-300 bg-teal-50 text-teal-950":"border-slate-100 bg-slate-50/70 text-slate-700 hover:border-slate-300 hover:bg-white")}><input type="checkbox" checked={services.includes(item)} onChange={()=>toggleService(g.id,item)} className="mt-1 h-4 w-4 shrink-0 accent-teal-700"/><span>{item}</span></label>)}</div></div>}
+              </article>})}
+              {!visibleGroups.length&&<div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">خدمتی با این عبارت پیدا نشد؛ عبارت دیگری را امتحان کن.</div>}
             </div>
+            {services.length>0&&<div className="mt-5 rounded-2xl bg-slate-950 p-4 text-white"><div className="flex items-center justify-between"><b className="text-sm">خدمات انتخاب‌شده</b><button type="button" onClick={()=>{setServices([]);setSelectedGroups([])}} className="text-[10px] font-bold text-teal-300 hover:text-white">پاک‌کردن همه</button></div><div className="mt-3 flex flex-wrap gap-2">{services.map(x=><button type="button" key={x} onClick={()=>{setServices(old=>old.filter(y=>y!==x));}} className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-[10px] text-slate-200 hover:border-rose-300 hover:text-rose-200">{x} ×</button>)}</div></div>}
           </section>
 
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-            <p className="text-xs font-bold tracking-wider text-emerald-700">02 · PROJECT DETAILS</p><h2 className="mt-2 text-2xl font-black">مشخصات پروژه و داده‌ها</h2>
-            <div className="mt-6 grid gap-5 sm:grid-cols-2">
-              <label className={labelClass}>نام و نام خانوادگی *<input required minLength={2} maxLength={120} className={inputClass} value={form.full_name} onChange={(e) => field("full_name", e.target.value)} /></label>
-              <label className={labelClass}>ایمیل *<input required type="email" maxLength={254} className={inputClass} value={form.email} onChange={(e) => field("email", e.target.value)} /></label>
-              <label className={labelClass}>شماره تماس / پیام‌رسان<input maxLength={40} className={inputClass} value={form.phone} onChange={(e) => field("phone", e.target.value)} /></label>
-              <label className={labelClass}>دانشگاه، مرکز یا سازمان<input maxLength={180} className={inputClass} value={form.institution} onChange={(e) => field("institution", e.target.value)} /></label>
-              <label className={labelClass}>عنوان پروژه / مقاله *<input required minLength={3} maxLength={220} className={inputClass} value={form.project_title} onChange={(e) => field("project_title", e.target.value)} /></label>
-              <label className={labelClass}>رشته یا حوزه پژوهش<input maxLength={120} className={inputClass} placeholder="پزشکی، دندان‌پزشکی، زیست‌شناسی مولکولی..." value={form.discipline} onChange={(e) => field("discipline", e.target.value)} /></label>
-              <label className={labelClass}>نوع داده<select className={inputClass} value={form.data_type} onChange={(e) => field("data_type", e.target.value)}><option value="">انتخاب کن</option>{["Excel / CSV", "SPSS / SAV", "R / RDS", "FASTQ / FASTA", "Counts / TPM / FPKM", "VCF / BAM", "H5AD / Seurat", "تصویر آزمایشگاهی", "هنوز داده آماده نیست", "سایر"].map((x) => <option key={x}>{x}</option>)}</select></label>
-              <label className={labelClass}>تعداد نمونه، گروه‌ها یا حجم داده<input maxLength={80} className={inputClass} placeholder="مثلاً ۸۰ نمونه، ۴ گروه، ۳ زمان..." value={form.sample_size} onChange={(e) => field("sample_size", e.target.value)} /></label>
-              <label className={labelClass}>مجله هدف (در صورت وجود)<input maxLength={180} className={inputClass} value={form.target_journal} onChange={(e) => field("target_journal", e.target.value)} /></label>
-              <label className={labelClass}>نرم‌افزار یا روش مدنظر<input maxLength={1500} className={inputClass} placeholder="SPSS، R، GraphPad، DESeq2، Seurat..." value={form.methods_software} onChange={(e) => field("methods_software", e.target.value)} /></label>
+          <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+            <span className="text-[10px] font-black tracking-[.18em] text-teal-700">02 / PROJECT BRIEF</span><h2 className="mt-2 text-2xl font-black">مشخصات پروژه</h2><p className="mt-2 text-xs leading-6 text-slate-500">اطلاعات اولیه کمک می‌کند درخواست به متخصص و روش مناسب ارجاع شود.</p>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <label className={labelClass}>نام و نام خانوادگی *<input required minLength={2} maxLength={120} className={inputClass} value={form.full_name} onChange={e=>field("full_name",e.target.value)} placeholder="نام شما"/></label>
+              <label className={labelClass}>ایمیل *<input required type="email" maxLength={254} className={inputClass} value={form.email} onChange={e=>field("email",e.target.value)} placeholder="name@example.com" dir="ltr"/></label>
+              <label className={labelClass}>شماره تماس / پیام‌رسان<input maxLength={40} className={inputClass} value={form.phone} onChange={e=>field("phone",e.target.value)} placeholder="شماره تماس"/></label>
+              <label className={labelClass}>دانشگاه، مرکز یا سازمان<input maxLength={180} className={inputClass} value={form.institution} onChange={e=>field("institution",e.target.value)} placeholder="نام سازمان یا دانشگاه"/></label>
+              <label className={labelClass}>عنوان پروژه / مقاله *<input required minLength={3} maxLength={220} className={inputClass} value={form.project_title} onChange={e=>field("project_title",e.target.value)} placeholder="عنوان یا موضوع پژوهش"/></label>
+              <label className={labelClass}>رشته یا حوزه پژوهش<input maxLength={120} className={inputClass} value={form.discipline} onChange={e=>field("discipline",e.target.value)} placeholder="مثلاً ژنتیک، داروسازی، پزشکی"/></label>
+              <label className={labelClass}>نوع داده<select className={inputClass} value={form.data_type} onChange={e=>field("data_type",e.target.value)}><option value="">انتخاب نوع داده</option>{["Excel / CSV","SPSS / SAV","R / RDS","FASTQ / FASTA","Counts / TPM / FPKM","VCF / BAM / CRAM","H5AD / Seurat","PDB / SDF / MOL2","تصاویر آزمایشگاهی","هنوز داده آماده نیست","سایر"].map(x=><option key={x}>{x}</option>)}</select></label>
+              <label className={labelClass}>تعداد نمونه، گروه‌ها یا حجم داده<input maxLength={100} className={inputClass} value={form.sample_size} onChange={e=>field("sample_size",e.target.value)} placeholder="مثلاً ۶۰ نمونه، ۳ گروه، ۲ زمان"/></label>
+              <label className={labelClass}>مجله هدف<input maxLength={180} className={inputClass} value={form.target_journal} onChange={e=>field("target_journal",e.target.value)} placeholder="در صورت وجود"/></label>
+              <label className={labelClass}>نرم‌افزار یا روش مدنظر<input maxLength={1500} className={inputClass} value={form.methods_software} onChange={e=>field("methods_software",e.target.value)} placeholder="مثلاً R، GraphPad، DESeq2، GROMACS"/></label>
             </div>
-            <label className={labelClass + " mt-5"}>شرح مسئله، سؤال پژوهش و وضعیت فعلی پروژه *<textarea required minLength={30} maxLength={6000} rows={6} className={inputClass} placeholder="هدف مطالعه چیست؟ چه مقایسه‌ها یا فرضیه‌هایی دارید؟ داده‌ها در چه مرحله‌ای هستند؟ چه محدودیت یا نکته مهمی باید بدانیم؟" value={form.project_summary} onChange={(e) => field("project_summary", e.target.value)} /></label>
-            <label className={labelClass + " mt-5"}>لینک امن فایل‌ها (اختیاری)<input type="url" maxLength={1000} className={inputClass} placeholder="https://..." value={form.file_link} onChange={(e) => field("file_link", e.target.value)} /><span className="mt-2 block text-xs font-normal leading-6 text-slate-500">فعلاً فایل مستقیماً در سایت بارگذاری نمی‌شود. لینک فضای ابری با دسترسی محدود وارد کن؛ اطلاعات هویتی بیماران را حذف و داده‌ها را ناشناس‌سازی کن.</span></label>
+            <label className={labelClass+" mt-5"}>شرح مسئله، سؤال پژوهش و وضعیت فعلی پروژه *<textarea required minLength={30} maxLength={6000} rows={5} className={inputClass+" resize-y"} value={form.project_summary} onChange={e=>field("project_summary",e.target.value)} placeholder="هدف پژوهش چیست؟ چه فرضیه یا مقایسه‌ای دارید؟ داده‌ها در چه مرحله‌ای هستند؟ چه خروجی‌ای انتظار دارید؟"/></label>
+            <label className={labelClass+" mt-5"}>لینک امن فایل‌ها (اختیاری)<input type="url" maxLength={1000} className={inputClass} value={form.file_link} onChange={e=>field("file_link",e.target.value)} placeholder="https://..." dir="ltr"/><span className="mt-2 block text-[10px] font-normal leading-6 text-slate-500">در حال حاضر بارگذاری مستقیم فایل فعال نیست. لینک فضای ابری با دسترسی محدود ارائه کن و داده‌های انسانی را پیش از اشتراک‌گذاری ناشناس‌سازی کن.</span></label>
           </section>
 
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-            <p className="text-xs font-bold tracking-wider text-emerald-700">03 · DELIVERABLES & SCHEDULE</p><h2 className="mt-2 text-2xl font-black">خروجی، زمان‌بندی و برآورد</h2><div className="mt-4 grid gap-3 sm:grid-cols-2">{deliverableOptions.map((item) => <label key={item} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm leading-6"><input type="checkbox" checked={deliverables.includes(item)} onChange={() => toggle(deliverables, item, setDeliverables)} className="mt-1 h-4 w-4 accent-emerald-700" /><span>{item}</span></label>)}</div>
-            <div className="mt-6 grid gap-5 sm:grid-cols-2">
-              <label className={labelClass}>زمان موردنیاز<select className={inputClass} value={form.deadline} onChange={(e) => field("deadline", e.target.value)}><option value="flexible">شناور / قابل مذاکره</option><option value="1_week">حداکثر یک هفته</option><option value="2_weeks">حداکثر دو هفته</option><option value="1_month">حداکثر یک ماه</option><option value="urgent">فوری؛ نیازمند بررسی</option></select></label>
-              <label className={labelClass}>بازه بودجه (اختیاری)<select className={inputClass} value={form.budget_range} onChange={(e) => field("budget_range", e.target.value)}><option value="to_be_discussed">پس از بررسی اعلام شود</option><option value="under_5m">کمتر از ۵ میلیون تومان</option><option value="5m_15m">۵ تا ۱۵ میلیون تومان</option><option value="15m_40m">۱۵ تا ۴۰ میلیون تومان</option><option value="over_40m">بیش از ۴۰ میلیون تومان</option></select></label>
+          <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+            <span className="text-[10px] font-black tracking-[.18em] text-teal-700">03 / DELIVERABLES</span><h2 className="mt-2 text-2xl font-black">خروجی و زمان‌بندی</h2><p className="mt-2 text-xs text-slate-500">مواردی را که در پایان پروژه نیاز داری انتخاب کن.</p>
+            <div className="mt-5 grid gap-2 sm:grid-cols-2">{deliverables.map(item=><label key={item} className={"flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-xs transition "+(selectedDeliverables.includes(item)?"border-teal-300 bg-teal-50":"border-slate-200 hover:border-slate-300")}><input type="checkbox" checked={selectedDeliverables.includes(item)} onChange={()=>toggleDeliverable(item)} className="h-4 w-4 accent-teal-700"/>{item}</label>)}</div>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <label className={labelClass}>زمان موردنیاز<select className={inputClass} value={form.deadline} onChange={e=>field("deadline",e.target.value)}><option value="flexible">شناور / قابل مذاکره</option><option value="1_week">حداکثر یک هفته</option><option value="2_weeks">حداکثر دو هفته</option><option value="1_month">حداکثر یک ماه</option><option value="urgent">فوری؛ نیازمند بررسی</option></select></label>
+              <label className={labelClass}>بازه بودجه (اختیاری)<select className={inputClass} value={form.budget_range} onChange={e=>field("budget_range",e.target.value)}><option value="to_be_discussed">پس از بررسی اعلام شود</option><option value="under_5m">کمتر از ۵ میلیون تومان</option><option value="5m_15m">۵ تا ۱۵ میلیون تومان</option><option value="15m_40m">۱۵ تا ۴۰ میلیون تومان</option><option value="over_40m">بیش از ۴۰ میلیون تومان</option></select></label>
             </div>
-            <label className={labelClass + " mt-5"}>توضیحات تکمیلی<textarea rows={4} maxLength={3000} className={inputClass} placeholder="فرمت خروجی، دستورالعمل مجله، محدودیت زمانی یا محرمانگی..." value={form.additional_notes} onChange={(e) => field("additional_notes", e.target.value)} /></label>
+            <label className={labelClass+" mt-5"}>توضیحات تکمیلی<textarea rows={3} maxLength={3000} className={inputClass+" resize-y"} value={form.additional_notes} onChange={e=>field("additional_notes",e.target.value)} placeholder="ملاحظات محرمانگی، فرمت فایل یا دستورالعمل مجله..."/></label>
           </section>
 
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-            <p className="text-xs font-bold tracking-wider text-emerald-700">04 · PRIVACY & SUBMISSION</p><h2 className="mt-2 text-2xl font-black">بازبینی و ثبت نهایی</h2>
-            <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm leading-7 text-amber-950"><b>محرمانگی و یکپارچگی علمی:</b> داده‌های شناسایی‌کننده بیماران و اطلاعات شخصی را پیش از ارسال حذف کن. تحلیل بر اساس داده واقعی انجام می‌شود؛ ساختن داده، تغییر نتیجه برای معنادارشدن یا تضمین پذیرش مقاله جزو خدمات نیست. روش و محدودیت‌ها باید شفاف و تا حد امکان بازتولیدپذیر باشند.</div>
-            <label className="mt-5 flex cursor-pointer items-start gap-3 text-sm leading-7 text-slate-700"><input type="checkbox" checked={form.consent} onChange={(e) => field("consent", e.target.checked)} className="mt-2 h-4 w-4 accent-emerald-700" /><span>با پردازش اطلاعات تماس و شرح پروژه برای ارزیابی و پیگیری سفارش موافقم. می‌دانم ثبت درخواست به معنی پذیرش سفارش یا پرداخت نیست. *</span></label>
-            <div className="hidden" aria-hidden="true"><label>وب‌سایت<input tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => field("website", e.target.value)} /></label></div>
-            {result?.error && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{result.error}</p>}
-            {result?.code && <div role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950"><b className="block">درخواست با موفقیت ثبت شد.</b><span className="mt-2 block text-sm">کد پیگیری: <b dir="ltr">{result.code}</b></span><span className="mt-1 block text-xs">این مرحله فقط ثبت درخواست است؛ هنوز پرداختی انجام نشده است.</span></div>}
-            <button type="submit" disabled={loading} className="mt-6 w-full rounded-xl bg-emerald-700 px-6 py-4 text-base font-extrabold text-white shadow-lg transition hover:bg-emerald-800 disabled:opacity-60 sm:w-auto">{loading ? "در حال ثبت درخواست..." : "ثبت درخواست و دریافت کد پیگیری"}</button>
-            <p className="mt-4 text-xs leading-6 text-slate-500">ثبت سفارش رایگان است. پس از بررسی، دامنه خدمات، امکان اجرا، زمان و هزینه برای تأیید نهایی اعلام خواهد شد.</p>
+          <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+            <span className="text-[10px] font-black tracking-[.18em] text-teal-700">04 / REVIEW & SUBMIT</span><h2 className="mt-2 text-2xl font-black">ثبت درخواست</h2>
+            <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-7 text-amber-950"><b>محرمانگی و سلامت علمی:</b> اطلاعات شناسایی‌کننده بیماران یا داده‌های محرمانه را بدون مجوز ارسال نکن. تحلیل باید بر داده واقعی و روش شفاف انجام شود؛ ساخت داده، دست‌کاری نتایج یا تضمین معناداری آماری و پذیرش مقاله ارائه نمی‌شود.</div>
+            <label className="mt-5 flex cursor-pointer items-start gap-3 text-xs leading-7 text-slate-600"><input type="checkbox" checked={form.consent} onChange={e=>field("consent",e.target.checked)} className="mt-2 h-4 w-4 accent-teal-700"/><span>با پردازش اطلاعات تماس و شرح پروژه برای ارزیابی و پیگیری سفارش موافقم. می‌دانم ثبت درخواست به معنی پذیرش سفارش یا پرداخت نیست. *</span></label>
+            <div className="hidden" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" value={form.website} onChange={e=>field("website",e.target.value)}/></label></div>
+            {result?.error&&<p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{result.error}</p>}
+            <button type="submit" disabled={loading} className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-teal-700 px-6 py-4 text-sm font-black text-white shadow-xl shadow-teal-900/15 transition hover:-translate-y-0.5 hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60 sm:w-auto">{loading?"در حال ثبت درخواست...":"ثبت درخواست و دریافت کد پیگیری"}<span aria-hidden="true">←</span></button>
+            <p className="mt-4 text-[10px] leading-6 text-slate-400">ثبت درخواست رایگان است. پس از بررسی تخصصی، دامنه خدمات، امکان اجرا، زمان و هزینه برای تأیید نهایی اعلام خواهد شد.</p>
           </section>
         </form>
-        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-500"><span>BioAIFlow · Research & Data Analysis Services</span><Link href="/privacy" className="font-semibold text-emerald-800 underline">سیاست محرمانگی</Link></footer>
+
+        <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+          <div className="rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-sm">
+            <span className="text-[10px] font-black tracking-[.16em] text-teal-700">YOUR REQUEST</span><h3 className="mt-2 text-lg font-black">خلاصه سفارش</h3>
+            <div className="mt-5 flex items-center justify-between text-xs"><span className="text-slate-500">حوزه‌های انتخابی</span><b>{selectedGroups.length}</b></div>
+            <div className="mt-2 flex items-center justify-between text-xs"><span className="text-slate-500">خدمات انتخابی</span><b className="text-teal-700">{services.length}</b></div>
+            <div className="mt-2 flex items-center justify-between text-xs"><span className="text-slate-500">خروجی‌ها</span><b>{selectedDeliverables.length}</b></div>
+            <div className="my-4 h-px bg-slate-100"/>
+            {services.length? <div className="max-h-64 space-y-2 overflow-auto">{services.map(x=><div key={x} className="flex gap-2 text-[10px] leading-5 text-slate-600"><span className="text-teal-600">✓</span><span>{x}</span></div>)}</div>:<p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-6 text-slate-400">هنوز خدمتی انتخاب نکرده‌ای. از کاتالوگ سمت راست/بالا شروع کن.</p>}
+            <div className="my-4 h-px bg-slate-100"/>
+            <div className="rounded-2xl bg-slate-950 p-4 text-white"><b className="text-xs">مراحل بعد از ثبت</b><ol className="mt-3 space-y-3 text-[10px] leading-5 text-slate-300"><li><span className="ml-2 text-teal-300">01</span>بررسی علمی و امکان‌سنجی</li><li><span className="ml-2 text-teal-300">02</span>تعیین دامنه، زمان و هزینه</li><li><span className="ml-2 text-teal-300">03</span>تأیید شما و شروع پروژه</li></ol></div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5"><b className="text-xs">نیاز به مشاوره قبل از سفارش داری؟</b><p className="mt-2 text-[11px] leading-6 text-slate-500">اگر هنوز نوع تحلیل یا روش مناسب را نمی‌دانی، مسئله پژوهش را توضیح بده تا در مرحله ارزیابی راهنمایی شوی.</p><Link href="/about" className="mt-3 inline-flex text-xs font-bold text-teal-700 hover:underline">ارتباط با BioAIFlow ←</Link></div>
+        </aside>
       </div>
-    </main>
-  );
+      <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6 text-[10px] text-slate-400"><span>BioAIFlow · Research & Computational Biology</span><Link href="/privacy" className="font-bold text-teal-800 underline">سیاست محرمانگی</Link></footer>
+    </div>
+  </main>;
 }
