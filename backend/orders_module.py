@@ -45,6 +45,7 @@ async def _send_order_email(to_email: str, subject: str, text_body: str, html_bo
     username = os.getenv("SMTP_USER", "").strip()
     password = os.getenv("SMTP_PASSWORD", "")
     starttls = os.getenv("SMTP_STARTTLS", "true").lower() == "true"
+    use_ssl = os.getenv("SMTP_SSL", "false").lower() == "true"
 
     def _send():
         message = EmailMessage()
@@ -53,8 +54,9 @@ async def _send_order_email(to_email: str, subject: str, text_body: str, html_bo
         message["To"] = to_email
         message.set_content(text_body)
         message.add_alternative(html_body, subtype="html")
-        with smtplib.SMTP(host, port, timeout=20) as server:
-            if starttls:
+        smtp_class = smtplib.SMTP_SSL if use_ssl else smtplib.SMTP
+        with smtp_class(host, port, timeout=20) as server:
+            if starttls and not use_ssl:
                 server.starttls()
             if username:
                 server.login(username, password)
@@ -64,7 +66,7 @@ async def _send_order_email(to_email: str, subject: str, text_body: str, html_bo
         await asyncio.to_thread(_send)
         return True
     except Exception:
-        log.exception("Transactional email could not be sent to %s", to_email)
+        log.exception("Transactional email delivery failed")
         return False
 
 
@@ -236,10 +238,10 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         html_body = (
             '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:2;color:#172033">'
             '<h2>درخواست شما ثبت شد</h2>'
-            f'<p>سلام {payload.full_name}، درخواست پژوهشی شما در BioAIFlow دریافت شد.</p>'
+            f'<p>سلام {html_escape(payload.full_name)}، درخواست پژوهشی شما در BioAIFlow دریافت شد.</p>'
             f'<div style="padding:16px;background:#ecfdf5;border-radius:12px"><div>کد پیگیری</div>'
             f'<strong dir="ltr" style="font-size:22px">{code}</strong></div>'
-            f'<p>عنوان پروژه: {payload.project_title}</p><p><a href="{base}/track">پیگیری وضعیت سفارش</a></p>'
+            f'<p>عنوان پروژه: {html_escape(payload.project_title)}</p><p><a href="{base}/track">پیگیری وضعیت سفارش</a></p>'
             '<small>ثبت درخواست به معنی پذیرش نهایی یا پرداخت نیست.</small></div>'
         )
         email_sent = await _send_order_email(
