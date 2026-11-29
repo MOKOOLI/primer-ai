@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Script from "next/script";
+import Link from "next/link";
 import PharmaResearchTab from "./PharmaResearchTab";
 import BioToolsPanel from "./BioToolsPanel";
 import type { Lang } from "./i18n";
@@ -1979,6 +1980,15 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
             <p className="mt-4 font-bold text-[#16233f]">{name}</p><p className="mt-1 text-sm leading-relaxed text-slate-600">{desc}</p>
             <span className="mt-3 inline-block text-sm font-semibold text-emerald-700 opacity-0 transition group-hover:opacity-100">{t.open_tool}</span>
           </button>); })}</div>
+        <nav aria-label="Detailed tool guides" className="mt-5 flex flex-wrap gap-x-5 gap-y-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-semibold text-emerald-800">
+          <Link href="/tools/primer-design" className="underline underline-offset-4">{lang === "fa" ? "راهنمای طراحی پرایمر" : "Primer design guide"}</Link>
+          <Link href="/tools/qpcr-analysis" className="underline underline-offset-4">{lang === "fa" ? "راهنمای تحلیل qPCR" : "RT-qPCR analysis guide"}</Link>
+          <Link href="/tools/multiplex-pcr" className="underline underline-offset-4">{lang === "fa" ? "راهنمای Multiplex PCR" : "Multiplex PCR guide"}</Link>
+          <Link href="/tools/gibson-assembly" className="underline underline-offset-4">{lang === "fa" ? "راهنمای Gibson Assembly" : "Gibson assembly guide"}</Link>
+          <Link href="/tools/crispr-guide-design" className="underline underline-offset-4">{lang === "fa" ? "راهنمای طراحی gRNA" : "CRISPR guide design"}</Link>
+          <Link href="/tools/gene-protein-explorer" className="underline underline-offset-4">{lang === "fa" ? "راهنمای کاوش ژن و پروتئین" : "Gene & protein explorer"}</Link>
+          <Link href="/research/pharma-data-bank" className="underline underline-offset-4">{lang === "fa" ? "بانک داده پژوهش دارویی" : "Pharmaceutical research data bank"}</Link>
+        </nav>
       </section>
 
       <section id="classroom" className="grid scroll-mt-6 gap-6 overflow-hidden rounded-3xl bg-[#e3f3ea] p-6 md:grid-cols-[1.2fr_1fr] md:p-10">
@@ -2064,6 +2074,13 @@ export default function Home() {
     localStorage.removeItem("token");
     setToken(sessionStorage.getItem("token"));
     if (sessionStorage.getItem("token") || sessionStorage.getItem("pa_view") === "app") setView("app");
+    const requestedTool = new URLSearchParams(window.location.search).get("tool");
+    const validTools: TabId[] = ["design", "qpcr", "multiplex", "gibson", "crispr", "toolbox", "explorer", "tutorial", "troubleshoot", "library", "classroom", "pharma", "bio"];
+    if (requestedTool && validTools.includes(requestedTool as TabId)) {
+      setTab(requestedTool as TabId);
+      setView("app");
+      sessionStorage.setItem("pa_view", "app");
+    }
     const l = localStorage.getItem("lang"); if (isLang(l)) setLang(l);
     apiFetch("/config", null).then(setConfig).catch(() => {});
   }, []);

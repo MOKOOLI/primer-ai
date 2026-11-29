@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { primerMetadata } from "./primer-metadata";
 import "./globals.css";
@@ -36,12 +38,38 @@ export const metadata: Metadata = {
 
 const jsonLd = {
   "@context": "https://schema.org",
-  "@type": "Organization",
-  name: "Primer AI",
-  url: SITE_URL,
-  logo: `${SITE_URL}/logo.png`,
-  description:
-    "Molecular biology workbench and services: primer design, RT-qPCR analysis, CRISPR gRNA, Gibson assembly, bioinformatics and drug-research data.",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: "BioAIFlow",
+      alternateName: "Primer AI",
+      url: SITE_URL,
+      logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png` },
+      description:
+        "A browser-based molecular biology, bioinformatics and pharmaceutical research workbench.",
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: "BioAIFlow",
+      alternateName: "Primer AI",
+      url: SITE_URL,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      inLanguage: ["en", "fa"],
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${SITE_URL}/#software`,
+      name: "Primer AI",
+      applicationCategory: "ScienceApplication",
+      operatingSystem: "Web",
+      url: SITE_URL,
+      description:
+        "Tools for primer design, RT-qPCR analysis, multiplex PCR, Gibson assembly, CRISPR guide exploration, protein research and pharmaceutical evidence discovery.",
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -56,6 +84,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
         {children}
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
