@@ -330,7 +330,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         api_base = ZARINPAL_SANDBOX_API if sandbox else ZARINPAL_API
         callback = os.getenv("ZARINPAL_CALLBACK_URL", "").strip()
         if not callback:
-            callback = os.getenv("BACKEND_PUBLIC_URL", "https://primer-ai.onrender.com").rstrip("/") + "/orders/payment/callback"
+            callback = os.getenv("BACKEND_PUBLIC_URL", "https://primer-ai.onrender.com").rstrip("/") + "/zarinpal/callback"
         order = await database.fetch_one(orders_table.select().where(orders_table.c.order_code == quote["order_code"]))
         body = {
             "merchant_id": merchant,
@@ -361,7 +361,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         gateway_host = "https://sandbox.zarinpal.com/pg/StartPay/" if sandbox else "https://www.zarinpal.com/pg/StartPay/"
         return {"redirect_url": gateway_host + authority, "authority": authority}
 
-    @router.get("/orders/payment/callback")
+    @router.get("/zarinpal/callback")
     async def zarinpal_callback(Authority: str, Status: str):
         payment = await database.fetch_one(payments_table.select().where(payments_table.c.authority == Authority))
         if not payment:
