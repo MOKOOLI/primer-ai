@@ -9,7 +9,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-vazirmatn);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -22,7 +22,7 @@ body {
   min-height: 100%;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Tahoma, Arial, sans-serif;
+  font-family: var(--font-vazirmatn), var(--font-geist-sans), Tahoma, Arial, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -66,3 +66,6 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+[dir="rtl"], [dir="rtl"] button, [dir="rtl"] input, [dir="rtl"] textarea, [dir="rtl"] select { font-family: var(--font-vazirmatn), Tahoma, Arial, sans-serif; }
+[dir="ltr"], code, pre, .font-mono { font-family: var(--font-geist-mono), Consolas, monospace; }
