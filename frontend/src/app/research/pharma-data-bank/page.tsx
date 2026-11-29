@@ -3,7 +3,7 @@ import Link from "next/link";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const title = "Pharmaceutical Research Data Bank | BioAIFlow";
-const description = "Explore pharmaceutical research evidence and public biomedical data sources with the BioAIFlow research workspace, including target, pathway, compound and clinical-trial context.";
+const description = "Explore drug discovery evidence, molecular targets, pathways, compounds and clinical trials with BioAIFlow research tools.";
 
 export const metadata: Metadata = {
   title,
