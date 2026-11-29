@@ -13,10 +13,17 @@ type ToolPage = {
   workflow: string[];
   faqs: { question: string; answer: string }[];
   appTab: string;
+  scienceNote: string;
+  interpretation: string[];
+  validation: string[];
 };
 
 const tools: Record<string, ToolPage> = {
-  "primer-design": {
+  "primer-design":
+    scienceNote: "Primer design balances sequence specificity, melting temperature, GC content, amplicon length and the risk of secondary structures. These variables interact: a primer pair that meets individual thresholds may still perform poorly if the pair has substantial complementarity or binds non-uniquely. Transcript-aware design is particularly useful when the experimental objective is to measure RNA expression rather than genomic DNA.",
+    interpretation: ["Treat Tm and GC values as screening metrics, not universal pass/fail guarantees; salt, magnesium, primer concentration and polymerase chemistry affect observed behavior.", "Check both primer sequences against the intended organism and transcriptome/genome, including relevant isoforms and pseudogenes.", "For RT-qPCR, consider exon-junction placement or intron-spanning amplicons where biologically appropriate."],
+    validation: ["Run an independent specificity check such as NCBI Primer-BLAST and inspect predicted off-target products.", "Confirm a single product of the expected size by an appropriate method and evaluate amplification efficiency.", "Record the reference transcript or genome build, primer sequences, reaction conditions and analysis settings."],
+ {
     title: "Online Primer Design for PCR and qPCR",
     metaTitle: "Online Primer Design Tool for PCR | BioAIFlow",
     description: "Design PCR and qPCR primers in your browser with Primer3-based candidate generation, sequence annotation, Tm and GC checks, and optional specificity review.",
@@ -41,7 +48,11 @@ const tools: Record<string, ToolPage> = {
     ],
     appTab: "design",
   },
-  "qpcr-analysis": {
+  "qpcr-analysis":
+    scienceNote: "Relative RT-qPCR analysis commonly uses ΔCt and ΔΔCt calculations. The 2^-ΔΔCt approach assumes sufficiently similar amplification efficiencies for target and reference assays and a suitable, stable reference gene. Technical replicate agreement, amplification specificity and control behavior should be reviewed before interpreting fold changes.",
+    interpretation: ["A fold-change estimate describes relative expression under the stated normalization model; it is not by itself a test of statistical significance.", "Reference-gene stability should be justified for the tissue, treatment and experimental conditions.", "Standard-curve efficiency and linearity help characterize an assay but do not replace melt-curve, no-template and minus-RT checks when relevant."],
+    validation: ["Use independent biological replicates and an analysis model that matches the experimental design.", "Inspect raw amplification curves, melt curves or probe-assay controls, outliers and missing measurements.", "Report the normalization method, reference genes, replicate structure, efficiency assumptions and uncertainty."],
+ {
     title: "RT-qPCR Data Analysis and Quality Checks",
     metaTitle: "RT-qPCR Analysis Tool | BioAIFlow",
     description: "Analyze RT-qPCR results in a browser-based workflow with group comparisons, ΔΔCt summaries, standard-curve checks and quality-control flags.",
@@ -66,7 +77,11 @@ const tools: Record<string, ToolPage> = {
     ],
     appTab: "qpcr",
   },
-  "multiplex-pcr": {
+  "multiplex-pcr":
+    scienceNote: "Multiplex PCR combines several primer pairs in one reaction. The design problem is therefore combinatorial: each pair must amplify its intended target while avoiding interactions with every other primer in the panel. Amplicon-size separation, compatible annealing behavior and balanced amplification all influence the final assay.",
+    interpretation: ["A low predicted cross-dimer risk is a computational screen and cannot fully model reaction chemistry or all secondary structures.", "Amplicon-size spacing should be interpreted in the context of the downstream detection platform and its resolution.", "A panel can show unequal amplification even when individual primer pairs perform well in singleplex reactions."],
+    validation: ["Evaluate each assay in singleplex before combining the panel when feasible.", "Optimize primer concentrations and annealing conditions using representative samples and appropriate controls.", "Check all expected products and assess competition, dropout and nonspecific amplification across the panel."],
+ {
     title: "Multiplex PCR Primer Design",
     metaTitle: "Multiplex PCR Primer Design | BioAIFlow",
     description: "Plan compatible multiplex PCR primer sets by reviewing cross-dimer risk and separation between expected amplicon sizes.",
@@ -89,7 +104,11 @@ const tools: Record<string, ToolPage> = {
     ],
     appTab: "multiplex",
   },
-  "gibson-assembly": {
+  "gibson-assembly":
+    scienceNote: "Gibson assembly joins DNA fragments through designed homologous overlaps. Primer architecture typically contains an overlap-derived 5′ segment and a target-annealing 3′ segment. Correct fragment order, orientation and junction sequence are essential; overlap melting-temperature estimates are only one part of design review.",
+    interpretation: ["Verify that overlap sequences correspond to the intended adjacent fragment ends and are written in the correct orientation.", "Review repeated or low-complexity sequence near junctions because these can complicate assembly and sequence verification.", "A predicted junction preview does not establish that the final plasmid or construct is correct."],
+    validation: ["Confirm the complete in-silico assembled sequence before ordering primers.", "After assembly, verify junctions and the full insert by sequencing appropriate regions.", "Document vector backbone, fragment coordinates, overlap lengths and any sequence changes introduced during cloning."],
+ {
     title: "Gibson Assembly Primer Design",
     metaTitle: "Gibson Assembly Primer Design Tool | BioAIFlow",
     description: "Design Gibson assembly primers from insert and vector sequences, configure overlap length and review junction previews and overlap properties.",
@@ -112,7 +131,11 @@ const tools: Record<string, ToolPage> = {
     ],
     appTab: "gibson",
   },
-  "crispr-guide-design": {
+  "crispr-guide-design":
+    scienceNote: "CRISPR guide selection depends on nuclease-specific PAM requirements, target accessibility and sequence-dependent activity. Candidate ranking is a prioritization step: off-target similarity, genomic context, transcript isoforms and cell type can materially change the suitability of a guide.",
+    interpretation: ["Confirm the nuclease and PAM definition before interpreting candidate positions.", "Heuristic scores are not calibrated probabilities of editing and should not be compared across unrelated scoring systems without justification.", "For coding targets, consider transcript isoforms and the intended consequence of editing; for noncoding targets, define the regulatory or functional hypothesis."],
+    validation: ["Run genome-wide off-target analysis against the correct reference genome and relevant variants.", "Review guide specificity and activity using independent resources and primary literature.", "Validate editing outcomes with an assay suited to the intended edit and biological system; do not infer phenotype from a guide score alone."],
+ {
     title: "CRISPR gRNA Candidate Finder",
     metaTitle: "CRISPR gRNA Design and Candidate Finder | BioAIFlow",
     description: "Explore candidate CRISPR guide RNAs from a target sequence, review PAM and strand context, and inspect candidate positions and heuristic scores.",
@@ -135,7 +158,11 @@ const tools: Record<string, ToolPage> = {
     ],
     appTab: "crispr",
   },
-  "gene-protein-explorer": {
+  "gene-protein-explorer":
+    scienceNote: "Gene-to-protein exploration requires careful mapping between gene identifiers, transcript isoforms, protein accessions and structural records. A gene may encode multiple transcripts and protein products, while predicted structures carry residue-level confidence that should guide interpretation.",
+    interpretation: ["Check species, accession version and isoform before connecting transcript coordinates to protein residues.", "Distinguish experimentally determined structures from computational predictions and inspect confidence metrics such as pLDDT where available.", "Literature associations provide context, not proof of causality; verify the underlying study design and evidence type."],
+    validation: ["Cross-check gene and protein identifiers with authoritative records such as NCBI and UniProt.", "Confirm residue numbering, sequence coverage, missing regions and construct boundaries before structural interpretation.", "Open and cite primary publications or database records rather than relying solely on an aggregated summary."],
+ {
     title: "Gene and Protein Research Explorer",
     metaTitle: "Gene & Protein Explorer | BioAIFlow",
     description: "Connect transcript and protein context with UniProt annotations, AlphaFold structures and relevant literature in one research workflow.",
@@ -188,6 +215,8 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: tool.title,
+    applicationSubCategory: "Molecular biology and bioinformatics",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     applicationCategory: "ScienceApplication",
     operatingSystem: "Web",
     url: `${SITE_URL}/tools/${slug}`,
@@ -225,6 +254,24 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
           <ol className="mt-5 list-decimal space-y-3 ps-6 leading-7">
             {tool.workflow.map((step) => <li key={step}>{step}</li>)}
           </ol>
+        </section>
+        <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
+          <h2 className="text-2xl font-bold text-[#101a30]">Scientific principles and design considerations</h2>
+          <p className="mt-4 leading-8 text-slate-700">{tool.scienceNote}</p>
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
+            <div>
+              <h3 className="font-bold text-[#101a30]">How to interpret the output</h3>
+              <ul className="mt-3 list-disc space-y-2 ps-5 leading-7 text-slate-700">
+                {tool.interpretation.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-bold text-[#101a30]">Recommended validation</h3>
+              <ul className="mt-3 list-disc space-y-2 ps-5 leading-7 text-slate-700">
+                {tool.validation.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+            </div>
+          </div>
         </section>
         <section className="space-y-4">
           <h2 className="text-2xl font-bold text-[#101a30]">Frequently asked questions</h2>
