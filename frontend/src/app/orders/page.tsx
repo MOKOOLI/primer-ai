@@ -134,8 +134,9 @@ export default function ResearchOrdersPage() {
 
   function field(key:keyof typeof form,value:string|boolean){setForm(old=>({...old,[key]:value}));}
   function toggleService(groupId:string,item:string){
-    setServices(old=>old.includes(item)?old.filter(x=>x!==item):[...old,item]);
-    setSelectedGroups(old=>old.includes(groupId)?old.filter(x=>x!==groupId):[...old,groupId]);
+    const next = services.includes(item) ? services.filter(x=>x!==item) : [...services,item];
+    setServices(next);
+    setSelectedGroups(groups.filter(g=>g.items.some(x=>next.includes(x))).map(g=>g.id));
   }
   function toggleDeliverable(item:string){setSelectedDeliverables(old=>old.includes(item)?old.filter(x=>x!==item):[...old,item]);}
   function toggleGroup(id:string){setOpenGroups(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
@@ -204,7 +205,7 @@ export default function ResearchOrdersPage() {
               </article>})}
               {!visibleGroups.length&&<div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">خدمتی با این عبارت پیدا نشد؛ عبارت دیگری را امتحان کن.</div>}
             </div>
-            {services.length>0&&<div className="mt-5 rounded-2xl bg-slate-950 p-4 text-white"><div className="flex items-center justify-between"><b className="text-sm">خدمات انتخاب‌شده</b><button type="button" onClick={()=>{setServices([]);setSelectedGroups([])}} className="text-[10px] font-bold text-teal-300 hover:text-white">پاک‌کردن همه</button></div><div className="mt-3 flex flex-wrap gap-2">{services.map(x=><button type="button" key={x} onClick={()=>{setServices(old=>old.filter(y=>y!==x));}} className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-[10px] text-slate-200 hover:border-rose-300 hover:text-rose-200">{x} ×</button>)}</div></div>}
+            {services.length>0&&<div className="mt-5 rounded-2xl bg-slate-950 p-4 text-white"><div className="flex items-center justify-between"><b className="text-sm">خدمات انتخاب‌شده</b><button type="button" onClick={()=>{setServices([]);setSelectedGroups([])}} className="text-[10px] font-bold text-teal-300 hover:text-white">پاک‌کردن همه</button></div><div className="mt-3 flex flex-wrap gap-2">{services.map(x=><button type="button" key={x} onClick={()=>{const next=services.filter(y=>y!==x);setServices(next);setSelectedGroups(groups.filter(g=>g.items.some(item=>next.includes(item))).map(g=>g.id));}} className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-[10px] text-slate-200 hover:border-rose-300 hover:text-rose-200">{x} ×</button>)}</div></div>}
           </section>
 
           <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
