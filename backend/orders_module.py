@@ -1,15 +1,17 @@
-"""Research service-order intake for BioAIFlow.
-
-Orders are stored in the configured persistent database. No payment is initiated here.
-"""
+"""Research service orders, secure admin workflow, quotations and Zarinpal payments."""
+import asyncio
+import hashlib
 import json
+import os
 import re
-import uuid
-from datetime import datetime, timezone
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
+import requests
 import sqlalchemy
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, validator
 
 
@@ -19,12 +21,26 @@ ALLOWED_SERVICE_GROUPS = {
 }
 ALLOWED_DEADLINES = {"flexible", "1_week", "2_weeks", "1_month", "urgent"}
 ALLOWED_BUDGETS = {"to_be_discussed", "under_5m", "5m_15m", "15m_40m", "over_40m"}
+ORDER_STATUSES = {
+    "received", "under_review", "needs_information", "quoted",
+    "awaiting_payment", "paid", "in_progress", "quality_review",
+    "delivered", "completed", "cancelled",
+}
+ZARINPAL_API = "https://api.zarinpal.com/pg/v4/payment"
+ZARINPAL_SANDBOX_API = "https://sandbox.zarinpal.com/pg/v4/payment"
 
 
-def create_orders_router(database, metadata, engine, limiter, get_optional_user):
+def _utcnow():
+    return datetime.now(timezone.utc)
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_orders_router(database, metadata, engine, limiter, get_optional_user, get_admin_user):
     orders_table = sqlalchemy.Table(
-        "research_service_orders",
-        metadata,
+        "research_service_orders", metadata,
         sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
         sqlalchemy.Column("order_code", sqlalchemy.String(20), unique=True, nullable=False, index=True),
         sqlalchemy.Column("user_id", sqlalchemy.Integer, nullable=True, index=True),
@@ -50,8 +66,31 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user)
         sqlalchemy.Column("status", sqlalchemy.String(24), nullable=False, default="received"),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
     )
-    # main.py creates its initial metadata before this optional router is registered.
+    quotes_table = sqlalchemy.Table(
+        "research_order_quotes", metadata,
+        sqlalchemy.Column("order_code", sqlalchemy.String(20), primary_key=True),
+        sqlalchemy.Column("amount_toman", sqlalchemy.BigInteger, nullable=False),
+        sqlalchemy.Column("note", sqlalchemy.Text, nullable=False, default=""),
+        sqlalchemy.Column("payment_token_hash", sqlalchemy.String(64), nullable=False, unique=True),
+        sqlalchemy.Column("expires_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
+    payments_table = sqlalchemy.Table(
+        "research_order_payments", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("order_code", sqlalchemy.String(20), nullable=False, index=True),
+        sqlalchemy.Column("authority", sqlalchemy.String(64), nullable=False, unique=True, index=True),
+        sqlalchemy.Column("amount_rial", sqlalchemy.BigInteger, nullable=False),
+        sqlalchemy.Column("status", sqlalchemy.String(24), nullable=False, default="initiated"),
+        sqlalchemy.Column("ref_id", sqlalchemy.String(80), nullable=False, default=""),
+        sqlalchemy.Column("gateway_code", sqlalchemy.Integer, nullable=True),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("verified_at", sqlalchemy.DateTime(timezone=True), nullable=True),
+    )
     orders_table.create(engine, checkfirst=True)
+    quotes_table.create(engine, checkfirst=True)
+    payments_table.create(engine, checkfirst=True)
 
     class OrderCreate(BaseModel):
         full_name: str = Field(min_length=2, max_length=120)
@@ -73,7 +112,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user)
         file_link: str = Field("", max_length=1000)
         additional_notes: str = Field("", max_length=3000)
         consent: bool
-        website: str = Field("", max_length=200)  # honeypot
+        website: str = Field("", max_length=200)
 
         @validator("email")
         def valid_email(cls, value):
@@ -100,25 +139,33 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user)
                 raise ValueError("Invalid budget range.")
             return value
 
+    class StatusUpdate(BaseModel):
+        status: str
+
+        @validator("status")
+        def valid_status(cls, value):
+            if value not in ORDER_STATUSES:
+                raise ValueError("Invalid order status.")
+            return value
+
+    class QuoteCreate(BaseModel):
+        amount_toman: int = Field(gt=0, le=10_000_000_000)
+        note: str = Field("", max_length=3000)
+        valid_days: int = Field(7, ge=1, le=30)
+
     router = APIRouter(tags=["research-orders"])
 
     @router.post("/orders")
     @limiter.limit("5/hour")
-    async def create_order(
-        request: Request,
-        payload: OrderCreate,
-        user: Optional[dict] = Depends(get_optional_user),
-    ):
+    async def create_order(request: Request, payload: OrderCreate,
+                           user: Optional[dict] = Depends(get_optional_user)):
         if payload.website.strip():
-            # Return a neutral success response to avoid exposing spam checks.
-            return {"status": "received", "order_code": "BF-" + uuid.uuid4().hex[:8].upper()}
+            return {"status": "received", "order_code": "BF-" + secrets.token_hex(4).upper()}
         if not payload.consent:
             raise HTTPException(status_code=400, detail="Consent is required.")
-        if not payload.project_summary.strip():
-            raise HTTPException(status_code=400, detail="Project summary is required.")
         if payload.file_link and not re.match(r"^https://", payload.file_link.strip(), re.I):
             raise HTTPException(status_code=400, detail="File links must use HTTPS.")
-        code = "BF-" + uuid.uuid4().hex[:10].upper()
+        code = "BF-" + secrets.token_hex(5).upper()
         values = payload.dict(exclude={"website"})
         values.update({
             "order_code": code,
@@ -126,17 +173,228 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user)
             "service_groups": json.dumps(values["service_groups"], ensure_ascii=False),
             "services": json.dumps(values["services"], ensure_ascii=False),
             "deliverables": json.dumps(values["deliverables"], ensure_ascii=False),
-            "created_at": datetime.now(timezone.utc),
+            "created_at": _utcnow(),
             "status": "received",
         })
-        values["full_name"] = values["full_name"].strip()
-        values["project_title"] = values["project_title"].strip()
-        values["project_summary"] = values["project_summary"].strip()
         await database.execute(orders_table.insert().values(**values))
-        return {
-            "status": "received",
-            "order_code": code,
-            "message": "Your request has been recorded for review. No payment has been taken.",
+        return {"status": "received", "order_code": code,
+                "message": "Your request has been recorded. No payment has been taken."}
+
+    @router.get("/admin/orders")
+    async def admin_list_orders(status: Optional[str] = None, discipline: Optional[str] = None,
+                                q: Optional[str] = None, limit: int = 100, offset: int = 0,
+                                admin: dict = Depends(get_admin_user)):
+        query = orders_table.select().order_by(orders_table.c.created_at.desc()).limit(min(max(limit, 1), 200)).offset(max(offset, 0))
+        conditions = []
+        if status:
+            if status not in ORDER_STATUSES:
+                raise HTTPException(400, "Invalid status filter.")
+            conditions.append(orders_table.c.status == status)
+        if discipline:
+            conditions.append(orders_table.c.discipline.ilike(f"%{discipline[:100]}%"))
+        if q:
+            term = f"%{q[:120]}%"
+            conditions.append(sqlalchemy.or_(
+                orders_table.c.order_code.ilike(term),
+                orders_table.c.full_name.ilike(term),
+                orders_table.c.email.ilike(term),
+                orders_table.c.project_title.ilike(term),
+            ))
+        if conditions:
+            query = query.where(sqlalchemy.and_(*conditions))
+        rows = await database.fetch_all(query)
+        result = []
+        for row in rows:
+            item = dict(row)
+            for key in ("service_groups", "services", "deliverables"):
+                try: item[key] = json.loads(item[key] or "[]")
+                except Exception: item[key] = []
+            quote = await database.fetch_one(quotes_table.select().where(quotes_table.c.order_code == item["order_code"]))
+            item["quote"] = dict(quote) if quote else None
+            if item["quote"]:
+                item["quote"].pop("payment_token_hash", None)
+            payment = await database.fetch_one(payments_table.select().where(
+                payments_table.c.order_code == item["order_code"]
+            ).order_by(payments_table.c.created_at.desc()).limit(1))
+            item["payment"] = dict(payment) if payment else None
+            result.append(item)
+        return {"items": result, "count": len(result), "limit": min(max(limit, 1), 200), "offset": max(offset, 0)}
+
+    @router.get("/admin/orders/{order_code}")
+    async def admin_get_order(order_code: str, admin: dict = Depends(get_admin_user)):
+        row = await database.fetch_one(orders_table.select().where(orders_table.c.order_code == order_code))
+        if not row:
+            raise HTTPException(404, "Order not found.")
+        item = dict(row)
+        for key in ("service_groups", "services", "deliverables"):
+            try: item[key] = json.loads(item[key] or "[]")
+            except Exception: item[key] = []
+        quote = await database.fetch_one(quotes_table.select().where(quotes_table.c.order_code == order_code))
+        payment = await database.fetch_all(payments_table.select().where(
+            payments_table.c.order_code == order_code
+        ).order_by(payments_table.c.created_at.desc()))
+        item["quote"] = dict(quote) if quote else None
+        if item["quote"]: item["quote"].pop("payment_token_hash", None)
+        item["payments"] = [dict(p) for p in payment]
+        return item
+
+    @router.patch("/admin/orders/{order_code}/status")
+    async def admin_update_status(order_code: str, payload: StatusUpdate,
+                                  admin: dict = Depends(get_admin_user)):
+        result = await database.execute(orders_table.update().where(
+            orders_table.c.order_code == order_code
+        ).values(status=payload.status))
+        if not result:
+            raise HTTPException(404, "Order not found.")
+        return {"order_code": order_code, "status": payload.status}
+
+    @router.post("/admin/orders/{order_code}/quote")
+    async def admin_create_quote(order_code: str, payload: QuoteCreate,
+                                 admin: dict = Depends(get_admin_user)):
+        order = await database.fetch_one(orders_table.select().where(orders_table.c.order_code == order_code))
+        if not order:
+            raise HTTPException(404, "Order not found.")
+        token = secrets.token_urlsafe(36)
+        now = _utcnow()
+        values = {
+            "order_code": order_code,
+            "amount_toman": payload.amount_toman,
+            "note": payload.note.strip(),
+            "payment_token_hash": _hash_token(token),
+            "expires_at": now + timedelta(days=payload.valid_days),
+            "created_at": now,
+            "updated_at": now,
         }
+        existing = await database.fetch_one(quotes_table.select().where(quotes_table.c.order_code == order_code))
+        if existing:
+            await database.execute(quotes_table.update().where(quotes_table.c.order_code == order_code).values(**values))
+        else:
+            await database.execute(quotes_table.insert().values(**values))
+        await database.execute(orders_table.update().where(
+            orders_table.c.order_code == order_code
+        ).values(status="quoted"))
+        base = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/")
+        return {
+            "order_code": order_code,
+            "amount_toman": payload.amount_toman,
+            "expires_at": values["expires_at"].isoformat(),
+            "payment_url": f"{base}/pay/{token}",
+            "message": "Quote saved. Share the private payment link with the customer.",
+        }
+
+    @router.get("/orders/payment/{token}")
+    async def public_quote(token: str):
+        quote = await database.fetch_one(quotes_table.select().where(
+            quotes_table.c.payment_token_hash == _hash_token(token)
+        ))
+        if not quote:
+            raise HTTPException(404, "Payment link not found.")
+        expires = quote["expires_at"]
+        if expires.tzinfo is None: expires = expires.replace(tzinfo=timezone.utc)
+        if expires < _utcnow():
+            raise HTTPException(410, "This quote has expired.")
+        order = await database.fetch_one(orders_table.select().where(orders_table.c.order_code == quote["order_code"]))
+        payment = await database.fetch_one(payments_table.select().where(
+            (payments_table.c.order_code == quote["order_code"]) & (payments_table.c.status == "paid")
+        ))
+        return {
+            "order_code": quote["order_code"],
+            "project_title": order["project_title"] if order else "",
+            "amount_toman": quote["amount_toman"],
+            "note": quote["note"],
+            "expires_at": expires.isoformat(),
+            "paid": bool(payment),
+            "gateway_enabled": bool(os.getenv("ZARINPAL_MERCHANT_ID")),
+        }
+
+    @router.post("/orders/payment/{token}/request")
+    async def request_payment(token: str):
+        merchant = os.getenv("ZARINPAL_MERCHANT_ID", "").strip()
+        if not merchant:
+            raise HTTPException(503, "درگاه پرداخت هنوز فعال نشده است؛ تنظیمات پذیرنده زرین‌پال تکمیل نشده است.")
+        quote = await database.fetch_one(quotes_table.select().where(
+            quotes_table.c.payment_token_hash == _hash_token(token)
+        ))
+        if not quote:
+            raise HTTPException(404, "Payment link not found.")
+        expires = quote["expires_at"]
+        if expires.tzinfo is None: expires = expires.replace(tzinfo=timezone.utc)
+        if expires < _utcnow():
+            raise HTTPException(410, "Quote has expired.")
+        already_paid = await database.fetch_one(payments_table.select().where(
+            (payments_table.c.order_code == quote["order_code"]) & (payments_table.c.status == "paid")
+        ))
+        if already_paid:
+            raise HTTPException(409, "This order has already been paid.")
+        sandbox = os.getenv("ZARINPAL_SANDBOX", "false").lower() == "true"
+        api_base = ZARINPAL_SANDBOX_API if sandbox else ZARINPAL_API
+        callback = os.getenv("ZARINPAL_CALLBACK_URL", "").strip()
+        if not callback:
+            callback = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/") + "/api/orders/payment/callback"
+        order = await database.fetch_one(orders_table.select().where(orders_table.c.order_code == quote["order_code"]))
+        body = {
+            "merchant_id": merchant,
+            "amount": int(quote["amount_toman"]) * 10,
+            "callback_url": callback,
+            "description": f"BioAIFlow research order {quote['order_code']}",
+            "metadata": {"email": order["email"] if order else ""},
+        }
+        try:
+            response = await asyncio.to_thread(requests.post, f"{api_base}/request.json", json=body, timeout=25)
+            response.raise_for_status()
+            payload = response.json()
+        except Exception:
+            raise HTTPException(502, "ارتباط با درگاه پرداخت برقرار نشد؛ بعداً دوباره تلاش کنید.")
+        data = payload.get("data") or {}
+        if data.get("code") not in (100, 101) or not data.get("authority"):
+            errors = payload.get("errors") or {}
+            raise HTTPException(502, f"درگاه درخواست پرداخت را نپذیرفت (code={data.get('code') or errors.get('code')}).")
+        authority = data["authority"]
+        now = _utcnow()
+        await database.execute(payments_table.insert().values(
+            order_code=quote["order_code"], authority=authority,
+            amount_rial=int(quote["amount_toman"]) * 10, status="initiated",
+            created_at=now, ref_id="", gateway_code=data.get("code")))
+        await database.execute(orders_table.update().where(
+            orders_table.c.order_code == quote["order_code"]
+        ).values(status="awaiting_payment"))
+        gateway_host = "https://sandbox.zarinpal.com/pg/StartPay/" if sandbox else "https://www.zarinpal.com/pg/StartPay/"
+        return {"redirect_url": gateway_host + authority, "authority": authority}
+
+    @router.get("/orders/payment/callback")
+    async def zarinpal_callback(Authority: str, Status: str):
+        payment = await database.fetch_one(payments_table.select().where(payments_table.c.authority == Authority))
+        if not payment:
+            return RedirectResponse("https://www.bioaiflow.ir/pay/result?status=invalid")
+        base = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/")
+        if Status != "OK":
+            await database.execute(payments_table.update().where(
+                payments_table.c.authority == Authority
+            ).values(status="cancelled"))
+            return RedirectResponse(f"{base}/pay/result?status=cancelled&order={payment['order_code']}")
+        merchant = os.getenv("ZARINPAL_MERCHANT_ID", "").strip()
+        sandbox = os.getenv("ZARINPAL_SANDBOX", "false").lower() == "true"
+        api_base = ZARINPAL_SANDBOX_API if sandbox else ZARINPAL_API
+        try:
+            response = await asyncio.to_thread(requests.post, f"{api_base}/verify.json", json={
+                "merchant_id": merchant, "amount": int(payment["amount_rial"]), "authority": Authority,
+            }, timeout=25)
+            response.raise_for_status()
+            data = (response.json().get("data") or {})
+        except Exception:
+            return RedirectResponse(f"{base}/pay/result?status=verify_error&order={payment['order_code']}")
+        code = data.get("code")
+        if code in (100, 101):
+            await database.execute(payments_table.update().where(
+                payments_table.c.authority == Authority
+            ).values(status="paid", ref_id=str(data.get("ref_id") or ""), gateway_code=code, verified_at=_utcnow()))
+            await database.execute(orders_table.update().where(
+                orders_table.c.order_code == payment["order_code"]
+            ).values(status="paid"))
+            return RedirectResponse(f"{base}/pay/result?status=paid&order={payment['order_code']}&ref={data.get('ref_id','')}")
+        await database.execute(payments_table.update().where(
+            payments_table.c.authority == Authority
+        ).values(status="failed", gateway_code=code))
+        return RedirectResponse(f"{base}/pay/result?status=failed&order={payment['order_code']}")
 
     return router
