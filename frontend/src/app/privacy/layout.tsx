@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
+
+export const metadata: Metadata = {
+  title: "Privacy & Data Use | BioAIFlow",
+  description: "Understand how BioAIFlow processes molecular biology inputs, account data, external research requests and user privacy controls.",
+  alternates: { canonical: "/privacy" },
+  openGraph: {
+    type: "website",
+    url: `${siteUrl}/privacy`,
+    title: "Privacy and Data Use | BioAIFlow",
+    description: "How BioAIFlow handles research inputs, account information and external data providers.",
+    siteName: "BioAIFlow",
+  },
+};
+
+export default function PrivacyLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return children;
+}
