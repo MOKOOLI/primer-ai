@@ -54,6 +54,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from pharma_module import create_pharma_router
+from orders_module import create_orders_router
 try:  # optional modules: a failure here must never take the existing API down
     from bio_tools import create_bio_router
     from egress import build_egress
@@ -433,6 +434,9 @@ async def get_optional_user(token: Optional[str] = Depends(oauth2_optional)):
         return await _user_from_token(token)
     except HTTPException:
         return None
+
+# Public research-service order intake; submissions are stored in the persistent database.
+app.include_router(create_orders_router(database, metadata, engine, limiter, get_optional_user))
 
 
 # Bioinformatics toolbox (public, rate-limited; research use only)
