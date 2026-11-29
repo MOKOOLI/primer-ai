@@ -72,8 +72,13 @@ def register_research_routes(
     get_current_user,
     cached,
     load_drug,
+    egress=None,
 ):
     """Attach federated research routes onto the access-gated router."""
+    async def external_call(fn, provider, operation, *args):
+        if egress is not None:
+            return await egress.run_external(fn, provider, operation, args)
+        return await run_in_threadpool(fn, *args)
     # ------------------------------------------------------- source data
     @router.get("/sources")
     async def sources():
@@ -138,7 +143,7 @@ def register_research_routes(
     async def experimental_structure(pdb_id: str, user=Depends(get_current_user)):
         """Retrieve a user-selected experimental PDB entry; no drug match is inferred."""
         try:
-            return await run_in_threadpool(load_experimental_structure, pdb_id)
+            return await external_call(load_experimental_structure, "RCSB", "experimental_structure", pdb_id)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except LookupError as exc:
@@ -151,7 +156,7 @@ def register_research_routes(
     async def drug_activities(chembl_id: str, assay_type: Literal["A", "T", "P", "B", "F"] = "A",
                               offset: int = Query(0, ge=0, le=10000), user=Depends(get_current_user)):
         try:
-            return await run_in_threadpool(load_chembl_activities, chembl_id, assay_type, offset)
+            return await external_call(load_chembl_activities, "ChEMBL", "activities", chembl_id, assay_type, offset)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except LookupError as exc:
@@ -163,7 +168,7 @@ def register_research_routes(
     @router.get("/drugs/{chembl_id}/compound-profile")
     async def compound_profile(chembl_id: str, user=Depends(get_current_user)):
         try:
-            return await run_in_threadpool(load_compound_profile, chembl_id)
+            return await external_call(load_compound_profile, "ChEMBL", "compound_profile", chembl_id)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except LookupError as exc:
@@ -176,7 +181,7 @@ def register_research_routes(
     async def structure_search(uniprot: str = Query(..., min_length=6, max_length=10),
                                user=Depends(get_current_user)):
         try:
-            return await run_in_threadpool(search_uniprot_structures, uniprot)
+            return await external_call(search_uniprot_structures, "RCSB", "structure_search", uniprot)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except RuntimeError as exc:
@@ -213,7 +218,7 @@ def register_research_routes(
     @router.get("/clinical-studies/{nct_id}")
     async def clinical_study(nct_id: str, user=Depends(get_current_user)):
         try:
-            return await run_in_threadpool(load_clinical_study, nct_id)
+            return await external_call(load_clinical_study, "ClinicalTrials.gov", "clinical_study", nct_id)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except LookupError as exc:
