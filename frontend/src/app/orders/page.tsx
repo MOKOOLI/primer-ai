@@ -130,7 +130,7 @@ export default function ResearchOrdersPage() {
   const [search,setSearch] = useState("");
   const [openGroups,setOpenGroups] = useState<string[]>(["gene","docking"]);
   const [loading,setLoading] = useState(false);
-  const [result,setResult] = useState<{code?:string;error?:string}|null>(null);
+  const [result,setResult] = useState<{code?:string;error?:string;emailSent?:boolean}|null>(null);
 
   function field(key:keyof typeof form,value:string|boolean){setForm(old=>({...old,[key]:value}));}
   function toggleService(groupId:string,item:string){
@@ -152,7 +152,7 @@ export default function ResearchOrdersPage() {
       const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.detail||"ثبت درخواست ناموفق بود. لطفاً دوباره تلاش کن.");
-      setResult({code:data.order_code||"ثبت شد"});
+      setResult({code:data.order_code||"ثبت شد",emailSent:Boolean(data.email_sent)});
       setForm(initialForm);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){setResult({error:err instanceof Error?err.message:"خطای ارتباط با سرور."});}
@@ -164,7 +164,7 @@ export default function ResearchOrdersPage() {
     <div className="relative mx-auto max-w-[1320px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
       <nav className="flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-slate-950 text-sm font-black text-teal-300 shadow-lg">B.</span><span><b className="block text-sm tracking-tight">BioAIFlow</b><span className="text-[11px] text-slate-500">Research services</span></span></Link>
-        <Link href="/" className="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:border-teal-300 hover:text-teal-800">بازگشت به صفحه اصلی ←</Link>
+        <div className="flex flex-wrap items-center gap-2"><Link href="/track" className="rounded-full border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800">پیگیری سفارش</Link><Link href="/" className="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:border-teal-300 hover:text-teal-800">بازگشت به صفحه اصلی ←</Link></div>
       </nav>
 
       <header className="relative mt-7 overflow-hidden rounded-[2rem] bg-[#101d2b] px-6 py-9 text-white shadow-2xl shadow-slate-900/10 sm:px-10 sm:py-12 lg:px-14">
@@ -186,7 +186,7 @@ export default function ResearchOrdersPage() {
         </div>
       </header>
 
-      {result?.code&&<div role="status" className="mt-6 rounded-3xl border border-teal-200 bg-teal-50 p-6 text-teal-950"><b className="text-lg">درخواستت با موفقیت ثبت شد.</b><p className="mt-2 text-sm">کد پیگیری: <b dir="ltr">{result.code}</b></p><p className="mt-1 text-xs">این مرحله فقط ثبت درخواست است و هنوز پرداختی انجام نشده است.</p></div>}
+      {result?.code&&<div role="status" className="mt-6 rounded-3xl border border-teal-200 bg-teal-50 p-6 text-teal-950"><b className="text-lg">درخواستت با موفقیت ثبت شد.</b><p className="mt-2 text-sm">کد پیگیری: <b dir="ltr">{result.code}</b></p><p className="mt-1 text-xs">این مرحله فقط ثبت درخواست است و هنوز پرداختی انجام نشده است.</p><p className="mt-2 text-xs">{result.emailSent ? "رسید ثبت درخواست به ایمیل شما ارسال شد." : "ارسال ایمیل تأیید در دسترس نبود؛ کد پیگیری را ذخیره کنید."}</p><Link href="/track" className="mt-4 inline-flex rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-bold text-white">پیگیری وضعیت سفارش</Link></div>}
       {result?.error&&<div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{result.error}</div>}
 
       <div className="mt-8 grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
