@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { PharmaDrug, PharmaTarget } from "./types/pharma";
+import { addToQueue } from "./dossierBridge";
 
 type Props = {
   call: (path: string, init?: RequestInit) => Promise<any>;
@@ -27,6 +28,7 @@ export default function KnowledgeGraphPanel({ call, drug, lang = "en" }: Props) 
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const [queueMessage, setQueueMessage] = useState("");
 
   const build = async () => {
     setBusy(true); setError("");
@@ -66,6 +68,31 @@ export default function KnowledgeGraphPanel({ call, drug, lang = "en" }: Props) 
           {busy ? L("Building graph…", "در حال ساخت گراف…") : loaded ? L("Refresh graph", "به‌روزرسانی گراف") : L("Build knowledge graph", "ساخت گراف دانش")}
         </button>
       </div>
+      {loaded && items.length > 0 && <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => {
+          const result = addToQueue({
+            kind: "note",
+            title: "Molecular knowledge graph — " + drug.name,
+            text: "Source-linked drug–target, target–protein and target–pathway relationships. Edges represent source-reported records, not causal or clinical evidence.",
+            data: {
+              schema: "bioaiflow.knowledge-graph.v1",
+              drug: { id: drug.id, name: drug.name, url: drug.url },
+              targets: items.map((item) => ({
+                ensembl_id: item.target.ensembl_id, symbol: item.target.symbol, target_url: item.target.url,
+                proteins: item.proteins, pathways: item.pathways, retrieved_at: item.retrievedAt || null, source_errors: item.errors,
+              })),
+              retrieved_at: new Date().toISOString(),
+              evidence_note: "Source-linked associations only; no causal, efficacy or experimental-validation claim.",
+            },
+          });
+          setQueueMessage(result.ok
+            ? L("Added to the dossier queue. Open Workspace → Dossiers to save it in a versioned research dossier.", "به صف پرونده اضافه شد. برای ذخیره نسخه‌بندی‌شده، فضای کار ← پرونده‌ها را باز کنید.")
+            : L("Could not add this graph. The local queue may be full or unavailable.", "افزودن گراف ممکن نشد؛ ممکن است صف محلی پر یا غیرفعال باشد."));
+        }} className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-100">
+          {L("Add graph to dossier queue", "افزودن گراف به صف پرونده")}
+        </button>
+        {queueMessage && <p role="status" className="text-xs text-emerald-800">{queueMessage}</p>}
+      </div>}
       <div className="grid gap-3 md:grid-cols-[minmax(150px,0.8fr)_minmax(0,2fr)]">
         <div className={node + " border-indigo-200 bg-indigo-50"}>
           <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">{L("Drug", "دارو")}</p>
