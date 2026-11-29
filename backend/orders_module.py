@@ -330,7 +330,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         api_base = ZARINPAL_SANDBOX_API if sandbox else ZARINPAL_API
         callback = os.getenv("ZARINPAL_CALLBACK_URL", "").strip()
         if not callback:
-            callback = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/") + "/api/orders/payment/callback"
+            callback = os.getenv("BACKEND_PUBLIC_URL", "https://primer-ai.onrender.com").rstrip("/") + "/orders/payment/callback"
         order = await database.fetch_one(orders_table.select().where(orders_table.c.order_code == quote["order_code"]))
         body = {
             "merchant_id": merchant,
