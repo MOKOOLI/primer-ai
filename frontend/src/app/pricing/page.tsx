@@ -1,42 +1,9 @@
-"use client";
-
-export default function Pricing() {
-  return (
-    <main className="min-h-screen bg-gray-50 p-8" dir="ltr">
-      <div className="max-w-5xl mx-auto text-center">
-        <h1 className="text-4xl font-bold mb-8">Simple, Transparent Pricing</h1>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {/* Free Plan */}
-          <div className="bg-white p-8 rounded-2xl shadow-lg border border-gray-200">
-            <h2 className="text-2xl font-bold mb-4">Free</h2>
-            <p className="text-4xl font-bold mb-6">$0<span className="text-lg text-gray-500">/mo</span></p>
-            <ul className="text-left space-y-3 mb-8">
-              <li>✅ 10 designs per minute</li>
-              <li>✅ Standard PCR</li>
-              <li>✅ qPCR + Sanger</li>
-              <li>❌ NCBI BLAST</li>
-              <li>❌ Multiplex PCR</li>
-            </ul>
-            <a href="https://primer-ai-nu.vercel.app" className="block w-full bg-gray-200 text-gray-800 font-bold py-3 rounded-lg text-center">Current Plan</a>
-          </div>
-          {/* Pro Plan */}
-          <div className="bg-blue-600 text-white p-8 rounded-2xl shadow-lg">
-            <h2 className="text-2xl font-bold mb-4">Pro</h2>
-            <p className="text-4xl font-bold mb-6">$19<span className="text-lg text-blue-200">/mo</span></p>
-            <ul className="text-left space-y-3 mb-8">
-              <li>✅ Unlimited designs</li>
-              <li>✅ qPCR + Sanger</li>
-              <li>✅ NCBI BLAST</li>
-              <li>✅ Multiplex PCR</li>
-              <li>✅ Export to SnapGene</li>
-            </ul>
-            <button className="block w-full bg-white text-blue-600 font-bold py-3 rounded-lg hover:bg-gray-100 text-center">Upgrade to Pro</button>
-          </div>
-        </div>
-        <div className="mt-8">
-          <a href="/" className="text-blue-600 hover:underline">← Back to Home</a>
-        </div>
-      </div>
-    </main>
-  );
-}
+import Link from "next/link";
+import type { Metadata } from "next";
+export const metadata: Metadata = { title: "Plans & Access | BioAIFlow", description: "Access options for individual researchers, laboratories and research teams.", alternates: { canonical: "/pricing" } };
+const plans = [
+ {name:"Community",audience:"Students and individual researchers",price:"Free access",detail:"Start with the public molecular biology and bioinformatics tools currently available.",items:["Available public tools","Scientific learning resources","Public research and methodology pages"],note:"Availability may vary by tool."},
+ {name:"Researcher",audience:"Researchers with recurring projects",price:"Planned",detail:"A future tier focused on continuity and personal research workflows.",items:["Personal workspace enhancements","Expanded dossier and export workflows","Saved research history"],note:"Not yet available for purchase."},
+ {name:"Laboratory & Institution",audience:"Labs, universities and research groups",price:"Discuss with us",detail:"A planned team-oriented offering for organizations.",items:["Organization workspaces and membership","Shared dossiers and version history","Administrative and collaboration features"],note:"Availability and terms require discussion."}
+];
+export default function PricingPage(){return <main className="min-h-screen bg-slate-50 px-4 py-14 text-slate-900 sm:px-6"><div className="mx-auto max-w-6xl"><Link href="/" className="text-sm font-semibold text-emerald-800 hover:underline">← BioAIFlow</Link><header className="mx-auto mt-8 max-w-3xl text-center"><p className="text-sm font-bold uppercase tracking-[.18em] text-emerald-700">Access & plans</p><h1 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">Research tools should stay accessible.</h1><p className="mt-5 text-lg leading-8 text-slate-600">We are building sustainable options for individual researchers and institutions, while being transparent about what is available today.</p><div className="mt-5 inline-flex rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900">Online payments and paid subscriptions are not enabled yet.</div></header><section className="mt-12 grid gap-5 lg:grid-cols-3">{plans.map((p,i)=><article key={p.name} className={`rounded-3xl border bg-white p-7 shadow-sm ${i===1?"border-emerald-300 ring-1 ring-emerald-200":"border-slate-200"}`}><p className="text-sm font-bold text-emerald-700">{p.audience}</p><h2 className="mt-3 text-2xl font-extrabold">{p.name}</h2><p className="mt-4 text-3xl font-black">{p.price}</p><p className="mt-4 min-h-16 leading-7 text-slate-600">{p.detail}</p><ul className="mt-6 space-y-3 text-sm text-slate-700">{p.items.map(x=><li key={x}>✓ {x}</li>)}</ul><p className="mt-7 border-t border-slate-100 pt-4 text-xs text-slate-500">{p.note}</p></article>)}</section><section className="mt-10 rounded-3xl bg-slate-900 p-8 text-white"><h2 className="text-2xl font-bold">Institutional collaboration</h2><p className="mt-3 max-w-2xl leading-7 text-slate-300">For laboratory pilots or institutional access questions, contact the team to confirm current capabilities and requirements.</p><Link href="/about" className="mt-6 inline-flex rounded-xl bg-white px-5 py-3 font-bold text-slate-900">Contact BioAIFlow</Link></section></div></main>}
