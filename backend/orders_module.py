@@ -99,16 +99,11 @@ async def _notify_telegram_new_order(order: dict) -> str:
         f"🆔 کد پیگیری: {clean(order.get('order_code'), 30)}",
         f"📅 زمان ثبت: {created_text}",
         f"🧪 حوزه‌های خدمات: {group_text}",
-        "🔬 خدمات انتخابی:",
-        *[f"  • {clean(item, 120)}" for item in services[:12]],
-        "📦 خروجی‌های درخواستی:",
-        *[f"  • {clean(item, 100)}" for item in outputs[:8]],
-        f"⏱ زمان‌بندی: {deadline_names.get(order.get('deadline'), '—')}",
-        f"💰 بازه بودجه: {budget_names.get(order.get('budget_range'), '—')}",
+        "🔒 اطلاعات متقاضی، شرح پروژه، خدمات انتخابی، خروجی‌ها، بودجه و لینک فایل‌ها در این کانال منتشر نمی‌شوند.",
         "",
         "💳 وضعیت مالی: ثبت‌شده؛ بدون دریافت وجه",
         "⏳ وضعیت سفارش: در انتظار بررسی تخصصی",
-        "جزئیات و اطلاعات تماس فقط در پنل امن مدیریت قابل مشاهده است.",
+        "جزئیات فقط از مسیر پنل امن مدیریت و گفت‌وگوی خصوصی مدیران قابل مشاهده است.",
     ]
     public_message = "\n".join(public_sections)
 
