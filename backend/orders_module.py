@@ -220,6 +220,9 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         notification_status = await _notify_telegram_new_order(
             code, payload.project_title, payload.discipline, payload.service_groups
         )
+        logging.getLogger(__name__).info(
+            "Telegram notification status=%s for order %s", notification_status, code
+        )
         return {"status": "received", "order_code": code,
                 "notification_status": notification_status,
                 "message": "Your request has been recorded. No payment has been taken."}
