@@ -27,6 +27,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/tools/crispr-guide-design",
     "/tools/gene-protein-explorer",
     "/research/pharma-data-bank",
+    "/scientific-quality",
+    "/portfolio",
+    "/institutional",
   ];
 
   return routes.map((route) => ({
