@@ -1995,6 +1995,37 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         </nav>
       </section>
 
+      <section aria-labelledby="research-trust-title" className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-[.2em] text-emerald-700">{lang === "fa" ? "شفافیت و همکاری پژوهشی" : "Research trust & collaboration"}</p>
+            <h2 id="research-trust-title" className="mt-2 text-2xl font-extrabold tracking-tight text-[#16233f] md:text-3xl">{lang === "fa" ? "فراتر از ابزار؛ یک مسیر پژوهشی قابل ارزیابی" : "More than tools: a research workflow you can evaluate"}</h2>
+            <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">{lang === "fa" ? "روش‌ها، محدودیت‌ها، نمونه قالب خروجی و مدل همکاری را پیش از ثبت پروژه بررسی کنید." : "Review methods, limitations, example deliverable formats and collaboration scope before submitting a project."}</p>
+          </div>
+          <Link href="/scientific-quality" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100">{lang === "fa" ? "مرکز کیفیت علمی" : "Explore quality standards"} ↗</Link>
+        </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { href: "/scientific-quality", tag: lang === "fa" ? "روش و اعتبارسنجی" : "METHODS & VALIDATION", title: lang === "fa" ? "کیفیت علمی" : "Scientific quality", desc: lang === "fa" ? "منشأ داده، کنترل کیفیت، محدودیت‌ها و اعتبارسنجی." : "Provenance, QC, limitations and validation." },
+            { href: "/portfolio", tag: lang === "fa" ? "قالب‌های نمونه" : "ILLUSTRATIVE FORMATS", title: lang === "fa" ? "نمونه خروجی‌ها" : "Scientific portfolio", desc: lang === "fa" ? "ساختار گزارش‌های قابل بازبینی و بازتولید." : "Reviewable and reproducible report structures." },
+            { href: "/research-copilot", tag: lang === "fa" ? "برنامه‌ریزی" : "RESEARCH PLANNING", title: lang === "fa" ? "همراه پژوهش" : "Research copilot", desc: lang === "fa" ? "راهنمای اولیه برای تعریف مسئله و داده‌های موردنیاز." : "Guided prompts to scope questions and required data." },
+            { href: "/institutional", tag: lang === "fa" ? "دانشگاه و صنعت" : "UNIVERSITIES & INDUSTRY", title: lang === "fa" ? "همکاری سازمانی" : "Institutional research", desc: lang === "fa" ? "تعریف محدوده، مسئولیت‌ها و تحویل‌دادنی‌ها." : "Scope, responsibilities and deliverables." },
+          ].map((item) => (
+            <Link key={item.href} href={item.href} className="group rounded-2xl border border-slate-200 bg-[#f8fbf9] p-5 transition hover:-translate-y-1 hover:border-emerald-300 hover:bg-emerald-50/60 hover:shadow-lg hover:shadow-emerald-900/5">
+              <span className="text-[10px] font-extrabold tracking-[.16em] text-emerald-700">{item.tag}</span>
+              <h3 className="mt-3 text-lg font-extrabold text-[#16233f]">{item.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{item.desc}</p>
+              <span className="mt-4 inline-block text-sm font-bold text-emerald-800 group-hover:translate-x-1 transition">{lang === "fa" ? "مشاهده" : "Explore"} ↗</span>
+            </Link>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold text-emerald-800">
+          <Link href="/workspace" className="underline underline-offset-4">{lang === "fa" ? "پیش‌نمایش فضای کار پژوهش" : "Workspace preview"}</Link>
+          <Link href="/orders" className="underline underline-offset-4">{lang === "fa" ? "ثبت درخواست پژوهشی" : "Submit a research brief"}</Link>
+          <Link href="/research/pharma-data-bank" className="underline underline-offset-4">{lang === "fa" ? "بانک داده پژوهش دارویی" : "Pharmaceutical research bank"}</Link>
+        </div>
+      </section>
+
       <section id="classroom" className="grid scroll-mt-6 gap-6 overflow-hidden rounded-3xl bg-[#e3f3ea] p-6 md:grid-cols-[1.2fr_1fr] md:p-10">
         <div><span className="text-sm font-bold uppercase tracking-wider text-emerald-800">{L.class_kicker}</span>
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#16233f] md:text-4xl">{L.class_title}</h2>
