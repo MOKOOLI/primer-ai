@@ -66,3 +66,48 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Unified premium BioAIFlow research surfaces */
+body:has(.bioaiflow-premium-page) {
+  background: #050b14;
+  color: #e2e8f0;
+}
+body:has(.bioaiflow-premium-page) > footer {
+  background: #050b14;
+  color: #94a3b8;
+  border-color: rgba(148,163,184,.14);
+}
+body:has(.bioaiflow-premium-page) > footer a { color: #8ceee1; }
+body:has(.bioaiflow-premium-page) > footer a:hover { color: #ffffff; }
+body:has(.bioaiflow-premium-page) > footer p { color: #64748b; }
+.bioaiflow-premium-page :is(a,button,input,textarea,select):focus-visible {
+  outline-color: #67e8f9;
+}
+
+/* Persian typography for the research order experience */
+.bioaiflow-orders-page {
+  font-family: var(--font-vazirmatn), Tahoma, sans-serif;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  letter-spacing: 0;
+  line-height: 1.85;
+}
+.bioaiflow-orders-page :is(input, textarea, select, button) {
+  font: inherit;
+  letter-spacing: 0;
+}
+.bioaiflow-orders-page :is(input, textarea, select) {
+  line-height: 1.8;
+}
+.bioaiflow-orders-page input::placeholder,
+.bioaiflow-orders-page textarea::placeholder {
+  font-family: var(--font-vazirmatn), Tahoma, sans-serif;
+  opacity: .78;
+}
+.bioaiflow-orders-page :is(h1, h2, h3, p, label, button, a, li, span) {
+  text-rendering: optimizeLegibility;
+}
+.bioaiflow-orders-page [dir="ltr"] {
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+  letter-spacing: normal;
+}

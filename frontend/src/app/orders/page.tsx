@@ -2,6 +2,7 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
@@ -130,7 +131,7 @@ export default function ResearchOrdersPage() {
   const [search,setSearch] = useState("");
   const [openGroups,setOpenGroups] = useState<string[]>(["gene","docking"]);
   const [loading,setLoading] = useState(false);
-  const [result,setResult] = useState<{code?:string;error?:string}|null>(null);
+  const [result,setResult] = useState<{code?:string;error?:string;notification?:string}|null>(null);
 
   function field(key:keyof typeof form,value:string|boolean){setForm(old=>({...old,[key]:value}));}
   function toggleService(groupId:string,item:string){
@@ -152,18 +153,18 @@ export default function ResearchOrdersPage() {
       const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.detail||"ثبت درخواست ناموفق بود. لطفاً دوباره تلاش کن.");
-      setResult({code:data.order_code||"ثبت شد"});
+      setResult({code:data.order_code||"ثبت شد",notification:data.notification_status||"not_configured"});
       setForm(initialForm);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){setResult({error:err instanceof Error?err.message:"خطای ارتباط با سرور."});}
     finally{setLoading(false);}
   }
 
-  return <main dir="rtl" className="min-h-screen overflow-hidden bg-[#f5f8f8] text-slate-900">
+  return <main dir="rtl" className="bioaiflow-orders-page min-h-screen overflow-hidden bg-[#f5f8f8] text-slate-900">
     <div className="pointer-events-none fixed inset-0 -z-0 opacity-60" style={{backgroundImage:"radial-gradient(#cbd5e1 0.7px, transparent 0.7px)",backgroundSize:"22px 22px"}}/>
     <div className="relative mx-auto max-w-[1320px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
       <nav className="flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-slate-950 text-sm font-black text-teal-300 shadow-lg">B.</span><span><b className="block text-sm tracking-tight">BioAIFlow</b><span className="text-[11px] text-slate-500">Research services</span></span></Link>
+        <Link href="/" className="flex items-center gap-3"><Image src="/logo.png" alt="BioAIFlow" width={44} height={44} priority className="h-11 w-11 shrink-0 rounded-2xl object-contain shadow-lg" /><span><b className="block text-sm tracking-tight">BioAIFlow</b><span className="text-[11px] text-slate-500">Research services</span></span></Link>
         <Link href="/" className="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:border-teal-300 hover:text-teal-800">بازگشت به صفحه اصلی ←</Link>
       </nav>
 
@@ -186,7 +187,7 @@ export default function ResearchOrdersPage() {
         </div>
       </header>
 
-      {result?.code&&<div role="status" className="mt-6 rounded-3xl border border-teal-200 bg-teal-50 p-6 text-teal-950"><b className="text-lg">درخواستت با موفقیت ثبت شد.</b><p className="mt-2 text-sm">کد پیگیری: <b dir="ltr">{result.code}</b></p><p className="mt-1 text-xs">این مرحله فقط ثبت درخواست است و هنوز پرداختی انجام نشده است.</p></div>}
+      {result?.code&&<div role="status" className="mt-6 rounded-3xl border border-teal-200 bg-teal-50 p-6 text-teal-950"><b className="text-lg">درخواستت با موفقیت ثبت شد.</b><p className="mt-2 text-sm">کد پیگیری: <b dir="ltr">{result.code}</b></p><p className="mt-1 text-xs">این مرحله فقط ثبت درخواست است و هنوز پرداختی انجام نشده است.</p><p className="mt-2 text-xs font-semibold">{result.notification==="sent"?"اعلان سفارش به تلگرام ادمین ارسال شد.":result.notification==="failed"?"سفارش ذخیره شد، اما ارسال اعلان تلگرام ناموفق بود.":"سفارش ذخیره شد؛ اعلان تلگرام هنوز پیکربندی نشده است."}</p></div>}
       {result?.error&&<div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{result.error}</div>}
 
       <div className="mt-8 grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -239,7 +240,7 @@ export default function ResearchOrdersPage() {
           <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
             <span className="text-[10px] font-black tracking-[.18em] text-teal-700">04 / REVIEW & SUBMIT</span><h2 className="mt-2 text-2xl font-black">ثبت درخواست</h2>
             <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-7 text-amber-950"><b>محرمانگی و سلامت علمی:</b> اطلاعات شناسایی‌کننده بیماران یا داده‌های محرمانه را بدون مجوز ارسال نکن. تحلیل باید بر داده واقعی و روش شفاف انجام شود؛ ساخت داده، دست‌کاری نتایج یا تضمین معناداری آماری و پذیرش مقاله ارائه نمی‌شود.</div>
-            <label className="mt-5 flex cursor-pointer items-start gap-3 text-xs leading-7 text-slate-600"><input type="checkbox" checked={form.consent} onChange={e=>field("consent",e.target.checked)} className="mt-2 h-4 w-4 accent-teal-700"/><span>با پردازش اطلاعات تماس و شرح پروژه برای ارزیابی و پیگیری سفارش موافقم. می‌دانم ثبت درخواست به معنی پذیرش سفارش یا پرداخت نیست. *</span></label>
+            <label className="mt-5 flex cursor-pointer items-start gap-3 text-xs leading-7 text-slate-600"><input type="checkbox" checked={form.consent} onChange={e=>field("consent",e.target.checked)} className="mt-2 h-4 w-4 accent-teal-700"/><span>با پردازش اطلاعات تماس و شرح پروژه برای ارزیابی و پیگیری سفارش موافقم. کد پیگیری، عنوان پروژه و حوزه خدمات برای اطلاع‌رسانی داخلی به تلگرام ادمین ارسال می‌شود؛ شرح کامل و اطلاعات تماس در سامانه نگهداری می‌شود. ثبت درخواست به معنی پذیرش سفارش یا پرداخت نیست. *</span></label>
             <div className="hidden" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" value={form.website} onChange={e=>field("website",e.target.value)}/></label></div>
             {result?.error&&<p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{result.error}</p>}
             <button type="submit" disabled={loading} className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-teal-700 px-6 py-4 text-sm font-black text-white shadow-xl shadow-teal-900/15 transition hover:-translate-y-0.5 hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60 sm:w-auto">{loading?"در حال ثبت درخواست...":"ثبت درخواست و دریافت کد پیگیری"}<span aria-hidden="true">←</span></button>

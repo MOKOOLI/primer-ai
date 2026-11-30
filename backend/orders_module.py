@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
@@ -36,6 +37,42 @@ def _utcnow():
 
 def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+async def _notify_telegram_new_order(order_code: str, project_title: str, discipline: str, service_groups: list) -> str:
+    """Send a minimal, non-sensitive new-order alert; never block order persistence."""
+    bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not bot_token or not chat_id:
+        return "not_configured"
+
+    group_text = ", ".join(str(item) for item in service_groups[:9]) or "—"
+    message = (
+        "BioAIFlow — سفارش جدید دریافت شد\\n"
+        f"کد پیگیری: {order_code}\\n"
+        f"عنوان پروژه: {project_title[:220]}\\n"
+        f"رشته/حوزه: {discipline[:120] or '—'}\\n"
+        f"گروه خدمات: {group_text}\\n"
+        "وضعیت: ثبت‌شده؛ بدون دریافت وجه"
+    )
+
+    def _send():
+        response = requests.post(
+            f"https://api.telegram.org/bot{bot_token}/sendMessage",
+            json={"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not payload.get("ok"):
+            raise RuntimeError("Telegram API rejected the notification")
+
+    try:
+        await asyncio.to_thread(_send)
+        return "sent"
+    except Exception:
+        logging.getLogger(__name__).exception("Telegram notification failed for order %s", order_code)
+        return "failed"
 
 
 def create_orders_router(database, metadata, engine, limiter, get_optional_user, get_admin_user):
@@ -177,7 +214,11 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "status": "received",
         })
         await database.execute(orders_table.insert().values(**values))
+        notification_status = await _notify_telegram_new_order(
+            code, payload.project_title, payload.discipline, payload.service_groups
+        )
         return {"status": "received", "order_code": code,
+                "notification_status": notification_status,
                 "message": "Your request has been recorded. No payment has been taken."}
 
     @router.get("/admin/orders")

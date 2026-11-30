@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Script from "next/script";
+import Image from "next/image";
 import Link from "next/link";
 import PharmaResearchTab from "./PharmaResearchTab";
 import BioToolsPanel from "./BioToolsPanel";
@@ -18,7 +19,7 @@ type TabId = "design" | "qpcr" | "multiplex" | "gibson" | "crispr" | "toolbox" |
 /* ------------------------------------------------------------------ */
 const T_CORE: Record<"en" | "fa", Record<string, string>> = {
   en: {
-    title: "Primer AI", subtitle: "From gene to structure to literature — designed in your language.",
+    title: "BioAIFlow", subtitle: "From gene to structure to literature — designed in your language.",
     tab_design: "Primer design", tab_qpcr: "RT-qPCR analysis", tab_multiplex: "Multiplex", tab_gibson: "Gibson assembly", tab_crispr: "CRISPR gRNA",
     tab_toolbox: "Toolbox", tab_explorer: "Gene & protein explorer", tab_tutorial: "Learn", tab_troubleshoot: "Troubleshooting", tab_library: "My library", tab_pharma: "Research Data Bank", tab_bio: "Bioinformatics",
     login: "Log in / Sign up", logout: "Log out", deleteAccount: "Delete my account", settings: "Account",
@@ -139,7 +140,7 @@ const T_CORE: Record<"en" | "fa", Record<string, string>> = {
     qpcr_empty: "No complete target/reference sample pairs were available.",
   },
   fa: {
-    title: "Primer AI", subtitle: "از ژن تا ساختار تا مقاله — به زبان خودتان.",
+    title: "BioAIFlow", subtitle: "از ژن تا ساختار تا مقاله — به زبان خودتان.",
     tab_design: "طراحی پرایمر", tab_qpcr: "تحلیل RT-qPCR", tab_multiplex: "مولتی‌پلکس", tab_gibson: "مونتاژ Gibson", tab_crispr: "CRISPR gRNA",
     tab_toolbox: "ابزارها", tab_explorer: "کاوشگر ژن و پروتئین", tab_tutorial: "آموزش", tab_troubleshoot: "عیب‌یابی", tab_library: "کتابخانه من", tab_pharma: "بانک داده پژوهشی", tab_bio: "بیوانفورماتیک",
     login: "ورود / ثبت‌نام", logout: "خروج", deleteAccount: "حذف حساب من", settings: "حساب کاربری",
@@ -1672,7 +1673,7 @@ const LANDING = {
 // Official contact address. Assembled at runtime so it is not present as plain text in the server HTML
 // (reduces scraping by spam bots). Not overridable by env on purpose.
 const SERVICES_EMAIL = () => ["info", "bioaiflow.ir"].join("@");
-const SERVICES_TELEGRAM = (process.env.NEXT_PUBLIC_SERVICES_TELEGRAM || "https://t.me/moh3nko").trim();
+const SERVICES_TELEGRAM = (process.env.NEXT_PUBLIC_SERVICES_TELEGRAM || "https://t.me/Bioaiflow_admin").trim();
 const servicesMailto = (subject: string) => `mailto:${SERVICES_EMAIL()}?subject=${encodeURIComponent(subject)}`;
 
 function LangSelect({ lang, setLang, label }: { lang: Lang; setLang: (l: Lang) => void; label: string }) {
@@ -1911,142 +1912,51 @@ function ServicesDemo({ lang }: { lang: Lang }) {
 }
 
 function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<string, string>; lang: Lang; setLang: (l: Lang) => void; onEnter: (tab?: TabId) => void; onStart: () => void; token: string | null }) {
-  const L = LANDING[lang];
-  const product = PRODUCT_PATHS[lang];
+  const L = LANDING[lang], product = PRODUCT_PATHS[lang], fa = lang === "fa";
   const toolIds: TabId[] = ["design", "qpcr", "multiplex", "gibson", "crispr", "explorer", "toolbox", "library"];
-  return (
-    <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-[2rem] bg-[#101a30] text-white shadow-2xl shadow-[#101a30]/30">
-        {/* eslint-disable-next-line @next/next/no-img-element */}<img src="/hero.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" className={`pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45 ${isRtl(lang) ? "-scale-x-100" : ""}`} />
-        <div className={`absolute inset-0 ${isRtl(lang) ? "bg-gradient-to-l" : "bg-gradient-to-r"} from-[#101a30] via-[#101a30]/85 to-[#101a30]/30`} />
-        <div className="absolute inset-0 bg-[radial-gradient(700px_380px_at_80%_30%,rgba(94,240,168,.18),transparent_70%)]" />
-        <div className="pa-lanes absolute inset-0 opacity-[0.035] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-        <div className="relative flex flex-wrap items-center justify-between gap-3 px-6 pt-6 md:px-10">
-          <span className="inline-flex items-center gap-2.5 text-lg font-extrabold tracking-tight">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" aria-hidden="true" width={36} height={36} className="h-9 w-9 rounded-xl" /><span>Primer<span className="text-[#5ef0a8]"> AI</span></span></span>
-          <nav className="flex flex-wrap items-center gap-1 text-sm">
-            <a href="#product-paths" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{lang === "fa" ? "مسیرها" : "Paths"}</a>
-            <a href="#tools" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{L.nav_tools}</a>
-            <a href="#classroom" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{L.nav_classroom}</a>
-            <a href="#services" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{t.nav_services}</a>
-            <a href="/orders" className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-400/20">{lang === "fa" ? "ثبت سفارش" : "Order services"}</a>
-            <a href="/about" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">
-              {lang === "fa" ? "درباره ما" : "About us"}
-            </a>
-            <LangSelect lang={lang} setLang={setLang} label={t.language} />
-            <button type="button" onClick={onStart} className="rounded-full bg-white px-4 py-1.5 font-bold text-[#101a30] hover:bg-emerald-50">{token ? L.open : t.login}</button>
-          </nav>
+  const nav = [[fa?"ابزارها":"Tools","#tools"],[fa?"کیفیت علمی":"Quality","/scientific-quality"],[fa?"نمونه خروجی":"Portfolio","/portfolio"],[fa?"همکاری سازمانی":"Institutions","/institutional"],[t.nav_services,"#services"]];
+  return <div className="min-h-screen space-y-6 bg-[#050b14] pb-8 text-slate-100">
+    <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-[#071522] shadow-[0_35px_120px_rgba(0,0,0,.38)]">
+      <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true"><div className="absolute -right-24 -top-40 h-[34rem] w-[34rem] rounded-full bg-cyan-400/15 blur-[110px]"/><div className="absolute -bottom-56 left-[18%] h-[34rem] w-[34rem] rounded-full bg-emerald-400/10 blur-[120px]"/><div className="absolute inset-0 opacity-[.08] [background-image:linear-gradient(rgba(148,163,184,.5)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,.5)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]"/><div className="absolute right-[8%] top-[18%] h-72 w-72 rounded-full border border-cyan-200/10"/><div className="absolute right-[12%] top-[23%] h-56 w-56 rounded-full border border-emerald-200/10"/></div>
+      <header className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-7">
+        <a href="/" className="flex items-center gap-3" aria-label="BioAIFlow home"><Image src="/logo.png" alt="BioAIFlow" width={44} height={44} priority className="h-11 w-11 shrink-0 rounded-2xl object-contain shadow-[0_0_30px_rgba(45,212,191,.25)]" /><span><span className="block text-base font-black tracking-wide text-white">BioAIFlow</span><span className="block text-[9px] font-bold uppercase tracking-[.24em] text-slate-400">Research intelligence</span></span></a>
+        <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1 text-xs font-semibold">{nav.map(([label,href])=><a key={href} href={href} className="rounded-lg px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">{label}</a>)}<LangSelect lang={lang} setLang={setLang} label={t.language}/><button type="button" onClick={onStart} className="rounded-xl bg-white px-4 py-2.5 font-extrabold text-slate-950 transition hover:-translate-y-0.5 hover:bg-cyan-100">{token?L.open:(fa?"ورود / شروع رایگان":"Log in / Start free")}</button></nav>
+      </header>
+      <div className="relative z-10 grid items-center gap-10 px-5 pb-10 pt-12 sm:px-8 sm:pb-14 md:grid-cols-[1.05fr_.95fr] md:pt-16 lg:px-12">
+        <div className={fa?"text-right":"text-left"}><span className="inline-flex items-center gap-2 rounded-full border border-emerald-200/20 bg-emerald-200/[.07] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[.18em] text-emerald-200"><i className="pa-band h-1.5 w-1.5 rounded-full bg-emerald-300"/>{L.kicker}</span>
+          <h1 className="mt-6 max-w-3xl text-4xl font-black leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[3.7rem]">{product.headline}</h1><p className="mt-6 max-w-2xl text-base leading-8 text-slate-300 sm:text-lg">{L.sub}</p>
+          <div className="mt-8 flex flex-wrap gap-3"><button type="button" onClick={()=>onEnter("design")} className="rounded-xl bg-gradient-to-r from-cyan-300 to-emerald-300 px-5 py-3.5 text-sm font-black text-[#04111b] shadow-[0_10px_35px_rgba(45,212,191,.18)] transition hover:-translate-y-0.5">{L.cta_start||product.openMolecular} ↗</button><button type="button" onClick={()=>onEnter("pharma")} className="rounded-xl border border-white/15 bg-white/[.06] px-5 py-3.5 text-sm font-bold text-white transition hover:border-cyan-200/30 hover:bg-white/10">{product.openPharma}</button>{!token&&<button type="button" onClick={onStart} className="rounded-xl px-4 py-3.5 text-sm font-semibold text-slate-300 transition hover:bg-white/5">{L.cta_try||t.login}</button>}</div>
+          {!token&&<p className="mt-4 max-w-lg text-xs leading-6 text-slate-500">{L.cta_note}</p>}
+          <div className="mt-9 grid max-w-xl grid-cols-3 gap-3 border-t border-white/10 pt-6">{[[fa?"طراحی مولکولی":"Molecular design","PCR · qPCR"],[fa?"کاوش پژوهشی":"Research discovery",fa?"ژن · پروتئین":"Genes · proteins"],[fa?"شواهد دارویی":"Pharma evidence",fa?"اهداف · مسیرها":"Targets · pathways"]].map(([a,b])=><div key={a}><p className="text-xs font-bold text-slate-200">{a}</p><p className="mt-1 text-[10px] text-slate-500">{b}</p></div>)}</div>
         </div>
-        <div className="relative grid items-center gap-10 px-6 pb-12 pt-12 md:grid-cols-[1.15fr_1fr] md:px-10 md:pb-16 md:pt-16">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-200 ring-1 ring-white/10"><i className="pa-band block h-2 w-2 rounded-full bg-[#5ef0a8]" />{L.kicker}</span>
-            <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight md:text-[3.4rem]">{product.headline}</h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 md:text-lg">{L.sub}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <button type="button" onClick={() => onEnter("design")} className="rounded-2xl bg-[#5ef0a8] px-6 py-3.5 text-base font-bold text-[#06231a] shadow-[0_0_28px_rgba(94,240,168,.35)] transition hover:bg-[#7bf5b9] active:scale-[0.98]">{product.openMolecular}</button>
-              <button type="button" onClick={() => onEnter("pharma")} className="rounded-2xl bg-white/10 px-6 py-3.5 text-base font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/15">{product.openPharma}</button>
-              {!token && <button type="button" onClick={onStart} className="rounded-2xl bg-white/5 px-6 py-3.5 text-base font-semibold text-slate-200 ring-1 ring-white/15 transition hover:bg-white/10">{t.login}</button>}
-            </div>
-            {!token && <p className="mt-4 max-w-md text-sm text-slate-400">{L.cta_note}</p>}
-          </div>
-          <DemoCard L={L} />
-        </div>
-      </section>
+        <div className="relative mx-auto w-full max-w-[520px]"><div className="absolute -inset-5 rounded-[2rem] bg-gradient-to-br from-cyan-400/10 to-emerald-400/10 blur-2xl"/><div className="relative"><DemoCard L={L}/></div><div className="absolute -bottom-5 -left-3 hidden rounded-xl border border-white/10 bg-[#0b1b29]/95 px-4 py-3 shadow-xl backdrop-blur md:block"><p className="text-[9px] font-bold uppercase tracking-[.18em] text-slate-500">Workflow principle</p><p className="mt-1 text-xs font-bold text-emerald-200">Transparent methods · traceable outputs</p></div></div>
+      </div>
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-black/10 px-5 py-4 text-[10px] text-slate-400 sm:px-8 lg:px-12"><span>{fa?"پژوهش داده‌محور، از طراحی تا تفسیر":"Evidence-aware research, from design to interpretation"}</span><span>{fa?"قابلیت‌ها و محدودیت‌ها شفاف نمایش داده می‌شوند":"Capabilities and limitations are clearly disclosed"}</span></div>
+    </section>
 
-      <section id="product-paths" aria-label={product.headline} className="scroll-mt-6 grid gap-4 md:grid-cols-2">
-        <article className="flex flex-col items-start rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-          <h2 className="text-xl font-extrabold text-[#16233f]">{product.molecular}</h2>
-          <p className="mt-2 flex-1 leading-relaxed text-slate-600">{product.molecularDesc}</p>
-          <button type="button" onClick={() => onEnter("design")} className="mt-5 rounded-xl bg-[#101a30] px-5 py-3 font-bold text-white transition hover:bg-[#22345c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">{product.openMolecular}</button>
-        </article>
-        <article className="flex flex-col items-start rounded-3xl border border-emerald-200 bg-[#e3f3ea] p-6 shadow-sm md:p-8">
-          <h2 className="text-xl font-extrabold text-[#16233f]">{product.pharma}</h2>
-          <p className="mt-2 flex-1 leading-relaxed text-slate-700">{product.pharmaDesc}</p>
-          <button type="button" onClick={() => onEnter("pharma")} className="mt-5 rounded-xl bg-[#101a30] px-5 py-3 font-bold text-white transition hover:bg-[#22345c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">{product.openPharma}</button>
-          <p className="mt-3 text-sm leading-relaxed text-slate-700">{product.pharmaNote}</p>
-        </article>
-      </section>
+    <section id="product-paths" aria-label={product.headline} className="grid gap-4 md:grid-cols-2">
+      <article className="group relative overflow-hidden rounded-2xl border border-cyan-200/15 bg-gradient-to-br from-[#102438] to-[#091522] p-6 transition hover:-translate-y-1 hover:border-cyan-200/30 sm:p-8"><span className="text-[10px] font-black uppercase tracking-[.2em] text-cyan-200">01 / Molecular biology</span><h2 className="mt-4 text-2xl font-black text-white">{product.molecular}</h2><p className="mt-3 max-w-xl text-sm leading-7 text-slate-400">{product.molecularDesc}</p><button type="button" onClick={()=>onEnter("design")} className="mt-6 rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-slate-950 transition group-hover:bg-cyan-100">{product.openMolecular} ↗</button></article>
+      <article className="group relative overflow-hidden rounded-2xl border border-emerald-200/15 bg-gradient-to-br from-[#102b2b] to-[#091b20] p-6 transition hover:-translate-y-1 hover:border-emerald-200/30 sm:p-8"><span className="text-[10px] font-black uppercase tracking-[.2em] text-emerald-200">02 / Pharmaceutical research</span><h2 className="mt-4 text-2xl font-black text-white">{product.pharma}</h2><p className="mt-3 max-w-xl text-sm leading-7 text-slate-300">{product.pharmaDesc}</p><button type="button" onClick={()=>onEnter("pharma")} className="mt-6 rounded-xl bg-gradient-to-r from-cyan-300 to-emerald-300 px-5 py-3 text-sm font-extrabold text-slate-950">{product.openPharma} ↗</button><p className="mt-3 text-xs text-slate-500">{product.pharmaNote}</p></article>
+    </section>
 
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-8">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">{L.flow_title}</h2>
-        <ol className="mt-5 grid gap-4 md:grid-cols-4">{L.flow.map(([h, p]: string[], i: number) => (
-          <li key={h} className="relative rounded-2xl bg-[#f3f6f4] p-4"><span className="font-mono text-xs font-semibold text-emerald-700">{String(i + 1).padStart(2, "0")}</span>
-            <p className="mt-1 text-lg font-bold text-[#16233f]">{h}</p><p className="mt-1 text-sm leading-relaxed text-slate-600">{p}</p></li>))}</ol>
-      </section>
+    <section className="rounded-2xl border border-white/10 bg-white/[.035] p-6 sm:p-8"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[.22em] text-emerald-200">{fa?"جریان کار پژوهش":"Research workflow"}</p><h2 className="mt-2 text-2xl font-black text-white">{L.flow_title}</h2></div><span className="text-xs text-slate-500">{fa?"از ورودی تا خروجی":"From input to output"}</span></div><ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{L.flow.map(([h,p]:string[],i:number)=><li key={h} className="rounded-xl border border-white/10 bg-[#091522] p-4"><span className="font-mono text-xs font-black text-cyan-200">0{i+1}</span><p className="mt-3 text-lg font-extrabold text-white">{h}</p><p className="mt-2 text-sm leading-6 text-slate-400">{p}</p></li>)}</ol></section>
 
-      <section id="tools" className="scroll-mt-6">
-        <div className="flex flex-wrap items-end justify-between gap-2 px-1"><h2 className="text-2xl font-extrabold tracking-tight text-[#16233f] md:text-3xl">{L.tools_title}</h2><p className="text-sm text-slate-500">{L.tools_sub}</p></div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-4">{toolIds.map((id) => { const [tag, name, desc] = L.tools[id]; return (
-          <button key={id} type="button" onClick={() => onEnter(id)} className="group rounded-2xl border border-slate-200/80 bg-white p-5 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-900/5">
-            <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-xl bg-[#101a30] px-2 font-mono text-xs font-bold text-[#5ef0a8]" dir="ltr">{tag}</span>
-            <p className="mt-4 font-bold text-[#16233f]">{name}</p><p className="mt-1 text-sm leading-relaxed text-slate-600">{desc}</p>
-            <span className="mt-3 inline-block text-sm font-semibold text-emerald-700 opacity-0 transition group-hover:opacity-100">{t.open_tool}</span>
-          </button>); })}</div>
-        <nav aria-label="Detailed tool guides" className="mt-5 flex flex-wrap gap-x-5 gap-y-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-semibold text-emerald-800">
-          <Link href="/tools/primer-design" className="underline underline-offset-4">{lang === "fa" ? "راهنمای طراحی پرایمر" : "Primer design guide"}</Link>
-          <Link href="/tools/qpcr-analysis" className="underline underline-offset-4">{lang === "fa" ? "راهنمای تحلیل qPCR" : "RT-qPCR analysis guide"}</Link>
-          <Link href="/tools/multiplex-pcr" className="underline underline-offset-4">{lang === "fa" ? "راهنمای Multiplex PCR" : "Multiplex PCR guide"}</Link>
-          <Link href="/tools/gibson-assembly" className="underline underline-offset-4">{lang === "fa" ? "راهنمای Gibson Assembly" : "Gibson assembly guide"}</Link>
-          <Link href="/tools/crispr-guide-design" className="underline underline-offset-4">{lang === "fa" ? "راهنمای طراحی gRNA" : "CRISPR guide design"}</Link>
-          <Link href="/tools/gene-protein-explorer" className="underline underline-offset-4">{lang === "fa" ? "راهنمای کاوش ژن و پروتئین" : "Gene & protein explorer"}</Link>
-          <Link href="/research/pharma-data-bank" className="underline underline-offset-4">{lang === "fa" ? "بانک داده پژوهش دارویی" : "Pharmaceutical research data bank"}</Link>
-        </nav>
-      </section>
+    <section id="tools" className="scroll-mt-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[.22em] text-emerald-200">{fa?"میز کار محاسباتی":"Computational workbench"}</p><h2 className="mt-2 text-2xl font-black text-white sm:text-3xl">{L.tools_title}</h2></div><p className="text-xs text-slate-500">{L.tools_sub}</p></div>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{toolIds.map(id=>{const [tag,name,desc]=L.tools[id];return <button key={id} type="button" onClick={()=>onEnter(id)} className="group rounded-2xl border border-white/10 bg-white/[.035] p-5 text-start transition hover:-translate-y-1 hover:border-cyan-200/25 hover:bg-white/[.065]"><span className="inline-flex h-10 min-w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300/15 to-emerald-300/10 px-2 font-mono text-xs font-black text-emerald-200 ring-1 ring-emerald-200/15" dir="ltr">{tag}</span><p className="mt-4 font-extrabold text-white">{name}</p><p className="mt-2 text-xs leading-6 text-slate-400">{desc}</p><span className="mt-4 inline-block text-xs font-bold text-cyan-200 transition group-hover:translate-x-1">{t.open_tool} ↗</span></button>})}</div>
+      <nav aria-label="Detailed tool guides" className="mt-5 flex flex-wrap gap-x-5 gap-y-3 rounded-xl border border-white/10 bg-white/[.025] p-4 text-xs font-semibold text-cyan-100/80"><Link href="/tools/primer-design" className="hover:text-white">{fa?"راهنمای طراحی پرایمر":"Primer design guide"}</Link><Link href="/tools/qpcr-analysis" className="hover:text-white">{fa?"راهنمای تحلیل qPCR":"RT-qPCR analysis guide"}</Link><Link href="/tools/multiplex-pcr" className="hover:text-white">{fa?"راهنمای Multiplex PCR":"Multiplex PCR guide"}</Link><Link href="/tools/gibson-assembly" className="hover:text-white">{fa?"راهنمای Gibson Assembly":"Gibson assembly guide"}</Link><Link href="/tools/crispr-guide-design" className="hover:text-white">{fa?"راهنمای طراحی gRNA":"CRISPR guide design"}</Link><Link href="/tools/gene-protein-explorer" className="hover:text-white">{fa?"کاوش ژن و پروتئین":"Gene & protein explorer"}</Link><Link href="/research/pharma-data-bank" className="hover:text-white">{fa?"بانک داده پژوهش دارویی":"Pharmaceutical research data bank"}</Link></nav>
+    </section>
 
-      <section id="classroom" className="grid scroll-mt-6 gap-6 overflow-hidden rounded-3xl bg-[#e3f3ea] p-6 md:grid-cols-[1.2fr_1fr] md:p-10">
-        <div><span className="text-sm font-bold uppercase tracking-wider text-emerald-800">{L.class_kicker}</span>
-          <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#16233f] md:text-4xl">{L.class_title}</h2>
-          <p className="mt-3 max-w-xl leading-relaxed text-slate-700">{L.class_body}</p>
-          <button type="button" onClick={() => onEnter("classroom")} className="mt-6 rounded-2xl bg-[#16233f] px-5 py-3 font-bold text-white transition hover:bg-[#22345c]">{L.class_cta}</button></div>
-        <ul className="space-y-3 self-center">{L.class_points.map((pt: string) => (
-          <li key={pt} className="flex items-center gap-3 rounded-2xl bg-white/80 px-4 py-3 font-semibold text-[#16233f] shadow-sm"><i className="block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />{pt}</li>))}</ul>
-      </section>
+    <section id="classroom" className="grid scroll-mt-6 gap-6 rounded-2xl border border-violet-200/15 bg-gradient-to-br from-[#17172b] to-[#101827] p-6 sm:p-8 md:grid-cols-[1.1fr_.9fr]"><div><p className="text-[10px] font-black uppercase tracking-[.2em] text-violet-200">{L.class_kicker}</p><h2 className="mt-3 text-2xl font-black text-white sm:text-3xl">{L.class_title}</h2><p className="mt-3 max-w-xl text-sm leading-7 text-slate-400">{L.class_body}</p><button type="button" onClick={()=>onEnter("classroom")} className="mt-6 rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-slate-950 hover:bg-violet-100">{L.class_cta} ↗</button></div><ul className="grid content-center gap-3">{L.class_points.map((pt:string)=><li key={pt} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm font-semibold text-slate-200"><span className="text-violet-200">✦</span>{pt}</li>)}</ul></section>
 
-      <section id="services" className="scroll-mt-6 rounded-3xl bg-[#101a30] p-6 text-white md:p-10">
-        <span className="text-sm font-bold uppercase tracking-wider text-[#5ef0a8]">{L.svc_kicker}</span>
-        <h2 className="mt-2 text-2xl font-extrabold tracking-tight md:text-4xl">{L.svc_title}</h2>
-        <p className="mt-2 max-w-2xl text-slate-300">{L.svc_sub}</p>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 md:grid-cols-3">{L.svc_items.map(([h, p]: string[]) => (
-          <div key={h} className="rounded-2xl bg-white/[0.06] p-5 ring-1 ring-white/10 transition hover:bg-white/[0.09]">
-            <p className="font-bold text-white">{h}</p><p className="mt-1 text-sm leading-relaxed text-slate-300">{p}</p></div>))}</div>
-        <ServicesDemo lang={lang} />
-        <div className="mt-6 flex flex-wrap items-center gap-4">
-          <button type="button" onClick={() => { window.location.href = servicesMailto(`Primer AI · ${L.svc_cta}`); }}
-            className="rounded-2xl bg-[#5ef0a8] px-6 py-3.5 font-bold text-[#06231a] transition hover:bg-[#7bf5b9]">{L.svc_cta}</button>
-          {SERVICES_TELEGRAM && <a href={SERVICES_TELEGRAM} target="_blank" rel="noopener noreferrer"
-            className="rounded-2xl bg-white/10 px-6 py-3.5 font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/15">{L.svc_telegram}</a>}
-          <p className="max-w-xl text-sm text-slate-400">{L.svc_note}</p>
-        </div>
-        <RevealEmail lang={lang} />
-      </section>
+    <section id="services" className="scroll-mt-6 rounded-2xl border border-white/10 bg-gradient-to-br from-[#102438] to-[#07131e] p-6 sm:p-8"><div className="max-w-3xl"><p className="text-[10px] font-black uppercase tracking-[.22em] text-emerald-200">{L.svc_kicker}</p><h2 className="mt-3 text-2xl font-black text-white sm:text-3xl">{L.svc_title}</h2><p className="mt-3 text-sm leading-7 text-slate-400">{L.svc_sub}</p></div><div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{L.svc_items.map(([h,p]:string[])=><article key={h} className="rounded-xl border border-white/10 bg-white/[.04] p-5 transition hover:border-emerald-200/20 hover:bg-white/[.06]"><h3 className="font-extrabold text-white">{h}</h3><p className="mt-2 text-xs leading-6 text-slate-400">{p}</p></article>)}</div><ServicesDemo lang={lang}/><div className="mt-6 flex flex-wrap items-center gap-3"><button type="button" onClick={()=>{window.location.href=servicesMailto(`BioAIFlow · ${L.svc_cta}`);}} className="rounded-xl bg-gradient-to-r from-cyan-300 to-emerald-300 px-5 py-3 text-sm font-black text-slate-950">{L.svc_cta} ↗</button>{SERVICES_TELEGRAM&&<a href={SERVICES_TELEGRAM} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-white/15 bg-white/[.05] px-5 py-3 text-sm font-bold text-white hover:bg-white/10">{L.svc_telegram}</a>}<p className="text-xs text-slate-500">{L.svc_note}</p></div><RevealEmail lang={lang}/></section>
 
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-6 text-center shadow-sm md:p-8">
-        <h2 className="text-xl font-extrabold text-[#16233f] md:text-2xl">{L.trust_title}</h2>
-        <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-slate-500">{L.trust_sub}</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2" dir="ltr">
-          {SOURCES.map((s) => (
-            <span key={s} className="rounded-full bg-slate-50 px-3 py-1 font-mono text-sm font-semibold text-slate-500 ring-1 ring-slate-200/80 transition hover:text-[#16233f] hover:ring-slate-300">{s}</span>
-          ))}
-        </div>
-        <p className="mt-5 text-xs text-slate-400" dir="ltr">Provenance kept per result · public sources only · no invented scores</p>
-      </section>
+    <section className="grid gap-4 md:grid-cols-2"><article className="rounded-2xl border border-cyan-200/15 bg-[#0b1a28] p-6"><p className="text-[10px] font-black uppercase tracking-[.2em] text-cyan-200">{fa?"کیفیت علمی":"Scientific quality"}</p><h2 className="mt-3 text-xl font-black text-white">{fa?"روش‌ها و محدودیت‌ها، شفاف و قابل بررسی":"Methods and limitations, clearly disclosed"}</h2><p className="mt-3 text-sm leading-7 text-slate-400">{fa?"منابع، نسخه‌ها، کنترل کیفیت و نیاز به اعتبارسنجی مستقل در هر جریان کاری اهمیت دارند.":"Review workflow provenance, QC expectations, validation boundaries and reproducibility standards."}</p><Link href="/scientific-quality" className="mt-5 inline-flex text-sm font-bold text-cyan-200 hover:text-white">{fa?"مرکز کیفیت علمی":"Explore quality center"} ↗</Link></article><article className="rounded-2xl border border-emerald-200/15 bg-[#0b201f] p-6"><p className="text-[10px] font-black uppercase tracking-[.2em] text-emerald-200">{fa?"نمونه خروجی‌ها":"Example deliverables"}</p><h2 className="mt-3 text-xl font-black text-white">{fa?"گزارش‌های پژوهشی با ساختار بازتولیدپذیر":"Research reports designed for scrutiny"}</h2><p className="mt-3 text-sm leading-7 text-slate-400">{fa?"قالب‌های نمایشی گزارش برای آشنایی با خروجی‌ها؛ نه ادعای پروژه واقعی یا اعتبارسنجی تجربی.":"Illustrative report formats—not completed client projects or claims of experimental validation."}</p><Link href="/portfolio" className="mt-5 inline-flex text-sm font-bold text-emerald-200 hover:text-white">{fa?"مشاهده پورتفولیو":"Explore portfolio"} ↗</Link></article></section>
 
-      <section className="grid gap-6 rounded-3xl bg-[#101a30] p-6 text-white md:grid-cols-[1fr_auto] md:items-center md:p-10">
-        <div><h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">{L.final_title}</h2>
-          <p className="mt-2 max-w-2xl text-slate-300"><b className="text-[#5ef0a8]">{L.privacy_title}</b> {L.privacy_body}</p>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">{lang === "fa" ? "خروجی‌ها برای پژوهش و آموزش‌اند؛ جایگزین قضاوت بالینی یا تصمیم دوز نیستند." : "Outputs are for research and teaching; they are not a substitute for clinical judgement or dosing decisions."}</p></div>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={() => onEnter("design")} className="rounded-2xl bg-[#5ef0a8] px-6 py-3.5 font-bold text-[#06231a] transition hover:bg-[#7bf5b9]">{product.openMolecular}</button>
-          <button type="button" onClick={() => onEnter("pharma")} className="rounded-2xl bg-white/10 px-6 py-3.5 font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/15">{product.openPharma}</button>
-        </div>
-      </section>
+    <section className="rounded-2xl border border-white/10 bg-white/[.035] p-6 text-center sm:p-8"><h2 className="text-xl font-black text-white sm:text-2xl">{L.trust_title}</h2><p className="mx-auto mt-3 max-w-3xl text-sm leading-7 text-slate-400">{L.trust_sub}</p><div className="mt-6 flex flex-wrap justify-center gap-2" dir="ltr">{SOURCES.map(s=><span key={s} className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 font-mono text-[10px] font-semibold text-slate-400">{s}</span>)}</div><p className="mt-5 text-[10px] text-slate-600" dir="ltr">Provenance per result · public sources where applicable · no invented validation claims</p></section>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 px-2 pb-10 text-sm text-slate-500">
-        <span className="inline-flex items-center gap-2 font-extrabold text-[#16233f]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" aria-hidden="true" width={28} height={28} className="h-7 w-7 rounded-lg" /><span>Primer<span className="text-emerald-600"> AI</span></span></span>
-        <nav className="flex flex-wrap gap-4"><a href="#services" className="hover:text-[#16233f]">{t.nav_services}</a><a href="/about" className="hover:text-[#16233f]">{lang === "fa" ? "درباره ما" : "About us"}</a><a href="/privacy" className="hover:text-[#16233f]">{t.privacy}</a></nav>
-        <p className="w-full font-mono text-[11px] text-slate-400">{t.footer}</p>
-      </footer>
-    </div>
-  );
+    <section className="flex flex-col gap-5 rounded-2xl border border-cyan-200/15 bg-gradient-to-r from-[#102438] to-[#0c1d27] p-6 sm:p-8 md:flex-row md:items-center md:justify-between"><div><h2 className="text-2xl font-black text-white">{L.final_title}</h2><p className="mt-2 max-w-2xl text-sm leading-7 text-slate-400"><strong className="text-emerald-200">{L.privacy_title}</strong> {L.privacy_body}</p><p className="mt-2 text-xs text-slate-500">{fa?"خروجی‌ها برای پژوهش و آموزش‌اند؛ جایگزین قضاوت بالینی یا تصمیم درمانی نیستند.":"Outputs are for research and teaching; they are not a substitute for clinical judgement or treatment decisions."}</p></div><div className="flex shrink-0 flex-wrap gap-3"><button type="button" onClick={()=>onEnter("design")} className="rounded-xl bg-gradient-to-r from-cyan-300 to-emerald-300 px-5 py-3 text-sm font-black text-slate-950">{product.openMolecular} ↗</button><button type="button" onClick={()=>onEnter("pharma")} className="rounded-xl border border-white/15 bg-white/[.06] px-5 py-3 text-sm font-bold text-white">{product.openPharma}</button></div></section>
+    <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-2 pb-8 pt-6 text-xs text-slate-500"><span className="font-black tracking-wide text-white">BioAIFlow <span className="font-normal text-slate-500">· Research intelligence</span></span><nav className="flex flex-wrap gap-4"><a href="/about" className="hover:text-white">{fa?"درباره ما":"About"}</a><a href="/privacy" className="hover:text-white">{t.privacy}</a><a href="/orders" className="hover:text-white">{fa?"ثبت سفارش":"Project intake"}</a><a href="https://t.me/Bioaiflow_admin" target="_blank" rel="noopener noreferrer" className="hover:text-white">{fa?"پشتیبانی تلگرام":"Telegram support"}</a></nav><p className="w-full text-[10px] text-slate-600">{t.footer}</p></footer>
+  </div>;
 }
 
 export default function Home() {

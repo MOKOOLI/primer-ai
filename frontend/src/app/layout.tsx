@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Vazirmatn } from "next/font/google";
 import { primerMetadata } from "./primer-metadata";
 import "./globals.css";
 
@@ -15,6 +15,12 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const vazirmatn = Vazirmatn({
+  variable: "--font-vazirmatn",
+  subsets: ["arabic", "latin"],
+  display: "swap",
+});
+
 // Canonical production origin. Override with NEXT_PUBLIC_SITE_URL if the domain changes.
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 
@@ -25,8 +31,8 @@ export const metadata: Metadata = {
   // Makes every relative URL (og:image, canonical, ...) resolve on the real domain,
   // not on the *.vercel.app deployment URL.
   metadataBase: new URL(SITE_URL),
-  alternates: { ...base.alternates, canonical: "/" },
-  openGraph: { ...base.openGraph, url: SITE_URL },
+  // Do not set a site-wide Open Graph URL: each route has its own URL.
+  openGraph: { ...base.openGraph },
   // Use the same preview image for Twitter/X as for Open Graph.
   twitter: {
     ...base.twitter,
@@ -87,7 +93,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${vazirmatn.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <script
@@ -100,6 +106,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <a href="/learn" className="font-semibold text-emerald-800 underline underline-offset-4">Molecular Biology Learning Hub</a>
             <a href="/services/bioinformatics-analysis" className="font-semibold text-emerald-800 underline underline-offset-4">Bioinformatics Analysis Services</a>
             <a href="/methodology" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Methodology</a>
+            <a href="/scientific-quality" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Quality Center</a>
+            <a href="/portfolio" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Portfolio</a>
+            <a href="/workspace" className="font-semibold text-emerald-800 underline underline-offset-4">Research Workspace (Preview)</a>
+            <a href="/research-copilot" className="font-semibold text-emerald-800 underline underline-offset-4">Research Copilot (Preview)</a>
+            <a href="/institutional" className="font-semibold text-emerald-800 underline underline-offset-4">Institutional Research</a>
             <a href="/about" className="underline underline-offset-4">About BioAIFlow</a>
             <a href="/privacy" className="underline underline-offset-4">Privacy</a>
             <a href="/pricing" className="underline underline-offset-4">Plans</a>
