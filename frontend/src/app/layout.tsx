@@ -100,6 +100,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <a href="/learn" className="font-semibold text-emerald-800 underline underline-offset-4">Molecular Biology Learning Hub</a>
             <a href="/services/bioinformatics-analysis" className="font-semibold text-emerald-800 underline underline-offset-4">Bioinformatics Analysis Services</a>
             <a href="/methodology" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Methodology</a>
+            <a href="/scientific-quality" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Quality Center</a>
+            <a href="/portfolio" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Portfolio</a>
+            <a href="/workspace" className="font-semibold text-emerald-800 underline underline-offset-4">Research Workspace (Preview)</a>
+            <a href="/research-copilot" className="font-semibold text-emerald-800 underline underline-offset-4">Research Copilot (Preview)</a>
+            <a href="/institutional" className="font-semibold text-emerald-800 underline underline-offset-4">Institutional Research</a>
             <a href="/about" className="underline underline-offset-4">About BioAIFlow</a>
             <a href="/privacy" className="underline underline-offset-4">Privacy</a>
             <a href="/pricing" className="underline underline-offset-4">Plans</a>
