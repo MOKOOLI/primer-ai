@@ -18,7 +18,7 @@ type TabId = "design" | "qpcr" | "multiplex" | "gibson" | "crispr" | "toolbox" |
 /* ------------------------------------------------------------------ */
 const T_CORE: Record<"en" | "fa", Record<string, string>> = {
   en: {
-    title: "Primer AI", subtitle: "From gene to structure to literature — designed in your language.",
+    title: "BioAIFlow", subtitle: "From gene to structure to literature — designed in your language.",
     tab_design: "Primer design", tab_qpcr: "RT-qPCR analysis", tab_multiplex: "Multiplex", tab_gibson: "Gibson assembly", tab_crispr: "CRISPR gRNA",
     tab_toolbox: "Toolbox", tab_explorer: "Gene & protein explorer", tab_tutorial: "Learn", tab_troubleshoot: "Troubleshooting", tab_library: "My library", tab_pharma: "Research Data Bank", tab_bio: "Bioinformatics",
     login: "Log in / Sign up", logout: "Log out", deleteAccount: "Delete my account", settings: "Account",
@@ -139,7 +139,7 @@ const T_CORE: Record<"en" | "fa", Record<string, string>> = {
     qpcr_empty: "No complete target/reference sample pairs were available.",
   },
   fa: {
-    title: "Primer AI", subtitle: "از ژن تا ساختار تا مقاله — به زبان خودتان.",
+    title: "BioAIFlow", subtitle: "از ژن تا ساختار تا مقاله — به زبان خودتان.",
     tab_design: "طراحی پرایمر", tab_qpcr: "تحلیل RT-qPCR", tab_multiplex: "مولتی‌پلکس", tab_gibson: "مونتاژ Gibson", tab_crispr: "CRISPR gRNA",
     tab_toolbox: "ابزارها", tab_explorer: "کاوشگر ژن و پروتئین", tab_tutorial: "آموزش", tab_troubleshoot: "عیب‌یابی", tab_library: "کتابخانه من", tab_pharma: "بانک داده پژوهشی", tab_bio: "بیوانفورماتیک",
     login: "ورود / ثبت‌نام", logout: "خروج", deleteAccount: "حذف حساب من", settings: "حساب کاربری",
