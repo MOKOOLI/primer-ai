@@ -1,6 +1,23 @@
-# Primer AI
+# BioAIFlow / Primer AI
 
-Primer AI is a research platform with a Next.js frontend and a FastAPI backend. It provides molecular-biology and primer-design utilities, authenticated research workflows, and organization-scoped Pharma/Workspace features.
+**Public platform:** [https://www.bioaiflow.ir](https://www.bioaiflow.ir)
+
+BioAIFlow is a browser-based molecular biology and bioinformatics research workbench. The public platform brings together research-oriented tools for PCR primer design, RT-qPCR analysis, multiplex PCR, Gibson assembly, CRISPR guide exploration, gene and protein research, and pharmaceutical evidence discovery. Project-based analysis support is described separately from the self-service tools.
+
+## Public tools and resources
+
+- [PCR primer design](https://www.bioaiflow.ir/tools/primer-design)
+- [RT-qPCR analysis](https://www.bioaiflow.ir/tools/qpcr-analysis)
+- [Multiplex PCR design](https://www.bioaiflow.ir/tools/multiplex-pcr)
+- [Gibson assembly primer design](https://www.bioaiflow.ir/tools/gibson-assembly)
+- [CRISPR guide exploration](https://www.bioaiflow.ir/tools/crispr-guide-design)
+- [Gene and protein explorer](https://www.bioaiflow.ir/tools/gene-protein-explorer)
+- [Pharmaceutical research data bank](https://www.bioaiflow.ir/research/pharma-data-bank)
+- [Molecular biology learning hub](https://www.bioaiflow.ir/learn)
+- [Bioinformatics analysis services](https://www.bioaiflow.ir/services/bioinformatics-analysis)
+- [Scientific methodology and limitations](https://www.bioaiflow.ir/methodology)
+
+Computational outputs are research aids, not clinical diagnoses or guarantees of experimental success. Methods, data sources, assumptions and limitations should be independently reviewed; experimental validation is required where appropriate.
 
 ## Architecture
 - Frontend: Next.js 16, React 19, TypeScript, Tailwind CSS.
