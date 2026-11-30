@@ -1,12 +1,12 @@
 export default function PrivacyPage() {
   return (
     <main className="max-w-3xl mx-auto p-6 md:p-10 text-slate-800 space-y-6" dir="auto">
-      <a className="text-blue-700 underline" href="/">← Primer AI</a>
+      <a className="text-blue-700 underline" href="/">← BioAIFlow</a>
       <h1 className="text-3xl font-bold">Privacy and data use / حریم خصوصی و استفاده از داده</h1>
-      <p>Primer AI processes molecular-biology inputs to return the requested result. Do not submit confidential, identifiable, or unpublished sequences unless you have approval to do so.</p>
+      <p>BioAIFlow processes molecular-biology inputs to return the requested result. Do not submit confidential, identifiable, or unpublished sequences unless you have approval to do so.</p>
       <h2 className="text-xl font-bold">What the app receives / داده‌هایی که برنامه دریافت می‌کند</h2>
       <ul className="list-disc ps-6 space-y-1">
-        <li>Sequence, primer, and qPCR values entered for a calculation are sent to the Primer AI server to perform that calculation.</li>
+        <li>Sequence, primer, and qPCR values entered for a calculation are sent to the BioAIFlow server to perform that calculation.</li>
         <li>Account email, saved primers, experimental feedback, and classroom membership/submissions are stored in the app database when those features are used.</li>
         <li>Research-service order submissions store the contact details, project description, selected services, requested deliverables, and any HTTPS file-sharing link in the persistent app database so the request can be reviewed and followed up. The form does not upload or store file contents. Do not submit identifiable patient data or confidential material without authorization.</li>
         <li>Unsaved primer/qPCR analysis input is not written to the app's account tables by these routes. Hosting or infrastructure logs may have separate retention rules.</li>
