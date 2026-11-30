@@ -4,11 +4,12 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir"
 const published = new Date("2026-11-30T00:00:00.000Z");
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  // Keep only public, canonical pages intended for search discovery.
+  // /pricing is intentionally noindex and must not be listed here.
   const routes = [
     "",
     "/about",
     "/privacy",
-    "/pricing",
     "/partners",
     "/roadmap",
     "/methodology",
