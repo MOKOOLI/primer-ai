@@ -191,7 +191,10 @@ export default function ResearchOrdersPage() {
 
       <div className="mt-8 grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
         <form onSubmit={submit} className="min-w-0 space-y-6">
-          <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+          <nav aria-label="مراحل ثبت سفارش" className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-4">
+            {[["#services","01","انتخاب خدمات"],["#project","02","مشخصات پروژه"],["#deliverables","03","خروجی و زمان"],["#review","04","بازبینی و ثبت"]].map(([href,n,title])=><a key={href} href={href} className="flex items-center gap-2 rounded-xl px-3 py-3 text-xs font-bold text-slate-600 transition hover:bg-teal-50 hover:text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-[10px] font-black text-teal-800">{n}</span><span>{title}</span></a>)}
+          </nav>
+          <section id="services" className="scroll-mt-24 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
             <div className="flex flex-wrap items-end justify-between gap-3"><div><span className="text-[10px] font-black tracking-[.18em] text-teal-700">01 / SELECT SERVICES</span><h2 className="mt-2 text-2xl font-black">کاتالوگ خدمات تخصصی</h2><p className="mt-2 text-xs leading-6 text-slate-500">دسته‌ها را باز کن، خدمت‌ها را انتخاب کن یا نام تحلیل را جست‌وجو کن.</p></div><span className="rounded-full bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800">{services.length} انتخاب</span></div>
             <div className="relative mt-5"><input aria-label="جست‌وجوی خدمات" value={search} onChange={e=>setSearch(e.target.value)} placeholder="جست‌وجو: مثلاً qPCR، CRISPR، docking، RNA-seq..." className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-12 py-4 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-500/10"/><span className="absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">⌕</span><span className="absolute left-4 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">{visibleGroups.reduce((n,g)=>n+g.items.length,0)} نتیجه</span></div>
             <div className="mt-5 space-y-3">
@@ -208,7 +211,7 @@ export default function ResearchOrdersPage() {
             {services.length>0&&<div className="mt-5 rounded-2xl bg-slate-950 p-4 text-white"><div className="flex items-center justify-between"><b className="text-sm">خدمات انتخاب‌شده</b><button type="button" onClick={()=>{setServices([]);setSelectedGroups([])}} className="text-[10px] font-bold text-teal-300 hover:text-white">پاک‌کردن همه</button></div><div className="mt-3 flex flex-wrap gap-2">{services.map(x=><button type="button" key={x} onClick={()=>{const next=services.filter(y=>y!==x);setServices(next);setSelectedGroups(groups.filter(g=>g.items.some(item=>next.includes(item))).map(g=>g.id));}} className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-[10px] text-slate-200 hover:border-rose-300 hover:text-rose-200">{x} ×</button>)}</div></div>}
           </section>
 
-          <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+          <section id="project" className="scroll-mt-24 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
             <span className="text-[10px] font-black tracking-[.18em] text-teal-700">02 / PROJECT BRIEF</span><h2 className="mt-2 text-2xl font-black">مشخصات پروژه</h2><p className="mt-2 text-xs leading-6 text-slate-500">اطلاعات اولیه کمک می‌کند درخواست به متخصص و روش مناسب ارجاع شود.</p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>نام و نام خانوادگی *<input required minLength={2} maxLength={120} className={inputClass} value={form.full_name} onChange={e=>field("full_name",e.target.value)} placeholder="نام شما"/></label>
@@ -226,7 +229,7 @@ export default function ResearchOrdersPage() {
             <label className={labelClass+" mt-5"}>لینک امن فایل‌ها (اختیاری)<input type="url" maxLength={1000} className={inputClass} value={form.file_link} onChange={e=>field("file_link",e.target.value)} placeholder="https://..." dir="ltr"/><span className="mt-2 block text-[10px] font-normal leading-6 text-slate-500">در حال حاضر بارگذاری مستقیم فایل فعال نیست. لینک فضای ابری با دسترسی محدود ارائه کن و داده‌های انسانی را پیش از اشتراک‌گذاری ناشناس‌سازی کن.</span></label>
           </section>
 
-          <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+          <section id="deliverables" className="scroll-mt-24 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
             <span className="text-[10px] font-black tracking-[.18em] text-teal-700">03 / DELIVERABLES</span><h2 className="mt-2 text-2xl font-black">خروجی و زمان‌بندی</h2><p className="mt-2 text-xs text-slate-500">مواردی را که در پایان پروژه نیاز داری انتخاب کن.</p>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">{deliverables.map(item=><label key={item} className={"flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-xs transition "+(selectedDeliverables.includes(item)?"border-teal-300 bg-teal-50":"border-slate-200 hover:border-slate-300")}><input type="checkbox" checked={selectedDeliverables.includes(item)} onChange={()=>toggleDeliverable(item)} className="h-4 w-4 accent-teal-700"/>{item}</label>)}</div>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -236,7 +239,7 @@ export default function ResearchOrdersPage() {
             <label className={labelClass+" mt-5"}>توضیحات تکمیلی<textarea rows={3} maxLength={3000} className={inputClass+" resize-y"} value={form.additional_notes} onChange={e=>field("additional_notes",e.target.value)} placeholder="ملاحظات محرمانگی، فرمت فایل یا دستورالعمل مجله..."/></label>
           </section>
 
-          <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
+          <section id="review" className="scroll-mt-24 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
             <span className="text-[10px] font-black tracking-[.18em] text-teal-700">04 / REVIEW & SUBMIT</span><h2 className="mt-2 text-2xl font-black">ثبت درخواست</h2>
             <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-7 text-amber-950"><b>محرمانگی و سلامت علمی:</b> اطلاعات شناسایی‌کننده بیماران یا داده‌های محرمانه را بدون مجوز ارسال نکن. تحلیل باید بر داده واقعی و روش شفاف انجام شود؛ ساخت داده، دست‌کاری نتایج یا تضمین معناداری آماری و پذیرش مقاله ارائه نمی‌شود.</div>
             <label className="mt-5 flex cursor-pointer items-start gap-3 text-xs leading-7 text-slate-600"><input type="checkbox" checked={form.consent} onChange={e=>field("consent",e.target.checked)} className="mt-2 h-4 w-4 accent-teal-700"/><span>با پردازش اطلاعات تماس و شرح پروژه برای ارزیابی و پیگیری سفارش موافقم. می‌دانم ثبت درخواست به معنی پذیرش سفارش یا پرداخت نیست. *</span></label>
@@ -255,6 +258,7 @@ export default function ResearchOrdersPage() {
             <div className="mt-2 flex items-center justify-between text-xs"><span className="text-slate-500">خروجی‌ها</span><b>{selectedDeliverables.length}</b></div>
             <div className="my-4 h-px bg-slate-100"/>
             {services.length? <div className="max-h-64 space-y-2 overflow-auto">{services.map(x=><div key={x} className="flex gap-2 text-[10px] leading-5 text-slate-600"><span className="text-teal-600">✓</span><span>{x}</span></div>)}</div>:<p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-6 text-slate-400">هنوز خدمتی انتخاب نکرده‌ای. از کاتالوگ سمت راست/بالا شروع کن.</p>}
+            {selectedDeliverables.length>0&&<div className="mb-4"><b className="text-xs">خروجی‌های انتخاب‌شده</b><div className="mt-2 flex flex-wrap gap-1.5">{selectedDeliverables.map(x=><span key={x} className="rounded-lg bg-indigo-50 px-2 py-1 text-[9px] text-indigo-900">{x}</span>)}</div></div>}
             <div className="my-4 h-px bg-slate-100"/>
             <div className="rounded-2xl bg-slate-950 p-4 text-white"><b className="text-xs">مراحل بعد از ثبت</b><ol className="mt-3 space-y-3 text-[10px] leading-5 text-slate-300"><li><span className="ml-2 text-teal-300">01</span>بررسی علمی و امکان‌سنجی</li><li><span className="ml-2 text-teal-300">02</span>تعیین دامنه، زمان و هزینه</li><li><span className="ml-2 text-teal-300">03</span>تأیید شما و شروع پروژه</li></ol></div>
           </div>
