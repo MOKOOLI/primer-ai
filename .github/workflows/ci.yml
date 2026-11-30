@@ -17,14 +17,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      # Only what the unit tests import. The tests need no database, no network and no FastAPI.
+      # Test dependencies only; tests use local fixtures and do not connect to production services.
       - run: pip install requests biopython sqlalchemy fastapi pydantic
       - name: Unit tests
         working-directory: backend
         run: python -m unittest test_bio_tools test_vaccine_logic test_workspace_tools test_schema_migrations test_orders_notifications -v
       - name: Byte-compile every backend module (catches syntax errors in files the tests do not import)
         working-directory: backend
-        run: python -m py_compile main.py pharma_module.py pharma_runtime.py pharma_routes_research.py schema_migrations.py
+        run: python -m py_compile main.py pharma_module.py pharma_runtime.py pharma_routes_research.py orders_module.py schema_migrations.py
 
   frontend-build:
     name: Frontend type-check and build
@@ -47,7 +47,7 @@ jobs:
           npm ci
           npm audit --audit-level=moderate
       - name: ESLint (new research modules)
-        run: npx eslint src/app/components/ResearchPageShell.tsx src/app/institutional/page.tsx src/app/portfolio/page.tsx src/app/research-copilot/page.tsx src/app/scientific-quality/page.tsx src/app/workspace/page.tsx src/app/layout.tsx src/app/sitemap.ts
+        run: npx eslint src/app/components/ResearchPageShell.tsx src/app/institutional/page.tsx src/app/portfolio/page.tsx src/app/research-copilot/page.tsx src/app/scientific-quality/page.tsx src/app/workspace/page.tsx src/app/layout.tsx src/app/sitemap.ts src/app/orders/page.tsx src/app/privacy/page.tsx
       - name: Generate Next.js route types
         run: npx next typegen
       - name: TypeScript
