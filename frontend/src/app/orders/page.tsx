@@ -160,7 +160,7 @@ export default function ResearchOrdersPage() {
     finally{setLoading(false);}
   }
 
-  return <main dir="rtl" className="min-h-screen overflow-hidden bg-[#f5f8f8] text-slate-900">
+  return <main dir="rtl" className="bioaiflow-orders-page min-h-screen overflow-hidden bg-[#f5f8f8] text-slate-900">
     <div className="pointer-events-none fixed inset-0 -z-0 opacity-60" style={{backgroundImage:"radial-gradient(#cbd5e1 0.7px, transparent 0.7px)",backgroundSize:"22px 22px"}}/>
     <div className="relative mx-auto max-w-[1320px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
       <nav className="flex items-center justify-between gap-4">
