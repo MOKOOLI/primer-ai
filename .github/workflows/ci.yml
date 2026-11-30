@@ -5,7 +5,41 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
+  dependency-remediation:
+    name: Remediate fixable npm advisories
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Apply non-breaking lockfile security updates
+        working-directory: frontend
+        run: |
+          npm ci
+          npm audit fix --package-lock-only
+          npm ci
+          npm audit --audit-level=moderate
+      - name: Commit updated lockfile when needed
+        run: |
+          if git diff --quiet -- frontend/package-lock.json; then
+            echo "No dependency lockfile changes were needed."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add frontend/package-lock.json
+            git commit -m "fix: remediate npm dependency advisories"
+            git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+          fi
+
   backend-tests:
     name: Backend unit tests
     runs-on: ubuntu-latest
