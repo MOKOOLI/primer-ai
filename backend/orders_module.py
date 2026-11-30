@@ -74,9 +74,18 @@ async def _notify_telegram_new_order(order: dict) -> str:
         "5m_15m": "۵ تا ۱۵ میلیون تومان", "15m_40m": "۱۵ تا ۴۰ میلیون تومان",
         "over_40m": "بیش از ۴۰ میلیون تومان",
     }
-    groups = order.get("service_groups") or []
-    services = order.get("services") or []
-    outputs = order.get("deliverables") or []
+    def list_value(value):
+        if isinstance(value, str):
+            try:
+                decoded = json.loads(value)
+                return decoded if isinstance(decoded, list) else []
+            except (TypeError, ValueError):
+                return []
+        return value if isinstance(value, list) else []
+
+    groups = list_value(order.get("service_groups"))
+    services = list_value(order.get("services"))
+    outputs = list_value(order.get("deliverables"))
     created = order.get("created_at")
     if hasattr(created, "strftime"):
         created_text = created.strftime("%Y-%m-%d %H:%M UTC")
