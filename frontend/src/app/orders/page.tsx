@@ -156,9 +156,10 @@ export default function ResearchOrdersPage() {
         let message="ثبت درخواست ناموفق بود. لطفاً اطلاعات فرم را بررسی کن.";
         if(typeof detail==="string" && detail.trim()) message=detail;
         else if(Array.isArray(detail)){
-          const items=detail.map((item:any)=>{
-            const location=Array.isArray(item?.loc)?item.loc.filter((part:any)=>part!=="body").join(" ← "):"";
-            const description=typeof item?.msg==="string"?item.msg:typeof item?.message==="string"?item.message:"";
+          const items=detail.map((item: unknown)=>{
+            const issue = item && typeof item === "object" ? item as Record<string, unknown> : {};
+            const location=Array.isArray(issue.loc)?issue.loc.filter((part):part is string=>typeof part==="string"&&part!=="body").join(" ← "):"";
+            const description=typeof issue.msg==="string"?issue.msg:typeof issue.message==="string"?issue.message:"";
             return [location,description].filter(Boolean).join(": ");
           }).filter(Boolean);
           if(items.length) message=items.join("؛ ");
