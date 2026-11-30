@@ -1610,7 +1610,15 @@ const SHELL_CSS = `
 .pa-demo{animation:paFloat 7s ease-in-out infinite}
 @keyframes paFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 .pa-lanes{background-image:repeating-linear-gradient(90deg,#fff 0 46px,transparent 46px 70px)}
-@media (prefers-reduced-motion:reduce){.pa-band,.pa-panel,.pa-step,.pa-demo{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.pa-band,.pa-panel,.pa-step,.pa-demo{animation:none}}.pa-landing{--pa-ink:#10263a}
+.pa-hero{isolation:isolate}
+.pa-hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(3,17,29,.2),transparent 60%)}
+.pa-landing .pa-card{transform:translateZ(0)}
+.pa-landing .pa-card:hover{border-color:rgba(16,185,129,.45)}
+.pa-landing section{scroll-margin-top:1.5rem}
+.pa-landing a:focus-visible,.pa-landing button:focus-visible,.pa-landing select:focus-visible{outline:3px solid #34d399;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.pa-landing *{scroll-behavior:auto!important;transition-duration:.01ms!important;animation:none!important}}
+`;
 
 const LANDING_CORE: Record<"en" | "fa", any> = {
   en: {
@@ -1915,140 +1923,238 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
   const product = PRODUCT_PATHS[lang];
   const toolIds: TabId[] = ["design", "qpcr", "multiplex", "gibson", "crispr", "explorer", "toolbox", "library"];
   return (
-    <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-[2rem] bg-[#101a30] text-white shadow-2xl shadow-[#101a30]/30">
-        {/* eslint-disable-next-line @next/next/no-img-element */}<img src="/hero.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" className={`pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45 ${isRtl(lang) ? "-scale-x-100" : ""}`} />
-        <div className={`absolute inset-0 ${isRtl(lang) ? "bg-gradient-to-l" : "bg-gradient-to-r"} from-[#101a30] via-[#101a30]/85 to-[#101a30]/30`} />
-        <div className="absolute inset-0 bg-[radial-gradient(700px_380px_at_80%_30%,rgba(94,240,168,.18),transparent_70%)]" />
-        <div className="pa-lanes absolute inset-0 opacity-[0.035] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-        <div className="relative flex flex-wrap items-center justify-between gap-3 px-6 pt-6 md:px-10">
-          <span className="inline-flex items-center gap-2.5 text-lg font-extrabold tracking-tight">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" aria-hidden="true" width={36} height={36} className="h-9 w-9 rounded-xl" /><span>Primer<span className="text-[#5ef0a8]"> AI</span></span></span>
-          <nav className="flex flex-wrap items-center gap-1 text-sm">
-            <a href="#product-paths" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{lang === "fa" ? "مسیرها" : "Paths"}</a>
-            <a href="#tools" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{L.nav_tools}</a>
-            <a href="#classroom" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{L.nav_classroom}</a>
-            <a href="#services" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{t.nav_services}</a>
-            <a href="/orders" className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-400/20">{lang === "fa" ? "ثبت سفارش" : "Order services"}</a>
-            <a href="/about" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">
-              {lang === "fa" ? "درباره ما" : "About us"}
-            </a>
+    <div className="pa-landing mx-auto w-full max-w-[1440px] space-y-14 px-4 pb-16 pt-4 sm:px-6 lg:space-y-20 lg:px-10 lg:pt-7">
+      <header className="pa-hero relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-[#071321] text-white shadow-[0_32px_100px_rgba(0,0,0,.42)]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/hero.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async"
+          className={"pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30 " + (isRtl(lang) ? "-scale-x-100" : "")} />
+        <div className="absolute inset-0 bg-[linear-gradient(115deg,rgba(4,12,25,.98)_0%,rgba(5,19,34,.91)_48%,rgba(5,31,43,.55)_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(700px_420px_at_82%_38%,rgba(34,211,200,.20),transparent_70%)]" />
+        <div className="pa-lanes absolute inset-0 opacity-[0.045] [mask-image:linear-gradient(to_bottom,black,transparent_90%)]" />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 px-5 py-5 md:px-9">
+          <a href="/" aria-label="BioAIFlow home" className="inline-flex items-center gap-2 text-xl font-black tracking-tight">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="" aria-hidden="true" width={38} height={38} className="h-9 w-9 rounded-xl ring-1 ring-white/15" />
+            <span>BIO<span className="text-[#35e4d3]">AI</span>FLOW</span>
+          </a>
+          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1.5 text-sm">
+            <a href="#product-paths" className="hidden rounded-lg px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white md:inline">{lang === "fa" ? "راهکارها" : "Solutions"}</a>
+            <a href="#tools" className="hidden rounded-lg px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white md:inline">{L.nav_tools}</a>
+            <a href="#classroom" className="hidden rounded-lg px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white md:inline">{L.nav_classroom}</a>
+            <a href="#services" className="rounded-lg px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">{t.nav_services}</a>
             <LangSelect lang={lang} setLang={setLang} label={t.language} />
-            <button type="button" onClick={onStart} className="rounded-full bg-white px-4 py-1.5 font-bold text-[#101a30] hover:bg-emerald-50">{token ? L.open : t.login}</button>
+            <a href="/orders" className="rounded-xl border border-[#35e4d3]/40 bg-[#35e4d3]/10 px-4 py-2 font-bold text-[#8ff7eb] transition hover:bg-[#35e4d3]/20">{lang === "fa" ? "ثبت سفارش" : "Order services"}</a>
+            <button type="button" onClick={onStart} className="rounded-xl bg-[#35e4d3] px-4 py-2 font-extrabold text-[#04121c] shadow-[0_8px_28px_rgba(53,228,211,.18)] transition hover:-translate-y-0.5 hover:bg-[#7af4e8]">{token ? L.open : t.login}</button>
           </nav>
         </div>
-        <div className="relative grid items-center gap-10 px-6 pb-12 pt-12 md:grid-cols-[1.15fr_1fr] md:px-10 md:pb-16 md:pt-16">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-200 ring-1 ring-white/10"><i className="pa-band block h-2 w-2 rounded-full bg-[#5ef0a8]" />{L.kicker}</span>
-            <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight md:text-[3.4rem]">{product.headline}</h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 md:text-lg">{L.sub}</p>
+
+        <div className="relative z-10 grid items-center gap-10 px-5 pb-12 pt-10 sm:px-8 md:grid-cols-[1.05fr_.95fr] md:px-10 md:pb-16 md:pt-14 lg:gap-14 lg:px-14">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#35e4d3]/25 bg-[#35e4d3]/[.08] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[.16em] text-[#8ff7eb]">
+              <i className="pa-band block h-2 w-2 rounded-full bg-[#35e4d3] shadow-[0_0_14px_rgba(53,228,211,.9)]" />
+              {L.kicker}
+            </span>
+            <h1 className="mt-7 text-[2.55rem] font-black leading-[1.12] tracking-tight sm:text-5xl md:text-[3.65rem] lg:text-[4.2rem]">
+              <span className="block">{L.h1a}</span>
+              <span className="block bg-gradient-to-r from-[#e9ffff] via-[#8ff7eb] to-[#58a7ff] bg-clip-text text-transparent">{L.h1b}</span>
+              <span className="mt-1 block text-white/90">{L.h1c}</span>
+            </h1>
+            <p className="mt-7 max-w-xl text-[15px] leading-8 text-slate-300 sm:text-base md:text-lg">{L.sub}</p>
+            <p className="mt-4 max-w-xl text-sm leading-7 text-slate-400">{product.pharmaNote}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <button type="button" onClick={() => onEnter("design")} className="rounded-2xl bg-[#5ef0a8] px-6 py-3.5 text-base font-bold text-[#06231a] shadow-[0_0_28px_rgba(94,240,168,.35)] transition hover:bg-[#7bf5b9] active:scale-[0.98]">{product.openMolecular}</button>
-              <button type="button" onClick={() => onEnter("pharma")} className="rounded-2xl bg-white/10 px-6 py-3.5 text-base font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/15">{product.openPharma}</button>
-              {!token && <button type="button" onClick={onStart} className="rounded-2xl bg-white/5 px-6 py-3.5 text-base font-semibold text-slate-200 ring-1 ring-white/15 transition hover:bg-white/10">{t.login}</button>}
+              <button type="button" onClick={() => onEnter("design")} className="rounded-2xl bg-gradient-to-r from-[#35e4d3] to-[#8ff7eb] px-6 py-4 text-sm font-black text-[#04121c] shadow-[0_14px_36px_rgba(53,228,211,.2)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(53,228,211,.32)] active:scale-[.98]">{product.openMolecular}</button>
+              <button type="button" onClick={() => onEnter("pharma")} className="rounded-2xl border border-white/20 bg-white/[.06] px-6 py-4 text-sm font-bold text-white backdrop-blur transition hover:-translate-y-1 hover:border-[#8ff7eb]/50 hover:bg-white/[.11]">{product.openPharma}</button>
+              {!token && <button type="button" onClick={onStart} className="rounded-2xl bg-white/[.04] px-5 py-4 text-sm font-semibold text-slate-200 ring-1 ring-white/15 transition hover:bg-white/10">{L.cta_try}</button>}
             </div>
-            {!token && <p className="mt-4 max-w-md text-sm text-slate-400">{L.cta_note}</p>}
+            {!token && <p className="mt-4 max-w-md text-xs leading-6 text-slate-400">{L.cta_note}</p>}
+            <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px] font-bold tracking-[.12em] text-slate-400">
+              <span>✦ RESEARCH-DRIVEN</span><span>✦ REPRODUCIBLE</span><span>✦ HUMAN-LED</span>
+            </div>
           </div>
-          <DemoCard L={L} />
+
+          <div className="relative mx-auto w-full max-w-[550px]">
+            <div className="absolute -inset-8 rounded-[3rem] bg-[radial-gradient(circle,rgba(45,212,191,.16),transparent_68%)] blur-2xl" />
+            <div className="relative overflow-hidden rounded-[2rem] border border-[#4ddfd3]/20 bg-[#0a1b2b]/80 p-4 shadow-[0_28px_90px_rgba(0,0,0,.45)] backdrop-blur-xl sm:p-6">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <span className="text-[10px] font-bold tracking-[.2em] text-[#8ff7eb]">MOLECULAR INTELLIGENCE</span>
+                <span className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-200">LIVE WORKFLOW</span>
+              </div>
+              <div className="relative mb-4 flex min-h-[230px] items-center justify-center overflow-hidden rounded-2xl bg-[radial-gradient(circle_at_50%_48%,rgba(35,190,190,.17),transparent_52%),linear-gradient(145deg,#0c2638,#071421)]">
+                <div className="absolute inset-0 opacity-20 [background-image:linear-gradient(rgba(120,220,230,.15)_1px,transparent_1px),linear-gradient(90deg,rgba(120,220,230,.15)_1px,transparent_1px)] [background-size:32px_32px]" />
+                <svg viewBox="0 0 560 340" role="img" aria-label={lang === "fa" ? "نمای سه‌بعدی پروتئین و اتصال لیگاند" : "3D protein structure and ligand-binding visualization"} className="relative z-10 h-auto w-full max-w-[540px]">
+                  <defs>
+                    <linearGradient id="bioai-protein" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#b8fff5"/><stop offset=".42" stopColor="#48d9d0"/><stop offset="1" stopColor="#397dff"/></linearGradient>
+                    <linearGradient id="bioai-protein2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#2867c9"/><stop offset=".55" stopColor="#42d6d2"/><stop offset="1" stopColor="#c4fff8"/></linearGradient>
+                    <radialGradient id="bioai-core"><stop offset="0" stopColor="#bafff6" stopOpacity=".95"/><stop offset=".38" stopColor="#3de0d0" stopOpacity=".35"/><stop offset="1" stopColor="#3de0d0" stopOpacity="0"/></radialGradient>
+                    <linearGradient id="bioai-ligand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff1a8"/><stop offset=".55" stopColor="#ffb85c"/><stop offset="1" stopColor="#ff6f91"/></linearGradient>
+                    <filter id="bioai-soft-glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                    <filter id="bioai-shadow"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                  </defs>
+                  <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                    <ellipse cx="286" cy="169" rx="214" ry="126" stroke="#62e8df" strokeOpacity=".12" strokeWidth="1.2" transform="rotate(-13 286 169)"/>
+                    <ellipse cx="286" cy="169" rx="177" ry="92" stroke="#69aaff" strokeOpacity=".16" strokeWidth="1" strokeDasharray="3 9" transform="rotate(24 286 169)"/>
+                    <ellipse cx="286" cy="169" rx="132" ry="58" stroke="#7df8e8" strokeOpacity=".13" strokeWidth="1" transform="rotate(-31 286 169)"/>
+                    <circle cx="287" cy="166" r="128" fill="url(#bioai-core)"/>
+                    <path d="M92 245 C130 192 118 111 174 83 C214 63 230 108 208 137 C182 171 160 202 194 224 C226 245 256 211 267 179 C281 139 256 93 294 70 C330 48 368 83 350 119 C331 156 302 174 325 204 C350 237 399 220 423 177" stroke="url(#bioai-protein)" strokeWidth="15" opacity=".92" filter="url(#bioai-shadow)"/>
+                    <path d="M112 268 C151 227 151 167 190 148 C222 132 244 151 235 177 C224 207 203 230 230 249 C261 270 292 236 303 206 C319 165 296 130 326 108 C356 86 390 110 374 139 C358 169 341 189 363 211 C386 233 421 216 450 185" stroke="url(#bioai-protein2)" strokeWidth="9" opacity=".82"/>
+                    <path d="M75 151 C119 128 130 68 179 56 C220 45 244 81 226 111 M333 263 C373 284 420 268 452 232" stroke="#7ceee2" strokeWidth="5" strokeOpacity=".5"/>
+                    <path d="M155 91 C183 103 198 121 201 143 M282 91 C300 111 303 132 292 153 M348 183 C363 197 383 204 403 199" stroke="#d3fff9" strokeWidth="2" strokeOpacity=".58"/>
+                    <path d="M246 173 C264 143 289 132 310 148 C327 161 324 186 306 199 C289 211 263 203 246 173Z" fill="#061c2b" fillOpacity=".78" stroke="#7af2e5" strokeOpacity=".7" strokeWidth="2"/>
+                    <path d="M258 172 L278 155 L300 164 L307 184 L287 196 L267 188Z" stroke="#ffcf78" strokeWidth="2.5" strokeDasharray="3 4" opacity=".9"/>
+                    <path d="M278 155 L288 137 M300 164 L321 151 M307 184 L328 194 M267 188 L250 205" stroke="#ffc46d" strokeWidth="2" strokeOpacity=".8"/>
+                  </g>
+                  <g filter="url(#bioai-soft-glow)">
+                    <circle cx="278" cy="155" r="8" fill="url(#bioai-ligand)"/><circle cx="300" cy="164" r="7" fill="#ffc56d"/>
+                    <circle cx="307" cy="184" r="8" fill="#ff8e83"/><circle cx="287" cy="196" r="6" fill="#ffd98b"/>
+                    <circle cx="267" cy="188" r="6" fill="#ff9d75"/><circle cx="288" cy="137" r="4.5" fill="#ffe4a0"/>
+                    <circle cx="321" cy="151" r="4.5" fill="#ffc56d"/><circle cx="328" cy="194" r="4" fill="#ff9b8a"/>
+                  </g>
+                  <g fill="#a9fff3">
+                    <circle cx="113" cy="82" r="3.5"/><circle cx="145" cy="267" r="3" opacity=".7"/><circle cx="414" cy="76" r="4"/>
+                    <circle cx="464" cy="239" r="3.5"/><circle cx="386" cy="286" r="2.5"/><circle cx="80" cy="203" r="2.5"/>
+                  </g>
+                  <g fill="none" stroke="#8ff7eb" strokeOpacity=".58">
+                    <path d="M113 82 L145 267 L80 203 M414 76 L464 239 L386 286" strokeWidth="1" strokeDasharray="2 7"/>
+                    <circle cx="113" cy="82" r="10" strokeOpacity=".22"/><circle cx="414" cy="76" r="12" strokeOpacity=".25"/>
+                    <circle cx="464" cy="239" r="9" strokeOpacity=".2"/>
+                  </g>
+                  <g fontFamily="ui-monospace,monospace" fontSize="10" letterSpacing="1.5" fill="#b7fff5">
+                    <text x="24" y="30" opacity="0">.</text>
+                    <text x="24" y="30" opacity="0">.</text>
+                    <text x="34" y="30" opacity="0">.</text>
+                    <text x="28" y="310" opacity=".68">PROTEIN FOLD</text>
+                    <text x="382" y="30" opacity="0">.</text>
+                  </g>
+                </svg>
+                <span className="absolute bottom-3 left-4 rounded-lg border border-white/10 bg-[#061421]/80 px-3 py-1.5 font-mono text-[10px] text-slate-300">DNA · RNA · PROTEIN · AI</span>
+              </div>
+              <DemoCard L={L} />
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {[["01","DESIGN"],["02","ANALYZE"],["03","DISCOVER"]].map(([n,label])=><div key={n} className="rounded-xl border border-white/10 bg-white/[.035] px-3 py-2.5"><span className="block font-mono text-[10px] text-[#8ff7eb]">{n}</span><span className="mt-1 block text-[9px] font-bold tracking-[.12em] text-slate-300">{label}</span></div>)}
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <section aria-label={lang === "fa" ? "ویژگی‌های رویکرد پژوهشی" : "Research principles"} className="grid gap-3 rounded-3xl border border-white/10 bg-[#0a1726]/80 p-5 shadow-[0_20px_60px_rgba(0,0,0,.18)] sm:grid-cols-2 lg:grid-cols-4 lg:p-7">
+        {[[lang === "fa" ? "روش‌های بازتولیدپذیر" : "REPRODUCIBLE WORKFLOWS", "01"],[lang === "fa" ? "زمینه زیستی" : "BIOLOGICAL CONTEXT", "02"],[lang === "fa" ? "گزارش‌دهی شفاف" : "TRANSPARENT REPORTING", "03"],[lang === "fa" ? "پشتیبانی پژوهش‌محور" : "RESEARCHER-FIRST SUPPORT", "04"]].map(([label,n])=><div key={n} className="flex items-center gap-3 rounded-2xl border border-white/[.06] bg-white/[.025] px-4 py-4"><span className="font-mono text-xs text-[#35e4d3]">{n}</span><span className="text-xs font-bold tracking-wide text-slate-200">{label}</span></div>)}
+      </section>
+
+      <section id="product-paths" aria-label={product.headline} className="scroll-mt-8">
+        <div className="mb-6 max-w-3xl">
+          <p className="text-[11px] font-bold tracking-[.2em] text-[#35e4d3]">{lang === "fa" ? "دو مسیر تخصصی" : "TWO RESEARCH PATHS"}</p>
+          <h2 className="mt-3 text-3xl font-black tracking-tight text-white md:text-4xl">{lang === "fa" ? "از ابزار مولکولی تا پژوهش دارویی" : "One platform. Two powerful research paths."}</h2>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <article className="group relative overflow-hidden rounded-[1.8rem] border border-[#35e4d3]/20 bg-[linear-gradient(140deg,#0c2939,#091725_65%)] p-7 shadow-[0_20px_60px_rgba(0,0,0,.22)] transition hover:-translate-y-1 hover:border-[#35e4d3]/50 md:p-9">
+            <div className="absolute -right-12 -top-16 h-56 w-56 rounded-full bg-[#35e4d3]/[.08] blur-3xl transition group-hover:bg-[#35e4d3]/[.15]" />
+            <span className="relative text-[10px] font-bold tracking-[.2em] text-[#8ff7eb]">MOLECULAR BIOLOGY</span>
+            <h3 className="relative mt-4 text-2xl font-extrabold text-white">{product.molecular}</h3>
+            <p className="relative mt-3 max-w-lg leading-7 text-slate-300">{product.molecularDesc}</p>
+            <button type="button" onClick={() => onEnter("design")} className="relative mt-7 rounded-xl bg-[#35e4d3] px-5 py-3 text-sm font-extrabold text-[#04121c] transition hover:bg-[#8ff7eb]">{product.openMolecular} ↗</button>
+          </article>
+          <article className="group relative overflow-hidden rounded-[1.8rem] border border-blue-300/20 bg-[linear-gradient(140deg,#102849,#091725_65%)] p-7 shadow-[0_20px_60px_rgba(0,0,0,.22)] transition hover:-translate-y-1 hover:border-blue-300/50 md:p-9">
+            <div className="absolute -right-12 -top-16 h-56 w-56 rounded-full bg-blue-400/[.10] blur-3xl transition group-hover:bg-blue-400/[.18]" />
+            <span className="relative text-[10px] font-bold tracking-[.2em] text-blue-200">PHARMACEUTICAL RESEARCH</span>
+            <h3 className="relative mt-4 text-2xl font-extrabold text-white">{product.pharma}</h3>
+            <p className="relative mt-3 max-w-lg leading-7 text-slate-300">{product.pharmaDesc}</p>
+            <button type="button" onClick={() => onEnter("pharma")} className="relative mt-7 rounded-xl border border-blue-200/30 bg-blue-300/10 px-5 py-3 text-sm font-bold text-blue-100 transition hover:bg-blue-300/20">{product.openPharma} ↗</button>
+            <p className="relative mt-4 text-xs leading-6 text-slate-400">{product.pharmaNote}</p>
+          </article>
         </div>
       </section>
 
-      <section id="product-paths" aria-label={product.headline} className="scroll-mt-6 grid gap-4 md:grid-cols-2">
-        <article className="flex flex-col items-start rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-          <h2 className="text-xl font-extrabold text-[#16233f]">{product.molecular}</h2>
-          <p className="mt-2 flex-1 leading-relaxed text-slate-600">{product.molecularDesc}</p>
-          <button type="button" onClick={() => onEnter("design")} className="mt-5 rounded-xl bg-[#101a30] px-5 py-3 font-bold text-white transition hover:bg-[#22345c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">{product.openMolecular}</button>
-        </article>
-        <article className="flex flex-col items-start rounded-3xl border border-emerald-200 bg-[#e3f3ea] p-6 shadow-sm md:p-8">
-          <h2 className="text-xl font-extrabold text-[#16233f]">{product.pharma}</h2>
-          <p className="mt-2 flex-1 leading-relaxed text-slate-700">{product.pharmaDesc}</p>
-          <button type="button" onClick={() => onEnter("pharma")} className="mt-5 rounded-xl bg-[#101a30] px-5 py-3 font-bold text-white transition hover:bg-[#22345c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">{product.openPharma}</button>
-          <p className="mt-3 text-sm leading-relaxed text-slate-700">{product.pharmaNote}</p>
-        </article>
-      </section>
-
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-8">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">{L.flow_title}</h2>
-        <ol className="mt-5 grid gap-4 md:grid-cols-4">{L.flow.map(([h, p]: string[], i: number) => (
-          <li key={h} className="relative rounded-2xl bg-[#f3f6f4] p-4"><span className="font-mono text-xs font-semibold text-emerald-700">{String(i + 1).padStart(2, "0")}</span>
-            <p className="mt-1 text-lg font-bold text-[#16233f]">{h}</p><p className="mt-1 text-sm leading-relaxed text-slate-600">{p}</p></li>))}</ol>
-      </section>
-
-      <section id="tools" className="scroll-mt-6">
-        <div className="flex flex-wrap items-end justify-between gap-2 px-1"><h2 className="text-2xl font-extrabold tracking-tight text-[#16233f] md:text-3xl">{L.tools_title}</h2><p className="text-sm text-slate-500">{L.tools_sub}</p></div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-4">{toolIds.map((id) => { const [tag, name, desc] = L.tools[id]; return (
-          <button key={id} type="button" onClick={() => onEnter(id)} className="group rounded-2xl border border-slate-200/80 bg-white p-5 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-900/5">
-            <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-xl bg-[#101a30] px-2 font-mono text-xs font-bold text-[#5ef0a8]" dir="ltr">{tag}</span>
-            <p className="mt-4 font-bold text-[#16233f]">{name}</p><p className="mt-1 text-sm leading-relaxed text-slate-600">{desc}</p>
-            <span className="mt-3 inline-block text-sm font-semibold text-emerald-700 opacity-0 transition group-hover:opacity-100">{t.open_tool}</span>
-          </button>); })}</div>
-        <nav aria-label="Detailed tool guides" className="mt-5 flex flex-wrap gap-x-5 gap-y-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-semibold text-emerald-800">
-          <Link href="/tools/primer-design" className="underline underline-offset-4">{lang === "fa" ? "راهنمای طراحی پرایمر" : "Primer design guide"}</Link>
-          <Link href="/tools/qpcr-analysis" className="underline underline-offset-4">{lang === "fa" ? "راهنمای تحلیل qPCR" : "RT-qPCR analysis guide"}</Link>
-          <Link href="/tools/multiplex-pcr" className="underline underline-offset-4">{lang === "fa" ? "راهنمای Multiplex PCR" : "Multiplex PCR guide"}</Link>
-          <Link href="/tools/gibson-assembly" className="underline underline-offset-4">{lang === "fa" ? "راهنمای Gibson Assembly" : "Gibson assembly guide"}</Link>
-          <Link href="/tools/crispr-guide-design" className="underline underline-offset-4">{lang === "fa" ? "راهنمای طراحی gRNA" : "CRISPR guide design"}</Link>
-          <Link href="/tools/gene-protein-explorer" className="underline underline-offset-4">{lang === "fa" ? "راهنمای کاوش ژن و پروتئین" : "Gene & protein explorer"}</Link>
-          <Link href="/research/pharma-data-bank" className="underline underline-offset-4">{lang === "fa" ? "بانک داده پژوهش دارویی" : "Pharmaceutical research data bank"}</Link>
+      <section id="tools" className="scroll-mt-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><p className="text-[11px] font-bold tracking-[.2em] text-[#35e4d3]">{lang === "fa" ? "میز کار پژوهشی" : "THE RESEARCH WORKBENCH"}</p><h2 className="mt-2 text-3xl font-black tracking-tight text-white md:text-4xl">{L.tools_title}</h2></div>
+          <p className="text-sm text-slate-400">{L.tools_sub}</p>
+        </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+          {toolIds.map((id) => { const [tag, name, desc] = L.tools[id]; return (
+            <button key={id} type="button" onClick={() => onEnter(id)} className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#0a1928] p-5 text-start shadow-[0_12px_36px_rgba(0,0,0,.16)] transition duration-300 hover:-translate-y-1 hover:border-[#35e4d3]/40 hover:bg-[#0d2232] hover:shadow-[0_18px_45px_rgba(0,0,0,.3)]">
+              <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-xl border border-[#35e4d3]/20 bg-[#35e4d3]/[.08] px-2 font-mono text-xs font-bold text-[#8ff7eb]" dir="ltr">{tag}</span>
+              <p className="mt-4 font-bold text-white">{name}</p><p className="mt-2 text-sm leading-6 text-slate-400">{desc}</p>
+              <span className="mt-4 inline-block text-xs font-bold text-[#8ff7eb] opacity-80 transition group-hover:translate-x-1 group-hover:opacity-100">{t.open_tool}</span>
+            </button>); })}
+        </div>
+        <nav aria-label="Detailed tool guides" className="mt-5 flex flex-wrap gap-x-5 gap-y-3 rounded-2xl border border-white/10 bg-[#0a1726] p-5 text-sm font-semibold text-[#8ff7eb]">
+          <Link href="/tools/primer-design" className="underline decoration-[#35e4d3]/30 underline-offset-4 hover:decoration-[#35e4d3]">{lang === "fa" ? "راهنمای طراحی پرایمر" : "Primer design guide"}</Link>
+          <Link href="/tools/qpcr-analysis" className="underline decoration-[#35e4d3]/30 underline-offset-4 hover:decoration-[#35e4d3]">{lang === "fa" ? "راهنمای تحلیل qPCR" : "RT-qPCR analysis guide"}</Link>
+          <Link href="/tools/multiplex-pcr" className="underline decoration-[#35e4d3]/30 underline-offset-4 hover:decoration-[#35e4d3]">{lang === "fa" ? "راهنمای Multiplex PCR" : "Multiplex PCR guide"}</Link>
+          <Link href="/tools/gibson-assembly" className="underline decoration-[#35e4d3]/30 underline-offset-4 hover:decoration-[#35e4d3]">{lang === "fa" ? "راهنمای Gibson Assembly" : "Gibson assembly guide"}</Link>
+          <Link href="/tools/crispr-guide-design" className="underline decoration-[#35e4d3]/30 underline-offset-4 hover:decoration-[#35e4d3]">{lang === "fa" ? "راهنمای طراحی gRNA" : "CRISPR guide design"}</Link>
+          <Link href="/tools/gene-protein-explorer" className="underline decoration-[#35e4d3]/30 underline-offset-4 hover:decoration-[#35e4d3]">{lang === "fa" ? "راهنمای کاوش ژن و پروتئین" : "Gene & protein explorer"}</Link>
+          <Link href="/research/pharma-data-bank" className="underline decoration-[#35e4d3]/30 underline-offset-4 hover:decoration-[#35e4d3]">{lang === "fa" ? "بانک داده پژوهش دارویی" : "Pharmaceutical research data bank"}</Link>
         </nav>
       </section>
 
-      <section id="classroom" className="grid scroll-mt-6 gap-6 overflow-hidden rounded-3xl bg-[#e3f3ea] p-6 md:grid-cols-[1.2fr_1fr] md:p-10">
-        <div><span className="text-sm font-bold uppercase tracking-wider text-emerald-800">{L.class_kicker}</span>
-          <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#16233f] md:text-4xl">{L.class_title}</h2>
-          <p className="mt-3 max-w-xl leading-relaxed text-slate-700">{L.class_body}</p>
-          <button type="button" onClick={() => onEnter("classroom")} className="mt-6 rounded-2xl bg-[#16233f] px-5 py-3 font-bold text-white transition hover:bg-[#22345c]">{L.class_cta}</button></div>
-        <ul className="space-y-3 self-center">{L.class_points.map((pt: string) => (
-          <li key={pt} className="flex items-center gap-3 rounded-2xl bg-white/80 px-4 py-3 font-semibold text-[#16233f] shadow-sm"><i className="block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />{pt}</li>))}</ul>
-      </section>
-
-      <section id="services" className="scroll-mt-6 rounded-3xl bg-[#101a30] p-6 text-white md:p-10">
-        <span className="text-sm font-bold uppercase tracking-wider text-[#5ef0a8]">{L.svc_kicker}</span>
-        <h2 className="mt-2 text-2xl font-extrabold tracking-tight md:text-4xl">{L.svc_title}</h2>
-        <p className="mt-2 max-w-2xl text-slate-300">{L.svc_sub}</p>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 md:grid-cols-3">{L.svc_items.map(([h, p]: string[]) => (
-          <div key={h} className="rounded-2xl bg-white/[0.06] p-5 ring-1 ring-white/10 transition hover:bg-white/[0.09]">
-            <p className="font-bold text-white">{h}</p><p className="mt-1 text-sm leading-relaxed text-slate-300">{p}</p></div>))}</div>
-        <ServicesDemo lang={lang} />
-        <div className="mt-6 flex flex-wrap items-center gap-4">
-          <button type="button" onClick={() => { window.location.href = servicesMailto(`Primer AI · ${L.svc_cta}`); }}
-            className="rounded-2xl bg-[#5ef0a8] px-6 py-3.5 font-bold text-[#06231a] transition hover:bg-[#7bf5b9]">{L.svc_cta}</button>
-          {SERVICES_TELEGRAM && <a href={SERVICES_TELEGRAM} target="_blank" rel="noopener noreferrer"
-            className="rounded-2xl bg-white/10 px-6 py-3.5 font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/15">{L.svc_telegram}</a>}
-          <p className="max-w-xl text-sm text-slate-400">{L.svc_note}</p>
-        </div>
-        <RevealEmail lang={lang} />
-      </section>
-
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-6 text-center shadow-sm md:p-8">
-        <h2 className="text-xl font-extrabold text-[#16233f] md:text-2xl">{L.trust_title}</h2>
-        <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-slate-500">{L.trust_sub}</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2" dir="ltr">
-          {SOURCES.map((s) => (
-            <span key={s} className="rounded-full bg-slate-50 px-3 py-1 font-mono text-sm font-semibold text-slate-500 ring-1 ring-slate-200/80 transition hover:text-[#16233f] hover:ring-slate-300">{s}</span>
-          ))}
-        </div>
-        <p className="mt-5 text-xs text-slate-400" dir="ltr">Provenance kept per result · public sources only · no invented scores</p>
-      </section>
-
-      <section className="grid gap-6 rounded-3xl bg-[#101a30] p-6 text-white md:grid-cols-[1fr_auto] md:items-center md:p-10">
-        <div><h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">{L.final_title}</h2>
-          <p className="mt-2 max-w-2xl text-slate-300"><b className="text-[#5ef0a8]">{L.privacy_title}</b> {L.privacy_body}</p>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">{lang === "fa" ? "خروجی‌ها برای پژوهش و آموزش‌اند؛ جایگزین قضاوت بالینی یا تصمیم دوز نیستند." : "Outputs are for research and teaching; they are not a substitute for clinical judgement or dosing decisions."}</p></div>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={() => onEnter("design")} className="rounded-2xl bg-[#5ef0a8] px-6 py-3.5 font-bold text-[#06231a] transition hover:bg-[#7bf5b9]">{product.openMolecular}</button>
-          <button type="button" onClick={() => onEnter("pharma")} className="rounded-2xl bg-white/10 px-6 py-3.5 font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/15">{product.openPharma}</button>
+      <section id="services" className="scroll-mt-8 relative overflow-hidden rounded-[2rem] border border-[#35e4d3]/15 bg-[linear-gradient(135deg,#081c2b,#0a1726_55%,#0a2030)] p-6 shadow-[0_28px_80px_rgba(0,0,0,.28)] md:p-10">
+        <div className="absolute -right-20 -top-24 h-80 w-80 rounded-full bg-[#35e4d3]/[.07] blur-3xl" />
+        <div className="relative">
+          <span className="text-[11px] font-bold tracking-[.2em] text-[#8ff7eb]">{L.svc_kicker}</span>
+          <h2 className="mt-3 text-3xl font-black tracking-tight text-white md:text-4xl">{L.svc_title}</h2>
+          <p className="mt-3 max-w-2xl leading-7 text-slate-300">{L.svc_sub}</p>
+          <div className="mt-7 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+            {L.svc_items.map(([h, p]: string[], i: number) => (
+              <article key={h} className="rounded-2xl border border-white/10 bg-white/[.045] p-5 transition hover:border-[#35e4d3]/30 hover:bg-white/[.07]">
+                <span className="font-mono text-xs text-[#35e4d3]">0{i + 1}</span>
+                <h3 className="mt-3 font-bold text-white">{h}</h3><p className="mt-2 text-sm leading-6 text-slate-400">{p}</p>
+              </article>))}
+          </div>
+          <ServicesDemo lang={lang} />
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <button type="button" onClick={() => { window.location.href = servicesMailto("BioAIFlow · " + L.svc_cta); }}
+              className="rounded-xl bg-[#35e4d3] px-6 py-3.5 text-sm font-extrabold text-[#04121c] transition hover:-translate-y-0.5 hover:bg-[#8ff7eb]">{L.svc_cta}</button>
+            {SERVICES_TELEGRAM && <a href={SERVICES_TELEGRAM} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-white/15 bg-white/[.05] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">{L.svc_telegram}</a>}
+            <p className="max-w-xl text-sm text-slate-400">{L.svc_note}</p>
+          </div>
+          <RevealEmail lang={lang} />
         </div>
       </section>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 px-2 pb-10 text-sm text-slate-500">
-        <span className="inline-flex items-center gap-2 font-extrabold text-[#16233f]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" aria-hidden="true" width={28} height={28} className="h-7 w-7 rounded-lg" /><span>Primer<span className="text-emerald-600"> AI</span></span></span>
-        <nav className="flex flex-wrap gap-4"><a href="#services" className="hover:text-[#16233f]">{t.nav_services}</a><a href="/about" className="hover:text-[#16233f]">{lang === "fa" ? "درباره ما" : "About us"}</a><a href="/privacy" className="hover:text-[#16233f]">{t.privacy}</a></nav>
-        <p className="w-full font-mono text-[11px] text-slate-400">{t.footer}</p>
+      <section id="classroom" className="grid scroll-mt-8 gap-7 overflow-hidden rounded-[2rem] border border-blue-200/15 bg-[linear-gradient(130deg,#10243d,#0a1726)] p-6 shadow-[0_24px_70px_rgba(0,0,0,.2)] md:grid-cols-[1.2fr_1fr] md:p-10">
+        <div><span className="text-[11px] font-bold tracking-[.2em] text-blue-200">{L.class_kicker}</span>
+          <h2 className="mt-3 text-3xl font-black tracking-tight text-white md:text-4xl">{L.class_title}</h2>
+          <p className="mt-4 max-w-xl leading-7 text-slate-300">{L.class_body}</p>
+          <button type="button" onClick={() => onEnter("classroom")} className="mt-7 rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-[#071321] transition hover:-translate-y-0.5 hover:bg-blue-100">{L.class_cta} ↗</button></div>
+        <ul className="space-y-3 self-center">{L.class_points.map((pt: string, i: number) => (
+          <li key={pt} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.05] px-4 py-4 font-semibold text-slate-100"><span className="font-mono text-xs text-[#8ff7eb]">0{i + 1}</span>{pt}</li>))}</ul>
+      </section>
+
+      <section className="rounded-[2rem] border border-white/10 bg-[#0a1726] p-6 text-center shadow-[0_20px_60px_rgba(0,0,0,.18)] md:p-9">
+        <h2 className="text-2xl font-black text-white md:text-3xl">{L.trust_title}</h2>
+        <p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-slate-400">{L.trust_sub}</p>
+        <div className="mt-7 flex flex-wrap justify-center gap-2.5" dir="ltr">
+          {SOURCES.map((s) => <span key={s} className="rounded-full border border-white/10 bg-white/[.04] px-3.5 py-2 font-mono text-xs font-semibold text-slate-300 transition hover:border-[#35e4d3]/30 hover:text-[#8ff7eb]">{s}</span>)}
+        </div>
+        <p className="mt-5 text-[11px] text-slate-500" dir="ltr">Provenance kept per result · public sources only · no invented scores</p>
+      </section>
+
+      <section className="relative grid gap-6 overflow-hidden rounded-[2rem] border border-[#35e4d3]/20 bg-[linear-gradient(120deg,#0b2738,#0a1726_65%,#102746)] p-7 text-white shadow-[0_28px_80px_rgba(0,0,0,.3)] md:grid-cols-[1fr_auto] md:items-center md:p-10">
+        <div className="absolute -right-16 -top-28 h-80 w-80 rounded-full bg-[#35e4d3]/[.08] blur-3xl" />
+        <div className="relative"><p className="text-[11px] font-bold tracking-[.2em] text-[#8ff7eb]">{lang === "fa" ? "شروع همکاری" : "LET'S MOVE YOUR RESEARCH FORWARD"}</p>
+          <h2 className="mt-3 text-3xl font-black tracking-tight md:text-4xl">{L.final_title}</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-300"><b className="text-[#8ff7eb]">{L.privacy_title}</b> {L.privacy_body}</p>
+          <p className="mt-2 max-w-2xl text-xs text-slate-400">{lang === "fa" ? "خروجی‌ها برای پژوهش و آموزش‌اند؛ جایگزین قضاوت بالینی یا تصمیم دوز نیستند." : "Outputs are for research and teaching; they are not a substitute for clinical judgement or dosing decisions."}</p></div>
+        <div className="relative flex flex-wrap gap-3">
+          <button type="button" onClick={() => onEnter("design")} className="rounded-xl bg-[#35e4d3] px-5 py-3.5 text-sm font-extrabold text-[#04121c] transition hover:-translate-y-0.5 hover:bg-[#8ff7eb]">{product.openMolecular}</button>
+          <button type="button" onClick={() => onEnter("pharma")} className="rounded-xl border border-white/20 bg-white/[.06] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-white/10">{product.openPharma}</button>
+        </div>
+      </section>
+
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 px-2 pb-8 pt-7 text-sm text-slate-400">
+        <span className="inline-flex items-center gap-2 font-extrabold tracking-tight text-white">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" aria-hidden="true" width={30} height={30} className="h-7 w-7 rounded-lg" />
+          <span>BIO<span className="text-[#35e4d3]">AI</span>FLOW</span>
+        </span>
+        <nav aria-label="Footer navigation" className="flex flex-wrap gap-4"><a href="#services" className="transition hover:text-[#8ff7eb]">{t.nav_services}</a><a href="/about" className="transition hover:text-[#8ff7eb]">{lang === "fa" ? "درباره ما" : "About us"}</a><a href="/privacy" className="transition hover:text-[#8ff7eb]">{t.privacy}</a><a href="/orders" className="transition hover:text-[#8ff7eb]">{lang === "fa" ? "ثبت سفارش" : "Order services"}</a></nav>
+        <p className="w-full font-mono text-[10px] text-slate-500">{t.footer}</p>
       </footer>
     </div>
   );
 }
-
 export default function Home() {
   const [lang, setLang] = useState<Lang>("en");
   const [tab, setTab] = useState<TabId>("design");
@@ -2143,9 +2249,9 @@ export default function Home() {
   };
 
   return (
-    <main lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} className="pa-root min-h-screen bg-[#f3f6f4] bg-[radial-gradient(1200px_500px_at_100%_-10%,#dcefe6_0%,transparent_60%)] p-3 md:p-8 text-slate-800">
+    <main lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} className={view === "landing" ? "pa-root min-h-screen bg-[#050b15] p-0 text-white" : "pa-root min-h-screen bg-[#f3f6f4] bg-[radial-gradient(1200px_500px_at_100%_-10%,#dcefe6_0%,transparent_60%)] p-3 md:p-8 text-slate-800"}>
       <style>{SHELL_CSS}</style>
-      {view === "landing" ? <div className="max-w-6xl mx-auto"><Landing t={t} lang={lang} setLang={setLang} onEnter={enterApp} onStart={token ? () => enterApp() : startFree} token={token} /></div> : (
+      {view === "landing" ? <div className="w-full"><Landing t={t} lang={lang} setLang={setLang} onEnter={enterApp} onStart={token ? () => enterApp() : startFree} token={token} /></div> : (
       <div className="max-w-6xl mx-auto space-y-5">
         <header className="relative overflow-hidden rounded-3xl bg-[#101a30] text-white shadow-2xl shadow-[#101a30]/25">
           <div className="absolute inset-0 bg-[radial-gradient(600px_260px_at_85%_40%,rgba(94,240,168,.16),transparent_70%)]" />
