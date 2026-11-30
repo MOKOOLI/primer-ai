@@ -3,7 +3,7 @@ import Link from "next/link";
 
 const SITE_URL = "https://www.bioaiflow.ir";
 export const metadata: Metadata = {
-  title: "Bioinformatics Analysis Services for RNA-seq, Genomics & Multi-omics | BioAIFlow",
+  title: "Bioinformatics Analysis Services | BioAIFlow",
   description:
     "Research-focused bioinformatics support for RNA-seq, single-cell data, differential expression, pathway analysis, CRISPR, protein research and biostatistics.",
   alternates: { canonical: "/services/bioinformatics-analysis" },
