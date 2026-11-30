@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-const nav=[["Platform","/"],["Quality","/scientific-quality"],["Portfolio","/portfolio"],["Workspace","/workspace"],["Copilot","/research-copilot"],["Institutions","/institutional"]];
+const nav=[["Platform","/"],["Quality","/scientific-quality"],["Portfolio","/portfolio"],["Workspace","/workspace"],["Copilot","/research-copilot"],["Institutions","/institutional"],["Pharma Data Bank","/research/pharma-data-bank"]];
 export function ResearchPageShell({eyebrow,title,description,children,action}:{eyebrow:string;title:string;description:string;children:ReactNode;action?:{label:string;href:string}}){
  return <main className="bioaiflow-premium-page min-h-screen overflow-hidden bg-[#050b14] text-slate-100">
   <div className="pointer-events-none fixed inset-0 -z-0 opacity-70" aria-hidden="true"><div className="absolute -top-48 left-[15%] h-[34rem] w-[34rem] rounded-full bg-cyan-500/10 blur-[130px]"/><div className="absolute right-[-10rem] top-[35rem] h-[30rem] w-[30rem] rounded-full bg-emerald-500/10 blur-[130px]"/><div className="absolute inset-0 bg-[linear-gradient(rgba(148,163,184,.035)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,.035)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]"/></div>
