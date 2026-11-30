@@ -49,11 +49,11 @@ async def _notify_telegram_new_order(order_code: str, project_title: str, discip
 
     group_text = ", ".join(str(item) for item in service_groups[:9]) or "—"
     message = (
-        "BioAIFlow — سفارش جدید دریافت شد\\n"
-        f"کد پیگیری: {order_code}\\n"
-        f"عنوان پروژه: {project_title[:220]}\\n"
-        f"رشته/حوزه: {discipline[:120] or '—'}\\n"
-        f"گروه خدمات: {group_text}\\n"
+        "BioAIFlow — سفارش جدید دریافت شد\n"
+        f"کد پیگیری: {order_code}\n"
+        f"عنوان پروژه: {project_title[:220]}\n"
+        f"رشته/حوزه: {discipline[:120] or '—'}\n"
+        f"گروه خدمات: {group_text}\n"
         "وضعیت: ثبت‌شده؛ بدون دریافت وجه"
     )
 
