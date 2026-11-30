@@ -11,17 +11,15 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: "Claude-SearchBot", allow: "/" },
       { userAgent: "Claude-User", allow: "/" },
       { userAgent: "PerplexityBot", allow: "/" },
-      { userAgent: "Kimi-SearchBot", allow: "/" },
-      { userAgent: "Kimi-User", allow: "/" },
 
       // Keep ordinary search indexing available while opting out of
       // model-training / non-search collection crawlers by default.
       { userAgent: "GPTBot", disallow: "/" },
       { userAgent: "ClaudeBot", disallow: "/" },
-      { userAgent: "KimiBot", disallow: "/" },
       { userAgent: "Google-Extended", disallow: "/" },
 
-      // Standard web search crawlers remain allowed.
+      // Crawlers without a verified dedicated token (including Kimi and DeepSeek)
+      // remain allowed by the wildcard rule below.
       { userAgent: "*", allow: "/" },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
