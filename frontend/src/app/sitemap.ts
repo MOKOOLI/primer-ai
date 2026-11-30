@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
-const published = new Date("2026-11-29T00:00:00.000Z");
+const published = new Date("2026-11-30T00:00:00.000Z");
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const routes = [
@@ -18,6 +18,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/learn/multiplex-pcr-guide",
     "/learn/gibson-assembly-guide",
     "/learn/crispr-guide-selection",
+    "/services/bioinformatics-analysis",
+    "/orders",
     "/tools/primer-design",
     "/tools/qpcr-analysis",
     "/tools/multiplex-pcr",
@@ -31,6 +33,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: `${SITE_URL}${route}`,
     lastModified: published,
     changeFrequency: route === "" || route === "/learn" ? "weekly" : "monthly",
-    priority: route === "" ? 1 : route.startsWith("/tools/") ? 0.85 : route.startsWith("/learn/") ? 0.75 : 0.65,
+    priority: route === "" ? 1 : route.startsWith("/tools/") || route.startsWith("/services/") ? 0.85 : route.startsWith("/learn/") ? 0.75 : 0.65,
   }));
 }
