@@ -151,7 +151,25 @@ export default function ResearchOrdersPage() {
     try{
       const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
       const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(data.detail||"ثبت درخواست ناموفق بود. لطفاً دوباره تلاش کن.");
+      if(!response.ok){
+        const detail=data?.detail;
+        let message="ثبت درخواست ناموفق بود. لطفاً اطلاعات فرم را بررسی کن.";
+        if(typeof detail==="string" && detail.trim()) message=detail;
+        else if(Array.isArray(detail)){
+          const items=detail.map((item:any)=>{
+            const location=Array.isArray(item?.loc)?item.loc.filter((part:any)=>part!=="body").join(" ← "):"";
+            const description=typeof item?.msg==="string"?item.msg:typeof item?.message==="string"?item.message:"";
+            return [location,description].filter(Boolean).join(": ");
+          }).filter(Boolean);
+          if(items.length) message=items.join("؛ ");
+        }else if(detail && typeof detail==="object"){
+          if(typeof detail.message==="string") message=detail.message;
+          else if(typeof detail.msg==="string") message=detail.msg;
+          else if(typeof detail.error==="string") message=detail.error;
+          else if(typeof detail.detail==="string") message=detail.detail;
+        }
+        throw new Error(message);
+      }
       setResult({code:data.order_code||"ثبت شد"});
       setForm(initialForm);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
       window.scrollTo({top:0,behavior:"smooth"});
