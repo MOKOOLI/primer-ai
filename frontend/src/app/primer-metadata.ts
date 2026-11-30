@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 // Canonical production origin for metadata and social previews.
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const description =
-  "BioAIFlow provides online primer design, qPCR analysis, CRISPR guide tools and bioinformatics resources for life-science researchers.";
+  "BioAIFlow: online PCR primer design, RT-qPCR, multiplex PCR, Gibson assembly, CRISPR guide exploration and gene/protein research tools.";
 
 export const primerMetadata: Metadata = {
   metadataBase: new URL(siteUrl),
