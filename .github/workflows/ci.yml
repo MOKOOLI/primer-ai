@@ -37,8 +37,14 @@ jobs:
       - run: npm ci
       - name: ESLint (new research modules)
         run: npx eslint src/app/components/ResearchPageShell.tsx src/app/institutional/page.tsx src/app/portfolio/page.tsx src/app/research-copilot/page.tsx src/app/scientific-quality/page.tsx src/app/workspace/page.tsx src/app/layout.tsx src/app/sitemap.ts
+      - name: Generate Next.js route types
+        run: npx next typegen
       - name: TypeScript
         run: npx tsc --noEmit
+      - name: Dependency audit summary
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(`${name}: ${v.severity}; direct=${v.isDirect}; range=${v.range}; fix=${JSON.stringify(v.fixAvailable)}`); console.log(`Totals: ${JSON.stringify(a.metadata?.vulnerabilities || {})}`)'
       # Keep the production build as the final frontend gate.
       - run: npm run build
         env:
