@@ -110,6 +110,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <a href="/scientific-quality" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Quality</a>
             <a href="/portfolio" className="underline underline-offset-4">Portfolio</a>
             <a href="/institutional" className="underline underline-offset-4">Institutional Research</a>
+            <a href="/research/pharma-data-bank" className="font-semibold text-emerald-800 underline underline-offset-4">Pharma Research Data Bank</a>
             <a
               href="https://t.me/Bioaiflow_admin"
               target="_blank"
