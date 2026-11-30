@@ -25,8 +25,8 @@ export const metadata: Metadata = {
   // Makes every relative URL (og:image, canonical, ...) resolve on the real domain,
   // not on the *.vercel.app deployment URL.
   metadataBase: new URL(SITE_URL),
-  alternates: { ...base.alternates, canonical: "/" },
-  openGraph: { ...base.openGraph, url: SITE_URL },
+  // Do not set a site-wide Open Graph URL: each route has its own URL.
+  openGraph: { ...base.openGraph },
   // Use the same preview image for Twitter/X as for Open Graph.
   twitter: {
     ...base.twitter,
