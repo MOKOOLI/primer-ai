@@ -1610,7 +1610,15 @@ const SHELL_CSS = `
 .pa-demo{animation:paFloat 7s ease-in-out infinite}
 @keyframes paFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 .pa-lanes{background-image:repeating-linear-gradient(90deg,#fff 0 46px,transparent 46px 70px)}
-@media (prefers-reduced-motion:reduce){.pa-band,.pa-panel,.pa-step,.pa-demo{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.pa-band,.pa-panel,.pa-step,.pa-demo{animation:none}}.pa-landing{--pa-ink:#10263a}
+.pa-hero{isolation:isolate}
+.pa-hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(3,17,29,.2),transparent 60%)}
+.pa-landing .pa-card{transform:translateZ(0)}
+.pa-landing .pa-card:hover{border-color:rgba(16,185,129,.45)}
+.pa-landing section{scroll-margin-top:1.5rem}
+.pa-landing a:focus-visible,.pa-landing button:focus-visible,.pa-landing select:focus-visible{outline:3px solid #34d399;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.pa-landing *{scroll-behavior:auto!important;transition-duration:.01ms!important;animation:none!important}}
+`;
 
 const LANDING_CORE: Record<"en" | "fa", any> = {
   en: {
@@ -1915,13 +1923,13 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
   const product = PRODUCT_PATHS[lang];
   const toolIds: TabId[] = ["design", "qpcr", "multiplex", "gibson", "crispr", "explorer", "toolbox", "library"];
   return (
-    <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-[2rem] bg-[#101a30] text-white shadow-2xl shadow-[#101a30]/30">
-        {/* eslint-disable-next-line @next/next/no-img-element */}<img src="/hero.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" className={`pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45 ${isRtl(lang) ? "-scale-x-100" : ""}`} />
+    <div className="pa-landing space-y-8 md:space-y-10">
+      <section className="pa-hero relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-[#071827] text-white shadow-[0_28px_90px_rgba(5,20,35,.28)]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}<img src="/hero.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" className={`pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35 ${isRtl(lang) ? "-scale-x-100" : ""}`} />
         <div className={`absolute inset-0 ${isRtl(lang) ? "bg-gradient-to-l" : "bg-gradient-to-r"} from-[#101a30] via-[#101a30]/85 to-[#101a30]/30`} />
         <div className="absolute inset-0 bg-[radial-gradient(700px_380px_at_80%_30%,rgba(94,240,168,.18),transparent_70%)]" />
         <div className="pa-lanes absolute inset-0 opacity-[0.035] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-        <div className="relative flex flex-wrap items-center justify-between gap-3 px-6 pt-6 md:px-10">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 px-5 py-5 md:px-9">
           <span className="inline-flex items-center gap-2.5 text-lg font-extrabold tracking-tight">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" aria-hidden="true" width={36} height={36} className="h-9 w-9 rounded-xl" /><span>Primer<span className="text-[#5ef0a8]"> AI</span></span></span>
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             <a href="#product-paths" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{lang === "fa" ? "مسیرها" : "Paths"}</a>
@@ -1936,14 +1944,14 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
             <button type="button" onClick={onStart} className="rounded-full bg-white px-4 py-1.5 font-bold text-[#101a30] hover:bg-emerald-50">{token ? L.open : t.login}</button>
           </nav>
         </div>
-        <div className="relative grid items-center gap-10 px-6 pb-12 pt-12 md:grid-cols-[1.15fr_1fr] md:px-10 md:pb-16 md:pt-16">
+        <div className="relative z-10 grid items-center gap-10 px-5 pb-12 pt-10 sm:px-8 md:grid-cols-[1.08fr_.92fr] md:px-10 md:pb-16 md:pt-14 lg:gap-14 lg:px-14">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-200 ring-1 ring-white/10"><i className="pa-band block h-2 w-2 rounded-full bg-[#5ef0a8]" />{L.kicker}</span>
-            <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight md:text-[3.4rem]">{product.headline}</h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 md:text-lg">{L.sub}</p>
+            <h1 className="mt-6 text-[2.45rem] font-black leading-[1.16] tracking-tight sm:text-5xl md:text-[3.65rem] lg:text-[4.1rem]">{product.headline}</h1>
+            <p className="mt-6 max-w-xl text-[15px] leading-8 text-slate-300 sm:text-base md:text-lg">{L.sub}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <button type="button" onClick={() => onEnter("design")} className="rounded-2xl bg-[#5ef0a8] px-6 py-3.5 text-base font-bold text-[#06231a] shadow-[0_0_28px_rgba(94,240,168,.35)] transition hover:bg-[#7bf5b9] active:scale-[0.98]">{product.openMolecular}</button>
-              <button type="button" onClick={() => onEnter("pharma")} className="rounded-2xl bg-white/10 px-6 py-3.5 text-base font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/15">{product.openPharma}</button>
+              <button type="button" onClick={() => onEnter("design")} className="rounded-2xl bg-gradient-to-r from-emerald-300 to-teal-200 px-6 py-4 text-sm font-black text-[#05251f] shadow-[0_12px_35px_rgba(45,212,191,.2)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(45,212,191,.32)] active:scale-[.98]">{product.openMolecular}</button>
+              <button type="button" onClick={() => onEnter("pharma")} className="rounded-2xl border border-white/20 bg-white/[.07] px-6 py-4 text-sm font-bold text-white backdrop-blur transition hover:-translate-y-1 hover:border-emerald-200/50 hover:bg-white/[.12]">{product.openPharma}</button>
               {!token && <button type="button" onClick={onStart} className="rounded-2xl bg-white/5 px-6 py-3.5 text-base font-semibold text-slate-200 ring-1 ring-white/15 transition hover:bg-white/10">{t.login}</button>}
             </div>
             {!token && <p className="mt-4 max-w-md text-sm text-slate-400">{L.cta_note}</p>}
@@ -1953,12 +1961,12 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
       </section>
 
       <section id="product-paths" aria-label={product.headline} className="scroll-mt-6 grid gap-4 md:grid-cols-2">
-        <article className="flex flex-col items-start rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+        <article className="pa-card group relative flex flex-col items-start overflow-hidden rounded-[1.7rem] border border-slate-200/80 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl md:p-8">
           <h2 className="text-xl font-extrabold text-[#16233f]">{product.molecular}</h2>
           <p className="mt-2 flex-1 leading-relaxed text-slate-600">{product.molecularDesc}</p>
           <button type="button" onClick={() => onEnter("design")} className="mt-5 rounded-xl bg-[#101a30] px-5 py-3 font-bold text-white transition hover:bg-[#22345c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">{product.openMolecular}</button>
         </article>
-        <article className="flex flex-col items-start rounded-3xl border border-emerald-200 bg-[#e3f3ea] p-6 shadow-sm md:p-8">
+        <article className="pa-card group relative flex flex-col items-start overflow-hidden rounded-[1.7rem] border border-emerald-200/80 bg-gradient-to-br from-[#e9fbf4] via-white to-cyan-50 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl md:p-8">
           <h2 className="text-xl font-extrabold text-[#16233f]">{product.pharma}</h2>
           <p className="mt-2 flex-1 leading-relaxed text-slate-700">{product.pharmaDesc}</p>
           <button type="button" onClick={() => onEnter("pharma")} className="mt-5 rounded-xl bg-[#101a30] px-5 py-3 font-bold text-white transition hover:bg-[#22345c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">{product.openPharma}</button>
@@ -1966,7 +1974,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         </article>
       </section>
 
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-8">
+      <section className="rounded-[1.7rem] border border-slate-200/80 bg-white p-6 shadow-sm md:p-8">
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">{L.flow_title}</h2>
         <ol className="mt-5 grid gap-4 md:grid-cols-4">{L.flow.map(([h, p]: string[], i: number) => (
           <li key={h} className="relative rounded-2xl bg-[#f3f6f4] p-4"><span className="font-mono text-xs font-semibold text-emerald-700">{String(i + 1).padStart(2, "0")}</span>
@@ -1976,7 +1984,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
       <section id="tools" className="scroll-mt-6">
         <div className="flex flex-wrap items-end justify-between gap-2 px-1"><h2 className="text-2xl font-extrabold tracking-tight text-[#16233f] md:text-3xl">{L.tools_title}</h2><p className="text-sm text-slate-500">{L.tools_sub}</p></div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-4">{toolIds.map((id) => { const [tag, name, desc] = L.tools[id]; return (
-          <button key={id} type="button" onClick={() => onEnter(id)} className="group rounded-2xl border border-slate-200/80 bg-white p-5 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-900/5">
+          <button key={id} type="button" onClick={() => onEnter(id)} className="pa-card group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 text-start shadow-sm transition duration-300 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-950/5">
             <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-xl bg-[#101a30] px-2 font-mono text-xs font-bold text-[#5ef0a8]" dir="ltr">{tag}</span>
             <p className="mt-4 font-bold text-[#16233f]">{name}</p><p className="mt-1 text-sm leading-relaxed text-slate-600">{desc}</p>
             <span className="mt-3 inline-block text-sm font-semibold text-emerald-700 opacity-0 transition group-hover:opacity-100">{t.open_tool}</span>
@@ -2001,7 +2009,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
           <li key={pt} className="flex items-center gap-3 rounded-2xl bg-white/80 px-4 py-3 font-semibold text-[#16233f] shadow-sm"><i className="block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />{pt}</li>))}</ul>
       </section>
 
-      <section id="services" className="scroll-mt-6 rounded-3xl bg-[#101a30] p-6 text-white md:p-10">
+      <section id="services" className="relative scroll-mt-6 overflow-hidden rounded-[1.8rem] bg-[#071827] p-6 text-white shadow-[0_25px_70px_rgba(5,20,35,.2)] md:p-10">
         <span className="text-sm font-bold uppercase tracking-wider text-[#5ef0a8]">{L.svc_kicker}</span>
         <h2 className="mt-2 text-2xl font-extrabold tracking-tight md:text-4xl">{L.svc_title}</h2>
         <p className="mt-2 max-w-2xl text-slate-300">{L.svc_sub}</p>
@@ -2019,7 +2027,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         <RevealEmail lang={lang} />
       </section>
 
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-6 text-center shadow-sm md:p-8">
+      <section className="rounded-[1.7rem] border border-slate-200/80 bg-white p-6 text-center shadow-sm md:p-9">
         <h2 className="text-xl font-extrabold text-[#16233f] md:text-2xl">{L.trust_title}</h2>
         <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-slate-500">{L.trust_sub}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2" dir="ltr">
