@@ -40,25 +40,92 @@ def _hash_token(token: str) -> str:
 
 
 
-async def _notify_telegram_new_order(order_code: str, project_title: str, discipline: str, service_groups: list) -> str:
-    """Send a minimal order alert; notification failure never rolls back a saved order."""
+async def _notify_telegram_new_order(order: dict) -> str:
+    """Send a useful, privacy-aware order receipt; notification failure never rolls back a saved order."""
     bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if not bot_token or not chat_id:
         return "not_configured"
 
-    group_text = ", ".join(str(item) for item in service_groups[:9]) or "—"
-    message = (
-        "BioAIFlow — سفارش جدید دریافت شد\n"
-        f"کد پیگیری: {order_code}\n"
-        f"عنوان پروژه: {project_title[:220]}\n"
-        f"رشته/حوزه: {discipline[:120] or '—'}\n"
-        f"گروه خدمات: {group_text}\n"
-        "وضعیت: ثبت‌شده؛ بدون دریافت وجه"
-    )
+    def clean(value, limit=500):
+        value = re.sub(r"\\s+", " ", str(value or "")).strip()
+        return value[:limit] if value else "—"
+
+    group_names = {
+        "gene": "بیان ژن و ژنومیکس",
+        "crispr": "CRISPR و مهندسی ژنوم",
+        "docking": "داکینگ مولکولی و شبیه‌سازی",
+        "bioinformatics": "بیوانفورماتیک",
+        "omics": "Multi-omics",
+        "statistics": "آمار زیستی و متاآنالیز",
+        "lab": "داده‌های آزمایشگاهی",
+        "design": "طراحی مطالعه",
+        "publication": "خروجی مقاله و گزارش علمی",
+        "experimental_data": "داده‌های آزمایشگاهی",
+        "study_design": "طراحی مطالعه",
+        "scientific_visualization": "تصویرسازی علمی",
+    }
+    deadline_names = {
+        "flexible": "شناور / قابل مذاکره", "1_week": "حداکثر یک هفته",
+        "2_weeks": "حداکثر دو هفته", "1_month": "حداکثر یک ماه", "urgent": "فوری؛ نیازمند بررسی",
+    }
+    budget_names = {
+        "to_be_discussed": "پس از بررسی اعلام شود", "under_5m": "کمتر از ۵ میلیون تومان",
+        "5m_15m": "۵ تا ۱۵ میلیون تومان", "15m_40m": "۱۵ تا ۴۰ میلیون تومان",
+        "over_40m": "بیش از ۴۰ میلیون تومان",
+    }
+    groups = order.get("service_groups") or []
+    services = order.get("services") or []
+    outputs = order.get("deliverables") or []
+    created = order.get("created_at")
+    if hasattr(created, "strftime"):
+        created_text = created.strftime("%Y-%m-%d %H:%M UTC")
+    else:
+        created_text = clean(created, 40)
+
+    sections = [
+        "🧬 BioAIFlow | سفارش پژوهشی جدید",
+        "━━━━━━━━━━━━━━━━━━",
+        f"🆔 کد پیگیری: {clean(order.get('order_code'), 30)}",
+        f"📅 زمان ثبت: {created_text}",
+        "",
+        "👤 اطلاعات متقاضی",
+        f"نام: {clean(order.get('full_name'), 120)}",
+        f"ایمیل: {clean(order.get('email'), 254)}",
+        f"تماس: {clean(order.get('phone'), 40)}",
+        f"دانشگاه / سازمان: {clean(order.get('institution'), 180)}",
+        "",
+        "🔬 مشخصات پروژه",
+        f"عنوان: {clean(order.get('project_title'), 220)}",
+        f"رشته / حوزه: {clean(order.get('discipline'), 120)}",
+        f"حوزه‌های خدمات: {', '.join(group_names.get(str(x), str(x)) for x in groups) or '—'}",
+        "خدمات انتخابی:",
+        *[f"  • {clean(item, 180)}" for item in services[:30]],
+        f"نوع داده: {clean(order.get('data_type'), 120)}",
+        f"حجم نمونه / گروه‌ها: {clean(order.get('sample_size'), 80)}",
+        f"روش / نرم‌افزار: {clean(order.get('methods_software'), 500)}",
+        "",
+        "📝 شرح پروژه",
+        clean(order.get("project_summary"), 900),
+        "",
+        "📦 خروجی‌های درخواستی",
+        *[f"  • {clean(item, 140)}" for item in outputs[:12]],
+        f"زمان‌بندی: {deadline_names.get(order.get('deadline'), '—')}",
+        f"بودجه اعلامی: {budget_names.get(order.get('budget_range'), '—')}",
+        f"مجله هدف: {clean(order.get('target_journal'), 180)}",
+        f"لینک فایل‌ها: {clean(order.get('file_link'), 500)}",
+        f"توضیحات تکمیلی: {clean(order.get('additional_notes'), 500)}",
+        "",
+        "💳 وضعیت مالی: ثبت‌شده؛ بدون دریافت وجه",
+        "⏳ وضعیت سفارش: در انتظار بررسی تخصصی",
+        "━━━━━━━━━━━━━━━━━━",
+        "این اعلان به معنی تأیید امکان اجرا یا دریافت وجه نیست.",
+    ]
+    message = "\\n".join(sections)
+    if len(message) > 3900:
+        message = message[:3880].rsplit("\\n", 1)[0] + "\\n… (برای مشاهده جزئیات کامل، پنل مدیریت سفارش را بررسی کنید.)"
 
     def _send():
-        # Never allow requests exceptions to print the bot-token URL into logs.
         response = requests.post(
             f"https://api.telegram.org/bot{bot_token}/sendMessage",
             json={"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
@@ -78,16 +145,14 @@ async def _notify_telegram_new_order(order_code: str, project_title: str, discip
         await asyncio.to_thread(_send)
         return "sent"
     except RuntimeError as exc:
-        # This RuntimeError is created above and contains only Telegram's safe response text.
         logging.getLogger(__name__).error(
-            "Telegram notification failed for order %s: %s", order_code, str(exc)
+            "Telegram notification failed for order %s: %s", clean(order.get("order_code"), 30), str(exc)
         )
         return "failed"
     except Exception as exc:
-        # Do not log exception text/tracebacks: requests may include the secret URL.
         logging.getLogger(__name__).error(
             "Telegram notification failed for order %s (error_type=%s)",
-            order_code, type(exc).__name__
+            clean(order.get("order_code"), 30), type(exc).__name__
         )
         return "failed"
 
@@ -231,9 +296,9 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "status": "received",
         })
         await database.execute(orders_table.insert().values(**values))
-        notification_status = await _notify_telegram_new_order(
-            code, payload.project_title, payload.discipline, payload.service_groups
-        )
+        notification_order = dict(values)
+        notification_order["order_code"] = code
+        notification_status = await _notify_telegram_new_order(notification_order)
         logging.getLogger(__name__).info(
             "Telegram notification status=%s for order %s", notification_status, code
         )
