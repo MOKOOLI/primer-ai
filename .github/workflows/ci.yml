@@ -48,6 +48,10 @@ jobs:
           npm audit --audit-level=moderate
       - name: ESLint (new research modules)
         run: npx eslint src/app/components/ResearchPageShell.tsx src/app/institutional/page.tsx src/app/portfolio/page.tsx src/app/research-copilot/page.tsx src/app/scientific-quality/page.tsx src/app/workspace/page.tsx src/app/layout.tsx src/app/sitemap.ts src/app/orders/page.tsx src/app/privacy/page.tsx
+      - name: Full legacy ESLint inventory (diagnostic; not yet a release gate)
+        id: legacy-eslint
+        continue-on-error: true
+        run: npx eslint .
       - name: Generate Next.js route types
         run: npx next typegen
       - name: TypeScript
