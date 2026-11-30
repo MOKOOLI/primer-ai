@@ -16,7 +16,7 @@ export default function AboutUs({ lang = "en" }: Props) {
             {fa ? "درباره ما" : "About us"}
           </span>
           <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#101a30] md:text-4xl">
-            {fa ? "داستان Primer AI" : "The Primer AI story"}
+            {fa ? "داستان BioAIFlow" : "The BioAIFlow story"}
           </h1>
         </div>
 
@@ -38,7 +38,7 @@ export default function AboutUs({ lang = "en" }: Props) {
                   داشته باشد.
                 </p>
                 <p>
-                  ما معتقدیم علم باید در دسترس باشد. به همین دلیل، بخش بزرگی از ابزارهای Primer AI
+                  ما معتقدیم علم باید در دسترس باشد. به همین دلیل، بخش بزرگی از ابزارهای BioAIFlow
                   بدون نیاز به ثبت‌نام کار می‌کنند و برای دانشجویانی که در آزمایشگاه‌های دانشگاهی با
                   منابع محدود کار می‌کنند، طراحی شده‌اند.
                 </p>
@@ -48,7 +48,7 @@ export default function AboutUs({ lang = "en" }: Props) {
                   توسعه هستیم و هر بازخوردی از جامعه علمی را با آغوش باز می‌پذیریم.
                 </p>
                 <p className="font-semibold text-[#101a30]">
-                  Primer AI — ساخته شده برای دانشمندان، توسط دانشمندان.
+                  BioAIFlow — ساخته شده برای دانشمندان، توسط دانشمندان.
                 </p>
               </>
             ) : (
@@ -66,7 +66,7 @@ export default function AboutUs({ lang = "en" }: Props) {
                   to program.
                 </p>
                 <p>
-                  We believe science should be accessible. That is why many Primer AI tools work without
+                  We believe science should be accessible. That is why many BioAIFlow tools work without
                   signing in, designed for students working in university labs with limited resources.
                 </p>
                 <p>
@@ -75,7 +75,7 @@ export default function AboutUs({ lang = "en" }: Props) {
                   building, and we welcome feedback from the scientific community.
                 </p>
                 <p className="font-semibold text-[#101a30]">
-                  Primer AI — built for scientists, by scientists.
+                  BioAIFlow — built for scientists, by scientists.
                 </p>
               </>
             )}
