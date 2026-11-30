@@ -162,10 +162,10 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             return value
 
         @validator("service_groups")
-        def valid_groups(cls, values):
-            if any(value not in ALLOWED_SERVICE_GROUPS for value in values):
+        def valid_groups(cls, value):
+            if any(item not in ALLOWED_SERVICE_GROUPS for item in value):
                 raise ValueError("Invalid service group.")
-            return list(dict.fromkeys(values))
+            return list(dict.fromkeys(value))
 
         @validator("deadline")
         def valid_deadline(cls, value):
