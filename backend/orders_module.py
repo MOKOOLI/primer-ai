@@ -48,7 +48,7 @@ async def _notify_telegram_new_order(order: dict) -> str:
         return "not_configured"
 
     def clean(value, limit=500):
-        value = re.sub(r"\\s+", " ", str(value or "")).strip()
+        value = re.sub(r"\s+", " ", str(value or "")).strip()
         return value[:limit] if value else "—"
 
     group_names = {
@@ -121,9 +121,9 @@ async def _notify_telegram_new_order(order: dict) -> str:
         "━━━━━━━━━━━━━━━━━━",
         "این اعلان به معنی تأیید امکان اجرا یا دریافت وجه نیست.",
     ]
-    message = "\\n".join(sections)
+    message = "\n".join(sections)
     if len(message) > 3900:
-        message = message[:3880].rsplit("\\n", 1)[0] + "\\n… (برای مشاهده جزئیات کامل، پنل مدیریت سفارش را بررسی کنید.)"
+        message = message[:3880].rsplit("\n", 1)[0] + "\n… (برای مشاهده جزئیات کامل، پنل مدیریت سفارش را بررسی کنید.)"
 
     def _send():
         response = requests.post(
