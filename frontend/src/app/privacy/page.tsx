@@ -11,6 +11,7 @@ export default function PrivacyPage() {
         <li>Sequence, primer, and qPCR values entered for a calculation are sent to the Primer AI server to perform that calculation.</li>
         <li>Account email, saved primers, experimental feedback, and classroom membership/submissions are stored in the app database when those features are used.</li>
         <li>Research-service order submissions store the contact details, project description, selected services, requested deliverables, and any HTTPS file-sharing link in the persistent app database so the request can be reviewed and followed up. The form does not upload or store file contents. Do not submit identifiable patient data or confidential material without authorization.</li>
+        <li>When Telegram order notifications are enabled, public-channel alerts contain only the tracking code, creation time, and broad service category; customer contact details, project descriptions, free-text selections, budget, deliverables, and file links are excluded. A full receipt is sent only when a separate private administrator chat is configured.</li>
         <li>Unsaved primer/qPCR analysis input is not written to the app&apos;s account tables by these routes. Hosting or infrastructure logs may have separate retention rules.</li>
       </ul>
       <h2 className="text-xl font-bold">Website analytics and performance / تحلیل وب‌سایت و عملکرد</h2>
