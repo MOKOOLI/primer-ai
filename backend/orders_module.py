@@ -40,40 +40,151 @@ def _hash_token(token: str) -> str:
 
 
 
-async def _notify_telegram_new_order(order_code: str, project_title: str, discipline: str, service_groups: list) -> str:
-    """Send a minimal order alert; notification failure never rolls back a saved order."""
+async def _notify_telegram_new_order(order: dict) -> str:
+    """Send a public-safe alert and, when configured, a full receipt to a separate private admin chat."""
     bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-    if not bot_token or not chat_id:
+    public_chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    admin_chat_id = os.getenv("TELEGRAM_ADMIN_CHAT_ID", "").strip()
+    if not bot_token or not (public_chat_id or admin_chat_id):
         return "not_configured"
 
-    group_text = ", ".join(str(item) for item in service_groups[:9]) or "—"
-    message = (
-        "BioAIFlow — سفارش جدید دریافت شد\n"
-        f"کد پیگیری: {order_code}\n"
-        f"عنوان پروژه: {project_title[:220]}\n"
-        f"رشته/حوزه: {discipline[:120] or '—'}\n"
-        f"گروه خدمات: {group_text}\n"
-        "وضعیت: ثبت‌شده؛ بدون دریافت وجه"
-    )
+    def clean(value, limit=500):
+        value = re.sub(r"\s+", " ", str(value or "")).strip()
+        return value[:limit] if value else "—"
 
-    def _send():
+    def list_value(value):
+        if isinstance(value, str):
+            try:
+                decoded = json.loads(value)
+                return decoded if isinstance(decoded, list) else []
+            except (TypeError, ValueError):
+                return []
+        return value if isinstance(value, list) else []
+
+    group_names = {
+        "gene": "بیان ژن و ژنومیکس",
+        "crispr": "CRISPR و مهندسی ژنوم",
+        "docking": "داکینگ مولکولی و شبیه‌سازی",
+        "bioinformatics": "بیوانفورماتیک",
+        "omics": "Multi-omics",
+        "statistics": "آمار زیستی و متاآنالیز",
+        "lab": "داده‌های آزمایشگاهی",
+        "design": "طراحی مطالعه",
+        "publication": "خروجی مقاله و گزارش علمی",
+        "experimental_data": "داده‌های آزمایشگاهی",
+        "study_design": "طراحی مطالعه",
+        "scientific_visualization": "تصویرسازی علمی",
+    }
+    deadline_names = {
+        "flexible": "شناور / قابل مذاکره", "1_week": "حداکثر یک هفته",
+        "2_weeks": "حداکثر دو هفته", "1_month": "حداکثر یک ماه", "urgent": "فوری؛ نیازمند بررسی",
+    }
+    budget_names = {
+        "to_be_discussed": "پس از بررسی اعلام شود", "under_5m": "کمتر از ۵ میلیون تومان",
+        "5m_15m": "۵ تا ۱۵ میلیون تومان", "15m_40m": "۱۵ تا ۴۰ میلیون تومان",
+        "over_40m": "بیش از ۴۰ میلیون تومان",
+    }
+    groups = list_value(order.get("service_groups"))
+    services = list_value(order.get("services"))
+    outputs = list_value(order.get("deliverables"))
+    group_text = ", ".join(group_names.get(str(x), str(x)) for x in groups) or "—"
+    created = order.get("created_at")
+    created_text = created.strftime("%Y-%m-%d %H:%M UTC") if hasattr(created, "strftime") else clean(created, 40)
+
+    # The configured public channel must never receive customer identity, private project notes,
+    # project/file links, or other free-text research details.
+    public_sections = [
+        "🧬 BioAIFlow | سفارش پژوهشی جدید",
+        "━━━━━━━━━━━━━━━━━━",
+        f"🆔 کد پیگیری: {clean(order.get('order_code'), 30)}",
+        f"📅 زمان ثبت: {created_text}",
+        f"🧪 حوزه‌های خدمات: {group_text}",
+        "🔬 خدمات انتخابی:",
+        *[f"  • {clean(item, 120)}" for item in services[:12]],
+        "📦 خروجی‌های درخواستی:",
+        *[f"  • {clean(item, 100)}" for item in outputs[:8]],
+        f"⏱ زمان‌بندی: {deadline_names.get(order.get('deadline'), '—')}",
+        f"💰 بازه بودجه: {budget_names.get(order.get('budget_range'), '—')}",
+        "",
+        "💳 وضعیت مالی: ثبت‌شده؛ بدون دریافت وجه",
+        "⏳ وضعیت سفارش: در انتظار بررسی تخصصی",
+        "جزئیات و اطلاعات تماس فقط در پنل امن مدیریت قابل مشاهده است.",
+    ]
+    public_message = "\n".join(public_sections)
+
+    # Full customer and research details are sent only to a distinct, explicitly configured private chat.
+    private_sections = [
+        "🔒 BioAIFlow | رسید کامل سفارش (ویژه مدیران)",
+        "━━━━━━━━━━━━━━━━━━",
+        f"🆔 کد پیگیری: {clean(order.get('order_code'), 30)}",
+        f"📅 زمان ثبت: {created_text}",
+        "",
+        "👤 اطلاعات متقاضی",
+        f"نام: {clean(order.get('full_name'), 120)}",
+        f"ایمیل: {clean(order.get('email'), 254)}",
+        f"تماس: {clean(order.get('phone'), 40)}",
+        f"دانشگاه / سازمان: {clean(order.get('institution'), 180)}",
+        "",
+        "🔬 مشخصات پروژه",
+        f"عنوان: {clean(order.get('project_title'), 220)}",
+        f"رشته / حوزه: {clean(order.get('discipline'), 120)}",
+        f"حوزه‌های خدمات: {group_text}",
+        "خدمات انتخابی:",
+        *[f"  • {clean(item, 180)}" for item in services[:30]],
+        f"نوع داده: {clean(order.get('data_type'), 120)}",
+        f"حجم نمونه / گروه‌ها: {clean(order.get('sample_size'), 80)}",
+        f"روش / نرم‌افزار: {clean(order.get('methods_software'), 500)}",
+        "",
+        "📝 شرح پروژه",
+        clean(order.get("project_summary"), 900),
+        "",
+        "📦 خروجی‌های درخواستی",
+        *[f"  • {clean(item, 140)}" for item in outputs[:12]],
+        f"زمان‌بندی: {deadline_names.get(order.get('deadline'), '—')}",
+        f"بودجه اعلامی: {budget_names.get(order.get('budget_range'), '—')}",
+        f"مجله هدف: {clean(order.get('target_journal'), 180)}",
+        f"لینک فایل‌ها: {clean(order.get('file_link'), 500)}",
+        f"توضیحات تکمیلی: {clean(order.get('additional_notes'), 500)}",
+        "",
+        "💳 وضعیت مالی: ثبت‌شده؛ بدون دریافت وجه",
+        "⏳ وضعیت سفارش: در انتظار بررسی تخصصی",
+        "━━━━━━━━━━━━━━━━━━",
+        "این اعلان به معنی تأیید امکان اجرا یا دریافت وجه نیست.",
+    ]
+    private_message = "\n".join(private_sections)
+
+    def _send(chat_id, message):
         response = requests.post(
             f"https://api.telegram.org/bot{bot_token}/sendMessage",
             json={"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
             timeout=10,
         )
-        response.raise_for_status()
-        payload = response.json()
-        if not payload.get("ok"):
-            raise RuntimeError("Telegram API rejected the notification")
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
+        if not response.ok or not payload.get("ok"):
+            description = str(payload.get("description") or "Telegram rejected the request")[:200]
+            raise RuntimeError(f"Telegram API error (HTTP {response.status_code}): {description}")
 
     try:
-        await asyncio.to_thread(_send)
-        return "sent"
-    except Exception:
-        logging.getLogger(__name__).exception(
-            "Telegram notification failed for order %s", order_code
+        if public_chat_id:
+            await asyncio.to_thread(_send, public_chat_id, public_message[:3900])
+        if admin_chat_id and admin_chat_id != public_chat_id:
+            if len(private_message) > 3900:
+                private_message = private_message[:3880].rsplit("\n", 1)[0] + "\n… (جزئیات کامل در پنل مدیریت)"
+            await asyncio.to_thread(_send, admin_chat_id, private_message)
+        return "sent" if admin_chat_id and admin_chat_id != public_chat_id else "sent_public_only"
+    except RuntimeError as exc:
+        logging.getLogger(__name__).error(
+            "Telegram notification failed for order %s: %s",
+            clean(order.get("order_code"), 30), str(exc)
+        )
+        return "failed"
+    except Exception as exc:
+        logging.getLogger(__name__).error(
+            "Telegram notification failed for order %s (error_type=%s)",
+            clean(order.get("order_code"), 30), type(exc).__name__
         )
         return "failed"
 
@@ -162,10 +273,10 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             return value
 
         @validator("service_groups")
-        def valid_groups(cls, values):
-            if any(value not in ALLOWED_SERVICE_GROUPS for value in values):
+        def valid_groups(cls, value):
+            if any(item not in ALLOWED_SERVICE_GROUPS for item in value):
                 raise ValueError("Invalid service group.")
-            return list(dict.fromkeys(values))
+            return list(dict.fromkeys(value))
 
         @validator("deadline")
         def valid_deadline(cls, value):
@@ -217,8 +328,11 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "status": "received",
         })
         await database.execute(orders_table.insert().values(**values))
-        notification_status = await _notify_telegram_new_order(
-            code, payload.project_title, payload.discipline, payload.service_groups
+        notification_order = dict(values)
+        notification_order["order_code"] = code
+        notification_status = await _notify_telegram_new_order(notification_order)
+        logging.getLogger(__name__).info(
+            "Telegram notification status=%s for order %s", notification_status, code
         )
         return {"status": "received", "order_code": code,
                 "notification_status": notification_status,

@@ -23,6 +23,16 @@ type Order = {
 
 const label = (s: string) => statuses.find(([key]) => key === s)?.[1] || s;
 const toman = (n: number) => new Intl.NumberFormat("fa-IR").format(n) + " تومان";
+const deadlineLabel = (v: string) => ({
+  flexible: "شناور / قابل مذاکره", "1_week": "حداکثر یک هفته",
+  "2_weeks": "حداکثر دو هفته", "1_month": "حداکثر یک ماه", urgent: "فوری؛ نیازمند بررسی",
+}[v] || "—");
+const budgetLabel = (v: string) => ({
+  to_be_discussed: "پس از بررسی اعلام شود", under_5m: "کمتر از ۵ میلیون تومان",
+  "5m_15m": "۵ تا ۱۵ میلیون تومان", "15m_40m": "۱۵ تا ۴۰ میلیون تومان",
+  over_40m: "بیش از ۴۰ میلیون تومان",
+}[v] || "—");
+
 
 export default function AdminOrdersPage() {
   const [token, setToken] = useState("");
@@ -127,6 +137,15 @@ export default function AdminOrdersPage() {
             <div><h3 className="text-xs font-black">خدمات درخواستی</h3><div className="mt-2 flex flex-wrap gap-2">{selected.services?.map(s=><span key={s} className="rounded-lg bg-teal-50 px-2 py-1 text-[10px] text-teal-900">{s}</span>)}</div></div>
             <div><h3 className="text-xs font-black">شرح پروژه</h3><p className="mt-2 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-xs leading-7 text-slate-700">{selected.project_summary}</p></div>
             <div className="grid gap-2 text-xs sm:grid-cols-2"><div className="rounded-xl border p-3"><b>روش / نرم‌افزار</b><p className="mt-1 text-slate-600">{selected.methods_software || "—"}</p></div><div className="rounded-xl border p-3"><b>مجله هدف</b><p className="mt-1 text-slate-600">{selected.target_journal || "—"}</p></div></div>
+            <div className="grid gap-2 text-xs sm:grid-cols-2">
+              <div className="rounded-xl border p-3"><b>زمان‌بندی درخواستی</b><p className="mt-1 text-slate-600">{deadlineLabel(selected.deadline)}</p></div>
+              <div className="rounded-xl border p-3"><b>بازه بودجه اعلامی</b><p className="mt-1 text-slate-600">{budgetLabel(selected.budget_range)}</p></div>
+            </div>
+            <div><h3 className="text-xs font-black">خروجی‌های مورد انتظار</h3><div className="mt-2 flex flex-wrap gap-2">{selected.deliverables?.length ? selected.deliverables.map(item=><span key={item} className="rounded-lg bg-indigo-50 px-2 py-1 text-[10px] text-indigo-900">{item}</span>) : <span className="text-xs text-slate-400">خروجی مشخص نشده است.</span>}</div></div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs">
+              <b className="text-amber-900">وضعیت مالی</b>
+              <p className="mt-1 text-amber-800">{selected.payment?.status === "paid" ? "پرداخت ثبت‌شده" : selected.quote ? "پیش‌فاکتور صادر شده؛ پرداخت هنوز تأیید نشده" : "ثبت سفارش؛ بدون دریافت وجه"}</p>
+            </div>
             <div><h3 className="text-xs font-black">فایل‌های مشتری</h3>{selected.file_link ? <a href={selected.file_link} target="_blank" rel="noreferrer" className="mt-2 block break-all rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs font-bold text-teal-800 underline">بازکردن لینک فایل‌های مشتری ↗</a> : <p className="mt-2 text-xs text-slate-400">لینکی ارائه نشده است.</p>}</div>
             {selected.additional_notes && <div><h3 className="text-xs font-black">یادداشت مشتری</h3><p className="mt-2 rounded-xl bg-slate-50 p-3 text-xs leading-6">{selected.additional_notes}</p></div>}
             <div className="border-t pt-4"><label className="text-xs font-black">وضعیت سفارش</label><select disabled={busy} value={selected.status} onChange={e=>void changeStatus(selected,e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm">{statuses.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
