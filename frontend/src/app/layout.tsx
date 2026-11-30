@@ -61,8 +61,19 @@ const jsonLd = {
     {
       "@type": "SoftwareApplication",
       "@id": `${SITE_URL}/#software`,
-      name: "Primer AI",
+      name: "BioAIFlow",
+      alternateName: "Primer AI",
+      applicationSuite: "BioAIFlow Research Workbench",
       applicationCategory: "ScienceApplication",
+      featureList: [
+        "PCR primer design",
+        "RT-qPCR analysis",
+        "Multiplex PCR design",
+        "Gibson assembly primer design",
+        "CRISPR guide exploration",
+        "Gene and protein research",
+        "Pharmaceutical research data discovery",
+      ],
       operatingSystem: "Web",
       url: SITE_URL,
       description:
