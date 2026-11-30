@@ -58,22 +58,36 @@ async def _notify_telegram_new_order(order_code: str, project_title: str, discip
     )
 
     def _send():
+        # Never allow requests exceptions to print the bot-token URL into logs.
         response = requests.post(
             f"https://api.telegram.org/bot{bot_token}/sendMessage",
             json={"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
             timeout=10,
         )
-        response.raise_for_status()
-        payload = response.json()
-        if not payload.get("ok"):
-            raise RuntimeError("Telegram API rejected the notification")
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
+        if not response.ok or not payload.get("ok"):
+            description = str(payload.get("description") or "Telegram rejected the request")[:200]
+            raise RuntimeError(
+                f"Telegram API error (HTTP {response.status_code}): {description}"
+            )
 
     try:
         await asyncio.to_thread(_send)
         return "sent"
-    except Exception:
-        logging.getLogger(__name__).exception(
-            "Telegram notification failed for order %s", order_code
+    except RuntimeError as exc:
+        # This RuntimeError is created above and contains only Telegram's safe response text.
+        logging.getLogger(__name__).error(
+            "Telegram notification failed for order %s: %s", order_code, str(exc)
+        )
+        return "failed"
+    except Exception as exc:
+        # Do not log exception text/tracebacks: requests may include the secret URL.
+        logging.getLogger(__name__).error(
+            "Telegram notification failed for order %s (error_type=%s)",
+            order_code, type(exc).__name__
         )
         return "failed"
 
