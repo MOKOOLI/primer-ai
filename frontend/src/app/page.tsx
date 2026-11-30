@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Script from "next/script";
+import Image from "next/image";
 import Link from "next/link";
 import PharmaResearchTab from "./PharmaResearchTab";
 import BioToolsPanel from "./BioToolsPanel";
@@ -1918,7 +1919,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
     <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-[#071522] shadow-[0_35px_120px_rgba(0,0,0,.38)]">
       <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true"><div className="absolute -right-24 -top-40 h-[34rem] w-[34rem] rounded-full bg-cyan-400/15 blur-[110px]"/><div className="absolute -bottom-56 left-[18%] h-[34rem] w-[34rem] rounded-full bg-emerald-400/10 blur-[120px]"/><div className="absolute inset-0 opacity-[.08] [background-image:linear-gradient(rgba(148,163,184,.5)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,.5)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]"/><div className="absolute right-[8%] top-[18%] h-72 w-72 rounded-full border border-cyan-200/10"/><div className="absolute right-[12%] top-[23%] h-56 w-56 rounded-full border border-emerald-200/10"/></div>
       <header className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-7">
-        <a href="/" className="flex items-center gap-3" aria-label="BioAIFlow home"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300 to-emerald-300 text-xl font-black text-[#04111b] shadow-[0_0_30px_rgba(45,212,191,.25)]">B</span><span><span className="block text-base font-black tracking-wide text-white">BioAIFlow</span><span className="block text-[9px] font-bold uppercase tracking-[.24em] text-slate-400">Research intelligence</span></span></a>
+        <a href="/" className="flex items-center gap-3" aria-label="BioAIFlow home"><Image src="/logo.png" alt="BioAIFlow" width={44} height={44} priority className="h-11 w-11 shrink-0 rounded-2xl object-contain shadow-[0_0_30px_rgba(45,212,191,.25)]" /><span><span className="block text-base font-black tracking-wide text-white">BioAIFlow</span><span className="block text-[9px] font-bold uppercase tracking-[.24em] text-slate-400">Research intelligence</span></span></a>
         <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1 text-xs font-semibold">{nav.map(([label,href])=><a key={href} href={href} className="rounded-lg px-3 py-2 text-slate-300 transition hover:bg-white/10 hover:text-white">{label}</a>)}<LangSelect lang={lang} setLang={setLang} label={t.language}/><button type="button" onClick={onStart} className="rounded-xl bg-white px-4 py-2.5 font-extrabold text-slate-950 transition hover:-translate-y-0.5 hover:bg-cyan-100">{token?L.open:(fa?"ورود / شروع رایگان":"Log in / Start free")}</button></nav>
       </header>
       <div className="relative z-10 grid items-center gap-10 px-5 pb-10 pt-12 sm:px-8 sm:pb-14 md:grid-cols-[1.05fr_.95fr] md:pt-16 lg:px-12">
