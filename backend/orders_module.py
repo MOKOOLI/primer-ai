@@ -41,15 +41,25 @@ def _hash_token(token: str) -> str:
 
 
 async def _notify_telegram_new_order(order: dict) -> str:
-    """Send a useful, privacy-aware order receipt; notification failure never rolls back a saved order."""
+    """Send a public-safe alert and, when configured, a full receipt to a separate private admin chat."""
     bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-    if not bot_token or not chat_id:
+    public_chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    admin_chat_id = os.getenv("TELEGRAM_ADMIN_CHAT_ID", "").strip()
+    if not bot_token or not (public_chat_id or admin_chat_id):
         return "not_configured"
 
     def clean(value, limit=500):
         value = re.sub(r"\s+", " ", str(value or "")).strip()
         return value[:limit] if value else "—"
+
+    def list_value(value):
+        if isinstance(value, str):
+            try:
+                decoded = json.loads(value)
+                return decoded if isinstance(decoded, list) else []
+            except (TypeError, ValueError):
+                return []
+        return value if isinstance(value, list) else []
 
     group_names = {
         "gene": "بیان ژن و ژنومیکس",
@@ -74,26 +84,35 @@ async def _notify_telegram_new_order(order: dict) -> str:
         "5m_15m": "۵ تا ۱۵ میلیون تومان", "15m_40m": "۱۵ تا ۴۰ میلیون تومان",
         "over_40m": "بیش از ۴۰ میلیون تومان",
     }
-    def list_value(value):
-        if isinstance(value, str):
-            try:
-                decoded = json.loads(value)
-                return decoded if isinstance(decoded, list) else []
-            except (TypeError, ValueError):
-                return []
-        return value if isinstance(value, list) else []
-
     groups = list_value(order.get("service_groups"))
     services = list_value(order.get("services"))
     outputs = list_value(order.get("deliverables"))
+    group_text = ", ".join(group_names.get(str(x), str(x)) for x in groups) or "—"
     created = order.get("created_at")
-    if hasattr(created, "strftime"):
-        created_text = created.strftime("%Y-%m-%d %H:%M UTC")
-    else:
-        created_text = clean(created, 40)
+    created_text = created.strftime("%Y-%m-%d %H:%M UTC") if hasattr(created, "strftime") else clean(created, 40)
 
-    sections = [
+    # The configured public channel must never receive customer identity, private project notes,
+    # project/file links, or other free-text research details.
+    public_sections = [
         "🧬 BioAIFlow | سفارش پژوهشی جدید",
+        "━━━━━━━━━━━━━━━━━━",
+        f"🆔 کد پیگیری: {clean(order.get('order_code'), 30)}",
+        f"📅 زمان ثبت: {created_text}",
+        f"🧪 حوزه‌های خدمات: {group_text}",
+        f"🔬 تعداد خدمات انتخابی: {len(services)}",
+        f"📦 تعداد خروجی‌های درخواستی: {len(outputs)}",
+        f"⏱ زمان‌بندی: {deadline_names.get(order.get('deadline'), '—')}",
+        f"💰 بازه بودجه: {budget_names.get(order.get('budget_range'), '—')}",
+        "",
+        "💳 وضعیت مالی: ثبت‌شده؛ بدون دریافت وجه",
+        "⏳ وضعیت سفارش: در انتظار بررسی تخصصی",
+        "جزئیات و اطلاعات تماس فقط در پنل امن مدیریت قابل مشاهده است.",
+    ]
+    public_message = "\n".join(public_sections)
+
+    # Full customer and research details are sent only to a distinct, explicitly configured private chat.
+    private_sections = [
+        "🔒 BioAIFlow | رسید کامل سفارش (ویژه مدیران)",
         "━━━━━━━━━━━━━━━━━━",
         f"🆔 کد پیگیری: {clean(order.get('order_code'), 30)}",
         f"📅 زمان ثبت: {created_text}",
@@ -107,7 +126,7 @@ async def _notify_telegram_new_order(order: dict) -> str:
         "🔬 مشخصات پروژه",
         f"عنوان: {clean(order.get('project_title'), 220)}",
         f"رشته / حوزه: {clean(order.get('discipline'), 120)}",
-        f"حوزه‌های خدمات: {', '.join(group_names.get(str(x), str(x)) for x in groups) or '—'}",
+        f"حوزه‌های خدمات: {group_text}",
         "خدمات انتخابی:",
         *[f"  • {clean(item, 180)}" for item in services[:30]],
         f"نوع داده: {clean(order.get('data_type'), 120)}",
@@ -130,11 +149,9 @@ async def _notify_telegram_new_order(order: dict) -> str:
         "━━━━━━━━━━━━━━━━━━",
         "این اعلان به معنی تأیید امکان اجرا یا دریافت وجه نیست.",
     ]
-    message = "\n".join(sections)
-    if len(message) > 3900:
-        message = message[:3880].rsplit("\n", 1)[0] + "\n… (برای مشاهده جزئیات کامل، پنل مدیریت سفارش را بررسی کنید.)"
+    private_message = "\n".join(private_sections)
 
-    def _send():
+    def _send(chat_id, message):
         response = requests.post(
             f"https://api.telegram.org/bot{bot_token}/sendMessage",
             json={"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
@@ -146,16 +163,20 @@ async def _notify_telegram_new_order(order: dict) -> str:
             payload = {}
         if not response.ok or not payload.get("ok"):
             description = str(payload.get("description") or "Telegram rejected the request")[:200]
-            raise RuntimeError(
-                f"Telegram API error (HTTP {response.status_code}): {description}"
-            )
+            raise RuntimeError(f"Telegram API error (HTTP {response.status_code}): {description}")
 
     try:
-        await asyncio.to_thread(_send)
-        return "sent"
+        if public_chat_id:
+            await asyncio.to_thread(_send, public_chat_id, public_message[:3900])
+        if admin_chat_id and admin_chat_id != public_chat_id:
+            if len(private_message) > 3900:
+                private_message = private_message[:3880].rsplit("\n", 1)[0] + "\n… (جزئیات کامل در پنل مدیریت)"
+            await asyncio.to_thread(_send, admin_chat_id, private_message)
+        return "sent" if admin_chat_id and admin_chat_id != public_chat_id else "sent_public_only"
     except RuntimeError as exc:
         logging.getLogger(__name__).error(
-            "Telegram notification failed for order %s: %s", clean(order.get("order_code"), 30), str(exc)
+            "Telegram notification failed for order %s: %s",
+            clean(order.get("order_code"), 30), str(exc)
         )
         return "failed"
     except Exception as exc:
