@@ -14,7 +14,12 @@ export const primerMetadata: Metadata = {
     ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
     ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
   },
-  icons: { icon: [{ url: "/primer-icon.svg", type: "image/svg+xml" }] },
+  // Use the brand PNG for search engines and browsers; /icon.png is the
+  // Next.js file-based app icon generated from the BioAIFlow logo asset.
+  icons: {
+    icon: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }],
+    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
+  },
   openGraph: {
     type: "website",
     title: "BioAIFlow | Online Bioinformatics & Molecular Biology Tools",
