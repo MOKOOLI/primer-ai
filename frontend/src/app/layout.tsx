@@ -94,6 +94,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <a href="/orders" className="font-semibold text-emerald-800 underline underline-offset-4">ثبت سفارش خدمات پژوهشی</a>
             <a href="/partners" className="underline underline-offset-4">Partnerships</a>
             <a href="/roadmap" className="underline underline-offset-4">Roadmap</a>
+            <a
+              href="https://t.me/Bioaiflow_admin"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="ارتباط با پشتیبانی BioAIFlow در تلگرام"
+              className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-4 py-2 font-semibold text-sky-800 transition-colors hover:border-sky-300 hover:bg-sky-100"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-current">
+                <path d="M21.7 4.3 18.5 20c-.2 1.1-.8 1.4-1.7.9l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-8c.4-.4-.1-.6-.6-.2L6.4 14.1l-4.6-1.4c-1-.3-1-1 .2-1.5L20 4.1c.9-.3 1.9.2 1.7.2Z" />
+              </svg>
+              پشتیبانی تلگرام
+            </a>
           </nav>
           <p className="mx-auto mt-4 max-w-6xl text-center text-xs text-slate-400">Computational research support; results require independent review and appropriate experimental validation.</p>
         </footer>
