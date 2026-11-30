@@ -87,6 +87,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <footer className="border-t border-slate-200 bg-white px-4 py-8 text-sm text-slate-600">
           <nav aria-label="Research resources" className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <a href="/learn" className="font-semibold text-emerald-800 underline underline-offset-4">Molecular Biology Learning Hub</a>
+            <a href="/services/bioinformatics-analysis" className="font-semibold text-emerald-800 underline underline-offset-4">Bioinformatics Analysis Services</a>
             <a href="/methodology" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Methodology</a>
             <a href="/about" className="underline underline-offset-4">About BioAIFlow</a>
             <a href="/privacy" className="underline underline-offset-4">Privacy</a>
