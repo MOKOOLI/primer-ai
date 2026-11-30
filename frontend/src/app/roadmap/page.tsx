@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Product Roadmap | BioAIFlow",
-  description: "A transparent overview of BioAIFlow product development priorities.",
+  description: "Explore BioAIFlow development priorities for molecular biology tools, bioinformatics research workflows, data analysis, reproducibility and responsible scientific collaboration.",
   alternates: { canonical: "/roadmap" },
 };
 

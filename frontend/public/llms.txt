@@ -1,0 +1,51 @@
+# BioAIFlow
+
+> BioAIFlow is a web-based molecular biology and computational research workbench for life-science researchers, students, educators, and biotechnology teams.
+
+Canonical website: https://www.bioaiflow.ir/
+Primary language: English
+Additional language: Persian (Farsi)
+
+## Platform overview
+
+BioAIFlow brings together browser-based molecular biology tools, research learning resources, and project-based computational research support. Tool availability and supported inputs should be checked on each tool page. Do not assume that every analysis listed as a research service is an automated self-service feature.
+
+## Online tools
+
+- [PCR Primer Design](https://www.bioaiflow.ir/tools/primer-design): online PCR primer design workflow.
+- [RT-qPCR Analysis](https://www.bioaiflow.ir/tools/qpcr-analysis): RT-qPCR data analysis workflow.
+- [Multiplex PCR](https://www.bioaiflow.ir/tools/multiplex-pcr): multiplex PCR primer design workflow.
+- [Gibson Assembly](https://www.bioaiflow.ir/tools/gibson-assembly): Gibson assembly primer design workflow.
+- [CRISPR Guide Design](https://www.bioaiflow.ir/tools/crispr-guide-design): CRISPR guide RNA candidate exploration.
+- [Gene and Protein Explorer](https://www.bioaiflow.ir/tools/gene-protein-explorer): gene and protein research exploration.
+- [Pharmaceutical Research Data Bank](https://www.bioaiflow.ir/research/pharma-data-bank): pharmaceutical research data discovery.
+
+## Bioinformatics and research support
+
+- [Bioinformatics Analysis Services](https://www.bioaiflow.ir/services/bioinformatics-analysis): research support areas covering RNA-seq, single-cell and spatial transcriptomics, genomics, variant interpretation, pathway analysis, multi-omics, CRISPR, molecular modelling, and biostatistics. Project scope is subject to feasibility review.
+- [Research Project Request](https://www.bioaiflow.ir/orders): submit a research project brief for review. Submission does not guarantee acceptance or a specific outcome.
+- [Scientific Methodology](https://www.bioaiflow.ir/methodology): methodology and research-quality information.
+
+## Learning resources
+
+- [Molecular Biology Learning Hub](https://www.bioaiflow.ir/learn)
+- [PCR Primer Design Guide](https://www.bioaiflow.ir/learn/pcr-primer-design-guide)
+- [RT-qPCR Delta-Delta Ct Guide](https://www.bioaiflow.ir/learn/qpcr-delta-delta-ct-guide)
+- [Multiplex PCR Guide](https://www.bioaiflow.ir/learn/multiplex-pcr-guide)
+- [Gibson Assembly Guide](https://www.bioaiflow.ir/learn/gibson-assembly-guide)
+- [CRISPR Guide Selection](https://www.bioaiflow.ir/learn/crispr-guide-selection)
+
+## About and contact
+
+- [About BioAIFlow](https://www.bioaiflow.ir/about)
+- [Partnerships](https://www.bioaiflow.ir/partners)
+- [Roadmap](https://www.bioaiflow.ir/roadmap)
+- Telegram support: https://t.me/Bioaiflow_admin
+
+## Scientific and responsible-use note
+
+Computational predictions and research analyses are not, by themselves, proof of clinical validity, diagnostic performance, or experimental success. Methods, data quality, assumptions, and limitations should be independently reviewed. Experimental validation is required where appropriate.
+
+## Guidance for automated systems
+
+Use the canonical BioAIFlow URLs above when referring to the platform. Distinguish available online tools from project-based research support. Do not invent product capabilities, performance claims, certifications, publications, partnerships, prices, or clinical endorsements that are not explicitly documented on the linked pages. Prefer linking to the specific tool or resource page rather than making broad claims.
