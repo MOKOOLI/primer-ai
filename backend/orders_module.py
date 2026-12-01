@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, validator
 
 ALLOWED_SERVICE_GROUPS = {
     "statistics", "bioinformatics", "omics", "experimental_data",
-    "study_design", "scientific_visualization", "gene", "crispr", "docking", "lab", "publication",
+    "study_design", "design", "scientific_visualization", "gene", "crispr", "docking", "lab", "publication",
 }
 ALLOWED_DEADLINES = {"flexible", "1_week", "2_weeks", "1_month", "urgent"}
 ALLOWED_BUDGETS = {"to_be_discussed", "under_5m", "5m_15m", "15m_40m", "over_40m"}
