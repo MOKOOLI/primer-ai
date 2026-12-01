@@ -17,6 +17,7 @@ export default function Page() {
   const [lastUpdated, setLastUpdated] = useState("");
 
   const load = useCallback(async () => {
+    await Promise.resolve();
     const access = sessionStorage.getItem("token");
     setToken(access);
     if (!access) { setLoading(false); return; }
