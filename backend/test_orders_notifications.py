@@ -87,5 +87,21 @@ class TelegramOrderPrivacyTests(unittest.TestCase):
         self.assertIn("CONFIDENTIAL PROJECT DESCRIPTION", sent[1][1])
 
 
+class OrderServiceGroupContractTests(unittest.TestCase):
+    def test_frontend_service_group_ids_are_accepted_by_backend(self):
+        # Keep these IDs aligned with the selectable groups in frontend/src/app/orders/page.tsx.
+        frontend_group_ids = {
+            "gene", "crispr", "docking", "bioinformatics", "omics",
+            "statistics", "lab", "design", "publication",
+        }
+        self.assertTrue(
+            frontend_group_ids.issubset(orders_module.ALLOWED_SERVICE_GROUPS),
+            "Every order-form service group must be accepted by the backend.",
+        )
+
+    def test_legacy_study_design_group_remains_accepted(self):
+        self.assertIn("study_design", orders_module.ALLOWED_SERVICE_GROUPS)
+
+
 if __name__ == "__main__":
     unittest.main()
