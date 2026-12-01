@@ -2104,20 +2104,23 @@ export default function Home() {
   const startFree = () => { enterApp(); setTimeout(() => { const el = document.getElementById("account-tools") as HTMLDetailsElement | null; if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); } }, 60); };
 
   useEffect(() => {
-    const oldToken = localStorage.getItem("token");
-    if (oldToken && !sessionStorage.getItem("token")) sessionStorage.setItem("token", oldToken);
-    localStorage.removeItem("token");
-    setToken(sessionStorage.getItem("token"));
-    if (sessionStorage.getItem("token") || sessionStorage.getItem("pa_view") === "app") setView("app");
-    const requestedTool = new URLSearchParams(window.location.search).get("tool");
-    const validTools: TabId[] = ["design", "qpcr", "multiplex", "gibson", "crispr", "toolbox", "explorer", "tutorial", "troubleshoot", "library", "classroom", "pharma", "bio"];
-    if (requestedTool && validTools.includes(requestedTool as TabId)) {
-      setTab(requestedTool as TabId);
-      setView("app");
-      sessionStorage.setItem("pa_view", "app");
-    }
-    const l = localStorage.getItem("lang"); if (isLang(l)) setLang(l);
-    apiFetch("/config", null).then(setConfig).catch(() => {});
+    const timer = window.setTimeout(() => {
+      const oldToken = localStorage.getItem("token");
+      if (oldToken && !sessionStorage.getItem("token")) sessionStorage.setItem("token", oldToken);
+      localStorage.removeItem("token");
+      setToken(sessionStorage.getItem("token"));
+      if (sessionStorage.getItem("token") || sessionStorage.getItem("pa_view") === "app") setView("app");
+      const requestedTool = new URLSearchParams(window.location.search).get("tool");
+      const validTools: TabId[] = ["design", "qpcr", "multiplex", "gibson", "crispr", "toolbox", "explorer", "tutorial", "troubleshoot", "library", "classroom", "pharma", "bio"];
+      if (requestedTool && validTools.includes(requestedTool as TabId)) {
+        setTab(requestedTool as TabId);
+        setView("app");
+        sessionStorage.setItem("pa_view", "app");
+      }
+      const l = localStorage.getItem("lang"); if (isLang(l)) setLang(l);
+      apiFetch("/config", null).then(setConfig).catch(() => {});
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = isRtl(lang) ? "rtl" : "ltr"; localStorage.setItem("lang", lang); }, [lang]);
   useEffect(() => { if (!notice) return; const x = setTimeout(() => setNotice(null), 7000); return () => clearTimeout(x); }, [notice]);
