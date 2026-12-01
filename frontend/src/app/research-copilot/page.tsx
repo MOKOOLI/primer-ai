@@ -21,7 +21,7 @@ export default function Page() {
   const [model, setModel] = useState("");
 
   useEffect(() => {
-    setToken(sessionStorage.getItem("token"));
+    Promise.resolve().then(() => setToken(sessionStorage.getItem("token")));
     fetch(API + "/config")
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not read service configuration.");
