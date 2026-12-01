@@ -5,23 +5,26 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   backend-tests:
     name: Backend unit tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      # Only what the unit tests import. The tests need no database, no network and no FastAPI.
-      - run: pip install requests biopython sqlalchemy
+      # Test dependencies only; tests use local fixtures and do not connect to production services.
+      - run: pip install requests biopython sqlalchemy fastapi pydantic
       - name: Unit tests
         working-directory: backend
-        run: python -m unittest test_bio_tools test_vaccine_logic test_workspace_tools test_schema_migrations -v
+        run: python -m unittest test_bio_tools test_vaccine_logic test_workspace_tools test_schema_migrations test_orders_notifications -v
       - name: Byte-compile every backend module (catches syntax errors in files the tests do not import)
         working-directory: backend
-        run: python -m py_compile main.py pharma_module.py pharma_runtime.py pharma_routes_research.py schema_migrations.py
+        run: python -m py_compile main.py pharma_module.py pharma_runtime.py pharma_routes_research.py orders_module.py schema_migrations.py
 
   frontend-build:
     name: Frontend type-check and build
@@ -30,13 +33,46 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - run: npm ci
-      # `next build` runs the TypeScript check, the same step that failed on Vercel for the svg `dir` attribute.
-      # If the build needs public environment variables, add them here under `env:`.
+      - name: Apply non-breaking npm security updates on same-repository PRs
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          npm audit fix --package-lock-only
+          npm ci
+          npm audit --audit-level=moderate
+      - name: ESLint (new research modules)
+        run: npx eslint src/app/components/ResearchPageShell.tsx src/app/institutional/page.tsx src/app/portfolio/page.tsx src/app/research-copilot/page.tsx src/app/scientific-quality/page.tsx src/app/workspace/page.tsx src/app/layout.tsx src/app/sitemap.ts src/app/orders/page.tsx src/app/privacy/page.tsx
+      - name: Full legacy ESLint inventory (diagnostic; not yet a release gate)
+        id: legacy-eslint
+        continue-on-error: true
+        run: npx eslint .
+      - name: Generate Next.js route types
+        run: npx next typegen
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Dependency audit summary
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(`${name}: ${v.severity}; direct=${v.isDirect}; range=${v.range}; fix=${JSON.stringify(v.fixAvailable)}`); console.log(`Totals: ${JSON.stringify(a.metadata?.vulnerabilities || {})}`)'
+      # Keep the production build as the final frontend gate.
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+      - name: Commit verified dependency lockfile updates
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          if git diff --quiet -- frontend/package-lock.json; then
+            echo "No dependency lockfile changes were needed."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add frontend/package-lock.json
+            git commit -m "fix: remediate npm dependency advisories"
+            git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+          fi

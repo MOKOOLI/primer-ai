@@ -18,7 +18,7 @@ type TabId = "design" | "qpcr" | "multiplex" | "gibson" | "crispr" | "toolbox" |
 /* ------------------------------------------------------------------ */
 const T_CORE: Record<"en" | "fa", Record<string, string>> = {
   en: {
-    title: "Primer AI", subtitle: "From gene to structure to literature — designed in your language.",
+    title: "BioAIFlow", subtitle: "From sequence to scientific insight — in one research workspace.",
     tab_design: "Primer design", tab_qpcr: "RT-qPCR analysis", tab_multiplex: "Multiplex", tab_gibson: "Gibson assembly", tab_crispr: "CRISPR gRNA",
     tab_toolbox: "Toolbox", tab_explorer: "Gene & protein explorer", tab_tutorial: "Learn", tab_troubleshoot: "Troubleshooting", tab_library: "My library", tab_pharma: "Research Data Bank", tab_bio: "Bioinformatics",
     login: "Log in / Sign up", logout: "Log out", deleteAccount: "Delete my account", settings: "Account",
@@ -139,7 +139,7 @@ const T_CORE: Record<"en" | "fa", Record<string, string>> = {
     qpcr_empty: "No complete target/reference sample pairs were available.",
   },
   fa: {
-    title: "Primer AI", subtitle: "از ژن تا ساختار تا مقاله — به زبان خودتان.",
+    title: "BioAIFlow", subtitle: "از توالی تا بینش علمی؛ در یک فضای یکپارچه پژوهشی.",
     tab_design: "طراحی پرایمر", tab_qpcr: "تحلیل RT-qPCR", tab_multiplex: "مولتی‌پلکس", tab_gibson: "مونتاژ Gibson", tab_crispr: "CRISPR gRNA",
     tab_toolbox: "ابزارها", tab_explorer: "کاوشگر ژن و پروتئین", tab_tutorial: "آموزش", tab_troubleshoot: "عیب‌یابی", tab_library: "کتابخانه من", tab_pharma: "بانک داده پژوهشی", tab_bio: "بیوانفورماتیک",
     login: "ورود / ثبت‌نام", logout: "خروج", deleteAccount: "حذف حساب من", settings: "حساب کاربری",
@@ -600,7 +600,7 @@ function QPCRTab({ t, lang, call, fail, notify, onResult }: Ctx & { onResult?: (
             <div className="flex flex-wrap gap-2">
               <Btn kind="dark" onClick={() => downloadQpcrReport(result, lang, t, referenceTarget, controlGroup)}>{t.report}</Btn>
               <Btn kind="ghost" onClick={() => download("qpcr_reproducibility.json", JSON.stringify({
-                schema_version: 1, platform: "Primer AI", platform_version: result.version, analyzed_at: result.analyzed_at,
+                schema_version: 1, platform: "BioAIFlow", platform_version: result.version, analyzed_at: result.analyzed_at,
                 input_sha256: result.input_sha256, input_hash_scope: result.input_hash_scope,
                 inputs: { csv, reference_target: referenceTarget.trim(), control_group: controlGroup.trim(), analysis_method: analysisMethod }, analysis: result,
               }, null, 2), "application/json")}>{t.reproBundle}</Btn>
@@ -1922,13 +1922,16 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         <div className="absolute inset-0 bg-[radial-gradient(700px_380px_at_80%_30%,rgba(94,240,168,.18),transparent_70%)]" />
         <div className="pa-lanes absolute inset-0 opacity-[0.035] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
         <div className="relative flex flex-wrap items-center justify-between gap-3 px-6 pt-6 md:px-10">
-          <span className="inline-flex items-center gap-2.5 text-lg font-extrabold tracking-tight">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" aria-hidden="true" width={36} height={36} className="h-9 w-9 rounded-xl" /><span>Primer<span className="text-[#5ef0a8]"> AI</span></span></span>
+          <span className="inline-flex items-center gap-2.5 text-lg font-extrabold tracking-tight">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" aria-hidden="true" width={36} height={36} className="h-9 w-9 rounded-xl" /><span>Bio<span className="text-[#5ef0a8]">AIFlow</span></span></span>
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             <a href="#product-paths" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{lang === "fa" ? "مسیرها" : "Paths"}</a>
             <a href="#tools" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{L.nav_tools}</a>
             <a href="#classroom" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{L.nav_classroom}</a>
             <a href="#services" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{t.nav_services}</a>
             <a href="/orders" className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-400/20">{lang === "fa" ? "ثبت سفارش" : "Order services"}</a>
+            <a href="/scientific-quality" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{lang === "fa" ? "کیفیت علمی" : "Quality"}</a>
+            <a href="/portfolio" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{lang === "fa" ? "نمونه خروجی‌ها" : "Portfolio"}</a>
+            <a href="/institutional" className="hidden lg:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{lang === "fa" ? "همکاری سازمانی" : "Institutions"}</a>
             <a href="/about" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">
               {lang === "fa" ? "درباره ما" : "About us"}
             </a>
@@ -1992,6 +1995,37 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         </nav>
       </section>
 
+      <section aria-labelledby="research-trust-title" className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-[.2em] text-emerald-700">{lang === "fa" ? "شفافیت و همکاری پژوهشی" : "Research trust & collaboration"}</p>
+            <h2 id="research-trust-title" className="mt-2 text-2xl font-extrabold tracking-tight text-[#16233f] md:text-3xl">{lang === "fa" ? "فراتر از ابزار؛ یک مسیر پژوهشی قابل ارزیابی" : "More than tools: a research workflow you can evaluate"}</h2>
+            <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">{lang === "fa" ? "روش‌ها، محدودیت‌ها، نمونه قالب خروجی و مدل همکاری را پیش از ثبت پروژه بررسی کنید." : "Review methods, limitations, example deliverable formats and collaboration scope before submitting a project."}</p>
+          </div>
+          <Link href="/scientific-quality" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100">{lang === "fa" ? "مرکز کیفیت علمی" : "Explore quality standards"} ↗</Link>
+        </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { href: "/scientific-quality", tag: lang === "fa" ? "روش و اعتبارسنجی" : "METHODS & VALIDATION", title: lang === "fa" ? "کیفیت علمی" : "Scientific quality", desc: lang === "fa" ? "منشأ داده، کنترل کیفیت، محدودیت‌ها و اعتبارسنجی." : "Provenance, QC, limitations and validation." },
+            { href: "/portfolio", tag: lang === "fa" ? "قالب‌های نمونه" : "ILLUSTRATIVE FORMATS", title: lang === "fa" ? "نمونه خروجی‌ها" : "Scientific portfolio", desc: lang === "fa" ? "ساختار گزارش‌های قابل بازبینی و بازتولید." : "Reviewable and reproducible report structures." },
+            { href: "/research-copilot", tag: lang === "fa" ? "برنامه‌ریزی" : "RESEARCH PLANNING", title: lang === "fa" ? "همراه پژوهش" : "Research copilot", desc: lang === "fa" ? "راهنمای اولیه برای تعریف مسئله و داده‌های موردنیاز." : "Guided prompts to scope questions and required data." },
+            { href: "/institutional", tag: lang === "fa" ? "دانشگاه و صنعت" : "UNIVERSITIES & INDUSTRY", title: lang === "fa" ? "همکاری سازمانی" : "Institutional research", desc: lang === "fa" ? "تعریف محدوده، مسئولیت‌ها و تحویل‌دادنی‌ها." : "Scope, responsibilities and deliverables." },
+          ].map((item) => (
+            <Link key={item.href} href={item.href} className="group rounded-2xl border border-slate-200 bg-[#f8fbf9] p-5 transition hover:-translate-y-1 hover:border-emerald-300 hover:bg-emerald-50/60 hover:shadow-lg hover:shadow-emerald-900/5">
+              <span className="text-[10px] font-extrabold tracking-[.16em] text-emerald-700">{item.tag}</span>
+              <h3 className="mt-3 text-lg font-extrabold text-[#16233f]">{item.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{item.desc}</p>
+              <span className="mt-4 inline-block text-sm font-bold text-emerald-800 group-hover:translate-x-1 transition">{lang === "fa" ? "مشاهده" : "Explore"} ↗</span>
+            </Link>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold text-emerald-800">
+          <Link href="/workspace" className="underline underline-offset-4">{lang === "fa" ? "پیش‌نمایش فضای کار پژوهش" : "Workspace preview"}</Link>
+          <Link href="/orders" className="underline underline-offset-4">{lang === "fa" ? "ثبت درخواست پژوهشی" : "Submit a research brief"}</Link>
+          <Link href="/research/pharma-data-bank" className="underline underline-offset-4">{lang === "fa" ? "بانک داده پژوهش دارویی" : "Pharmaceutical research bank"}</Link>
+        </div>
+      </section>
+
       <section id="classroom" className="grid scroll-mt-6 gap-6 overflow-hidden rounded-3xl bg-[#e3f3ea] p-6 md:grid-cols-[1.2fr_1fr] md:p-10">
         <div><span className="text-sm font-bold uppercase tracking-wider text-emerald-800">{L.class_kicker}</span>
           <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#16233f] md:text-4xl">{L.class_title}</h2>
@@ -2010,7 +2044,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
             <p className="font-bold text-white">{h}</p><p className="mt-1 text-sm leading-relaxed text-slate-300">{p}</p></div>))}</div>
         <ServicesDemo lang={lang} />
         <div className="mt-6 flex flex-wrap items-center gap-4">
-          <button type="button" onClick={() => { window.location.href = servicesMailto(`Primer AI · ${L.svc_cta}`); }}
+          <button type="button" onClick={() => { window.location.href = servicesMailto(`BioAIFlow · ${L.svc_cta}`); }}
             className="rounded-2xl bg-[#5ef0a8] px-6 py-3.5 font-bold text-[#06231a] transition hover:bg-[#7bf5b9]">{L.svc_cta}</button>
           {SERVICES_TELEGRAM && <a href={SERVICES_TELEGRAM} target="_blank" rel="noopener noreferrer"
             className="rounded-2xl bg-white/10 px-6 py-3.5 font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/15">{L.svc_telegram}</a>}
@@ -2041,8 +2075,8 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
       </section>
 
       <footer className="flex flex-wrap items-center justify-between gap-3 px-2 pb-10 text-sm text-slate-500">
-        <span className="inline-flex items-center gap-2 font-extrabold text-[#16233f]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" aria-hidden="true" width={28} height={28} className="h-7 w-7 rounded-lg" /><span>Primer<span className="text-emerald-600"> AI</span></span></span>
-        <nav className="flex flex-wrap gap-4"><a href="#services" className="hover:text-[#16233f]">{t.nav_services}</a><a href="/about" className="hover:text-[#16233f]">{lang === "fa" ? "درباره ما" : "About us"}</a><a href="/privacy" className="hover:text-[#16233f]">{t.privacy}</a></nav>
+        <span className="inline-flex items-center gap-2 font-extrabold text-[#16233f]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" aria-hidden="true" width={28} height={28} className="h-7 w-7 rounded-lg" /><span>Bio<span className="text-emerald-600">AIFlow</span></span></span>
+        <nav className="flex flex-wrap gap-4"><a href="#services" className="hover:text-[#16233f]">{t.nav_services}</a><a href="/about" className="hover:text-[#16233f]">{lang === "fa" ? "درباره ما" : "About us"}</a><a href="/privacy" className="hover:text-[#16233f]">{t.privacy}</a><a href="/scientific-quality" className="hover:text-[#16233f]">{lang === "fa" ? "کیفیت علمی" : "Quality"}</a><a href="/portfolio" className="hover:text-[#16233f]">{lang === "fa" ? "نمونه خروجی‌ها" : "Portfolio"}</a><a href="/institutional" className="hover:text-[#16233f]">{lang === "fa" ? "همکاری سازمانی" : "Institutions"}</a></nav>
         <p className="w-full font-mono text-[11px] text-slate-400">{t.footer}</p>
       </footer>
     </div>
@@ -2070,20 +2104,23 @@ export default function Home() {
   const startFree = () => { enterApp(); setTimeout(() => { const el = document.getElementById("account-tools") as HTMLDetailsElement | null; if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); } }, 60); };
 
   useEffect(() => {
-    const oldToken = localStorage.getItem("token");
-    if (oldToken && !sessionStorage.getItem("token")) sessionStorage.setItem("token", oldToken);
-    localStorage.removeItem("token");
-    setToken(sessionStorage.getItem("token"));
-    if (sessionStorage.getItem("token") || sessionStorage.getItem("pa_view") === "app") setView("app");
-    const requestedTool = new URLSearchParams(window.location.search).get("tool");
-    const validTools: TabId[] = ["design", "qpcr", "multiplex", "gibson", "crispr", "toolbox", "explorer", "tutorial", "troubleshoot", "library", "classroom", "pharma", "bio"];
-    if (requestedTool && validTools.includes(requestedTool as TabId)) {
-      setTab(requestedTool as TabId);
-      setView("app");
-      sessionStorage.setItem("pa_view", "app");
-    }
-    const l = localStorage.getItem("lang"); if (isLang(l)) setLang(l);
-    apiFetch("/config", null).then(setConfig).catch(() => {});
+    const timer = window.setTimeout(() => {
+      const oldToken = localStorage.getItem("token");
+      if (oldToken && !sessionStorage.getItem("token")) sessionStorage.setItem("token", oldToken);
+      localStorage.removeItem("token");
+      setToken(sessionStorage.getItem("token"));
+      if (sessionStorage.getItem("token") || sessionStorage.getItem("pa_view") === "app") setView("app");
+      const requestedTool = new URLSearchParams(window.location.search).get("tool");
+      const validTools: TabId[] = ["design", "qpcr", "multiplex", "gibson", "crispr", "toolbox", "explorer", "tutorial", "troubleshoot", "library", "classroom", "pharma", "bio"];
+      if (requestedTool && validTools.includes(requestedTool as TabId)) {
+        setTab(requestedTool as TabId);
+        setView("app");
+        sessionStorage.setItem("pa_view", "app");
+      }
+      const l = localStorage.getItem("lang"); if (isLang(l)) setLang(l);
+      apiFetch("/config", null).then(setConfig).catch(() => {});
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = isRtl(lang) ? "rtl" : "ltr"; localStorage.setItem("lang", lang); }, [lang]);
   useEffect(() => { if (!notice) return; const x = setTimeout(() => setNotice(null), 7000); return () => clearTimeout(x); }, [notice]);

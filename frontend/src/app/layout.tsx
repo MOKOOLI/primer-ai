@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -83,7 +84,7 @@ const jsonLd = {
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
@@ -106,6 +107,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <a href="/orders" className="font-semibold text-emerald-800 underline underline-offset-4">ثبت سفارش خدمات پژوهشی</a>
             <a href="/partners" className="underline underline-offset-4">Partnerships</a>
             <a href="/roadmap" className="underline underline-offset-4">Roadmap</a>
+            <a href="/scientific-quality" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Quality</a>
+            <a href="/portfolio" className="underline underline-offset-4">Portfolio</a>
+            <a href="/institutional" className="underline underline-offset-4">Institutional Research</a>
+            <a href="/research/pharma-data-bank" className="font-semibold text-emerald-800 underline underline-offset-4">Pharma Research Data Bank</a>
             <a
               href="https://t.me/Bioaiflow_admin"
               target="_blank"
