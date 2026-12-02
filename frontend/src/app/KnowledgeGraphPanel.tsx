@@ -20,9 +20,6 @@ type TargetGraph = {
 };
 type DossierOption = { id: string; title: string; latest_version: number };
 
-const panel = "rounded-xl border border-slate-200 bg-white p-4";
-const node = "rounded-xl border px-3 py-3 shadow-sm";
-
 export default function KnowledgeGraphPanel({ call, drug, lang = "en", orgId, canWrite = false }: Props) {
   const fa = lang === "fa";
   const L = (en: string, f: string) => fa ? f : en;
@@ -165,8 +162,6 @@ export default function KnowledgeGraphPanel({ call, drug, lang = "en", orgId, ca
   const graphRows = items.map((item, index) => ({
     item,
     y: 86 + index * 118,
-    protein: item.proteins[0],
-    pathway: item.pathways[0],
   }));
   const graphHeight = Math.max(260, 150 + graphRows.length * 118);
   const graphCenterY = graphHeight / 2;
