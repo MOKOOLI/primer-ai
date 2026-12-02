@@ -85,6 +85,18 @@ export default function PharmaEvidencePanel({ drugId, call, lang }: Props) {
     }
   };
 
+  const evidenceSummary = page ? {
+    targets: new Set(page.items.map((x) => x.target_chembl_id || x.target_pref_name).filter(Boolean)).size,
+    journals: new Set(page.items.map((x) => x.document_journal).filter(Boolean)).size,
+    qualityFlags: page.items.filter((x) => !!(x.data_validity_comment || x.data_validity_description || x.potential_duplicate || x.activity_comment)).length,
+    types: Object.entries(page.items.reduce<Record<string, number>>((acc, x) => {
+      const key = x.standard_type || x.type || (fa ? "نامشخص" : "Unspecified");
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    }, {})).sort((a, b) => b[1] - a[1]).slice(0, 5),
+  } : null;
+  const maxTypeCount = Math.max(1, ...(evidenceSummary?.types.map((x) => x[1]) || [1]));
+
   const button = "rounded-lg border border-slate-500 px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-50";
   return <section aria-labelledby="pharma-evidence-title" className="space-y-4 rounded-2xl border border-slate-600 bg-[#111c34] p-4 text-slate-100">
     <div>
@@ -116,6 +128,40 @@ export default function PharmaEvidencePanel({ drugId, call, lang }: Props) {
       : "These records are not predictions, safety scores or clinical recommendations. No record does not establish safety."}</p>
     {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
     {page && <div className="space-y-3">
+      {page.items.length > 0 && evidenceSummary && <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-cyan-300/15 bg-cyan-300/[.06] p-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-cyan-200/70">{fa ? "رکوردهای مشاهده‌شده" : "Observed records"}</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-white">{page.items.length}</p>
+          <p className="text-[10px] text-slate-400">{fa ? "فقط همین صفحه" : "This page only"}</p>
+        </div>
+        <div className="rounded-xl border border-emerald-300/15 bg-emerald-300/[.06] p-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">{fa ? "اهداف متمایز" : "Distinct targets"}</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-white">{evidenceSummary.targets}</p>
+          <p className="text-[10px] text-slate-400">{fa ? "بر اساس شناسه یا نام ثبت‌شده" : "By reported ID or name"}</p>
+        </div>
+        <div className="rounded-xl border border-amber-300/15 bg-amber-300/[.06] p-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-200/70">{fa ? "پرچم‌های کیفیت" : "Quality flags"}</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-white">{evidenceSummary.qualityFlags}</p>
+          <p className="text-[10px] text-slate-400">{fa ? "نیازمند بازبینی رکورد" : "Records requiring review"}</p>
+        </div>
+      </div>}
+      {page.items.length > 0 && evidenceSummary && <div className="rounded-xl border border-slate-600 bg-[#172743] p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-bold text-white">{fa ? "توزیع انواع سنجش در صفحه" : "Assay endpoint distribution on this page"}</h4>
+            <p className="mt-1 text-[10px] text-slate-400">{fa ? "فراوانی رکوردها؛ نه مقایسه قدرت یا اثربخشی" : "Record frequency; not a potency or efficacy comparison"}</p>
+          </div>
+          <span className="text-[10px] text-slate-400">{evidenceSummary.journals} {fa ? "مجله/منبع ژورنالی" : "journal labels"}</span>
+        </div>
+        <div className="space-y-2.5">
+          {evidenceSummary.types.map(([name, count]) => <div key={name} className="grid grid-cols-[minmax(90px,1fr)_minmax(100px,2fr)_30px] items-center gap-3 text-xs">
+            <span className="truncate text-slate-200" title={name}>{name}</span>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-300" style={{ width: `${(count / maxTypeCount) * 100}%` }} /></div>
+            <span className="text-right tabular-nums text-slate-300">{count}</span>
+          </div>)}
+        </div>
+      </div>}
+
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <p>{fa ? "رکوردهای این صفحه" : "Records on this page"}: {page.items.length}
           {page.total_count != null && <> · {fa ? "تعداد گزارش‌شده منبع" : "Source total"}: {page.total_count}</>}
