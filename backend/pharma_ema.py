@@ -133,7 +133,7 @@ def _first_text(row: dict, fields: tuple[str, ...]) -> str:
 def _date_key(value: str):
     if not value:
         return datetime.min.replace(tzinfo=timezone.utc)
-    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%SZ"):
+    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S"):
         try:
             return datetime.strptime(value[:19], fmt).replace(tzinfo=timezone.utc)
         except ValueError:
