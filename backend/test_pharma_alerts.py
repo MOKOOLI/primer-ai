@@ -1,7 +1,7 @@
 """Unit tests for the user-scoped pharmaceutical safety alert primitives."""
 import unittest
 
-from pharma_alerts import _event_key, _safe_url, define_alert_tables
+from pharma_alerts import (\n    _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables,\n)
 import sqlalchemy
 
 
@@ -10,6 +10,39 @@ class PharmaAlertTests(unittest.TestCase):
         self.assertEqual(_event_key("FDA", "123"), _event_key("FDA", "123"))
         self.assertNotEqual(_event_key("FDA", "123"), _event_key("EMA", "123"))
         self.assertNotEqual(_event_key("FDA", "123"), _event_key("FDA", "456"))
+
+    def test_ema_stable_identity_survives_content_updates(self):
+        original = {
+            "dataset": "dhpc", "procedure_number": "EMEA/H/C/123",
+            "name": "Medicine A", "active_substance": "Substance A",
+            "event_date": "2026-12-01", "title": "Medicine A",
+            "summary": "Initial notice",
+        }
+        revised = {**original, "summary": "Revised notice", "title": "Medicine A updated"}
+        self.assertEqual(
+            _stable_event_identity("EMA", original),
+            _stable_event_identity("EMA", revised),
+        )
+        self.assertNotEqual(_event_content_hash(original), _event_content_hash(revised))
+
+    def test_ema_fallback_identity_is_normalized_and_dataset_scoped(self):
+        a = {
+            "dataset": "dhpc", "name": "  Medicine A  ",
+            "active_substance": "Substance-A", "event_date": "2026-12-01",
+        }
+        b = {
+            "dataset": "dhpc", "name": "medicine a",
+            "active_substance": "Substance A", "event_date": "2026-12-01",
+        }
+        c = {**b, "dataset": "psusa"}
+        self.assertEqual(_stable_event_identity("EMA", a), _stable_event_identity("EMA", b))
+        self.assertNotEqual(_stable_event_identity("EMA", b), _stable_event_identity("EMA", c))
+
+    def test_fda_identity_uses_stable_report_id(self):
+        self.assertEqual(
+            _stable_event_identity("FDA", {"identity": "12345", "summary": "first"}),
+            _stable_event_identity("FDA", {"identity": "12345", "summary": "updated"}),
+        )
 
     def test_untrusted_ema_url_falls_back_to_official_domain(self):
         url = _safe_url("https://attacker.example/fake", "EMA")
@@ -54,7 +87,7 @@ class PharmaAlertTests(unittest.TestCase):
 
     def test_tables_enforce_user_scoped_watchlist_and_alert_deduplication(self):
         metadata = sqlalchemy.MetaData()
-        watchlist, alerts, runs = define_alert_tables(metadata)
+        watchlist, alerts, runs, versions = define_alert_tables(metadata)
         engine = sqlalchemy.create_engine("sqlite:///:memory:")
         metadata.create_all(engine)
         self.assertTrue(any(isinstance(c, sqlalchemy.UniqueConstraint) for c in watchlist.constraints))
@@ -65,6 +98,10 @@ class PharmaAlertTests(unittest.TestCase):
         self.assertIn("status", runs.c)
         self.assertIn("source_errors", runs.c)
         self.assertIn("duration_ms", runs.c)
+        self.assertIn("content_hash", versions.c)
+        self.assertIn("change_type", versions.c)
+        self.assertIn("source_timestamp", versions.c)
+        self.assertTrue(any(isinstance(c, sqlalchemy.UniqueConstraint) for c in versions.constraints))
         with engine.begin() as connection:
             connection.execute(runs.insert().values(
                 user_id=7, status="failed", checked_drugs=1, new_alerts=0,
