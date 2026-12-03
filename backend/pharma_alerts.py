@@ -134,7 +134,8 @@ def _stable_event_identity(provider: str, item: dict) -> str:
         return f"EMA:{dataset}:procedure:{procedure}"
     name = _canonical_identity_text(item.get("name") or item.get("title"))
     substance = _canonical_identity_text(item.get("active_substance"))
-    event_date = _canonical_identity_text(item.get("event_date") or item.get("published_date"))
+    # Prefer first-publication date because mutable last-updated dates can change.
+    event_date = _canonical_identity_text(item.get("published_date") or item.get("event_date"))
     if name or substance:
         return f"EMA:{dataset}:record:{name}:{substance}:{event_date}"
     return f"EMA:{dataset}:url:{_canonical_identity_text(item.get('source_url'))}"
@@ -149,6 +150,10 @@ def _event_content_hash(item: dict) -> str:
         "event_date": _canonical_identity_text(item.get("event_date")),
         "source_url": str(item.get("source_url") or "").strip(),
     }
+    # FDA exposes a record-level last-updated timestamp. EMA's dataset timestamp
+    # is dataset-wide and must not make every unchanged row look newly revised.
+    if item.get("provider") == "FDA":
+        content["source_record_updated_at"] = _canonical_identity_text(item.get("source_timestamp"))
     encoded = json.dumps(content, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
@@ -378,6 +383,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                                 "summary": " · ".join(filter(None, [
                                     record.get("active_substance", ""), record.get("status", ""),
                                     record.get("procedure_number", ""),
+                                    json.dumps(record.get("details") or {}, ensure_ascii=False, sort_keys=True),
                                 ]))[:1500],
                                 "event_date": record.get("event_date") or record.get("published_date") or "",
                                 "source_timestamp": record.get("source_timestamp") or "",
@@ -401,6 +407,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                     key = _event_key(item["provider"], str(drug_row["id"]) + ":" + identity)
                     safe_item = {
                         **item,
+                        "provider": item["provider"],
                         "source_url": _safe_url(item.get("source_url") or "", item["provider"]),
                         "title": str(item.get("title") or "Regulatory safety record")[:240],
                         "summary": str(item.get("summary") or "")[:1600],
