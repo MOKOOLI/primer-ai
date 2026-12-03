@@ -17,6 +17,7 @@ const DrugResearchPanel = dynamic(() => import("./DrugResearchPanel"), { ssr: fa
 const PharmaCompoundProfile = dynamic(() => import("./PharmaCompoundProfile"), { ssr: false });
 const PharmaEvidencePanel = dynamic(() => import("./PharmaEvidencePanel"), { ssr: false });
 const PharmaComparePanel = dynamic(() => import("./PharmaComparePanel"), { ssr: false });
+const PharmaSafetyPanel = dynamic(() => import("./PharmaSafetyPanel"), { ssr: false });
 
 import type {
   PharmaDrug as Drug,
@@ -306,6 +307,7 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
         }} />
 
       <PharmaComparePanel call={call} lang={lang} />
+      <PharmaSafetyPanel call={call} lang={lang} />
 
       <PharmaStructureViewer call={call} lang={lang} suggestedPdb={suggestedPdb} />
       <PharmaDockingPanel call={call} lang={lang} />
