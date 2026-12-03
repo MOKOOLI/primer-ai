@@ -5,7 +5,10 @@ claim a complete revision history or automatically generated change alerts.
 """
 from __future__ import annotations
 
+import io
 import re
+import zipfile
+import xml.etree.ElementTree as ET
 from urllib.parse import quote
 
 import requests
@@ -96,10 +99,6 @@ def lookup_fda_labels(name: str, limit: int = 10):
 # DailyMed provides the authoritative SPL revision timeline and archived versions.
 # Historical comparisons are constrained to one SET ID to avoid comparing
 # unrelated manufacturers, formulations, or label families.
-import io
-import zipfile
-import xml.etree.ElementTree as ET
-from datetime import date
 from urllib.parse import quote as _urlquote
 
 DAILYMED_HISTORY = "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/{set_id}/history.json"
@@ -161,6 +160,9 @@ def _extract_spl_sections(archive_bytes: bytes):
             xml_names = [n for n in archive.namelist() if n.lower().endswith(".xml") and not n.startswith("__MACOSX/")]
             if not xml_names:
                 raise RegulatoryVersionUnavailable("No SPL XML found in archived label")
+            info = archive.getinfo(xml_names[0])
+            if info.file_size > 25 * 1024 * 1024:
+                raise RegulatoryVersionUnavailable("Archived SPL XML exceeds the processing limit")
             xml_bytes = archive.read(xml_names[0])
         root = ET.fromstring(xml_bytes)
     except RegulatoryVersionUnavailable:
