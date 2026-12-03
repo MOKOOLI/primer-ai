@@ -61,6 +61,7 @@ from pharma_docking import (
     DockingFailed,
 )
 from pharma_intelligence import lookup_fda, lookup_ema, lookup_pubchem
+from pharma_regulatory import lookup_fda_labels, RegulatorySourceUnavailable
 from pharma_observability import docking_event, upstream_event
 
 log = logging.getLogger("primerai.pharma")
@@ -362,6 +363,48 @@ def register_research_routes(
                 "Spontaneous reports are subject to under-reporting, duplicate reports, "
                 "reporting bias and missing clinical context. They do not establish causality, "
                 "incidence, comparative risk, or that the medicine caused the event."
+            ),
+        }
+
+    @router.get("/regulatory/labels")
+    async def regulatory_label_monitor(
+        q: str = Query(..., min_length=2, max_length=80),
+        limit: int = Query(10, ge=1, le=20),
+        user=Depends(get_current_user),
+    ):
+        """Search official FDA human drug labels and expose effective-date metadata."""
+        term = re.sub(r"[^A-Za-z0-9 .-]", " ", q)
+        term = re.sub(r"\\s+", " ", term).strip()
+        if len(term) < 2:
+            raise HTTPException(422, "Enter at least two characters")
+        digest = hashlib.sha256(term.casefold().encode()).hexdigest()
+        try:
+            result, ts = await cached(
+                f"regulatory-labels:{digest}:{limit}",
+                lambda: lookup_fda_labels(term, limit),
+                CATALOG_CACHE_TTL,
+            )
+        except RegulatorySourceUnavailable:
+            upstream_event(provider="FDA Drug Labels", operation="regulatory_labels", ok=False,
+                           error="source_unavailable")
+            raise HTTPException(502, "FDA drug-label data is temporarily unavailable")
+        except Exception:
+            upstream_event(provider="FDA Drug Labels", operation="regulatory_labels", ok=False,
+                           error="lookup_failed")
+            raise HTTPException(502, "FDA drug-label data is temporarily unavailable")
+        upstream_event(provider="FDA Drug Labels", operation="regulatory_labels", ok=True)
+        return {
+            "query": term,
+            "provider": "FDA openFDA Drug Labels",
+            "items": result.get("items") or [],
+            "total_matches": result.get("total", 0),
+            "returned": len(result.get("items") or []),
+            "retrieved_at": _iso(ts),
+            "source_url": "https://api.fda.gov/drug/label.json",
+            "interpretation": (
+                "These are source-linked FDA label records with effective-date metadata. "
+                "This search is not a complete revision-history or change-detection service. "
+                "Label text is not a substitute for clinician or pharmacist review."
             ),
         }
 
