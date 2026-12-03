@@ -1,7 +1,9 @@
 """Unit tests for the user-scoped pharmaceutical safety alert primitives."""
 import unittest
 
-from pharma_alerts import (\n    _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables,\n)
+from pharma_alerts import (
+    _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables,
+)
 import sqlalchemy
 
 
