@@ -129,7 +129,7 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
     # existing Pharma API route is covered by the dependency on this router.
     root = APIRouter(prefix="/pharma", tags=["Pharma Research"])
     # Scheduler ingress is isolated from user-authenticated Pharma routes.
-    scheduler_router = APIRouter(prefix="/pharma", tags=["Pharma Scheduler"])
+    scheduler_router = APIRouter(tags=["Pharma Scheduler"])
 
     async def bind_egress_user(user=Depends(get_current_user)):
         if egress is not None:
