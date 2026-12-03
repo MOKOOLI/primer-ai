@@ -264,90 +264,112 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
             started_at=now, finished_at=now, duration_ms=0,
         ))
 
-        # Load each bounded EMA dataset once per refresh, in parallel. The
-        # process cache then amortizes downloads across subsequent refreshes.
-        ema_results = await asyncio.gather(
-            *(external_call(_load_ema, "EMA", "safety_alert_refresh", kind) for kind in EMA_KINDS),
-            return_exceptions=True,
-        )
-        ema_datasets = {}
-        for kind, result in zip(EMA_KINDS, ema_results):
-            if isinstance(result, Exception):
-                source_errors.append({"source": f"EMA:{kind}"})
-            else:
-                ema_datasets[kind] = result
-
-        # Keep upstream concurrency bounded even when a user follows many drugs.
-        semaphore = asyncio.Semaphore(3)
-        async def load_fda(drug_name):
-            async with semaphore:
-                try:
-                    return await external_call(_fetch_fda_events, "FDA FAERS", "safety_alert_refresh", drug_name)
-                except Exception:
-                    return None
-
-        fda_results = await asyncio.gather(
-            *(load_fda(dict(row._mapping)["drug_name"]) for row in tracked)
-        )
-
-        for drug, fda_items in zip(tracked, fda_results):
-            drug_row = dict(drug._mapping)
-            candidates = []
-            for kind, dataset in ema_datasets.items():
-                try:
-                    for record in search_ema_records(dataset, drug_row["drug_name"], 8):
-                        identity = record.get("procedure_number") or record.get("source_url") or (
-                            record.get("name", "") + record.get("event_date", "")
-                        )
-                        candidates.append({
-                            "provider": "EMA", "identity": f"{kind}:{identity}",
-                            "category": record.get("dataset_label") or kind,
-                            "title": record.get("name") or "EMA regulatory event",
-                            "summary": " · ".join(filter(None, [
-                                record.get("active_substance", ""), record.get("status", ""),
-                                record.get("procedure_number", ""),
-                            ]))[:1500],
-                            "event_date": record.get("event_date") or record.get("published_date") or "",
-                            "source_url": _safe_url(record.get("source_url") or "", "EMA"),
-                        })
-                        source_counts["EMA"] += 1
-                except Exception:
-                    source_errors.append({"drug": drug_row["drug_name"], "source": f"EMA:{kind}"})
-            if fda_items is None:
-                source_errors.append({"drug": drug_row["drug_name"], "source": "FDA FAERS"})
-            else:
-                for item in fda_items:
-                    candidates.append({"provider": "FDA", **item})
-                    source_counts["FDA"] += 1
-
-            for item in candidates:
-                key = _event_key(item["provider"], str(drug_row["id"]) + ":" + item["identity"])
-                try:
-                    await database.execute(alerts.insert().values(
-                        user_id=user["id"], watchlist_id=drug_row["id"], drug_name=drug_row["drug_name"],
-                        event_key=key,
-                        source=item["provider"], category=item["category"], title=item["title"][:240],
-                        summary=item["summary"][:1600], event_date=item["event_date"][:80],
-                        source_url=_safe_url(item["source_url"], item["provider"]),
-                        retrieved_at=now, is_read=False,
-                    ))
-                    inserted += 1
-                except sqlalchemy.exc.IntegrityError:
-                    # A repeated or concurrent refresh cannot duplicate an event.
-                    continue
-        finished_dt = datetime.now(timezone.utc)
-        finished_at = finished_dt.isoformat()
-        status = "partial" if source_errors else "completed"
-        duration_ms = max(0, int((finished_dt - started_dt).total_seconds() * 1000))
-        await database.execute(runs.update().where(
-            (runs.c.id == run_id) & (runs.c.user_id == user["id"])
-        ).values(
-            status=status, new_alerts=inserted,
-            source_errors=json.dumps(source_errors[:30], ensure_ascii=False),
-            source_counts=json.dumps(source_counts),
-            finished_at=finished_at, duration_ms=duration_ms,
-        ))
-        return {"run_id": run_id, "status": status, "new_alerts": inserted, "checked_drugs": len(tracked),
-                "source_errors": source_errors[:30], "source_counts": source_counts,
-                "retrieved_at": finished_at, "duration_ms": duration_ms,
-                "note": "A lack of returned reports is not evidence of safety. FAERS reports do not establish causality, incidence or comparative risk."}
+        try:
+            # Load each bounded EMA dataset once per refresh, in parallel. The
+            # process cache then amortizes downloads across subsequent refreshes.
+            ema_results = await asyncio.gather(
+                *(external_call(_load_ema, "EMA", "safety_alert_refresh", kind) for kind in EMA_KINDS),
+                return_exceptions=True,
+            )
+            ema_datasets = {}
+            for kind, result in zip(EMA_KINDS, ema_results):
+                if isinstance(result, Exception):
+                    source_errors.append({"source": f"EMA:{kind}"})
+                else:
+                    ema_datasets[kind] = result
+    
+            # Keep upstream concurrency bounded even when a user follows many drugs.
+            semaphore = asyncio.Semaphore(3)
+            async def load_fda(drug_name):
+                async with semaphore:
+                    try:
+                        return await external_call(_fetch_fda_events, "FDA FAERS", "safety_alert_refresh", drug_name)
+                    except Exception:
+                        return None
+    
+            fda_results = await asyncio.gather(
+                *(load_fda(dict(row._mapping)["drug_name"]) for row in tracked)
+            )
+    
+            for drug, fda_items in zip(tracked, fda_results):
+                drug_row = dict(drug._mapping)
+                candidates = []
+                for kind, dataset in ema_datasets.items():
+                    try:
+                        for record in search_ema_records(dataset, drug_row["drug_name"], 8):
+                            identity = record.get("procedure_number") or record.get("source_url") or (
+                                record.get("name", "") + record.get("event_date", "")
+                            )
+                            candidates.append({
+                                "provider": "EMA", "identity": f"{kind}:{identity}",
+                                "category": record.get("dataset_label") or kind,
+                                "title": record.get("name") or "EMA regulatory event",
+                                "summary": " · ".join(filter(None, [
+                                    record.get("active_substance", ""), record.get("status", ""),
+                                    record.get("procedure_number", ""),
+                                ]))[:1500],
+                                "event_date": record.get("event_date") or record.get("published_date") or "",
+                                "source_url": _safe_url(record.get("source_url") or "", "EMA"),
+                            })
+                            source_counts["EMA"] += 1
+                    except Exception:
+                        source_errors.append({"drug": drug_row["drug_name"], "source": f"EMA:{kind}"})
+                if fda_items is None:
+                    source_errors.append({"drug": drug_row["drug_name"], "source": "FDA FAERS"})
+                else:
+                    for item in fda_items:
+                        candidates.append({"provider": "FDA", **item})
+                        source_counts["FDA"] += 1
+    
+                for item in candidates:
+                    key = _event_key(item["provider"], str(drug_row["id"]) + ":" + item["identity"])
+                    try:
+                        await database.execute(alerts.insert().values(
+                            user_id=user["id"], watchlist_id=drug_row["id"], drug_name=drug_row["drug_name"],
+                            event_key=key,
+                            source=item["provider"], category=item["category"], title=item["title"][:240],
+                            summary=item["summary"][:1600], event_date=item["event_date"][:80],
+                            source_url=_safe_url(item["source_url"], item["provider"]),
+                            retrieved_at=now, is_read=False,
+                        ))
+                        inserted += 1
+                    except sqlalchemy.exc.IntegrityError:
+                        # A repeated or concurrent refresh cannot duplicate an event.
+                        continue
+            finished_dt = datetime.now(timezone.utc)
+            finished_at = finished_dt.isoformat()
+            status = "partial" if source_errors else "completed"
+            duration_ms = max(0, int((finished_dt - started_dt).total_seconds() * 1000))
+            await database.execute(runs.update().where(
+                (runs.c.id == run_id) & (runs.c.user_id == user["id"])
+            ).values(
+                status=status, new_alerts=inserted,
+                source_errors=json.dumps(source_errors[:30], ensure_ascii=False),
+                source_counts=json.dumps(source_counts),
+                finished_at=finished_at, duration_ms=duration_ms,
+            ))
+            return {"run_id": run_id, "status": status, "new_alerts": inserted, "checked_drugs": len(tracked),
+                    "source_errors": source_errors[:30], "source_counts": source_counts,
+                    "retrieved_at": finished_at, "duration_ms": duration_ms,
+                    "note": "A lack of returned reports is not evidence of safety. FAERS reports do not establish causality, incidence or comparative risk."}
+    
+        except Exception:
+            # Never leave an audit entry stuck in "running" after an unexpected
+            # processing or persistence failure. Keep the public error generic.
+            failed_dt = datetime.now(timezone.utc)
+            failed_at = failed_dt.isoformat()
+            failed_duration_ms = max(0, int((failed_dt - started_dt).total_seconds() * 1000))
+            await database.execute(runs.update().where(
+                (runs.c.id == run_id) & (runs.c.user_id == user["id"])
+            ).values(
+                status="failed",
+                source_errors=json.dumps([{"source": "refresh", "error": "Unexpected refresh failure"}], ensure_ascii=False),
+                source_counts=json.dumps(source_counts),
+                finished_at=failed_at,
+                duration_ms=failed_duration_ms,
+            ))
+            log.exception("Safety alert refresh failed for user_id=%s run_id=%s", user["id"], run_id)
+            raise HTTPException(
+                status_code=502,
+                detail="Safety-source refresh failed; the attempt was recorded in audit history",
+            ) from None

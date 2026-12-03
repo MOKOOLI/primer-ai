@@ -175,7 +175,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
               <p className="mt-1 text-slate-500">{fa ? `FDA: ${run.source_counts?.FDA ?? 0} · EMA: ${run.source_counts?.EMA ?? 0} · زمان: ${run.duration_ms}ms` : `FDA: ${run.source_counts?.FDA ?? 0} · EMA: ${run.source_counts?.EMA ?? 0} · Duration: ${run.duration_ms}ms`}</p>
               {run.source_errors?.length > 0 && <p className="mt-1 text-amber-300">{fa ? `منابع ناموفق: ${run.source_errors.length}` : `Source errors: ${run.source_errors.length}`}</p>}
             </div>
-            <span className={run.status === "completed" ? "text-emerald-300" : "text-amber-300"}>{run.status === "completed" ? (fa ? "کامل" : "Complete") : run.status === "partial" ? (fa ? "ناقص" : "Partial") : run.status}</span>
+            <span className={run.status === "completed" ? "text-emerald-300" : "text-amber-300"}>{run.status === "completed" ? (fa ? "کامل" : "Complete") : run.status === "partial" ? (fa ? "ناقص" : "Partial") : run.status === "failed" ? (fa ? "ناموفق" : "Failed") : (fa ? "در حال اجرا" : "Running")}</span>
           </article>)}
         </div>}
     </div>
