@@ -16,6 +16,7 @@ const PharmaWorkspacePanel = dynamic(() => import("./PharmaWorkspacePanel"), { s
 const DrugResearchPanel = dynamic(() => import("./DrugResearchPanel"), { ssr: false });
 const PharmaCompoundProfile = dynamic(() => import("./PharmaCompoundProfile"), { ssr: false });
 const PharmaEvidencePanel = dynamic(() => import("./PharmaEvidencePanel"), { ssr: false });
+const PharmaComparePanel = dynamic(() => import("./PharmaComparePanel"), { ssr: false });
 
 import type {
   PharmaDrug as Drug,
@@ -303,6 +304,8 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
           document.getElementById("pharma-catalog-query")?.focus();
           document.getElementById("pharma-catalog")?.scrollIntoView({ behavior: "smooth", block: "start" });
         }} />
+
+      <PharmaComparePanel call={call} lang={lang} />
 
       <PharmaStructureViewer call={call} lang={lang} suggestedPdb={suggestedPdb} />
       <PharmaDockingPanel call={call} lang={lang} />
