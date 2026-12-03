@@ -16,15 +16,41 @@ class PharmaAlertTests(unittest.TestCase):
         self.assertTrue(url.startswith("https://www.ema.europa.eu/"))
         self.assertNotIn("attacker.example", url)
 
-    def test_fda_source_is_normalized_to_https(self):
+    def test_fda_source_is_restricted_to_official_https_domains(self):
         self.assertEqual(
             _safe_url("https://www.fda.gov/drugs/example", "FDA"),
             "https://www.fda.gov/drugs/example",
         )
         self.assertEqual(
-            _safe_url("javascript:alert(1)", "FDA"),
+            _safe_url("https://api.fda.gov/drug/event.json", "FDA"),
             "https://api.fda.gov/drug/event.json",
         )
+        fallback = "https://api.fda.gov/drug/event.json"
+        for unsafe in (
+            "javascript:alert(1)",
+            "http://www.fda.gov/drugs/example",
+            "https://fda.gov.attacker.example/report",
+            "https://attackerfda.gov/report",
+            "https://fda.gov@attacker.example/report",
+            "https://fda.gov:444/report",
+        ):
+            with self.subTest(url=unsafe):
+                self.assertEqual(_safe_url(unsafe, "FDA"), fallback)
+
+    def test_ema_requires_official_https_domain(self):
+        fallback = "https://www.ema.europa.eu/en/documents/report/dhpc-output-json-report_en.json"
+        self.assertEqual(
+            _safe_url("https://www.ema.europa.eu/en/example", "EMA"),
+            "https://www.ema.europa.eu/en/example",
+        )
+        for unsafe in (
+            "http://www.ema.europa.eu/example",
+            "https://ema.europa.eu.attacker.example/example",
+            "https://ema.europa.eu@attacker.example/example",
+            "https://www.ema.europa.eu:444/example",
+        ):
+            with self.subTest(url=unsafe):
+                self.assertEqual(_safe_url(unsafe, "EMA"), fallback)
 
     def test_tables_enforce_user_scoped_watchlist_and_alert_deduplication(self):
         metadata = sqlalchemy.MetaData()
