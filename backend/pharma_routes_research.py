@@ -61,7 +61,7 @@ from pharma_docking import (
     DockingFailed,
 )
 from pharma_intelligence import lookup_fda, lookup_ema, lookup_pubchem
-from pharma_regulatory import lookup_fda_labels, RegulatorySourceUnavailable
+from pharma_regulatory import (lookup_fda_labels, RegulatorySourceUnavailable, get_dailymed_history, compare_dailymed_versions, RegulatoryRecordNotFound, RegulatoryVersionUnavailable)
 from pharma_observability import docking_event, upstream_event
 
 log = logging.getLogger("primerai.pharma")
@@ -407,6 +407,63 @@ def register_research_routes(
                 "Label text is not a substitute for clinician or pharmacist review."
             ),
         }
+
+
+    @router.get("/regulatory/labels/{set_id}/history")
+    async def regulatory_label_history(set_id: str, user=Depends(get_current_user)):
+        """Return the official DailyMed revision timeline for one exact SPL SET ID."""
+        if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", set_id):
+            raise HTTPException(422, "Invalid DailyMed SET ID")
+        try:
+            result, ts = await cached(
+                f"regulatory-label-history:{set_id.lower()}",
+                lambda: get_dailymed_history(set_id),
+                CATALOG_CACHE_TTL,
+            )
+        except RegulatoryRecordNotFound:
+            raise HTTPException(404, "DailyMed label history not found")
+        except RegulatorySourceUnavailable:
+            upstream_event(provider="DailyMed", operation="label_history", ok=False, error="source_unavailable")
+            raise HTTPException(502, "DailyMed label history is temporarily unavailable")
+        except Exception:
+            upstream_event(provider="DailyMed", operation="label_history", ok=False, error="lookup_failed")
+            raise HTTPException(502, "DailyMed label history is temporarily unavailable")
+        upstream_event(provider="DailyMed", operation="label_history", ok=True)
+        return {**result, "provider": "DailyMed", "retrieved_at": _iso(ts)}
+
+    @router.get("/regulatory/labels/{set_id}/diff")
+    async def regulatory_label_diff(
+        set_id: str,
+        from_version: str = Query(..., min_length=1, max_length=8),
+        to_version: str = Query(..., min_length=1, max_length=8),
+        user=Depends(get_current_user),
+    ):
+        """Compare two archived SPL versions belonging to the same SET ID."""
+        if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", set_id):
+            raise HTTPException(422, "Invalid DailyMed SET ID")
+        if not re.fullmatch(r"[0-9]{1,8}", from_version) or not re.fullmatch(r"[0-9]{1,8}", to_version):
+            raise HTTPException(422, "Invalid label version")
+        if from_version == to_version:
+            raise HTTPException(422, "Choose two different label versions")
+        try:
+            result, ts = await cached(
+                f"regulatory-label-diff:{set_id.lower()}:{from_version}:{to_version}",
+                lambda: compare_dailymed_versions(set_id, from_version, to_version),
+                CATALOG_CACHE_TTL,
+            )
+        except (RegulatoryRecordNotFound, RegulatoryVersionUnavailable):
+            raise HTTPException(404, "The requested archived label version was not found")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RegulatorySourceUnavailable:
+            upstream_event(provider="DailyMed", operation="label_diff", ok=False, error="source_unavailable")
+            raise HTTPException(502, "DailyMed archived label data is temporarily unavailable")
+        except Exception:
+            upstream_event(provider="DailyMed", operation="label_diff", ok=False, error="comparison_failed")
+            raise HTTPException(502, "DailyMed label comparison failed")
+        upstream_event(provider="DailyMed", operation="label_diff", ok=True,
+                       changes=result.get("total_changes", 0))
+        return {**result, "provider": "DailyMed", "retrieved_at": _iso(ts)}
 
     @router.get("/intelligence")
     async def research_intelligence(

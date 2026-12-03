@@ -47,6 +47,11 @@ export default function PharmaRegulatoryPanel({ call, lang }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [histories, setHistories] = useState<Record<string, any>>({});
+  const [historyBusy, setHistoryBusy] = useState<Record<string, boolean>>({});
+  const [diffs, setDiffs] = useState<Record<string, any>>({});
+  const [diffBusy, setDiffBusy] = useState<Record<string, boolean>>({});
+  const [versions, setVersions] = useState<Record<string, { from: string; to: string }>>({});
 
   const search = async () => {
     const term = query.trim();
@@ -57,6 +62,31 @@ export default function PharmaRegulatoryPanel({ call, lang }: Props) {
     } catch (err: any) {
       setError(String(err?.message || (fa ? "دریافت برچسب رسمی FDA ناموفق بود." : "FDA label lookup failed.")));
     } finally { setBusy(false); }
+  };
+
+  const loadHistory = async (setId: string) => {
+    setHistoryBusy(s => ({ ...s, [setId]: true }));
+    try {
+      const result = await call(`/pharma/regulatory/labels/${encodeURIComponent(setId)}/history`);
+      setHistories(s => ({ ...s, [setId]: result }));
+      const rows = result.versions || [];
+      if (rows.length >= 2) setVersions(s => s[setId] ? s : ({ ...s, [setId]: { from: rows[1].version, to: rows[0].version } }));
+    } catch (err: any) {
+      setHistories(s => ({ ...s, [setId]: { error: String(err?.message || err) } }));
+    } finally { setHistoryBusy(s => ({ ...s, [setId]: false })); }
+  };
+
+  const compareVersions = async (setId: string) => {
+    const choice = versions[setId];
+    if (!choice?.from || !choice?.to || choice.from === choice.to) return;
+    setDiffBusy(s => ({ ...s, [setId]: true }));
+    setDiffs(s => ({ ...s, [setId]: null }));
+    try {
+      const result = await call(`/pharma/regulatory/labels/${encodeURIComponent(setId)}/diff?from_version=${encodeURIComponent(choice.from)}&to_version=${encodeURIComponent(choice.to)}`);
+      setDiffs(s => ({ ...s, [setId]: result }));
+    } catch (err: any) {
+      setDiffs(s => ({ ...s, [setId]: { error: String(err?.message || err) } }));
+    } finally { setDiffBusy(s => ({ ...s, [setId]: false })); }
   };
 
   const date = (value: string) => /^\d{8}$/.test(value || "")
@@ -113,6 +143,54 @@ export default function PharmaRegulatoryPanel({ call, lang }: Props) {
               </div>;
             })}
             <a className="inline-block text-xs text-cyan-200 underline" href={item.source_url} target="_blank" rel="noreferrer">{fa ? "مشاهده منبع رسمی برچسب ↗" : "Open source label ↗"}</a>
+            <div className="space-y-2 rounded-lg border border-cyan-900/60 bg-[#101d34] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><p className="text-sm font-semibold">{fa ? "تاریخچه نسخه‌های رسمی" : "Official version history"}</p>
+                  <p className="text-xs text-slate-400">{fa ? "فقط نسخه‌های متعلق به همین شناسه SPL مقایسه می‌شوند." : "Only revisions belonging to this exact SPL SET ID are compared."}</p></div>
+                <button type="button" className={button} disabled={!!historyBusy[id]} onClick={() => void loadHistory(item.set_id)}>
+                  {historyBusy[id] ? (fa ? "دریافت…" : "Loading…") : (fa ? "دریافت تاریخچه" : "Load history")}
+                </button>
+              </div>
+              {histories[id]?.error && <p role="alert" className="text-xs text-amber-200">{histories[id].error}</p>}
+              {histories[id]?.versions && <>
+                <p className="text-xs text-slate-300">{fa ? "تعداد نسخه‌های ثبت‌شده" : "Recorded versions"}: {histories[id].total_versions}</p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <label className="flex-1 text-xs text-slate-300">{fa ? "نسخه مبنا" : "From version"}
+                    <select className={input} value={versions[id]?.from || ""} onChange={e => setVersions(s => ({...s, [id]: {...(s[id] || {from:"",to:""}), from:e.target.value}}))}>
+                      {(histories[id].versions || []).map((v: any) => <option key={v.version} value={v.version}>v{v.version} · {v.published_date}</option>)}
+                    </select>
+                  </label>
+                  <label className="flex-1 text-xs text-slate-300">{fa ? "نسخه مقصد" : "To version"}
+                    <select className={input} value={versions[id]?.to || ""} onChange={e => setVersions(s => ({...s, [id]: {...(s[id] || {from:"",to:""}), to:e.target.value}}))}>
+                      {(histories[id].versions || []).map((v: any) => <option key={v.version} value={v.version}>v{v.version} · {v.published_date}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" className={button} disabled={!!diffBusy[id] || !versions[id]?.from || !versions[id]?.to || versions[id]?.from === versions[id]?.to}
+                    onClick={() => void compareVersions(item.set_id)}>
+                    {diffBusy[id] ? (fa ? "مقایسه…" : "Comparing…") : (fa ? "مقایسه تغییرات" : "Compare changes")}
+                  </button>
+                </div>
+                {histories[id].versions?.length < 2 && <p className="text-xs text-slate-400">{fa ? "برای مقایسه، حداقل دو نسخه باید موجود باشد." : "At least two archived versions are required for comparison."}</p>}
+                {diffs[id]?.error && <p role="alert" className="text-xs text-amber-200">{diffs[id].error}</p>}
+                {diffs[id]?.counts && <>
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="rounded-lg bg-slate-800 p-2"><b className="block text-lg text-emerald-300">{diffs[id].counts.added}</b>{fa ? "افزوده" : "Added"}</div>
+                    <div className="rounded-lg bg-slate-800 p-2"><b className="block text-lg text-rose-300">{diffs[id].counts.removed}</b>{fa ? "حذف‌شده" : "Removed"}</div>
+                    <div className="rounded-lg bg-slate-800 p-2"><b className="block text-lg text-amber-200">{diffs[id].counts.modified}</b>{fa ? "ویرایش‌شده" : "Modified"}</div>
+                  </div>
+                  {!diffs[id].changes?.length && <p className="text-xs text-slate-300">{fa ? "در متن بخش‌های قابل استخراج تفاوتی یافت نشد." : "No text differences were found in the extracted sections."}</p>}
+                  <div className="max-h-[32rem] space-y-2 overflow-y-auto">
+                    {(diffs[id].changes || []).map((change: any, index: number) => <details key={change.section_id + index} className="rounded-lg border border-slate-600 p-2">
+                      <summary className="cursor-pointer text-sm font-semibold">{change.section || change.section_id} · <span className={change.change === "added" ? "text-emerald-300" : change.change === "removed" ? "text-rose-300" : "text-amber-200"}>{change.change}</span></summary>
+                      {change.from_text && <div className="mt-2"><p className="text-xs font-semibold text-rose-200">{fa ? "متن نسخه مبنا" : "Previous text"}</p><p className="whitespace-pre-wrap text-xs leading-5 text-slate-300">{change.from_text}</p></div>}
+                      {change.to_text && <div className="mt-2"><p className="text-xs font-semibold text-emerald-200">{fa ? "متن نسخه مقصد" : "Updated text"}</p><p className="whitespace-pre-wrap text-xs leading-5 text-slate-300">{change.to_text}</p></div>}
+                    </details>)}
+                  </div>
+                  <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs leading-5 text-amber-100">{fa ? "مقایسه متنی بخش‌های SPL است، نه ارزیابی اهمیت بالینی. تفاوت‌های قالب‌بندی، ساختار و ویرایش نیز ممکن است نمایش داده شوند. متن اصلی هر دو نسخه را متخصص بررسی کند." : diffs[id].interpretation}</p>
+                  <a className="text-xs text-cyan-200 underline" href={diffs[id].source_url} target="_blank" rel="noreferrer">{fa ? "مشاهده تاریخچه در DailyMed ↗" : "Open DailyMed history ↗"}</a>
+                </>}
+              </>}
+            </div>
           </article>;
         })}
       </div>
