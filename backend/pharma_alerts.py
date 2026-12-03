@@ -387,14 +387,16 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
     async def get_schedule_preference(user=Depends(get_current_user)):
         row = await database.fetch_one(schedules.select().where(schedules.c.user_id == user["id"]))
         if not row:
-            return {"enabled": False, "interval_hours": 24, "next_run_at": None, "last_run_at": None}
+            return {"enabled": False, "interval_hours": 24, "next_run_at": None, "last_run_at": None, "scheduler_available": bool(os.getenv("PHARMA_SCHEDULER_SECRET"))}
         item = dict(row._mapping)
-        return {key: item[key] for key in ("enabled", "interval_hours", "next_run_at", "last_run_at")}
+        return {**{key: item[key] for key in ("enabled", "interval_hours", "next_run_at", "last_run_at")}, "scheduler_available": bool(os.getenv("PHARMA_SCHEDULER_SECRET"))}
 
     @router.put("/alerts/schedule")
     async def update_schedule_preference(body: SchedulePreference, user=Depends(get_current_user)):
         if body.interval_hours not in (6, 12, 24):
             raise HTTPException(422, "interval_hours must be 6, 12, or 24")
+        if body.enabled and not os.getenv("PHARMA_SCHEDULER_SECRET"):
+            raise HTTPException(503, "Scheduled monitoring is not configured yet")
         if body.enabled:
             count = await database.fetch_val(sqlalchemy.select(sqlalchemy.func.count()).select_from(watchlist).where(
                 watchlist.c.user_id == user["id"]
@@ -416,7 +418,8 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 user_id=user["id"], **values, last_run_at="", created_at=now,
             ))
         return {"enabled": body.enabled, "interval_hours": body.interval_hours,
-                "next_run_at": next_run if body.enabled else None, "last_run_at": ""}
+                "next_run_at": next_run if body.enabled else None, "last_run_at": "",
+                "scheduler_available": bool(os.getenv("PHARMA_SCHEDULER_SECRET"))}
     
     @router.post("/alerts/refresh")
     async def refresh_alerts(user=Depends(get_current_user)):
