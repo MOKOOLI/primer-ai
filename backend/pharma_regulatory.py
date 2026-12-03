@@ -91,3 +91,157 @@ def lookup_fda_labels(name: str, limit: int = 10):
         "items": items,
         "total": (payload.get("meta") or {}).get("results", {}).get("total", len(items)),
     }
+
+
+# DailyMed provides the authoritative SPL revision timeline and archived versions.
+# Historical comparisons are constrained to one SET ID to avoid comparing
+# unrelated manufacturers, formulations, or label families.
+import io
+import zipfile
+import xml.etree.ElementTree as ET
+from datetime import date
+from urllib.parse import quote as _urlquote
+
+DAILYMED_HISTORY = "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/{set_id}/history.json"
+DAILYMED_ARCHIVE = "https://dailymed.nlm.nih.gov/dailymed/getFile.cfm?type=zip&setid={set_id}&version={version}"
+DAILYMED_HEADERS = {**HEADERS, "User-Agent": "PrimerAI regulatory research workbench/1.0"}
+SET_ID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+VERSION_RE = re.compile(r"^[0-9]{1,8}$")
+
+
+class RegulatoryRecordNotFound(Exception):
+    pass
+
+
+class RegulatoryVersionUnavailable(Exception):
+    pass
+
+
+def _daily_med_json(url: str):
+    try:
+        response = requests.get(url, headers=DAILYMED_HEADERS, timeout=(5, 25))
+        if response.status_code == 404:
+            raise RegulatoryRecordNotFound("DailyMed record not found")
+        response.raise_for_status()
+        return response.json()
+    except RegulatoryRecordNotFound:
+        raise
+    except (requests.RequestException, ValueError) as exc:
+        raise RegulatorySourceUnavailable("DailyMed source unavailable") from exc
+
+
+def get_dailymed_history(set_id: str):
+    if not SET_ID_RE.fullmatch(str(set_id or "")):
+        raise ValueError("Invalid DailyMed SET ID")
+    payload = _daily_med_json(DAILYMED_HISTORY.format(set_id=_urlquote(set_id, safe="")))
+    data = payload.get("data") or {}
+    rows = data.get("history") or []
+    versions = []
+    seen = set()
+    for row in rows[:100]:
+        version = str(row.get("spl_version") or "").strip()
+        published = str(row.get("published_date") or "").strip()
+        if VERSION_RE.fullmatch(version) and version not in seen:
+            seen.add(version)
+            versions.append({"version": version, "published_date": published})
+    return {
+        "set_id": set_id,
+        "title": str((data.get("spl") or {}).get("title") or "")[:300],
+        "versions": versions,
+        "total_versions": int((payload.get("metadata") or {}).get("total_elements") or len(versions)),
+        "source_url": DAILYMED_HISTORY.format(set_id=_urlquote(set_id, safe="")),
+    }
+
+
+def _extract_spl_sections(archive_bytes: bytes):
+    if len(archive_bytes) > 25 * 1024 * 1024:
+        raise RegulatoryVersionUnavailable("Archived label exceeds the processing limit")
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+            xml_names = [n for n in archive.namelist() if n.lower().endswith(".xml") and not n.startswith("__MACOSX/")]
+            if not xml_names:
+                raise RegulatoryVersionUnavailable("No SPL XML found in archived label")
+            xml_bytes = archive.read(xml_names[0])
+        root = ET.fromstring(xml_bytes)
+    except RegulatoryVersionUnavailable:
+        raise
+    except (zipfile.BadZipFile, ET.ParseError, KeyError, OSError) as exc:
+        raise RegulatoryVersionUnavailable("Archived SPL could not be parsed") from exc
+
+    ns = {"h": "urn:hl7-org:v3"}
+    result = {}
+    for section in root.findall(".//h:section", ns):
+        code_node = section.find("h:code", ns)
+        title_node = section.find("h:title", ns)
+        text_node = section.find("h:text", ns)
+        title = " ".join("".join(title_node.itertext()).split()) if title_node is not None else ""
+        body = " ".join("".join(text_node.itertext()).split()) if text_node is not None else ""
+        code = (code_node.attrib.get("code", "") if code_node is not None else "").strip()
+        key = code or title
+        if not key or not body:
+            continue
+        # Prefer the first occurrence of a code; duplicate section codes are
+        # uncommon and must not silently overwrite an earlier section.
+        if key not in result:
+            result[key] = {"title": title[:240], "text": body[:20000]}
+    if not result:
+        raise RegulatoryVersionUnavailable("No readable SPL sections were found")
+    return result
+
+
+def _fetch_dailymed_version(set_id: str, version: str):
+    if not SET_ID_RE.fullmatch(str(set_id or "")) or not VERSION_RE.fullmatch(str(version or "")):
+        raise ValueError("Invalid SET ID or version")
+    url = DAILYMED_ARCHIVE.format(set_id=_urlquote(set_id, safe=""), version=_urlquote(version, safe=""))
+    try:
+        response = requests.get(url, headers=DAILYMED_HEADERS, timeout=(5, 40))
+        if response.status_code == 404:
+            raise RegulatoryVersionUnavailable("Requested archived label version was not found")
+        response.raise_for_status()
+        return _extract_spl_sections(response.content)
+    except RegulatoryVersionUnavailable:
+        raise
+    except (requests.RequestException, ValueError) as exc:
+        raise RegulatorySourceUnavailable("DailyMed archived label unavailable") from exc
+
+
+def compare_dailymed_versions(set_id: str, from_version: str, to_version: str):
+    if from_version == to_version:
+        raise ValueError("Choose two different label versions")
+    history = get_dailymed_history(set_id)
+    available = {row["version"] for row in history["versions"]}
+    if from_version not in available or to_version not in available:
+        raise ValueError("Both versions must belong to the selected SET ID history")
+    old = _fetch_dailymed_version(set_id, from_version)
+    new = _fetch_dailymed_version(set_id, to_version)
+    changes = []
+    all_keys = sorted(set(old) | set(new))
+    for key in all_keys:
+        before, after = old.get(key), new.get(key)
+        if before is None:
+            changes.append({"section_id": key, "section": after["title"], "change": "added",
+                            "from_text": "", "to_text": after["text"]})
+        elif after is None:
+            changes.append({"section_id": key, "section": before["title"], "change": "removed",
+                            "from_text": before["text"], "to_text": ""})
+        elif before["text"] != after["text"]:
+            changes.append({"section_id": key, "section": after["title"] or before["title"],
+                            "change": "modified", "from_text": before["text"], "to_text": after["text"]})
+    counts = {kind: sum(1 for row in changes if row["change"] == kind)
+              for kind in ("added", "removed", "modified")}
+    return {
+        "set_id": set_id,
+        "from_version": from_version,
+        "to_version": to_version,
+        "changes": changes[:120],
+        "total_changes": len(changes),
+        "counts": counts,
+        "truncated": len(changes) > 120,
+        "method": "Exact normalized text comparison of section-level SPL XML from DailyMed archived versions",
+        "source_url": DAILYMED_HISTORY.format(set_id=_urlquote(set_id, safe="")),
+        "interpretation": (
+            "Textual differences are not a clinical assessment of significance. "
+            "Formatting, section structure, and editorial changes may appear. "
+            "A qualified reviewer must inspect the original source labels."
+        ),
+    }
