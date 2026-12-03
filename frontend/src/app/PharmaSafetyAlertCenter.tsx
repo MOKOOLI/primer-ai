@@ -119,6 +119,20 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
     finally { setBusy(false); }
   };
 
+  const saveSchedule = async (enabled: boolean, intervalHours = schedule.interval_hours) => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await call("/pharma/alerts/schedule", {
+        method: "PUT", body: JSON.stringify({ enabled, interval_hours: intervalHours }),
+      });
+      setSchedule({ enabled: Boolean(result.enabled), interval_hours: result.interval_hours || intervalHours,
+        next_run_at: result.next_run_at || null, last_run_at: result.last_run_at || null });
+      setMessage(fa ? (enabled ? "پایش خودکار فعال شد." : "پایش خودکار غیرفعال شد.")
+        : (enabled ? "Automatic monitoring enabled." : "Automatic monitoring disabled."));
+    } catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(false); }
+  };
+
   const markRead = async (id: number) => {
     try {
       await call(`/pharma/alerts/inbox/${id}/read`, { method: "POST" });
