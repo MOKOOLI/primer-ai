@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
 type WatchItem = { id: number; drug_name: string; created_at: string };
 type AlertItem = {
-  id: number; watchlist_id: number; source: "FDA" | "EMA"; category: string;
+  id: number; watchlist_id: number; drug_name: string; source: "FDA" | "EMA"; category: string;
   title: string; summary: string; event_date: string; source_url: string;
   retrieved_at: string; is_read: boolean;
 };
@@ -161,6 +161,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-semibold">{item.title}</p>
+            <p className="mt-1 text-xs text-cyan-200">{item.drug_name}</p>
             <p className="mt-1 text-xs text-slate-400">{item.source} · {item.category}{item.event_date ? ` · ${item.event_date}` : ""}</p>
           </div>
           {!item.is_read && <span className="rounded-full bg-cyan-300/15 px-2 py-1 text-[11px] font-semibold text-cyan-200">{fa ? "جدید" : "New"}</span>}
