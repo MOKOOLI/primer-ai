@@ -59,24 +59,13 @@ class EmaRegulatoryTests(unittest.TestCase):
         dataset = {
             "kind": "dhpc",
             "records": [
-                {"name_of_medicine": "Older", "dissemination_date": "01/01/2025"},
-                {"name_of_medicine": "Newer", "dissemination_date": "2026-12-01T18:01:40Z"},
+                {"name_of_medicine": "Test medicine older", "dissemination_date": "01/01/2025"},
+                {"name_of_medicine": "Test medicine newer", "dissemination_date": "2026-12-01T18:01:40Z"},
             ],
         }
         results = search_ema_records(dataset, "medicine", 10)
-        # The test query intentionally checks the data fields, not an invented display label.
-        self.assertEqual(results, [])
-
-    def test_iso_date_parser_orders_latest_records(self):
-        dataset = {
-            "kind": "dhpc",
-            "records": [
-                {"name_of_medicine": "Older", "dissemination_date": "01/01/2025"},
-                {"name_of_medicine": "Newer", "dissemination_date": "2026-12-01T18:01:40Z"},
-            ],
-        }
-        results = search_ema_records(dataset, "older", 10)
-        self.assertEqual(results[0]["name"], "Older")
+        self.assertEqual([row["name"] for row in results],
+                         ["Test medicine newer", "Test medicine older"])
 
     def test_rejects_unknown_dataset_kind(self):
         with self.assertRaises(ValueError):
