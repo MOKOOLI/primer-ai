@@ -99,7 +99,7 @@ def lookup_fda_labels(name: str, limit: int = 10):
 # DailyMed provides the authoritative SPL revision timeline and archived versions.
 # Historical comparisons are constrained to one SET ID to avoid comparing
 # unrelated manufacturers, formulations, or label families.
-from urllib.parse import quote as _urlquote
+_urlquote = quote
 
 DAILYMED_HISTORY = "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/{set_id}/history.json"
 DAILYMED_ARCHIVE = "https://dailymed.nlm.nih.gov/dailymed/getFile.cfm?type=zip&setid={set_id}&version={version}"
@@ -157,6 +157,8 @@ def _extract_spl_sections(archive_bytes: bytes):
         raise RegulatoryVersionUnavailable("Archived label exceeds the processing limit")
     try:
         with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+            if len(archive.infolist()) > 2000:
+                raise RegulatoryVersionUnavailable("Archived label contains too many files")
             xml_names = [n for n in archive.namelist() if n.lower().endswith(".xml") and not n.startswith("__MACOSX/")]
             if not xml_names:
                 raise RegulatoryVersionUnavailable("No SPL XML found in archived label")
@@ -196,11 +198,19 @@ def _fetch_dailymed_version(set_id: str, version: str):
         raise ValueError("Invalid SET ID or version")
     url = DAILYMED_ARCHIVE.format(set_id=_urlquote(set_id, safe=""), version=_urlquote(version, safe=""))
     try:
-        response = requests.get(url, headers=DAILYMED_HEADERS, timeout=(5, 40))
-        if response.status_code == 404:
-            raise RegulatoryVersionUnavailable("Requested archived label version was not found")
-        response.raise_for_status()
-        return _extract_spl_sections(response.content)
+        with requests.get(url, headers=DAILYMED_HEADERS, timeout=(5, 40), stream=True) as response:
+            if response.status_code == 404:
+                raise RegulatoryVersionUnavailable("Requested archived label version was not found")
+            response.raise_for_status()
+            chunks, total = [], 0
+            for chunk in response.iter_content(chunk_size=64 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > 25 * 1024 * 1024:
+                    raise RegulatoryVersionUnavailable("Archived label exceeds the download limit")
+                chunks.append(chunk)
+        return _extract_spl_sections(b"".join(chunks))
     except RegulatoryVersionUnavailable:
         raise
     except (requests.RequestException, ValueError) as exc:
