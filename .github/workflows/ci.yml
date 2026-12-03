@@ -21,7 +21,7 @@ jobs:
       - run: pip install requests biopython sqlalchemy fastapi pydantic
       - name: Unit tests
         working-directory: backend
-        run: python -m unittest test_bio_tools test_vaccine_logic test_workspace_tools test_schema_migrations test_orders_notifications -v
+        run: python -m unittest test_bio_tools test_vaccine_logic test_workspace_tools test_schema_migrations test_orders_notifications test_pharma_regulatory -v
       - name: Byte-compile every backend module (catches syntax errors in files the tests do not import)
         working-directory: backend
         run: python -m py_compile main.py pharma_module.py pharma_runtime.py pharma_routes_research.py orders_module.py schema_migrations.py
