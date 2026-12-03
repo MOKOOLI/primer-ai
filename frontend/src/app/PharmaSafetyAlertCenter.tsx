@@ -200,6 +200,37 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
       </span>)}
     </div>
 
+    <div className="rounded-xl border border-cyan-800/50 bg-[#12233a] p-3 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold">{fa ? "پایش خودکار زمان‌بندی‌شده" : "Scheduled automatic monitoring"}</p>
+          <p className="mt-1 text-xs text-slate-400">{fa ? "بررسی دوره‌ای FDA و EMA؛ نه پایش پیوسته یا هشدار فوری." : "Periodic FDA and EMA checks, not continuous monitoring or real-time alerts."}</p>
+        </div>
+        <label className="inline-flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={schedule.enabled} disabled={busy || watchlist.length === 0}
+            onChange={e => void saveSchedule(e.target.checked)} className="h-4 w-4 accent-cyan-300" />
+          {schedule.enabled ? (fa ? "فعال" : "Enabled") : (fa ? "غیرفعال" : "Disabled")}
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="pharma-schedule-interval" className="text-xs text-slate-300">{fa ? "فاصله بررسی:" : "Check interval:"}</label>
+        <select id="pharma-schedule-interval" className={field + " max-w-[150px]"} value={schedule.interval_hours}
+          disabled={busy || schedule.enabled}
+          onChange={e => setSchedule(current => ({ ...current, interval_hours: Number(e.target.value) }))}>
+          <option value={6}>{fa ? "هر ۶ ساعت" : "Every 6 hours"}</option>
+          <option value={12}>{fa ? "هر ۱۲ ساعت" : "Every 12 hours"}</option>
+          <option value={24}>{fa ? "هر ۲۴ ساعت" : "Every 24 hours"}</option>
+        </select>
+        {!schedule.enabled && <button type="button" className={secondary} disabled={busy || watchlist.length === 0}
+          onClick={() => void saveSchedule(false, schedule.interval_hours)}>{fa ? "ذخیره فاصله" : "Save interval"}</button>}
+      </div>
+      <p className="text-xs text-slate-400">
+        {schedule.last_run_at ? (fa ? "آخرین اجرا: " : "Last run: ") + new Date(schedule.last_run_at).toLocaleString(fa ? "fa-IR" : "en-US") : (fa ? "هنوز اجرای زمان‌بندی‌شده‌ای ثبت نشده است." : "No scheduled run recorded yet.")}
+        {schedule.next_run_at ? " · " + (fa ? "اجرای بعدی: " : "Next run: ") + new Date(schedule.next_run_at).toLocaleString(fa ? "fa-IR" : "en-US") : ""}
+      </p>
+      {watchlist.length === 0 && <p className="text-xs text-amber-300">{fa ? "ابتدا حداقل یک دارو اضافه کنید." : "Add at least one medicine first."}</p>}
+    </div>
+
     <div className="space-y-2 border-t border-slate-700 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold">{fa ? "تاریخچه ممیزی بررسی منابع" : "Source-check audit history"}</p>
