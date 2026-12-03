@@ -107,6 +107,54 @@ class PharmaAlertTests(unittest.TestCase):
             with self.subTest(url=unsafe):
                 self.assertEqual(_safe_url(unsafe, "EMA"), fallback)
 
+    def test_scheduler_health_reports_unknown_when_no_runs_exist(self):
+        from datetime import datetime, timezone
+        from pharma_alerts import _scheduler_health_snapshot
+        snapshot = _scheduler_health_snapshot([], datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc))
+        self.assertEqual(snapshot["status"], "unknown")
+        self.assertEqual(snapshot["reason"], "no_runs")
+        self.assertIsNone(snapshot["last_attempt_at"])
+
+    def test_scheduler_health_detects_repeated_failures_without_exposing_error_payloads(self):
+        from datetime import datetime, timezone
+        from pharma_alerts import _scheduler_health_snapshot
+        now = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+        rows = [
+            {"id": 3, "status": "failed", "started_at": "2026-12-03T11:55:00+00:00",
+             "finished_at": "2026-12-03T11:55:02+00:00", "users_due": 0, "users_checked": 0,
+             "duration_ms": 2000, "errors": '[{"secret":"must-not-leak"}]'},
+            {"id": 2, "status": "partial", "started_at": "2026-12-03T11:40:00+00:00",
+             "finished_at": "2026-12-03T11:40:02+00:00", "users_due": 2, "users_checked": 1,
+             "duration_ms": 2000, "errors": "[]"},
+            {"id": 1, "status": "failed", "started_at": "2026-12-03T11:25:00+00:00",
+             "finished_at": "2026-12-03T11:25:02+00:00", "users_due": 1, "users_checked": 0,
+             "duration_ms": 2000, "errors": "[]"},
+        ]
+        snapshot = _scheduler_health_snapshot(rows, now)
+        self.assertEqual(snapshot["status"], "critical")
+        self.assertEqual(snapshot["reason"], "repeated_failures")
+        self.assertEqual(snapshot["consecutive_failures"], 3)
+        self.assertNotIn("errors", str(snapshot))
+        self.assertNotIn("must-not-leak", str(snapshot))
+
+    def test_scheduler_health_detects_stale_execution_and_preserves_last_success(self):
+        from datetime import datetime, timezone
+        from pharma_alerts import _scheduler_health_snapshot
+        now = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+        rows = [
+            {"id": 2, "status": "failed", "started_at": "2026-12-03T10:00:00+00:00",
+             "finished_at": "2026-12-03T10:00:02+00:00", "users_due": 1, "users_checked": 0,
+             "duration_ms": 2000},
+            {"id": 1, "status": "completed", "started_at": "2026-12-03T09:45:00+00:00",
+             "finished_at": "2026-12-03T09:45:02+00:00", "users_due": 1, "users_checked": 1,
+             "duration_ms": 2000},
+        ]
+        snapshot = _scheduler_health_snapshot(rows, now)
+        self.assertEqual(snapshot["status"], "degraded")
+        self.assertEqual(snapshot["reason"], "execution_stale")
+        self.assertEqual(snapshot["last_success_at"], "2026-12-03T09:45:02+00:00")
+        self.assertEqual(snapshot["minutes_since_last_attempt"], 120)
+
     def test_tables_enforce_user_scoped_watchlist_and_alert_deduplication(self):
         metadata = sqlalchemy.MetaData()
         watchlist, alerts, runs, versions, schedules, scheduler_runs = define_alert_tables(metadata)
