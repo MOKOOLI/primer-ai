@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
 type WatchItem = { id: number; drug_name: string; created_at: string };
+type SchedulePreference = { enabled: boolean; interval_hours: number; next_run_at: string | null; last_run_at: string | null; scheduler_available: boolean };
 type RefreshRun = {
   id: number; status: "running" | "completed" | "partial" | "failed";
   checked_drugs: number; new_alerts: number; source_errors: { source?: string; drug?: string }[];
@@ -38,33 +39,38 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
   const [expandedVersions, setExpandedVersions] = useState<number | null>(null);
   const [versionItems, setVersionItems] = useState<Record<number, AlertVersion[]>>({});
   const [versionsBusy, setVersionsBusy] = useState(false);
+  const [schedule, setSchedule] = useState<SchedulePreference>({ enabled: false, interval_hours: 24, next_run_at: null, last_run_at: null, scheduler_available: false });
 
   const load = useCallback(async () => {
-    const [w, a, h] = await Promise.all([
+    const [w, a, h, s] = await Promise.all([
       call("/pharma/alerts/watchlist"),
       call("/pharma/alerts/inbox?limit=100"),
       call("/pharma/alerts/history?limit=10"),
+      call("/pharma/alerts/schedule"),
     ]);
     setWatchlist(w.items || []);
     setItems(a.items || []);
     setUnread(a.unread_count || 0);
     setHistory(h.items || []);
+    setSchedule({ enabled: Boolean(s.enabled), interval_hours: s.interval_hours || 24, next_run_at: s.next_run_at || null, last_run_at: s.last_run_at || null, scheduler_available: Boolean(s.scheduler_available) });
   }, [call]);
 
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
-        const [w, a, h] = await Promise.all([
+        const [w, a, h, s] = await Promise.all([
           call("/pharma/alerts/watchlist"),
           call("/pharma/alerts/inbox?limit=100"),
           call("/pharma/alerts/history?limit=10"),
+          call("/pharma/alerts/schedule"),
         ]);
         if (!active) return;
         setWatchlist(w.items || []);
         setItems(a.items || []);
         setUnread(a.unread_count || 0);
         setHistory(h.items || []);
+        setSchedule({ enabled: Boolean(s.enabled), interval_hours: s.interval_hours || 24, next_run_at: s.next_run_at || null, last_run_at: s.last_run_at || null, scheduler_available: Boolean(s.scheduler_available) });
       } catch (e: any) {
         if (active) setError(String(e?.message || (fa ? "بارگذاری مرکز هشدار ناموفق بود." : "Could not load alert center.")));
       } finally {
@@ -109,6 +115,20 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
       if (result.source_errors?.length) setError(fa
         ? `برخی منابع پاسخ ندادند (${result.source_errors.length} خطا). نتایج موجود حفظ شده‌اند.`
         : `Some sources were unavailable (${result.source_errors.length} errors). Available results were retained.`);
+    } catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(false); }
+  };
+
+  const saveSchedule = async (enabled: boolean, intervalHours = schedule.interval_hours) => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await call("/pharma/alerts/schedule", {
+        method: "PUT", body: JSON.stringify({ enabled, interval_hours: intervalHours }),
+      });
+      setSchedule({ enabled: Boolean(result.enabled), interval_hours: result.interval_hours || intervalHours,
+        next_run_at: result.next_run_at || null, last_run_at: result.last_run_at || null, scheduler_available: Boolean(result.scheduler_available) });
+      setMessage(fa ? (enabled ? "پایش خودکار فعال شد." : "پایش خودکار غیرفعال شد.")
+        : (enabled ? "Automatic monitoring enabled." : "Automatic monitoring disabled."));
     } catch (e: any) { setError(String(e?.message || e)); }
     finally { setBusy(false); }
   };
@@ -178,6 +198,38 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
         <span>{item.drug_name}</span>
         <button type="button" disabled={busy} onClick={() => void remove(item.id)} aria-label={fa ? `حذف ${item.drug_name}` : `Remove ${item.drug_name}`} className="text-slate-400 hover:text-rose-300">×</button>
       </span>)}
+    </div>
+
+    <div className="rounded-xl border border-cyan-800/50 bg-[#12233a] p-3 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold">{fa ? "پایش خودکار زمان‌بندی‌شده" : "Scheduled automatic monitoring"}</p>
+          <p className="mt-1 text-xs text-slate-400">{fa ? "بررسی دوره‌ای FDA و EMA؛ نه پایش پیوسته یا هشدار فوری." : "Periodic FDA and EMA checks, not continuous monitoring or real-time alerts."}</p>
+        </div>
+        <label className="inline-flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={schedule.enabled} disabled={busy || watchlist.length === 0 || !schedule.scheduler_available}
+            onChange={e => void saveSchedule(e.target.checked)} className="h-4 w-4 accent-cyan-300" />
+          {schedule.enabled ? (fa ? "فعال" : "Enabled") : (fa ? "غیرفعال" : "Disabled")}
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="pharma-schedule-interval" className="text-xs text-slate-300">{fa ? "فاصله بررسی:" : "Check interval:"}</label>
+        <select id="pharma-schedule-interval" className={field + " max-w-[150px]"} value={schedule.interval_hours}
+          disabled={busy || schedule.enabled}
+          onChange={e => setSchedule(current => ({ ...current, interval_hours: Number(e.target.value) }))}>
+          <option value={6}>{fa ? "هر ۶ ساعت" : "Every 6 hours"}</option>
+          <option value={12}>{fa ? "هر ۱۲ ساعت" : "Every 12 hours"}</option>
+          <option value={24}>{fa ? "هر ۲۴ ساعت" : "Every 24 hours"}</option>
+        </select>
+        {!schedule.enabled && <button type="button" className={secondary} disabled={busy || watchlist.length === 0}
+          onClick={() => void saveSchedule(false, schedule.interval_hours)}>{fa ? "ذخیره فاصله" : "Save interval"}</button>}
+      </div>
+      <p className="text-xs text-slate-400">
+        {schedule.last_run_at ? (fa ? "آخرین اجرا: " : "Last run: ") + new Date(schedule.last_run_at).toLocaleString(fa ? "fa-IR" : "en-US") : (fa ? "هنوز اجرای زمان‌بندی‌شده‌ای ثبت نشده است." : "No scheduled run recorded yet.")}
+        {schedule.next_run_at ? " · " + (fa ? "اجرای بعدی: " : "Next run: ") + new Date(schedule.next_run_at).toLocaleString(fa ? "fa-IR" : "en-US") : ""}
+      </p>
+      {!schedule.scheduler_available && <p className="text-xs text-amber-300">{fa ? "زمان‌بند سرور هنوز پیکربندی نشده است؛ فعال‌سازی پس از راه‌اندازی سرویس زمان‌بندی در دسترس خواهد بود." : "The server scheduler is not provisioned yet. Activation will be available after the scheduler service is configured."}</p>}
+      {watchlist.length === 0 && <p className="text-xs text-amber-300">{fa ? "ابتدا حداقل یک دارو اضافه کنید." : "Add at least one medicine first."}</p>}
     </div>
 
     <div className="space-y-2 border-t border-slate-700 pt-4">

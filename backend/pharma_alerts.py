@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
+import os
 import re
 from urllib.parse import urlsplit
 from datetime import datetime, timedelta, timezone
@@ -15,7 +17,7 @@ from typing import Any
 
 import requests
 import sqlalchemy
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from pharma_ema import DATASETS, fetch_ema_dataset, search_ema_records, EmaSourceUnavailable
@@ -29,6 +31,11 @@ _ema_cache: dict[str, tuple[datetime, dict[str, Any]]] = {}
 
 class WatchDrug(BaseModel):
     drug_name: str = Field(min_length=2, max_length=100)
+
+
+class SchedulePreference(BaseModel):
+    enabled: bool
+    interval_hours: int = Field(default=24, ge=6, le=24)
 
 
 def define_alert_tables(metadata):
@@ -84,7 +91,29 @@ def define_alert_tables(metadata):
         sqlalchemy.Column("snapshot", sqlalchemy.Text, nullable=False, default="{}"),
         sqlalchemy.UniqueConstraint("user_id", "event_key", "content_hash", name="uq_pharma_alert_version"),
     )
-    return watchlist, alerts, runs, versions
+    versions_schedule = sqlalchemy.Table(
+        "pharma_safety_schedule_preferences", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, nullable=False, unique=True, index=True),
+        sqlalchemy.Column("enabled", sqlalchemy.Boolean, nullable=False, default=False),
+        sqlalchemy.Column("interval_hours", sqlalchemy.Integer, nullable=False, default=24),
+        sqlalchemy.Column("next_run_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("last_run_at", sqlalchemy.String(40), nullable=False, default=""),
+        sqlalchemy.Column("created_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("updated_at", sqlalchemy.String(40), nullable=False),
+    )
+    scheduler_runs = sqlalchemy.Table(
+        "pharma_safety_scheduler_runs", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("status", sqlalchemy.String(20), nullable=False),
+        sqlalchemy.Column("users_due", sqlalchemy.Integer, nullable=False, default=0),
+        sqlalchemy.Column("users_checked", sqlalchemy.Integer, nullable=False, default=0),
+        sqlalchemy.Column("errors", sqlalchemy.Text, nullable=False, default="[]"),
+        sqlalchemy.Column("started_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("finished_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("duration_ms", sqlalchemy.Integer, nullable=False, default=0),
+    )
+    return watchlist, alerts, runs, versions, versions_schedule, scheduler_runs
 
 
 def _safe_url(value: str, provider: str) -> str:
@@ -210,10 +239,12 @@ def _load_ema(kind: str) -> dict:
     return dataset
 
 
-def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None):
-    watchlist, alerts, runs, versions = define_alert_tables(metadata)
-    # create_all adds the new version-history table without altering existing alert rows.
-    metadata.create_all(bind=engine, tables=[watchlist, alerts, runs, versions])
+def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None, scheduler_router: APIRouter | None = None):
+    watchlist, alerts, runs, versions, schedules, scheduler_runs = define_alert_tables(metadata)
+    # Additive tables preserve existing user alerts and audit history.
+    metadata.create_all(bind=engine, tables=[watchlist, alerts, runs, versions, schedules, scheduler_runs])
+    scheduler_lock = asyncio.Lock()
+    scheduler_target = scheduler_router or router
 
     async def external_call(fn, provider, operation, *args):
         if egress is not None:
@@ -274,6 +305,13 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
             await database.execute(watchlist.delete().where(
                 (watchlist.c.id == item_id) & (watchlist.c.user_id == user["id"])
             ))
+            remaining = await database.fetch_val(sqlalchemy.select(sqlalchemy.func.count()).select_from(watchlist).where(
+                watchlist.c.user_id == user["id"]
+            ))
+            if not int(remaining or 0):
+                await database.execute(schedules.update().where(schedules.c.user_id == user["id"]).values(
+                    enabled=False, updated_at=datetime.now(timezone.utc).isoformat()
+                ))
         return {"deleted": True}
 
     @router.get("/alerts/inbox")
@@ -345,6 +383,44 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
             items.append(item)
         return {"items": items}
 
+    @router.get("/alerts/schedule")
+    async def get_schedule_preference(user=Depends(get_current_user)):
+        row = await database.fetch_one(schedules.select().where(schedules.c.user_id == user["id"]))
+        if not row:
+            return {"enabled": False, "interval_hours": 24, "next_run_at": None, "last_run_at": None, "scheduler_available": bool(os.getenv("PHARMA_SCHEDULER_SECRET"))}
+        item = dict(row._mapping)
+        return {**{key: item[key] for key in ("enabled", "interval_hours", "next_run_at", "last_run_at")}, "scheduler_available": bool(os.getenv("PHARMA_SCHEDULER_SECRET"))}
+
+    @router.put("/alerts/schedule")
+    async def update_schedule_preference(body: SchedulePreference, user=Depends(get_current_user)):
+        if body.interval_hours not in (6, 12, 24):
+            raise HTTPException(422, "interval_hours must be 6, 12, or 24")
+        if body.enabled and not os.getenv("PHARMA_SCHEDULER_SECRET"):
+            raise HTTPException(503, "Scheduled monitoring is not configured yet")
+        if body.enabled:
+            count = await database.fetch_val(sqlalchemy.select(sqlalchemy.func.count()).select_from(watchlist).where(
+                watchlist.c.user_id == user["id"]
+            ))
+            if not int(count or 0):
+                raise HTTPException(400, "Add at least one medicine before enabling scheduled monitoring")
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        next_run = (now_dt + timedelta(hours=body.interval_hours)).isoformat() if body.enabled else now
+        existing = await database.fetch_one(schedules.select().where(schedules.c.user_id == user["id"]))
+        values = {
+            "enabled": body.enabled, "interval_hours": body.interval_hours,
+            "next_run_at": next_run, "updated_at": now,
+        }
+        if existing:
+            await database.execute(schedules.update().where(schedules.c.user_id == user["id"]).values(**values))
+        else:
+            await database.execute(schedules.insert().values(
+                user_id=user["id"], **values, last_run_at="", created_at=now,
+            ))
+        return {"enabled": body.enabled, "interval_hours": body.interval_hours,
+                "next_run_at": next_run if body.enabled else None, "last_run_at": "",
+                "scheduler_available": bool(os.getenv("PHARMA_SCHEDULER_SECRET"))}
+    
     @router.post("/alerts/refresh")
     async def refresh_alerts(user=Depends(get_current_user)):
         tracked = await database.fetch_all(watchlist.select().where(
@@ -540,3 +616,76 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 status_code=502,
                 detail="Safety-source refresh failed; the attempt was recorded in audit history",
             ) from None
+
+    @scheduler_target.post("/alerts/internal/scheduler/run")
+    async def run_scheduled_monitoring(
+        scheduler_token: str | None = Header(default=None, alias="X-Pharma-Scheduler-Token"),
+    ):
+        configured_token = os.getenv("PHARMA_SCHEDULER_SECRET", "")
+        if not configured_token:
+            raise HTTPException(503, "Scheduled monitoring is not configured")
+        if not scheduler_token or not hmac.compare_digest(scheduler_token, configured_token):
+            raise HTTPException(401, "Invalid scheduler credentials")
+        if scheduler_lock.locked():
+            raise HTTPException(409, "A scheduled monitoring cycle is already running")
+        async with scheduler_lock:
+            started_dt = datetime.now(timezone.utc)
+            started_at = started_dt.isoformat()
+            scheduler_run_id = await database.execute(scheduler_runs.insert().values(
+                status="running", users_due=0, users_checked=0, errors="[]",
+                started_at=started_at, finished_at=started_at, duration_ms=0,
+            ))
+            errors = []
+            checked = 0
+            try:
+                now = datetime.now(timezone.utc).isoformat()
+                due = await database.fetch_all(schedules.select().where(
+                    (schedules.c.enabled.is_(True)) & (schedules.c.next_run_at <= now)
+                ).order_by(schedules.c.next_run_at.asc()).limit(50))
+                for row in due:
+                    item = dict(row._mapping)
+                    user_id = item["user_id"]
+                    interval = int(item["interval_hours"])
+                    claimed_at = datetime.now(timezone.utc)
+                    next_run = (claimed_at + timedelta(hours=interval)).isoformat()
+                    claim = await database.fetch_one(schedules.update().where(
+                        (schedules.c.id == item["id"]) &
+                        (schedules.c.enabled.is_(True)) &
+                        (schedules.c.next_run_at == item["next_run_at"])
+                    ).values(next_run_at=next_run, last_run_at=claimed_at.isoformat(), updated_at=claimed_at.isoformat())
+                      .returning(schedules.c.id))
+                    if claim is None:
+                        continue
+                    try:
+                        await refresh_alerts(user={"id": user_id})
+                        checked += 1
+                    except HTTPException as exc:
+                        errors.append({"user_id": user_id, "status_code": exc.status_code})
+                    except Exception:
+                        log.exception("Scheduled safety refresh failed for user_id=%s", user_id)
+                        errors.append({"user_id": user_id, "error": "refresh_failed"})
+                finished_dt = datetime.now(timezone.utc)
+                status = "partial" if errors else "completed"
+                await database.execute(scheduler_runs.update().where(
+                    scheduler_runs.c.id == scheduler_run_id
+                ).values(
+                    status=status, users_due=len(due), users_checked=checked,
+                    errors=json.dumps(errors[:50]), finished_at=finished_dt.isoformat(),
+                    duration_ms=max(0, int((finished_dt - started_dt).total_seconds() * 1000)),
+                ))
+                return {"run_id": scheduler_run_id, "status": status, "users_due": len(due),
+                        "users_checked": checked, "errors": errors[:50],
+                        "finished_at": finished_dt.isoformat()}
+            except Exception:
+                finished_dt = datetime.now(timezone.utc)
+                await database.execute(scheduler_runs.update().where(
+                    scheduler_runs.c.id == scheduler_run_id
+                ).values(
+                    status="failed", users_due=0, users_checked=checked,
+                    errors=json.dumps([{"error": "scheduler_cycle_failed"}]),
+                    finished_at=finished_dt.isoformat(),
+                    duration_ms=max(0, int((finished_dt - started_dt).total_seconds() * 1000)),
+                ))
+                log.exception("Scheduled pharmaceutical monitoring cycle failed")
+                raise HTTPException(502, "Scheduled monitoring cycle failed; the attempt was audited") from None
+

@@ -2749,7 +2749,11 @@ async def delete_account(request: Request, current_user: dict = Depends(get_curr
                     await database.execute(orgs.delete().where(orgs.c.id == org["id"]))
             await database.execute(members.delete().where(members.c.user_id == uid))
 
-        for table_name in ("pharma_access_requests_v1", "egress_user_settings", "egress_log"):
+        for table_name in (
+            "pharma_access_requests_v1", "egress_user_settings", "egress_log",
+            "pharma_safety_watchlist", "pharma_safety_alerts", "pharma_safety_refresh_runs",
+            "pharma_safety_alert_versions", "pharma_safety_schedule_preferences",
+        ):
             table = metadata.tables.get(table_name)
             if table is not None and "user_id" in table.c:
                 await database.execute(table.delete().where(table.c.user_id == uid))

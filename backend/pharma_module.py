@@ -128,6 +128,8 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
     # Entry/status and admin actions stay separately authenticated; every
     # existing Pharma API route is covered by the dependency on this router.
     root = APIRouter(prefix="/pharma", tags=["Pharma Research"])
+    # Scheduler ingress is isolated from user-authenticated Pharma routes.
+    scheduler_router = APIRouter(tags=["Pharma Scheduler"])
 
     async def bind_egress_user(user=Depends(get_current_user)):
         if egress is not None:
@@ -156,7 +158,7 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
     )
     register_safety_alert_routes(
         router, database=database, metadata=metadata, engine=engine,
-        get_current_user=get_current_user, egress=egress,
+        get_current_user=get_current_user, egress=egress, scheduler_router=scheduler_router,
     )
 
     if register_vaccine_routes is not None:
@@ -188,4 +190,5 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
             log.exception("Workspace routes could not be registered; continuing without them")
 
     root.include_router(router)
+    root.include_router(scheduler_router)
     return root
