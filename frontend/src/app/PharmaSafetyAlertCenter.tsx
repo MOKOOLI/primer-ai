@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
 type WatchItem = { id: number; drug_name: string; created_at: string };
-type SchedulePreference = { enabled: boolean; interval_hours: number; next_run_at: string | null; last_run_at: string | null };
+type SchedulePreference = { enabled: boolean; interval_hours: number; next_run_at: string | null; last_run_at: string | null; scheduler_available: boolean };
 type RefreshRun = {
   id: number; status: "running" | "completed" | "partial" | "failed";
   checked_drugs: number; new_alerts: number; source_errors: { source?: string; drug?: string }[];
@@ -39,7 +39,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
   const [expandedVersions, setExpandedVersions] = useState<number | null>(null);
   const [versionItems, setVersionItems] = useState<Record<number, AlertVersion[]>>({});
   const [versionsBusy, setVersionsBusy] = useState(false);
-  const [schedule, setSchedule] = useState<SchedulePreference>({ enabled: false, interval_hours: 24, next_run_at: null, last_run_at: null });
+  const [schedule, setSchedule] = useState<SchedulePreference>({ enabled: false, interval_hours: 24, next_run_at: null, last_run_at: null, scheduler_available: false });
 
   const load = useCallback(async () => {
     const [w, a, h, s] = await Promise.all([
@@ -52,7 +52,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
     setItems(a.items || []);
     setUnread(a.unread_count || 0);
     setHistory(h.items || []);
-    setSchedule({ enabled: Boolean(s.enabled), interval_hours: s.interval_hours || 24, next_run_at: s.next_run_at || null, last_run_at: s.last_run_at || null });
+    setSchedule({ enabled: Boolean(s.enabled), interval_hours: s.interval_hours || 24, next_run_at: s.next_run_at || null, last_run_at: s.last_run_at || null, scheduler_available: Boolean(s.scheduler_available) });
   }, [call]);
 
   useEffect(() => {
@@ -207,7 +207,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
           <p className="mt-1 text-xs text-slate-400">{fa ? "بررسی دوره‌ای FDA و EMA؛ نه پایش پیوسته یا هشدار فوری." : "Periodic FDA and EMA checks, not continuous monitoring or real-time alerts."}</p>
         </div>
         <label className="inline-flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={schedule.enabled} disabled={busy || watchlist.length === 0}
+          <input type="checkbox" checked={schedule.enabled} disabled={busy || watchlist.length === 0 || !schedule.scheduler_available}
             onChange={e => void saveSchedule(e.target.checked)} className="h-4 w-4 accent-cyan-300" />
           {schedule.enabled ? (fa ? "فعال" : "Enabled") : (fa ? "غیرفعال" : "Disabled")}
         </label>
@@ -228,6 +228,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
         {schedule.last_run_at ? (fa ? "آخرین اجرا: " : "Last run: ") + new Date(schedule.last_run_at).toLocaleString(fa ? "fa-IR" : "en-US") : (fa ? "هنوز اجرای زمان‌بندی‌شده‌ای ثبت نشده است." : "No scheduled run recorded yet.")}
         {schedule.next_run_at ? " · " + (fa ? "اجرای بعدی: " : "Next run: ") + new Date(schedule.next_run_at).toLocaleString(fa ? "fa-IR" : "en-US") : ""}
       </p>
+      {!schedule.scheduler_available && <p className="text-xs text-amber-300">{fa ? "زمان‌بند سرور هنوز پیکربندی نشده است؛ فعال‌سازی پس از راه‌اندازی سرویس زمان‌بندی در دسترس خواهد بود." : "The server scheduler is not provisioned yet. Activation will be available after the scheduler service is configured."}</p>}
       {watchlist.length === 0 && <p className="text-xs text-amber-300">{fa ? "ابتدا حداقل یک دارو اضافه کنید." : "Add at least one medicine first."}</p>}
     </div>
 
