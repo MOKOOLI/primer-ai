@@ -114,3 +114,40 @@ The GitHub Actions workflow runs backend unit tests, schema migration tests, bac
 - Add PostgreSQL integration tests for authentication, organization authorization, account deletion and external-provider Private Mode behavior.
 - Establish an audited Alembic baseline before relying on multi-step production schema changes.
 - Review admin approval configuration and production environment variable names in the hosting dashboard without exposing their values.
+
+### Opt-in pharmaceutical safety scheduler
+
+Scheduled pharmaceutical safety checks are **opt-in per account**. A user must add at least one medicine to their watchlist and enable a 6-, 12- or 24-hour interval in the Pharma Safety Alert Center. Removing the final watchlist item disables that account's schedule. Scheduled checks create ordinary user-scoped refresh audit records and in-app alerts; they do not send email or push notifications and are not real-time or continuous monitoring.
+
+The scheduler is a separate Render Cron worker. The web service and Cron worker must use the same high-entropy `PHARMA_SCHEDULER_SECRET`; configure it directly in Render's environment settings and never commit it to Git, expose it in logs, or put it in a client-side variable.
+
+Backend web service:
+- `PHARMA_SCHEDULER_SECRET` — required to enable scheduled monitoring. If absent, the API reports scheduling as unavailable and user activation must remain disabled.
+- Keep the value identical to the Cron worker's value. Changing it requires updating both services.
+
+Render Cron worker:
+- Repository: `MOKOOLI/primer-ai`
+- Branch: `main`
+- Runtime: Python
+- Build command: `pip install requests`
+- Start command: `python backend/pharma_safety_scheduler.py`
+- Schedule: `*/15 * * * *` (UTC; the worker selects only accounts whose next-run timestamp is due)
+- Environment:
+  - `BIOAIFLOW_API_URL=https://primer-ai.onrender.com`
+  - `PHARMA_SCHEDULER_SECRET` — same secret configured on the backend web service.
+
+The Cron worker is a separately billed Render resource. Obtain explicit cost approval before creating or upgrading it; do not silently provision a paid plan.
+
+Operational checks:
+1. Confirm the backend reports scheduler availability after the secret is configured.
+2. Confirm the Cron worker's latest execution completed successfully and did not print credentials.
+3. Inspect the scheduler-cycle audit history and the per-user refresh audit history for completed, partial or failed outcomes.
+4. Verify a test account has explicitly opted in and has at least one watchlist item before expecting it to be processed.
+5. A worker run with no due accounts is normal; it must not enable schedules or modify user preferences by itself.
+
+Security and reliability notes:
+- The internal scheduler endpoint is authenticated with the shared secret using constant-time comparison; it is not a public user endpoint.
+- Never include the secret in URLs, query strings, source control, support screenshots or diagnostic output.
+- The scheduler processes a bounded batch per cycle. Repeated 15-minute invocations allow subsequent batches to be handled without a single unbounded run.
+- A failed/partial source refresh is recorded in audit history. Source availability is not guaranteed, and regulator feeds may be delayed or incomplete.
+- Scheduled checks only surface source-linked research signals. Spontaneous adverse-event reports do not establish causality, incidence, comparative risk or clinical advice.
