@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
 type WatchItem = { id: number; drug_name: string; created_at: string };
+type SchedulePreference = { enabled: boolean; interval_hours: number; next_run_at: string | null; last_run_at: string | null };
 type RefreshRun = {
   id: number; status: "running" | "completed" | "partial" | "failed";
   checked_drugs: number; new_alerts: number; source_errors: { source?: string; drug?: string }[];
@@ -38,33 +39,38 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
   const [expandedVersions, setExpandedVersions] = useState<number | null>(null);
   const [versionItems, setVersionItems] = useState<Record<number, AlertVersion[]>>({});
   const [versionsBusy, setVersionsBusy] = useState(false);
+  const [schedule, setSchedule] = useState<SchedulePreference>({ enabled: false, interval_hours: 24, next_run_at: null, last_run_at: null });
 
   const load = useCallback(async () => {
-    const [w, a, h] = await Promise.all([
+    const [w, a, h, s] = await Promise.all([
       call("/pharma/alerts/watchlist"),
       call("/pharma/alerts/inbox?limit=100"),
       call("/pharma/alerts/history?limit=10"),
+      call("/pharma/alerts/schedule"),
     ]);
     setWatchlist(w.items || []);
     setItems(a.items || []);
     setUnread(a.unread_count || 0);
     setHistory(h.items || []);
+    setSchedule({ enabled: Boolean(s.enabled), interval_hours: s.interval_hours || 24, next_run_at: s.next_run_at || null, last_run_at: s.last_run_at || null });
   }, [call]);
 
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
-        const [w, a, h] = await Promise.all([
+        const [w, a, h, s] = await Promise.all([
           call("/pharma/alerts/watchlist"),
           call("/pharma/alerts/inbox?limit=100"),
           call("/pharma/alerts/history?limit=10"),
+          call("/pharma/alerts/schedule"),
         ]);
         if (!active) return;
         setWatchlist(w.items || []);
         setItems(a.items || []);
         setUnread(a.unread_count || 0);
         setHistory(h.items || []);
+        setSchedule({ enabled: Boolean(s.enabled), interval_hours: s.interval_hours || 24, next_run_at: s.next_run_at || null, last_run_at: s.last_run_at || null });
       } catch (e: any) {
         if (active) setError(String(e?.message || (fa ? "بارگذاری مرکز هشدار ناموفق بود." : "Could not load alert center.")));
       } finally {
