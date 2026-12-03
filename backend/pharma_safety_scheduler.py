@@ -18,6 +18,8 @@ def main() -> int:
             f"{base_url}/pharma/alerts/internal/scheduler/run",
             headers={"X-Pharma-Scheduler-Token": secret, "Accept": "application/json"},
             timeout=(10, 900),
+            # Never forward the scheduler credential through an HTTP redirect.
+            allow_redirects=False,
         )
         response.raise_for_status()
         payload = response.json()
@@ -29,8 +31,8 @@ def main() -> int:
             f"run_id={payload.get('run_id')}",
         )
         return 0 if payload.get("status") in ("completed", "partial") else 1
-    except requests.RequestException as exc:
-        # Do not print request headers or environment values.
+    except (requests.RequestException, ValueError) as exc:
+        # Do not print request headers, environment values, or upstream response bodies.
         print(f"pharma_scheduler_failed error={exc.__class__.__name__}", file=sys.stderr)
         return 1
 
