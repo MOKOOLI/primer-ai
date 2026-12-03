@@ -1,0 +1,267 @@
+"""Per-user pharmaceutical safety watchlists and source-linked in-app alerts.
+
+Refresh is user-triggered and bounded. Alerts are deduplicated by source record
+identity; they are research signals, not causality or clinical recommendations.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import requests
+import sqlalchemy
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from pharma_ema import DATASETS, fetch_ema_dataset, search_ema_records, EmaSourceUnavailable
+
+log = __import__("logging").getLogger("primerai.pharma.alerts")
+
+EMA_KINDS = ("dhpc", "psusa", "shortages", "post_authorisation", "referrals")
+EMA_TTL = timedelta(hours=6)
+_ema_cache: dict[str, tuple[datetime, dict[str, Any]]] = {}
+
+
+class WatchDrug(BaseModel):
+    drug_name: str = Field(min_length=2, max_length=100)
+
+
+def define_alert_tables(metadata):
+    watchlist = sqlalchemy.Table(
+        "pharma_safety_watchlist", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, nullable=False, index=True),
+        sqlalchemy.Column("drug_name", sqlalchemy.String(100), nullable=False),
+        sqlalchemy.Column("normalized_name", sqlalchemy.String(100), nullable=False),
+        sqlalchemy.Column("created_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.UniqueConstraint("user_id", "normalized_name", name="uq_pharma_watch_user_drug"),
+    )
+    alerts = sqlalchemy.Table(
+        "pharma_safety_alerts", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, nullable=False, index=True),
+        sqlalchemy.Column("watchlist_id", sqlalchemy.Integer, nullable=False, index=True),
+        sqlalchemy.Column("event_key", sqlalchemy.String(64), nullable=False),
+        sqlalchemy.Column("source", sqlalchemy.String(24), nullable=False),
+        sqlalchemy.Column("category", sqlalchemy.String(80), nullable=False),
+        sqlalchemy.Column("title", sqlalchemy.String(240), nullable=False),
+        sqlalchemy.Column("summary", sqlalchemy.String(1600), nullable=False, default=""),
+        sqlalchemy.Column("event_date", sqlalchemy.String(80), nullable=False, default=""),
+        sqlalchemy.Column("source_url", sqlalchemy.String(1000), nullable=False),
+        sqlalchemy.Column("retrieved_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("is_read", sqlalchemy.Boolean, nullable=False, default=False),
+        sqlalchemy.UniqueConstraint("user_id", "event_key", name="uq_pharma_alert_user_event"),
+    )
+    return watchlist, alerts
+
+
+def _safe_url(value: str, provider: str) -> str:
+    if provider == "EMA" and value.startswith("https://www.ema.europa.eu/"):
+        return value
+    if provider == "FDA" and value.startswith("https://"):
+        return value
+    return DATASETS["dhpc"]["url"] if provider == "EMA" else "https://api.fda.gov/drug/event.json"
+
+
+def _event_key(provider: str, identity: str) -> str:
+    return hashlib.sha256(f"{provider}:{identity}".encode("utf-8")).hexdigest()
+
+
+def _fetch_fda_events(term: str, limit: int = 8) -> list[dict]:
+    clean = re.sub(r"[^A-Za-z0-9 .-]", " ", term)
+    clean = re.sub(r"\s+", " ", clean).strip()
+    query = (f'(patient.drug.openfda.generic_name:"{clean}" OR '
+             f'patient.drug.openfda.substance_name:"{clean}" OR '
+             f'patient.drug.medicinalproduct:"{clean}")')
+    try:
+        response = requests.get(
+            "https://api.fda.gov/drug/event.json",
+            params={"search": query, "limit": limit, "sort": "receivedate:desc"},
+            headers={"Accept": "application/json", "User-Agent": "PrimerAI safety watchlist"},
+            timeout=(5, 18),
+        )
+        if response.status_code == 404:
+            return []
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        raise RuntimeError("FDA FAERS source unavailable") from exc
+    items = []
+    for row in payload.get("results") or []:
+        report_id = str(row.get("safetyreportid") or "").strip()
+        if not report_id:
+            continue
+        patient = row.get("patient") or {}
+        reactions = []
+        for reaction in patient.get("reaction") or []:
+            name = str(reaction.get("reactionmeddrapt") or "").strip()
+            if name and name not in reactions:
+                reactions.append(name[:120])
+        items.append({
+            "identity": report_id,
+            "title": f"FAERS report {report_id}",
+            "summary": "Reported reactions: " + (", ".join(reactions[:6]) if reactions else "Not specified in returned record"),
+            "event_date": str(row.get("receivedate") or ""),
+            "source_url": "https://www.fda.gov/drugs/questions-and-answers-fdas-adverse-event-reporting-system-faers",
+            "category": "Post-marketing spontaneous report",
+        })
+    return items
+
+
+def _load_ema(kind: str) -> dict:
+    now = datetime.now(timezone.utc)
+    cached = _ema_cache.get(kind)
+    if cached and now - cached[0] < EMA_TTL:
+        return cached[1]
+    dataset = fetch_ema_dataset(kind)
+    _ema_cache[kind] = (now, dataset)
+    return dataset
+
+
+def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user):
+    watchlist, alerts = define_alert_tables(metadata)
+    metadata.create_all(bind=engine, tables=[watchlist, alerts])
+
+    @router.get("/alerts/watchlist")
+    async def list_watchlist(user=Depends(get_current_user)):
+        rows = await database.fetch_all(
+            watchlist.select().where(watchlist.c.user_id == user["id"]).order_by(watchlist.c.created_at.desc())
+        )
+        return {"items": [dict(row._mapping) for row in rows]}
+
+    @router.post("/alerts/watchlist")
+    async def add_watch_drug(body: WatchDrug, user=Depends(get_current_user)):
+        name = re.sub(r"\s+", " ", body.drug_name).strip()
+        normalized = name.casefold()
+        existing = await database.fetch_one(
+            watchlist.select().where((watchlist.c.user_id == user["id"]) &
+                                     (watchlist.c.normalized_name == normalized))
+        )
+        if existing:
+            return {"item": dict(existing._mapping), "already_exists": True}
+        try:
+            row_id = await database.execute(watchlist.insert().values(
+                user_id=user["id"], drug_name=name, normalized_name=normalized,
+                created_at=datetime.now(timezone.utc).isoformat(),
+            ))
+        except sqlalchemy.exc.IntegrityError:
+            existing = await database.fetch_one(
+                watchlist.select().where((watchlist.c.user_id == user["id"]) &
+                                         (watchlist.c.normalized_name == normalized))
+            )
+            if not existing:
+                raise HTTPException(409, "Watchlist item could not be created")
+            return {"item": dict(existing._mapping), "already_exists": True}
+        row = await database.fetch_one(watchlist.select().where(watchlist.c.id == row_id))
+        return {"item": dict(row._mapping), "already_exists": False}
+
+    @router.delete("/alerts/watchlist/{item_id}")
+    async def remove_watch_drug(item_id: int, user=Depends(get_current_user)):
+        row = await database.fetch_one(watchlist.select().where(
+            (watchlist.c.id == item_id) & (watchlist.c.user_id == user["id"])
+        ))
+        if not row:
+            raise HTTPException(404, "Watchlist item not found")
+        async with database.transaction():
+            await database.execute(alerts.delete().where(
+                (alerts.c.watchlist_id == item_id) & (alerts.c.user_id == user["id"])
+            ))
+            await database.execute(watchlist.delete().where(
+                (watchlist.c.id == item_id) & (watchlist.c.user_id == user["id"])
+            ))
+        return {"deleted": True}
+
+    @router.get("/alerts/inbox")
+    async def list_alerts(unread_only: bool = Query(False), limit: int = Query(100, ge=1, le=200),
+                          user=Depends(get_current_user)):
+        query = alerts.select().where(alerts.c.user_id == user["id"])
+        if unread_only:
+            query = query.where(alerts.c.is_read.is_(False))
+        rows = await database.fetch_all(query.order_by(alerts.c.retrieved_at.desc()).limit(limit))
+        unread = await database.fetch_val(sqlalchemy.select(sqlalchemy.func.count()).select_from(alerts).where(
+            (alerts.c.user_id == user["id"]) & alerts.c.is_read.is_(False)
+        ))
+        return {"items": [dict(row._mapping) for row in rows], "unread_count": int(unread or 0)}
+
+    @router.post("/alerts/inbox/{alert_id}/read")
+    async def mark_alert_read(alert_id: int, user=Depends(get_current_user)):
+        result = await database.execute(alerts.update().where(
+            (alerts.c.id == alert_id) & (alerts.c.user_id == user["id"])
+        ).values(is_read=True))
+        if not result:
+            raise HTTPException(404, "Alert not found")
+        return {"updated": True}
+
+    @router.post("/alerts/inbox/read-all")
+    async def mark_all_alerts_read(user=Depends(get_current_user)):
+        await database.execute(alerts.update().where(
+            (alerts.c.user_id == user["id"]) & alerts.c.is_read.is_(False)
+        ).values(is_read=True))
+        return {"updated": True}
+
+    @router.post("/alerts/refresh")
+    async def refresh_alerts(user=Depends(get_current_user)):
+        tracked = await database.fetch_all(watchlist.select().where(
+            watchlist.c.user_id == user["id"]
+        ).order_by(watchlist.c.id.asc()).limit(10))
+        if not tracked:
+            raise HTTPException(400, "Add at least one medicine to the watchlist first")
+        inserted = 0
+        source_errors = []
+        now = datetime.now(timezone.utc).isoformat()
+        for drug in tracked:
+            drug_row = dict(drug._mapping)
+            candidates = []
+            try:
+                for kind in EMA_KINDS:
+                    try:
+                        dataset = await __import__("asyncio").to_thread(_load_ema, kind)
+                        for record in search_ema_records(dataset, drug_row["drug_name"], 8):
+                            identity = record.get("procedure_number") or record.get("source_url") or (
+                                record.get("name", "") + record.get("event_date", "")
+                            )
+                            candidates.append({
+                                "provider": "EMA", "identity": f"{kind}:{identity}",
+                                "category": record.get("dataset_label") or kind,
+                                "title": record.get("name") or "EMA regulatory event",
+                                "summary": " · ".join(filter(None, [
+                                    record.get("active_substance", ""), record.get("status", ""),
+                                    record.get("procedure_number", ""),
+                                ]))[:1500],
+                                "event_date": record.get("event_date") or record.get("published_date") or "",
+                                "source_url": _safe_url(record.get("source_url") or "", "EMA"),
+                            })
+                    except Exception:
+                        source_errors.append({"drug": drug_row["drug_name"], "source": f"EMA:{kind}"})
+            except Exception:
+                source_errors.append({"drug": drug_row["drug_name"], "source": "EMA"})
+            try:
+                fda_items = await __import__("asyncio").to_thread(_fetch_fda_events, drug_row["drug_name"])
+                for item in fda_items:
+                    candidates.append({"provider": "FDA", **item})
+            except Exception:
+                source_errors.append({"drug": drug_row["drug_name"], "source": "FDA FAERS"})
+            for item in candidates:
+                key = _event_key(item["provider"], item["identity"])
+                exists = await database.fetch_one(alerts.select().where(
+                    (alerts.c.user_id == user["id"]) & (alerts.c.event_key == key)
+                ))
+                if exists:
+                    continue
+                try:
+                    await database.execute(alerts.insert().values(
+                        user_id=user["id"], watchlist_id=drug_row["id"], event_key=key,
+                        source=item["provider"], category=item["category"], title=item["title"][:240],
+                        summary=item["summary"][:1600], event_date=item["event_date"][:80],
+                        source_url=_safe_url(item["source_url"], item["provider"]),
+                        retrieved_at=now, is_read=False,
+                    ))
+                    inserted += 1
+                except sqlalchemy.exc.IntegrityError:
+                    # A concurrent refresh may have inserted the same source event.
+                    continue
+        return {"new_alerts": inserted, "checked_drugs": len(tracked),
+                "source_errors": source_errors[:30], "retrieved_at": now,
+                "note": "A lack of returned reports is not evidence of safety. FAERS reports do not establish causality, incidence or comparative risk."}
