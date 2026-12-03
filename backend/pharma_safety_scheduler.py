@@ -1,7 +1,6 @@
 """Render Cron entrypoint for opt-in BioAIFlow pharmaceutical monitoring."""
 from __future__ import annotations
 
-import ipaddress
 import os
 import sys
 from urllib.parse import urlsplit
@@ -9,35 +8,30 @@ from urllib.parse import urlsplit
 import requests
 
 
+_ALLOWED_API_HOST = "primer-ai.onrender.com"
+
+
 def _validated_api_base_url(raw_url: str) -> str | None:
-    """Accept only an unambiguous HTTPS origin; reject credentials and URL suffixes."""
+    """Accept only the configured production API origin, without URL suffixes."""
     candidate = raw_url.strip().rstrip("/")
     if not candidate or any(char.isspace() for char in candidate):
         return None
     try:
         parsed = urlsplit(candidate)
-        hostname = parsed.hostname
-        port = parsed.port
         if (
             parsed.scheme.lower() != "https"
             or not parsed.netloc
-            or not hostname
+            or parsed.hostname is None
+            or parsed.hostname.lower() != _ALLOWED_API_HOST
             or parsed.username is not None
             or parsed.password is not None
             or parsed.path not in ("", "/")
             or parsed.query
             or parsed.fragment
-            or port not in (None, 443)
-            or "." not in hostname
+            or parsed.port not in (None, 443)
         ):
             return None
-        # The worker is configured for a public API origin, never a literal IP.
-        try:
-            ipaddress.ip_address(hostname)
-            return None
-        except ValueError:
-            pass
-        return f"https://{parsed.netloc}"
+        return f"https://{_ALLOWED_API_HOST}"
     except ValueError:
         return None
 
@@ -63,7 +57,7 @@ def main() -> int:
     secret = os.getenv("PHARMA_SCHEDULER_SECRET", "")
     if not base_url or not secret:
         print(
-            "BIOAIFLOW_API_URL (valid HTTPS origin) and PHARMA_SCHEDULER_SECRET are required",
+            "BIOAIFLOW_API_URL (approved HTTPS API origin) and PHARMA_SCHEDULER_SECRET are required",
             file=sys.stderr,
         )
         return 2
