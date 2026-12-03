@@ -40,6 +40,26 @@ class PharmaAlertTests(unittest.TestCase):
         self.assertEqual(_stable_event_identity("EMA", a), _stable_event_identity("EMA", b))
         self.assertNotEqual(_stable_event_identity("EMA", b), _stable_event_identity("EMA", c))
 
+    def test_fallback_identity_prefers_immutable_first_publication_date(self):
+        a = {
+            "dataset": "dhpc", "name": "Medicine A", "active_substance": "Substance A",
+            "published_date": "2026-01-01", "event_date": "2026-01-01",
+        }
+        b = {**a, "event_date": "2026-12-01"}
+        self.assertEqual(_stable_event_identity("EMA", a), _stable_event_identity("EMA", b))
+
+    def test_record_level_fda_timestamp_tracks_revisions_but_ema_dataset_timestamp_does_not(self):
+        base = {
+            "category": "Safety", "title": "Record", "summary": "Details",
+            "event_date": "2026-12-01", "source_url": "https://www.fda.gov/example",
+            "provider": "FDA", "source_timestamp": "20261201",
+        }
+        changed_fda = {**base, "source_timestamp": "20261202"}
+        self.assertNotEqual(_event_content_hash(base), _event_content_hash(changed_fda))
+        ema_a = {**base, "provider": "EMA", "source_timestamp": "2026-12-01T06:00:00Z"}
+        ema_b = {**ema_a, "source_timestamp": "2026-12-01T18:00:00Z"}
+        self.assertEqual(_event_content_hash(ema_a), _event_content_hash(ema_b))
+
     def test_fda_identity_uses_stable_report_id(self):
         self.assertEqual(
             _stable_event_identity("FDA", {"identity": "12345", "summary": "first"}),
