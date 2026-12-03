@@ -5,6 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 
 type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
 type WatchItem = { id: number; drug_name: string; created_at: string };
+type RefreshRun = {
+  id: number; status: "running" | "completed" | "partial" | "failed";
+  checked_drugs: number; new_alerts: number; source_errors: { source?: string; drug?: string }[];
+  source_counts: { EMA?: number; FDA?: number }; started_at: string; finished_at: string; duration_ms: number;
+};
 type AlertItem = {
   id: number; watchlist_id: number; drug_name: string; source: "FDA" | "EMA"; category: string;
   title: string; summary: string; event_date: string; source_url: string;
@@ -20,6 +25,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
   const [name, setName] = useState("");
   const [watchlist, setWatchlist] = useState<WatchItem[]>([]);
   const [items, setItems] = useState<AlertItem[]>([]);
+  const [history, setHistory] = useState<RefreshRun[]>([]);
   const [unread, setUnread] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -27,27 +33,31 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
   const [message, setMessage] = useState("");
 
   const load = useCallback(async () => {
-    const [w, a] = await Promise.all([
+    const [w, a, h] = await Promise.all([
       call("/pharma/alerts/watchlist"),
       call("/pharma/alerts/inbox?limit=100"),
+      call("/pharma/alerts/history?limit=10"),
     ]);
     setWatchlist(w.items || []);
     setItems(a.items || []);
     setUnread(a.unread_count || 0);
+    setHistory(h.items || []);
   }, [call]);
 
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
-        const [w, a] = await Promise.all([
+        const [w, a, h] = await Promise.all([
           call("/pharma/alerts/watchlist"),
           call("/pharma/alerts/inbox?limit=100"),
+          call("/pharma/alerts/history?limit=10"),
         ]);
         if (!active) return;
         setWatchlist(w.items || []);
         setItems(a.items || []);
         setUnread(a.unread_count || 0);
+        setHistory(h.items || []);
       } catch (e: any) {
         if (active) setError(String(e?.message || (fa ? "بارگذاری مرکز هشدار ناموفق بود." : "Could not load alert center.")));
       } finally {
@@ -148,6 +158,26 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
         <span>{item.drug_name}</span>
         <button type="button" disabled={busy} onClick={() => void remove(item.id)} aria-label={fa ? `حذف ${item.drug_name}` : `Remove ${item.drug_name}`} className="text-slate-400 hover:text-rose-300">×</button>
       </span>)}
+    </div>
+
+    <div className="space-y-2 border-t border-slate-700 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold">{fa ? "تاریخچه ممیزی بررسی منابع" : "Source-check audit history"}</p>
+        <span className="text-xs text-slate-400">{fa ? "۱۰ بررسی اخیر" : "Last 10 checks"}</span>
+      </div>
+      {history.length === 0
+        ? <p className="text-xs text-slate-400">{fa ? "هنوز بررسی ثبت‌شده‌ای وجود ندارد." : "No recorded source checks yet."}</p>
+        : <div className="space-y-2">
+          {history.map(run => <article key={run.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-700 bg-[#14233a] px-3 py-2 text-xs">
+            <div>
+              <p className="font-semibold text-slate-100">{new Date(run.started_at).toLocaleString(fa ? "fa-IR" : "en-US")}</p>
+              <p className="mt-1 text-slate-400">{fa ? `دارو: ${run.checked_drugs} · هشدار جدید: ${run.new_alerts}` : `Medicines: ${run.checked_drugs} · New alerts: ${run.new_alerts}`}</p>
+              <p className="mt-1 text-slate-500">{fa ? `FDA: ${run.source_counts?.FDA ?? 0} · EMA: ${run.source_counts?.EMA ?? 0} · زمان: ${run.duration_ms}ms` : `FDA: ${run.source_counts?.FDA ?? 0} · EMA: ${run.source_counts?.EMA ?? 0} · Duration: ${run.duration_ms}ms`}</p>
+              {run.source_errors?.length > 0 && <p className="mt-1 text-amber-300">{fa ? `منابع ناموفق: ${run.source_errors.length}` : `Source errors: ${run.source_errors.length}`}</p>}
+            </div>
+            <span className={run.status === "completed" ? "text-emerald-300" : "text-amber-300"}>{run.status === "completed" ? (fa ? "کامل" : "Complete") : run.status === "partial" ? (fa ? "ناقص" : "Partial") : run.status}</span>
+          </article>)}
+        </div>}
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 pt-4">

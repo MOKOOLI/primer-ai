@@ -28,13 +28,17 @@ class PharmaAlertTests(unittest.TestCase):
 
     def test_tables_enforce_user_scoped_watchlist_and_alert_deduplication(self):
         metadata = sqlalchemy.MetaData()
-        watchlist, alerts = define_alert_tables(metadata)
+        watchlist, alerts, runs = define_alert_tables(metadata)
         engine = sqlalchemy.create_engine("sqlite:///:memory:")
         metadata.create_all(engine)
         self.assertTrue(any(isinstance(c, sqlalchemy.UniqueConstraint) for c in watchlist.constraints))
         self.assertTrue(any(isinstance(c, sqlalchemy.UniqueConstraint) for c in alerts.constraints))
         self.assertIn("user_id", watchlist.c)
         self.assertIn("user_id", alerts.c)
+        self.assertIn("user_id", runs.c)
+        self.assertIn("status", runs.c)
+        self.assertIn("source_errors", runs.c)
+        self.assertIn("duration_ms", runs.c)
         engine.dispose()
 
 
