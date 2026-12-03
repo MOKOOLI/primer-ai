@@ -44,6 +44,7 @@ def define_alert_tables(metadata):
         sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
         sqlalchemy.Column("user_id", sqlalchemy.Integer, nullable=False, index=True),
         sqlalchemy.Column("watchlist_id", sqlalchemy.Integer, nullable=False, index=True),
+        sqlalchemy.Column("drug_name", sqlalchemy.String(100), nullable=False),
         sqlalchemy.Column("event_key", sqlalchemy.String(64), nullable=False),
         sqlalchemy.Column("source", sqlalchemy.String(24), nullable=False),
         sqlalchemy.Column("category", sqlalchemy.String(80), nullable=False),
@@ -280,10 +281,11 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                     candidates.append({"provider": "FDA", **item})
 
             for item in candidates:
-                key = _event_key(item["provider"], item["identity"])
+                key = _event_key(item["provider"], str(drug_row["id"]) + ":" + item["identity"])
                 try:
                     await database.execute(alerts.insert().values(
-                        user_id=user["id"], watchlist_id=drug_row["id"], event_key=key,
+                        user_id=user["id"], watchlist_id=drug_row["id"], drug_name=drug_row["drug_name"],
+                        event_key=key,
                         source=item["provider"], category=item["category"], title=item["title"][:240],
                         summary=item["summary"][:1600], event_date=item["event_date"][:80],
                         source_url=_safe_url(item["source_url"], item["provider"]),
