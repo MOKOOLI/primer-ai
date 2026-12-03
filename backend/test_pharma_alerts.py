@@ -124,7 +124,7 @@ class PharmaAlertTests(unittest.TestCase):
         self.assertIn("change_type", versions.c)
         self.assertIn("source_timestamp", versions.c)
         self.assertTrue(any(isinstance(c, sqlalchemy.UniqueConstraint) for c in versions.constraints))
-        self.assertTrue(any(isinstance(c, sqlalchemy.UniqueConstraint) for c in schedules.constraints))
+        self.assertTrue(any(isinstance(c, sqlalchemy.UniqueConstraint) for c in schedules.constraints) or any(index.unique for index in schedules.indexes))
         self.assertIn("interval_hours", schedules.c)
         self.assertIn("next_run_at", schedules.c)
         self.assertIn("users_checked", scheduler_runs.c)
