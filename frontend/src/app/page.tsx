@@ -10,6 +10,7 @@ import type { Lang } from "./i18n";
 import { LANGUAGES, isRtl, isLang, EXTRA_T, EXTRA_TUT, EXTRA_LANDING } from "./i18n";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 
 type TabId = "design" | "qpcr" | "multiplex" | "gibson" | "crispr" | "toolbox" | "explorer" | "tutorial" | "troubleshoot" | "library" | "classroom" | "pharma" | "bio";
 
@@ -1496,9 +1497,43 @@ function ChatBox({ t, lang, call, token, notify, fail, llm, context }: Ctx & { l
 /* ------------------------------------------------------------------ */
 /* Page shell                                                          */
 /* ------------------------------------------------------------------ */
-function AccountTools({ t, token, onLogin, onLogout, call, notify, fail }: Ctx & { token: string | null; onLogin: (access: string) => void; onLogout: () => void }) {
+function AccountTools({ t, token, onLogin, onLogout, call, notify, fail, lang }: Ctx & { token: string | null; onLogin: (access: string) => void; onLogout: () => void }) {
   const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [resetPassword,setResetPassword]=useState("");
   const [oneTimeToken,setOneTimeToken]=useState(""); const [message,setMessage]=useState(""); const [busy,setBusy]=useState(false);
+  const googleButtonRef=useRef<HTMLDivElement>(null);
+  const googleCallback=useCallback(async (response:any)=>{
+    if(!response?.credential) { setMessage(lang==="fa"?"پاسخ معتبر از Google دریافت نشد.":"Google did not return a valid credential."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const r=await apiFetch("/auth/google",null,{method:"POST",body:JSON.stringify({credential:response.credential})});
+      sessionStorage.setItem("token",r.access_token);
+      if(r.refresh_token) sessionStorage.setItem("refresh_token",r.refresh_token);
+      onLogin(r.access_token); setMessage(t.auth_ok);
+    } catch(e:any) { setMessage(String(e.message||e)); }
+    finally { setBusy(false); }
+  },[lang,onLogin,t.auth_ok]);
+  useEffect(()=>{
+    if(!GOOGLE_CLIENT_ID || !googleButtonRef.current) return;
+    let active=true;
+    const renderGoogleButton=()=>{
+      const google=(window as any).google;
+      if(!active || !google?.accounts?.id || !googleButtonRef.current) return;
+      google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:googleCallback,auto_select:false});
+      google.accounts.id.renderButton(googleButtonRef.current,{
+        theme:"outline",size:"large",shape:"rectangular",text:"continue_with",
+        logo_alignment:"left",width:300,locale:lang==="fa"?"fa":"en"
+      });
+    };
+    const src="https://accounts.google.com/gsi/client";
+    const existing=document.querySelector('script[src="'+src+'"]') as HTMLScriptElement|null;
+    if((window as any).google?.accounts?.id) renderGoogleButton();
+    else if(existing) existing.addEventListener("load",renderGoogleButton,{once:true});
+    else {
+      const script=document.createElement("script"); script.src=src; script.async=true; script.defer=true;
+      script.onload=renderGoogleButton; document.head.appendChild(script);
+    }
+    return ()=>{active=false;};
+  },[googleCallback,lang]);
   useEffect(()=>{ const q=new URLSearchParams(window.location.search); const verify=q.get("verify_token"), reset=q.get("reset_token");
     if(reset) setOneTimeToken(reset);
     if(verify){ setBusy(true); void apiFetch("/auth/verify-email",null,{method:"POST",body:JSON.stringify({token:verify})})
@@ -1514,13 +1549,19 @@ function AccountTools({ t, token, onLogin, onLogout, call, notify, fail }: Ctx &
   const reset=async()=>{setBusy(true);try{const r=await apiFetch("/auth/reset-password",null,{method:"POST",body:JSON.stringify({token:oneTimeToken,new_password:resetPassword})});setMessage(r.message||t.auth_ok);setResetPassword("");setOneTimeToken("");}catch(e:any){setMessage(String(e.message||e));}finally{setBusy(false);}};
   const exportData=async()=>{try{const d=await call("/privacy/export");download("primer-ai-my-data.json",JSON.stringify(d,null,2),"application/json");}catch(e){fail(e);}};
   return <div className="space-y-3 p-3 border rounded-xl bg-slate-50"><p className="text-xs text-slate-600">{t.auth_notice}</p>
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+      <p className="text-center text-xs text-slate-500">{lang==="fa"?"ورود یا ثبت‌نام سریع با حساب Google":"Continue or sign up with Google"}</p>
+      {GOOGLE_CLIENT_ID
+        ? <div className="flex justify-center" aria-label="Continue with Google"><div ref={googleButtonRef} /></div>
+        : <p className="text-center text-xs text-amber-700">{lang==="fa"?"ورود با Google پس از تنظیم شناسه OAuth فعال می‌شود.":"Google sign-in will appear after the OAuth client is configured."}</p>}
+    </div>
     <div className="grid md:grid-cols-2 gap-2"><input className={inputCls} type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder={t.auth_email}/><input className={inputCls} type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder={t.auth_password} minLength={8}/></div>
     <div className="flex flex-wrap gap-2"><Btn onClick={register} disabled={busy||!email||password.length<8}>{t.auth_register}</Btn><Btn kind="ghost" onClick={login} disabled={busy||!email||!password}>{t.auth_login}</Btn>
       <Btn kind="ghost" onClick={()=>void sendLink("/auth/request-email-verification")} disabled={busy||!email}>{t.auth_verify_request}</Btn><Btn kind="ghost" onClick={()=>void sendLink("/auth/request-password-reset")} disabled={busy||!email}>{t.auth_reset_request}</Btn></div>
     {(oneTimeToken||resetPassword)&&<div className="grid md:grid-cols-2 gap-2"><input className={seqCls} value={oneTimeToken} onChange={e=>setOneTimeToken(e.target.value)} placeholder={t.auth_code}/><input type="password" className={inputCls} value={resetPassword} onChange={e=>setResetPassword(e.target.value)} placeholder={t.auth_new_password}/>
       <Btn kind="ghost" onClick={verify} disabled={busy||!oneTimeToken}>{t.auth_verify_token}</Btn><Btn onClick={reset} disabled={busy||!oneTimeToken||resetPassword.length<8}>{t.auth_reset_token}</Btn></div>}
     <div className="flex flex-wrap gap-2">{token&&<><Btn kind="ghost" onClick={exportData}>{t.auth_export}</Btn><Btn kind="danger" onClick={onLogout}>{t.logout}</Btn></>}</div>
-    {message&&<p role="status" className="text-sm text-[#16233f]">{message}</p>}
+    {message&&<p role="status" aria-live="polite" className="text-sm text-[#16233f]">{message}</p>}
   </div>;
 }
 
