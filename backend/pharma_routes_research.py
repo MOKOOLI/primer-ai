@@ -273,6 +273,98 @@ def register_research_routes(
             "note": "Association scores are not probabilities, treatment recommendations, or drug efficacy.",
         }
 
+
+    @router.get("/safety/events")
+    async def postmarketing_safety_events(
+        q: str = Query(..., min_length=2, max_length=80),
+        limit: int = Query(20, ge=1, le=50),
+        user=Depends(get_current_user),
+    ):
+        """Return FDA spontaneous adverse-event reports for research triage only."""
+        term = re.sub(r"[^A-Za-z0-9 .-]", " ", q)
+        term = re.sub(r"\s+", " ", term).strip()
+        if len(term) < 2:
+            raise HTTPException(422, "Enter at least two characters")
+        digest = hashlib.sha256(term.casefold().encode()).hexdigest()
+
+        def fetch_reports():
+            url = "https://api.fda.gov/drug/event.json"
+            query = (
+                f'(patient.drug.openfda.generic_name:"{term}" OR '
+                f'patient.drug.openfda.substance_name:"{term}" OR '
+                f'patient.drug.medicinalproduct:"{term}")'
+            )
+            try:
+                response = requests.get(
+                    url,
+                    params={"search": query, "limit": limit, "sort": "receivedate:desc"},
+                    headers={"Accept": "application/json", "User-Agent": "PrimerAI research workbench"},
+                    timeout=(5, 25),
+                )
+                if response.status_code == 404:
+                    return {"items": [], "total_reports": 0}
+                response.raise_for_status()
+                payload = response.json()
+            except (requests.RequestException, ValueError) as exc:
+                raise RuntimeError("FDA adverse-event source unavailable") from exc
+
+            items = []
+            for row in payload.get("results") or []:
+                patient = row.get("patient") or {}
+                reactions = []
+                seen = set()
+                for reaction in patient.get("reaction") or []:
+                    label = str(reaction.get("reactionmeddrapt") or "").strip()
+                    if label and label.casefold() not in seen:
+                        seen.add(label.casefold())
+                        reactions.append(label[:180])
+                drugs = []
+                for drug in patient.get("drug") or []:
+                    name = str(drug.get("medicinalproduct") or "").strip()
+                    if name and name not in drugs:
+                        drugs.append(name[:180])
+                items.append({
+                    "safety_report_id": str(row.get("safetyreportid") or ""),
+                    "received_date": str(row.get("receivedate") or ""),
+                    "serious": str(row.get("serious") or "") == "1",
+                    "seriousness": {
+                        "death": str(row.get("seriousnessdeath") or "") == "1",
+                        "hospitalization": str(row.get("seriousnesshospitalization") or "") == "1",
+                        "life_threatening": str(row.get("seriousnesslifethreatening") or "") == "1",
+                        "disability": str(row.get("seriousnessdisabling") or "") == "1",
+                        "other": str(row.get("seriousnessother") or "") == "1",
+                    },
+                    "reactions": reactions[:12],
+                    "reported_products": drugs[:8],
+                    "source_url": "https://www.fda.gov/drugs/questions-and-answers-fdas-adverse-event-reporting-system-faers",
+                })
+            return {
+                "items": items,
+                "total_reports": (payload.get("meta") or {}).get("results", {}).get("total"),
+            }
+
+        try:
+            result, ts = await cached(
+                f"postmarketing-safety:{digest}:{limit}", fetch_reports, CATALOG_CACHE_TTL
+            )
+        except Exception:
+            upstream_event(provider="FDA FAERS", operation="safety_events", ok=False, error="lookup_failed")
+            raise HTTPException(502, "FDA adverse-event data is temporarily unavailable")
+        return {
+            "query": term,
+            "provider": "FDA FAERS",
+            "items": result["items"],
+            "total_reports": result["total_reports"],
+            "returned": len(result["items"]),
+            "retrieved_at": _iso(ts),
+            "source_url": "https://api.fda.gov/drug/event.json",
+            "interpretation": (
+                "Spontaneous reports are subject to under-reporting, duplicate reports, "
+                "reporting bias and missing clinical context. They do not establish causality, "
+                "incidence, comparative risk, or that the medicine caused the event."
+            ),
+        }
+
     @router.get("/intelligence")
     async def research_intelligence(
         q: str = Query(..., min_length=2, max_length=80),
