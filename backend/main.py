@@ -35,6 +35,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import requests
+from google.oauth2 import id_token as google_id_token
+from google.auth.transport import requests as google_auth_requests
 import bcrypt
 import databases
 import sqlalchemy
@@ -86,6 +88,7 @@ SMTP_USER = os.getenv("SMTP_USER", "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM = os.getenv("SMTP_FROM", SMTP_USER)
 SMTP_STARTTLS = os.getenv("SMTP_STARTTLS", "true").lower() == "true"
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 APP_BASE_URL = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/")
 ADMIN_EMAILS = {email.strip().lower() for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()}
 EMAIL_ENABLED = bool(SMTP_HOST and SMTP_FROM and APP_BASE_URL)
@@ -200,6 +203,16 @@ auth_tokens = sqlalchemy.Table(
     sqlalchemy.Column("purpose", sqlalchemy.String(24), index=True, nullable=False),
     sqlalchemy.Column("expires_at", sqlalchemy.DateTime(timezone=True), nullable=False),
     sqlalchemy.Column("used_at", sqlalchemy.DateTime(timezone=True)),
+    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
+)
+
+# Google identity is keyed by Google's immutable subject, not a client-supplied email.
+google_identities = sqlalchemy.Table(
+    "google_identities", metadata,
+    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+    sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+    sqlalchemy.Column("subject", sqlalchemy.String(255), unique=True, nullable=False),
+    sqlalchemy.Column("email", sqlalchemy.String(254), index=True, nullable=False),
     sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
 )
 
@@ -461,6 +474,10 @@ except Exception:  # pragma: no cover
 class UserCreate(BaseModel):
     email: str = Field(max_length=254)
     password: str = Field(max_length=200)
+
+
+class GoogleCredentialRequest(BaseModel):
+    credential: str = Field(min_length=20, max_length=10000)
 
 
 class AnnotationModel(BaseModel):
@@ -2349,13 +2366,87 @@ async def register(request: Request, user: UserCreate):
 @limiter.limit("10/minute")
 async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
     user = await _user_by_email(form_data.username.strip())
-    if not user or not verify_password(form_data.password, user["hashed_password"]):
+    if not user or not user.get("hashed_password") or not verify_password(form_data.password, user["hashed_password"]):
         raise HTTPException(401, "Incorrect email or password")
     if not user.get("email_verified", True):
         raise HTTPException(403, "Verify your email before signing in.")
     refresh_token = await _issue_auth_token(user["id"], "refresh", timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS))
     return {"access_token": create_access_token({"sub": user["email"]}), "refresh_token": refresh_token,
             "token_type": "bearer", "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60}
+
+
+@app.post("/auth/google")
+@limiter.limit("10/minute")
+async def google_login(request: Request, payload: GoogleCredentialRequest):
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(503, "Google sign-in is not configured on this server.")
+
+    def verify_credential():
+        return google_id_token.verify_oauth2_token(
+            payload.credential, google_auth_requests.Request(), GOOGLE_CLIENT_ID
+        )
+
+    try:
+        claims = await asyncio.to_thread(verify_credential)
+    except Exception:
+        raise HTTPException(401, "Google credential is invalid or expired.")
+
+    if claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(401, "Invalid Google token issuer.")
+    if claims.get("email_verified") is not True:
+        raise HTTPException(403, "Google must confirm this email address.")
+
+    email = str(claims.get("email", "")).strip().lower()
+    subject = str(claims.get("sub", "")).strip()
+    if not EMAIL_RE.match(email) or not subject:
+        raise HTTPException(401, "Google did not return a valid verified identity.")
+
+    identity = await database.fetch_one(
+        google_identities.select().where(google_identities.c.subject == subject)
+    )
+    if identity:
+        user_row = await database.fetch_one(
+            users_table.select().where(users_table.c.id == identity["user_id"])
+        )
+        user = row_to_dict(user_row) if user_row else None
+        if not user:
+            raise HTTPException(401, "The linked account is unavailable.")
+    else:
+        user = await _user_by_email(email)
+        if user:
+            linked = await database.fetch_one(
+                google_identities.select().where(google_identities.c.user_id == user["id"])
+            )
+            if linked and linked["subject"] != subject:
+                raise HTTPException(409, "A different Google account is already linked to this email.")
+            if not user.get("email_verified", True):
+                await database.execute(
+                    users_table.update().where(users_table.c.id == user["id"]).values(email_verified=True)
+                )
+                user["email_verified"] = True
+        else:
+            user_id = await database.execute(users_table.insert().values(
+                email=email, hashed_password=None, plan="free", email_verified=True
+            ))
+            user = await _user_by_email(email)
+            if not user or user["id"] != user_id:
+                raise HTTPException(500, "Could not create the Google account.")
+
+        if not await database.fetch_one(
+            google_identities.select().where(google_identities.c.subject == subject)
+        ):
+            await database.execute(google_identities.insert().values(
+                user_id=user["id"], subject=subject, email=email
+            ))
+
+    refresh_token = await _issue_auth_token(user["id"], "refresh", timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS))
+    return {
+        "access_token": create_access_token({"sub": user["email"]}),
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        "user": {"email": user["email"], "plan": user["plan"]},
+    }
 
 
 @app.get("/user/profile")
@@ -2390,15 +2481,29 @@ async def verify_email(request: Request, req: AuthTokenRequest):
 @app.post("/auth/request-password-reset")
 @limiter.limit("5/minute")
 async def request_password_reset(request: Request, req: EmailOnlyRequest):
+    # Do not silently report success when the mail transport is unavailable.
+    if not EMAIL_ENABLED:
+        log.error("Password-reset requested while SMTP delivery is not configured.")
+        raise HTTPException(503, "Password recovery is temporarily unavailable. Please contact support.")
+
     email = req.email.strip().lower()
-    if EMAIL_RE.match(email) and EMAIL_ENABLED:
+    if EMAIL_RE.match(email):
         user = await _user_by_email(email)
         if user and user.get("email_verified", True):
             token = await _issue_auth_token(user["id"], "reset_password", timedelta(minutes=30))
-            link = f"{APP_BASE_URL}/?reset_token={token}"
-            try: await _send_email(email, "Reset your Primer AI password", f"Use this one-time link to reset your password (expires in 30 minutes):\n{link}")
-            except Exception as e: log.warning("Password-reset email failed: %s", e)
-    # Generic response prevents account enumeration.
+            link = f"{APP_BASE_URL}/reset-password?token={token}"
+            try:
+                await _send_email(
+                    email,
+                    "Reset your Primer AI password",
+                    f"Use this one-time link to reset your password (expires in 30 minutes):\\n{link}\\n\\nIf you did not request this, ignore this email."
+                )
+            except Exception:
+                # Never log recipient addresses, reset tokens, or provider credentials.
+                log.exception("Password-reset email delivery failed.")
+                raise HTTPException(503, "Password recovery is temporarily unavailable. Please try again later.")
+
+    # Generic response prevents account enumeration when mail delivery is healthy.
     return {"message": "If this address is registered, an email will be sent."}
 
 
