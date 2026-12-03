@@ -39,6 +39,17 @@ class PharmaAlertTests(unittest.TestCase):
         self.assertIn("status", runs.c)
         self.assertIn("source_errors", runs.c)
         self.assertIn("duration_ms", runs.c)
+        with engine.begin() as connection:
+            connection.execute(runs.insert().values(
+                user_id=7, status="failed", checked_drugs=1, new_alerts=0,
+                source_errors='[{"source":"refresh"}]', source_counts="{}",
+                started_at="2026-12-03T00:00:00+00:00",
+                finished_at="2026-12-03T00:00:01+00:00", duration_ms=1000,
+            ))
+            saved_status = connection.execute(
+                sqlalchemy.select(runs.c.status).where(runs.c.user_id == 7)
+            ).scalar_one()
+        self.assertEqual(saved_status, "failed")
         engine.dispose()
 
 
