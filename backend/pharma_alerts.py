@@ -645,12 +645,13 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                     interval = int(item["interval_hours"])
                     claimed_at = datetime.now(timezone.utc)
                     next_run = (claimed_at + timedelta(hours=interval)).isoformat()
-                    claim = await database.execute(schedules.update().where(
+                    claim = await database.fetch_one(schedules.update().where(
                         (schedules.c.id == item["id"]) &
                         (schedules.c.enabled.is_(True)) &
                         (schedules.c.next_run_at == item["next_run_at"])
-                    ).values(next_run_at=next_run, last_run_at=claimed_at.isoformat(), updated_at=claimed_at.isoformat()))
-                    if not claim:
+                    ).values(next_run_at=next_run, last_run_at=claimed_at.isoformat(), updated_at=claimed_at.isoformat())
+                      .returning(schedules.c.id))
+                    if claim is None:
                         continue
                     try:
                         await refresh_alerts(user={"id": user_id})
