@@ -71,7 +71,20 @@ def define_alert_tables(metadata):
         sqlalchemy.Column("is_read", sqlalchemy.Boolean, nullable=False, default=False),
         sqlalchemy.UniqueConstraint("user_id", "event_key", name="uq_pharma_alert_user_event"),
     )
-    return watchlist, alerts, runs
+    versions = sqlalchemy.Table(
+        "pharma_safety_alert_versions", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, nullable=False, index=True),
+        sqlalchemy.Column("watchlist_id", sqlalchemy.Integer, nullable=False, index=True),
+        sqlalchemy.Column("event_key", sqlalchemy.String(64), nullable=False, index=True),
+        sqlalchemy.Column("content_hash", sqlalchemy.String(64), nullable=False),
+        sqlalchemy.Column("change_type", sqlalchemy.String(20), nullable=False),
+        sqlalchemy.Column("source_timestamp", sqlalchemy.String(80), nullable=False, default=""),
+        sqlalchemy.Column("observed_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("snapshot", sqlalchemy.Text, nullable=False, default="{}"),
+        sqlalchemy.UniqueConstraint("user_id", "event_key", "content_hash", name="uq_pharma_alert_version"),
+    )
+    return watchlist, alerts, runs, versions
 
 
 def _safe_url(value: str, provider: str) -> str:
@@ -104,6 +117,45 @@ def _safe_url(value: str, provider: str) -> str:
 
 def _event_key(provider: str, identity: str) -> str:
     return hashlib.sha256(f"{provider}:{identity}".encode("utf-8")).hexdigest()
+
+
+def _canonical_identity_text(value: Any) -> str:
+    """Normalize source text for stable fallback identity, not clinical interpretation."""
+    return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
+
+
+def _stable_event_identity(provider: str, item: dict) -> str:
+    """Prefer regulator identifiers; use conservative deterministic fallbacks."""
+    if provider == "FDA":
+        return str(item.get("identity") or "").strip()
+    dataset = _canonical_identity_text(item.get("dataset") or item.get("category"))
+    procedure = _canonical_identity_text(item.get("procedure_number"))
+    if procedure:
+        return f"EMA:{dataset}:procedure:{procedure}"
+    name = _canonical_identity_text(item.get("name") or item.get("title"))
+    substance = _canonical_identity_text(item.get("active_substance"))
+    # Prefer first-publication date because mutable last-updated dates can change.
+    event_date = _canonical_identity_text(item.get("published_date") or item.get("event_date"))
+    if name or substance:
+        return f"EMA:{dataset}:record:{name}:{substance}:{event_date}"
+    return f"EMA:{dataset}:url:{_canonical_identity_text(item.get('source_url'))}"
+
+
+def _event_content_hash(item: dict) -> str:
+    """Hash meaningful source-visible fields to detect revisions to a stable event."""
+    content = {
+        "category": _canonical_identity_text(item.get("category")),
+        "title": _canonical_identity_text(item.get("title")),
+        "summary": _canonical_identity_text(item.get("summary")),
+        "event_date": _canonical_identity_text(item.get("event_date")),
+        "source_url": str(item.get("source_url") or "").strip(),
+    }
+    # FDA exposes a record-level last-updated timestamp. EMA's dataset timestamp
+    # is dataset-wide and must not make every unchanged row look newly revised.
+    if item.get("provider") == "FDA":
+        content["source_record_updated_at"] = _canonical_identity_text(item.get("source_timestamp"))
+    encoded = json.dumps(content, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def _fetch_fda_events(term: str, limit: int = 8) -> list[dict]:
@@ -141,6 +193,7 @@ def _fetch_fda_events(term: str, limit: int = 8) -> list[dict]:
             "title": f"FAERS report {report_id}",
             "summary": "Reported reactions: " + (", ".join(reactions[:6]) if reactions else "Not specified in returned record"),
             "event_date": str(row.get("receivedate") or ""),
+            "source_timestamp": str(row.get("lastupdatedate") or row.get("receiptdate") or ""),
             "source_url": "https://www.fda.gov/drugs/questions-and-answers-fdas-adverse-event-reporting-system-faers",
             "category": "Post-marketing spontaneous report",
         })
@@ -158,8 +211,9 @@ def _load_ema(kind: str) -> dict:
 
 
 def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None):
-    watchlist, alerts, runs = define_alert_tables(metadata)
-    metadata.create_all(bind=engine, tables=[watchlist, alerts, runs])
+    watchlist, alerts, runs, versions = define_alert_tables(metadata)
+    # create_all adds the new version-history table without altering existing alert rows.
+    metadata.create_all(bind=engine, tables=[watchlist, alerts, runs, versions])
 
     async def external_call(fn, provider, operation, *args):
         if egress is not None:
@@ -234,6 +288,30 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         ))
         return {"items": [dict(row._mapping) for row in rows], "unread_count": int(unread or 0)}
 
+    @router.get("/alerts/inbox/{alert_id}/versions")
+    async def list_alert_versions(
+        alert_id: int, limit: int = Query(50, ge=1, le=100),
+        user=Depends(get_current_user),
+    ):
+        alert = await database.fetch_one(alerts.select().where(
+            (alerts.c.id == alert_id) & (alerts.c.user_id == user["id"])
+        ))
+        if not alert:
+            raise HTTPException(404, "Alert not found")
+        rows = await database.fetch_all(versions.select().where(
+            (versions.c.user_id == user["id"]) &
+            (versions.c.event_key == alert["event_key"])
+        ).order_by(versions.c.observed_at.desc()).limit(limit))
+        items = []
+        for row in rows:
+            item = dict(row._mapping)
+            try:
+                item["snapshot"] = json.loads(item["snapshot"] or "{}")
+            except (TypeError, ValueError):
+                item["snapshot"] = {}
+            items.append(item)
+        return {"items": items}
+
     @router.post("/alerts/inbox/{alert_id}/read")
     async def mark_alert_read(alert_id: int, user=Depends(get_current_user)):
         result = await database.execute(alerts.update().where(
@@ -275,8 +353,9 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         if not tracked:
             raise HTTPException(400, "Add at least one medicine to the watchlist first")
         inserted = 0
+        updated_events = 0
         source_errors = []
-        source_counts = {"EMA": 0, "FDA": 0}
+        source_counts = {"EMA": 0, "FDA": 0, "updated_events": 0}
         started_dt = datetime.now(timezone.utc)
         now = started_dt.isoformat()
         run_id = await database.execute(runs.insert().values(
@@ -318,18 +397,21 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 for kind, dataset in ema_datasets.items():
                     try:
                         for record in search_ema_records(dataset, drug_row["drug_name"], 8):
-                            identity = record.get("procedure_number") or record.get("source_url") or (
-                                record.get("name", "") + record.get("event_date", "")
-                            )
                             candidates.append({
-                                "provider": "EMA", "identity": f"{kind}:{identity}",
+                                "provider": "EMA", "dataset": kind,
+                                "procedure_number": record.get("procedure_number") or "",
+                                "name": record.get("name") or "EMA regulatory event",
+                                "active_substance": record.get("active_substance") or "",
+                                "published_date": record.get("published_date") or "",
                                 "category": record.get("dataset_label") or kind,
                                 "title": record.get("name") or "EMA regulatory event",
                                 "summary": " · ".join(filter(None, [
                                     record.get("active_substance", ""), record.get("status", ""),
                                     record.get("procedure_number", ""),
+                                    json.dumps(record.get("details") or {}, ensure_ascii=False, sort_keys=True),
                                 ]))[:1500],
                                 "event_date": record.get("event_date") or record.get("published_date") or "",
+                                "source_timestamp": record.get("source_timestamp") or "",
                                 "source_url": _safe_url(record.get("source_url") or "", "EMA"),
                             })
                             source_counts["EMA"] += 1
@@ -343,20 +425,83 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                         source_counts["FDA"] += 1
     
                 for item in candidates:
-                    key = _event_key(item["provider"], str(drug_row["id"]) + ":" + item["identity"])
-                    try:
-                        await database.execute(alerts.insert().values(
-                            user_id=user["id"], watchlist_id=drug_row["id"], drug_name=drug_row["drug_name"],
-                            event_key=key,
-                            source=item["provider"], category=item["category"], title=item["title"][:240],
-                            summary=item["summary"][:1600], event_date=item["event_date"][:80],
-                            source_url=_safe_url(item["source_url"], item["provider"]),
-                            retrieved_at=now, is_read=False,
-                        ))
-                        inserted += 1
-                    except sqlalchemy.exc.IntegrityError:
-                        # A repeated or concurrent refresh cannot duplicate an event.
+                    identity = _stable_event_identity(item["provider"], item)
+                    if not identity:
+                        # Never collapse unrelated records onto an empty identifier.
                         continue
+                    key = _event_key(item["provider"], str(drug_row["id"]) + ":" + identity)
+                    safe_item = {
+                        **item,
+                        "provider": item["provider"],
+                        "source_url": _safe_url(item.get("source_url") or "", item["provider"]),
+                        "title": str(item.get("title") or "Regulatory safety record")[:240],
+                        "summary": str(item.get("summary") or "")[:1600],
+                        "category": str(item.get("category") or item["provider"])[:80],
+                        "event_date": str(item.get("event_date") or "")[:80],
+                    }
+                    content_hash = _event_content_hash(safe_item)
+                    alert_values = {
+                        "user_id": user["id"], "watchlist_id": drug_row["id"],
+                        "drug_name": drug_row["drug_name"], "event_key": key,
+                        "source": item["provider"], "category": safe_item["category"],
+                        "title": safe_item["title"], "summary": safe_item["summary"],
+                        "event_date": safe_item["event_date"], "source_url": safe_item["source_url"],
+                        "retrieved_at": now,
+                    }
+                    snapshot = json.dumps({
+                        "source": item["provider"], "category": safe_item["category"],
+                        "title": safe_item["title"], "summary": safe_item["summary"],
+                        "event_date": safe_item["event_date"], "source_url": safe_item["source_url"],
+                    }, ensure_ascii=False, sort_keys=True)
+                    try:
+                        await database.execute(alerts.insert().values(**alert_values, is_read=False))
+                        inserted += 1
+                        await database.execute(versions.insert().values(
+                            user_id=user["id"], watchlist_id=drug_row["id"], event_key=key,
+                            content_hash=content_hash, change_type="new",
+                            source_timestamp=str(item.get("source_timestamp") or "")[:80],
+                            observed_at=now, snapshot=snapshot,
+                        ))
+                    except sqlalchemy.exc.IntegrityError:
+                        # Existing event: record a version only when source-visible content changed.
+                        existing = await database.fetch_one(alerts.select().where(
+                            (alerts.c.user_id == user["id"]) & (alerts.c.event_key == key)
+                        ))
+                        if not existing:
+                            continue
+                        known_version = await database.fetch_one(versions.select().where(
+                            (versions.c.user_id == user["id"]) &
+                            (versions.c.event_key == key) &
+                            (versions.c.content_hash == content_hash)
+                        ))
+                        if known_version:
+                            continue
+                        prior_version = await database.fetch_one(versions.select().where(
+                            (versions.c.user_id == user["id"]) & (versions.c.event_key == key)
+                        ).limit(1))
+                        # Legacy alerts predate version history. Seed a baseline rather than
+                        # falsely claiming that their first observed snapshot is a revision.
+                        change_type = "updated" if prior_version else "baseline"
+                        if change_type == "updated":
+                            updated_events += 1
+                            source_counts["updated_events"] = updated_events
+                        await database.execute(alerts.update().where(
+                            (alerts.c.user_id == user["id"]) & (alerts.c.event_key == key)
+                        ).values(
+                            category=safe_item["category"], title=safe_item["title"],
+                            summary=safe_item["summary"], event_date=safe_item["event_date"],
+                            source_url=safe_item["source_url"], retrieved_at=now,
+                        ))
+                        try:
+                            await database.execute(versions.insert().values(
+                                user_id=user["id"], watchlist_id=drug_row["id"], event_key=key,
+                                content_hash=content_hash, change_type=change_type,
+                                source_timestamp=str(item.get("source_timestamp") or "")[:80],
+                                observed_at=now, snapshot=snapshot,
+                            ))
+                        except sqlalchemy.exc.IntegrityError:
+                            # A concurrent refresh already recorded this exact version.
+                            pass
             finished_dt = datetime.now(timezone.utc)
             finished_at = finished_dt.isoformat()
             status = "partial" if source_errors else "completed"
@@ -369,7 +514,8 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 source_counts=json.dumps(source_counts),
                 finished_at=finished_at, duration_ms=duration_ms,
             ))
-            return {"run_id": run_id, "status": status, "new_alerts": inserted, "checked_drugs": len(tracked),
+            return {"run_id": run_id, "status": status, "new_alerts": inserted,
+                    "updated_events": updated_events, "checked_drugs": len(tracked),
                     "source_errors": source_errors[:30], "source_counts": source_counts,
                     "retrieved_at": finished_at, "duration_ms": duration_ms,
                     "note": "A lack of returned reports is not evidence of safety. FAERS reports do not establish causality, incidence or comparative risk."}

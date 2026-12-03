@@ -8,7 +8,11 @@ type WatchItem = { id: number; drug_name: string; created_at: string };
 type RefreshRun = {
   id: number; status: "running" | "completed" | "partial" | "failed";
   checked_drugs: number; new_alerts: number; source_errors: { source?: string; drug?: string }[];
-  source_counts: { EMA?: number; FDA?: number }; started_at: string; finished_at: string; duration_ms: number;
+  source_counts: { EMA?: number; FDA?: number; updated_events?: number }; started_at: string; finished_at: string; duration_ms: number;
+};
+type AlertVersion = {
+  id: number; change_type: "new" | "updated" | "baseline"; source_timestamp: string;
+  observed_at: string; snapshot: { title?: string; summary?: string; category?: string; event_date?: string };
 };
 type AlertItem = {
   id: number; watchlist_id: number; drug_name: string; source: "FDA" | "EMA"; category: string;
@@ -31,6 +35,9 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [expandedVersions, setExpandedVersions] = useState<number | null>(null);
+  const [versionItems, setVersionItems] = useState<Record<number, AlertVersion[]>>({});
+  const [versionsBusy, setVersionsBusy] = useState(false);
 
   const load = useCallback(async () => {
     const [w, a, h] = await Promise.all([
@@ -97,8 +104,8 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
       const result = await call("/pharma/alerts/refresh", { method: "POST" });
       await load();
       setMessage(fa
-        ? `بررسی ${result.checked_drugs} دارو تمام شد؛ ${result.new_alerts} هشدار جدید ثبت شد.`
-        : `Checked ${result.checked_drugs} medicines; saved ${result.new_alerts} new alerts.`);
+        ? `بررسی ${result.checked_drugs} دارو تمام شد؛ ${result.new_alerts} هشدار جدید و ${result.updated_events || 0} به‌روزرسانی ثبت شد.`
+        : `Checked ${result.checked_drugs} medicines; saved ${result.new_alerts} new alerts and ${result.updated_events || 0} event updates.`);
       if (result.source_errors?.length) setError(fa
         ? `برخی منابع پاسخ ندادند (${result.source_errors.length} خطا). نتایج موجود حفظ شده‌اند.`
         : `Some sources were unavailable (${result.source_errors.length} errors). Available results were retained.`);
@@ -112,6 +119,19 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
       setItems(current => current.map(item => item.id === id ? { ...item, is_read: true } : item));
       setUnread(current => Math.max(0, current - 1));
     } catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  const toggleVersions = async (id: number) => {
+    if (expandedVersions === id) { setExpandedVersions(null); return; }
+    setExpandedVersions(id);
+    if (versionItems[id]) return;
+    setVersionsBusy(true);
+    try {
+      const result = await call(`/pharma/alerts/inbox/${id}/versions?limit=50`);
+      setVersionItems(current => ({ ...current, [id]: result.items || [] }));
+    } catch (e: any) {
+      setError(String(e?.message || e));
+    } finally { setVersionsBusy(false); }
   };
 
   const markAllRead = async () => {
@@ -172,7 +192,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
             <div>
               <p className="font-semibold text-slate-100">{new Date(run.started_at).toLocaleString(fa ? "fa-IR" : "en-US")}</p>
               <p className="mt-1 text-slate-400">{fa ? `دارو: ${run.checked_drugs} · هشدار جدید: ${run.new_alerts}` : `Medicines: ${run.checked_drugs} · New alerts: ${run.new_alerts}`}</p>
-              <p className="mt-1 text-slate-500">{fa ? `FDA: ${run.source_counts?.FDA ?? 0} · EMA: ${run.source_counts?.EMA ?? 0} · زمان: ${run.duration_ms}ms` : `FDA: ${run.source_counts?.FDA ?? 0} · EMA: ${run.source_counts?.EMA ?? 0} · Duration: ${run.duration_ms}ms`}</p>
+              <p className="mt-1 text-slate-500">{fa ? `FDA: ${run.source_counts?.FDA ?? 0} · EMA: ${run.source_counts?.EMA ?? 0} · به‌روزرسانی: ${run.source_counts?.updated_events ?? 0} · زمان: ${run.duration_ms}ms` : `FDA: ${run.source_counts?.FDA ?? 0} · EMA: ${run.source_counts?.EMA ?? 0} · Updates: ${run.source_counts?.updated_events ?? 0} · Duration: ${run.duration_ms}ms`}</p>
               {run.source_errors?.length > 0 && <p className="mt-1 text-amber-300">{fa ? `منابع ناموفق: ${run.source_errors.length}` : `Source errors: ${run.source_errors.length}`}</p>}
             </div>
             <span className={run.status === "completed" ? "text-emerald-300" : "text-amber-300"}>{run.status === "completed" ? (fa ? "کامل" : "Complete") : run.status === "partial" ? (fa ? "ناقص" : "Partial") : run.status === "failed" ? (fa ? "ناموفق" : "Failed") : (fa ? "در حال اجرا" : "Running")}</span>
@@ -199,8 +219,29 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
         {item.summary && <p className="text-sm leading-6 text-slate-300">{item.summary}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <a className="text-xs font-semibold text-cyan-200 underline" href={item.source_url} target="_blank" rel="noreferrer">{fa ? "مشاهده منبع اصلی ↗" : "Open primary source ↗"}</a>
-          {!item.is_read && <button type="button" className={secondary} onClick={() => void markRead(item.id)}>{fa ? "خوانده شد" : "Mark read"}</button>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={secondary} disabled={versionsBusy} onClick={() => void toggleVersions(item.id)}>
+              {expandedVersions === item.id ? (fa ? "بستن تاریخچه تغییرات" : "Hide revision history") : (fa ? "تاریخچه نسخه‌ها" : "Revision history")}
+            </button>
+            {!item.is_read && <button type="button" className={secondary} onClick={() => void markRead(item.id)}>{fa ? "خوانده شد" : "Mark read"}</button>}
+          </div>
         </div>
+        {expandedVersions === item.id && <div className="space-y-2 rounded-lg border border-slate-700 bg-[#101d31] p-3">
+          <p className="text-xs font-semibold text-cyan-200">{fa ? "ردیابی نسخه‌های ثبت‌شده" : "Recorded source revisions"}</p>
+          {versionsBusy && !versionItems[item.id] && <p className="text-xs text-slate-400">{fa ? "در حال دریافت…" : "Loading revisions…"}</p>}
+          {(versionItems[item.id] || []).length === 0 && !versionsBusy
+            ? <p className="text-xs text-slate-400">{fa ? "هنوز نسخه‌ای ثبت نشده است." : "No version snapshots recorded yet."}</p>
+            : (versionItems[item.id] || []).map(version => <div key={version.id} className="border-l-2 border-cyan-700 pl-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={version.change_type === "updated" ? "font-semibold text-amber-300" : "font-semibold text-emerald-300"}>
+                  {version.change_type === "updated" ? (fa ? "به‌روزرسانی منبع" : "Source updated") : version.change_type === "baseline" ? (fa ? "خط مبنای اولیه" : "Initial baseline") : (fa ? "رویداد جدید" : "New event")}
+                </span>
+                <span className="text-slate-500">{new Date(version.observed_at).toLocaleString(fa ? "fa-IR" : "en-US")}</span>
+              </div>
+              {version.snapshot?.summary && <p className="mt-1 leading-5 text-slate-300">{version.snapshot.summary}</p>}
+              {version.source_timestamp && <p className="mt-1 text-slate-500">{fa ? "زمان ثبت‌شده در منبع:" : "Source record timestamp:"} {version.source_timestamp}</p>}
+            </div>)}
+        </div>}
       </article>)}
     </div>
     {message && <p role="status" className="rounded-xl border border-emerald-600/40 bg-emerald-950/30 p-3 text-sm text-emerald-200">{message}</p>}
