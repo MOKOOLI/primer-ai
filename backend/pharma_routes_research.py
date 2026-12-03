@@ -282,7 +282,7 @@ def register_research_routes(
     ):
         """Return FDA spontaneous adverse-event reports for research triage only."""
         term = re.sub(r"[^A-Za-z0-9 .-]", " ", q)
-        term = re.sub(r"\\s+", " ", term).strip()
+        term = re.sub(r"\s+", " ", term).strip()
         if len(term) < 2:
             raise HTTPException(422, "Enter at least two characters")
         digest = hashlib.sha256(term.casefold().encode()).hexdigest()
