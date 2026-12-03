@@ -33,12 +33,12 @@ def _plain(value, limit=1800):
     if isinstance(value, list):
         value = " ".join(str(x) for x in value if x)
     value = re.sub(r"<[^>]*>", " ", str(value or ""))
-    return re.sub(r"\\s+", " ", value).strip()[:limit]
+    return re.sub(r"\s+", " ", value).strip()[:limit]
 
 
 def lookup_fda_labels(name: str, limit: int = 10):
-    term = re.sub(r"[^A-Za-z0-9 .\\-]", " ", name)
-    term = re.sub(r"\\s+", " ", term).strip()
+    term = re.sub(r"[^A-Za-z0-9 .-]", " ", name)
+    term = re.sub(r"\s+", " ", term).strip()
     if len(term) < 2:
         return {"items": [], "total": 0}
     search = (
