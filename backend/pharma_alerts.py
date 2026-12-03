@@ -451,9 +451,12 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                         ))
                         if known_version:
                             continue
-                        old = dict(existing._mapping)
-                        previous_hash = _event_content_hash(old)
-                        change_type = "updated" if previous_hash != content_hash else "baseline"
+                        prior_version = await database.fetch_one(versions.select().where(
+                            (versions.c.user_id == user["id"]) & (versions.c.event_key == key)
+                        ).limit(1))
+                        # Legacy alerts predate version history. Seed a baseline rather than
+                        # falsely claiming that their first observed snapshot is a revision.
+                        change_type = "updated" if prior_version else "baseline"
                         await database.execute(alerts.update().where(
                             (alerts.c.user_id == user["id"]) & (alerts.c.event_key == key)
                         ).values(
