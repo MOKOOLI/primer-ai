@@ -11,6 +11,10 @@ import pharma_safety_scheduler
 
 
 class PharmaSafetySchedulerTests(unittest.TestCase):
+    VALID_PAYLOAD = {
+        "status": "completed", "users_due": 2, "users_checked": 2, "run_id": 9,
+    }
+
     def test_missing_configuration_fails_without_network_call(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(
             pharma_safety_scheduler.requests, "post"
@@ -28,12 +32,30 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
             self.assertEqual(pharma_safety_scheduler.main(), 2)
         post.assert_not_called()
 
+    def test_rejects_ambiguous_or_unsafe_api_origins(self):
+        invalid_urls = (
+            "https://user:pass@primer-ai.onrender.com",
+            "https://primer-ai.onrender.com.evil.test",
+            "https://primer-ai.onrender.com:8443",
+            "https://primer-ai.onrender.com/path",
+            "https://primer-ai.onrender.com?next=evil",
+            "https://127.0.0.1",
+            "https://localhost",
+            "https://primer-ai.onrender.com#fragment",
+        )
+        for api_url in invalid_urls:
+            with self.subTest(api_url=api_url), patch.dict(os.environ, {
+                "BIOAIFLOW_API_URL": api_url,
+                "PHARMA_SCHEDULER_SECRET": "test-secret",
+            }, clear=True), patch.object(
+                pharma_safety_scheduler.requests, "post"
+            ) as post, contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(pharma_safety_scheduler.main(), 2)
+                post.assert_not_called()
+
     def test_posts_with_secret_without_following_redirects(self):
         response = Mock(status_code=200)
-        response.raise_for_status.return_value = None
-        response.json.return_value = {
-            "status": "completed", "users_due": 2, "users_checked": 2, "run_id": 9,
-        }
+        response.json.return_value = self.VALID_PAYLOAD
         with patch.dict(os.environ, {
             "BIOAIFLOW_API_URL": "https://primer-ai.onrender.com/",
             "PHARMA_SCHEDULER_SECRET": "test-secret",
@@ -54,8 +76,9 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
 
     def test_partial_cycle_is_a_successful_cron_execution(self):
         response = Mock(status_code=200)
-        response.raise_for_status.return_value = None
-        response.json.return_value = {"status": "partial"}
+        response.json.return_value = {
+            "status": "partial", "users_due": 3, "users_checked": 2, "run_id": 10,
+        }
         with patch.dict(os.environ, {
             "BIOAIFLOW_API_URL": "https://primer-ai.onrender.com",
             "PHARMA_SCHEDULER_SECRET": "test-secret",
@@ -66,8 +89,7 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
 
     def test_unexpected_status_returns_failure(self):
         response = Mock(status_code=200)
-        response.raise_for_status.return_value = None
-        response.json.return_value = {"status": "running"}
+        response.json.return_value = {**self.VALID_PAYLOAD, "status": "running"}
         with patch.dict(os.environ, {
             "BIOAIFLOW_API_URL": "https://primer-ai.onrender.com",
             "PHARMA_SCHEDULER_SECRET": "test-secret",
@@ -98,6 +120,18 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
         ), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(pharma_safety_scheduler.main(), 1)
 
+    def test_incomplete_or_invalid_counters_are_rejected(self):
+        invalid_payloads = (
+            {"status": "completed"},
+            {**self.VALID_PAYLOAD, "users_due": -1},
+            {**self.VALID_PAYLOAD, "users_checked": 3},
+            {**self.VALID_PAYLOAD, "users_checked": True},
+            {**self.VALID_PAYLOAD, "run_id": False},
+        )
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload):
+                self.assertFalse(pharma_safety_scheduler._valid_scheduler_payload(payload))
+
     def test_invalid_json_fails_without_exposing_secret(self):
         response = Mock(status_code=200)
         response.json.side_effect = ValueError("upstream body contains sensitive data")
@@ -114,7 +148,6 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
 
     def test_http_failure_is_sanitized(self):
         response = Mock(status_code=503)
-        response.raise_for_status.side_effect = requests.HTTPError("upstream body")
         stderr = io.StringIO()
         with patch.dict(os.environ, {
             "BIOAIFLOW_API_URL": "https://primer-ai.onrender.com",
@@ -124,7 +157,6 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
         ), contextlib.redirect_stderr(stderr):
             self.assertEqual(pharma_safety_scheduler.main(), 1)
         self.assertNotIn("test-secret", stderr.getvalue())
-        self.assertNotIn("upstream body", stderr.getvalue())
 
 
 if __name__ == "__main__":
