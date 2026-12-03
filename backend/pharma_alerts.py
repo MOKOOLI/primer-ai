@@ -239,11 +239,12 @@ def _load_ema(kind: str) -> dict:
     return dataset
 
 
-def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None):
+def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None, scheduler_router: APIRouter | None = None):
     watchlist, alerts, runs, versions, schedules, scheduler_runs = define_alert_tables(metadata)
     # Additive tables preserve existing user alerts and audit history.
     metadata.create_all(bind=engine, tables=[watchlist, alerts, runs, versions, schedules, scheduler_runs])
     scheduler_lock = asyncio.Lock()
+    scheduler_target = scheduler_router or router
 
     async def external_call(fn, provider, operation, *args):
         if egress is not None:
@@ -606,7 +607,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 detail="Safety-source refresh failed; the attempt was recorded in audit history",
             ) from None
 
-    @router.post("/alerts/internal/scheduler/run")
+    @scheduler_target.post("/alerts/internal/scheduler/run")
     async def run_scheduled_monitoring(
         scheduler_token: str | None = Header(default=None, alias="X-Pharma-Scheduler-Token"),
     ):
