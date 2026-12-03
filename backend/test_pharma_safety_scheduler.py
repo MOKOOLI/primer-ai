@@ -29,7 +29,7 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
         post.assert_not_called()
 
     def test_posts_with_secret_without_following_redirects(self):
-        response = Mock()
+        response = Mock(status_code=200)
         response.raise_for_status.return_value = None
         response.json.return_value = {
             "status": "completed", "users_due": 2, "users_checked": 2, "run_id": 9,
@@ -53,7 +53,7 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
         )
 
     def test_partial_cycle_is_a_successful_cron_execution(self):
-        response = Mock()
+        response = Mock(status_code=200)
         response.raise_for_status.return_value = None
         response.json.return_value = {"status": "partial"}
         with patch.dict(os.environ, {
@@ -65,7 +65,7 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
             self.assertEqual(pharma_safety_scheduler.main(), 0)
 
     def test_unexpected_status_returns_failure(self):
-        response = Mock()
+        response = Mock(status_code=200)
         response.raise_for_status.return_value = None
         response.json.return_value = {"status": "running"}
         with patch.dict(os.environ, {
@@ -76,9 +76,30 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
         ), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(pharma_safety_scheduler.main(), 1)
 
+    def test_redirect_response_is_rejected_without_parsing_body(self):
+        response = Mock(status_code=302)
+        with patch.dict(os.environ, {
+            "BIOAIFLOW_API_URL": "https://primer-ai.onrender.com",
+            "PHARMA_SCHEDULER_SECRET": "test-secret",
+        }, clear=True), patch.object(
+            pharma_safety_scheduler.requests, "post", return_value=response
+        ), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(pharma_safety_scheduler.main(), 1)
+        response.json.assert_not_called()
+
+    def test_non_object_json_is_rejected(self):
+        response = Mock(status_code=200)
+        response.json.return_value = ["unexpected", "payload"]
+        with patch.dict(os.environ, {
+            "BIOAIFLOW_API_URL": "https://primer-ai.onrender.com",
+            "PHARMA_SCHEDULER_SECRET": "test-secret",
+        }, clear=True), patch.object(
+            pharma_safety_scheduler.requests, "post", return_value=response
+        ), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(pharma_safety_scheduler.main(), 1)
+
     def test_invalid_json_fails_without_exposing_secret(self):
-        response = Mock()
-        response.raise_for_status.return_value = None
+        response = Mock(status_code=200)
         response.json.side_effect = ValueError("upstream body contains sensitive data")
         stderr = io.StringIO()
         with patch.dict(os.environ, {
@@ -92,7 +113,7 @@ class PharmaSafetySchedulerTests(unittest.TestCase):
         self.assertNotIn("sensitive data", stderr.getvalue())
 
     def test_http_failure_is_sanitized(self):
-        response = Mock()
+        response = Mock(status_code=503)
         response.raise_for_status.side_effect = requests.HTTPError("upstream body")
         stderr = io.StringIO()
         with patch.dict(os.environ, {

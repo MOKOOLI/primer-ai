@@ -21,8 +21,15 @@ def main() -> int:
             # Never forward the scheduler credential through an HTTP redirect.
             allow_redirects=False,
         )
-        response.raise_for_status()
+        # raise_for_status() does not reject 3xx responses. Require a final 2xx
+        # response explicitly because redirects are intentionally not followed.
+        if not 200 <= response.status_code < 300:
+            print("pharma_scheduler_failed error=UnexpectedHTTPStatus", file=sys.stderr)
+            return 1
         payload = response.json()
+        if not isinstance(payload, dict):
+            print("pharma_scheduler_failed error=InvalidResponseShape", file=sys.stderr)
+            return 1
         print(
             "pharma_scheduler",
             f"status={payload.get('status')}",
