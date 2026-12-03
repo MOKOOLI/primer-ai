@@ -4,6 +4,16 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
+type SchedulerHealth = {
+  status: "healthy" | "degraded" | "critical" | "unknown";
+  reason: string;
+  last_attempt_at: string | null;
+  last_success_at: string | null;
+  minutes_since_last_attempt: number | null;
+  consecutive_failures: number;
+  scheduler_configured: boolean;
+  recent_runs: { run_id: number; status: string; users_due: number; users_checked: number; started_at: string; duration_ms: number }[];
+};
 type WatchItem = { id: number; drug_name: string; created_at: string };
 type SchedulePreference = { enabled: boolean; interval_hours: number; next_run_at: string | null; last_run_at: string | null; scheduler_available: boolean };
 type RefreshRun = {
@@ -40,6 +50,21 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
   const [versionItems, setVersionItems] = useState<Record<number, AlertVersion[]>>({});
   const [versionsBusy, setVersionsBusy] = useState(false);
   const [schedule, setSchedule] = useState<SchedulePreference>({ enabled: false, interval_hours: 24, next_run_at: null, last_run_at: null, scheduler_available: false });
+  const [schedulerHealth, setSchedulerHealth] = useState<SchedulerHealth | null>(null);
+  const [healthBusy, setHealthBusy] = useState(false);
+
+  const loadSchedulerHealth = useCallback(async () => {
+    setHealthBusy(true);
+    try {
+      const result = await call("/pharma/alerts/admin/scheduler-health");
+      setSchedulerHealth(result as SchedulerHealth);
+    } catch {
+      // Non-admin users intentionally receive 404 and never see this panel.
+      setSchedulerHealth(null);
+    } finally {
+      setHealthBusy(false);
+    }
+  }, [call]);
 
   const load = useCallback(async () => {
     const [w, a, h, s] = await Promise.all([
@@ -54,6 +79,8 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
     setHistory(h.items || []);
     setSchedule({ enabled: Boolean(s.enabled), interval_hours: s.interval_hours || 24, next_run_at: s.next_run_at || null, last_run_at: s.last_run_at || null, scheduler_available: Boolean(s.scheduler_available) });
   }, [call]);
+
+  useEffect(() => { void loadSchedulerHealth(); }, [loadSchedulerHealth]);
 
   useEffect(() => {
     let active = true;
@@ -251,6 +278,48 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
           </article>)}
         </div>}
     </div>
+
+    {schedulerHealth && <section className="space-y-3 rounded-xl border border-amber-800/50 bg-[#172338] p-3" aria-label={fa ? "سلامت زمان‌بند مدیریتی" : "Admin scheduler health"}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold">{fa ? "سلامت زمان‌بند — پنل مدیر" : "Scheduler health — Admin"}</p>
+          <p className="mt-1 text-xs text-slate-400">{fa ? "تشخیص توقف اجرا و شکست‌های متوالی؛ بدون نمایش جزئیات حساس خطا." : "Execution-lag and consecutive-failure detection; sensitive error details are hidden."}</p>
+        </div>
+        <button type="button" className={secondary} disabled={healthBusy} onClick={() => void loadSchedulerHealth()}>
+          {healthBusy ? (fa ? "در حال بررسی…" : "Checking…") : (fa ? "به‌روزرسانی سلامت" : "Refresh health")}
+        </button>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <div className="rounded-lg border border-slate-700 bg-[#0e1b30] p-2">
+          <p className="text-[11px] text-slate-400">{fa ? "وضعیت" : "Status"}</p>
+          <p className={`mt-1 text-sm font-bold ${schedulerHealth.status === "healthy" ? "text-emerald-300" : schedulerHealth.status === "critical" ? "text-rose-300" : "text-amber-300"}`}>
+            {schedulerHealth.status === "healthy" ? (fa ? "سالم" : "Healthy") : schedulerHealth.status === "critical" ? (fa ? "بحرانی" : "Critical") : schedulerHealth.status === "degraded" ? (fa ? "نیازمند بررسی" : "Degraded") : (fa ? "نامشخص" : "Unknown")}
+          </p>
+        </div>
+        <div className="rounded-lg border border-slate-700 bg-[#0e1b30] p-2">
+          <p className="text-[11px] text-slate-400">{fa ? "شکست متوالی" : "Consecutive failures"}</p>
+          <p className="mt-1 text-sm font-bold tabular-nums">{schedulerHealth.consecutive_failures}</p>
+        </div>
+        <div className="rounded-lg border border-slate-700 bg-[#0e1b30] p-2">
+          <p className="text-[11px] text-slate-400">{fa ? "تأخیر از آخرین تلاش (دقیقه)" : "Minutes since last attempt"}</p>
+          <p className="mt-1 text-sm font-bold tabular-nums">{schedulerHealth.minutes_since_last_attempt ?? "—"}</p>
+        </div>
+      </div>
+      <p className="text-xs text-slate-400">
+        {fa ? "آخرین اجرای موفق: " : "Last successful run: "}
+        {schedulerHealth.last_success_at ? new Date(schedulerHealth.last_success_at).toLocaleString(fa ? "fa-IR" : "en-US") : (fa ? "ثبت نشده" : "Not recorded")}
+        {" · "}
+        {schedulerHealth.scheduler_configured ? (fa ? "کلید زمان‌بند پیکربندی شده" : "Scheduler secret configured") : (fa ? "زمان‌بند پیکربندی نشده" : "Scheduler secret not configured")}
+      </p>
+      <p className="text-xs text-slate-400">{fa ? "علت وضعیت: " : "Health reason: "}{schedulerHealth.reason}</p>
+      {schedulerHealth.recent_runs.length > 0 && <div className="space-y-1">
+        <p className="text-xs font-semibold text-slate-300">{fa ? "اجراهای اخیر" : "Recent cycles"}</p>
+        {schedulerHealth.recent_runs.slice(0, 5).map(run => <div key={run.run_id} className="flex flex-wrap justify-between gap-2 rounded-md bg-[#0e1b30] px-2 py-1.5 text-xs">
+          <span className="text-slate-300">#{run.run_id} · {new Date(run.started_at).toLocaleString(fa ? "fa-IR" : "en-US")}</span>
+          <span className={run.status === "completed" ? "text-emerald-300" : run.status === "failed" ? "text-rose-300" : "text-amber-300"}>{run.status} · {run.users_checked}/{run.users_due}</span>
+        </div>)}
+      </div>}
+    </section>}
 
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 pt-4">
       <p className="text-sm font-semibold">{fa ? "صندوق هشدار" : "Alert inbox"} <span className="text-slate-400">({items.length})</span></p>
