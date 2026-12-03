@@ -94,6 +94,7 @@ ADMIN_EMAILS = {email.strip().lower() for email in os.getenv("ADMIN_EMAILS", "")
 EMAIL_ENABLED = bool(SMTP_HOST and SMTP_FROM and APP_BASE_URL)
 if SMTP_HOST and not EMAIL_ENABLED:
     log.warning("Email workflows are disabled until SMTP_FROM and APP_BASE_URL are configured.")
+log.info("Outbound email transport configured: %s", EMAIL_ENABLED)
 
 
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -2496,7 +2497,7 @@ async def request_password_reset(request: Request, req: EmailOnlyRequest):
                 await _send_email(
                     email,
                     "Reset your Primer AI password",
-                    f"Use this one-time link to reset your password (expires in 30 minutes):\\n{link}\\n\\nIf you did not request this, ignore this email."
+                    f"Use this one-time link to reset your password (expires in 30 minutes):\n{link}\n\nIf you did not request this, ignore this email."
                 )
             except Exception:
                 # Never log recipient addresses, reset tokens, or provider credentials.
