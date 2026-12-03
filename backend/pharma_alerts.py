@@ -9,6 +9,7 @@ import asyncio
 import hashlib
 import json
 import re
+from urllib.parse import urlsplit
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -74,11 +75,31 @@ def define_alert_tables(metadata):
 
 
 def _safe_url(value: str, provider: str) -> str:
-    if provider == "EMA" and value.startswith("https://www.ema.europa.eu/"):
-        return value
-    if provider == "FDA" and value.startswith("https://"):
-        return value
-    return DATASETS["dhpc"]["url"] if provider == "EMA" else "https://api.fda.gov/drug/event.json"
+    """Accept only HTTPS URLs on the relevant regulator's official domain."""
+    fallback = DATASETS["dhpc"]["url"] if provider == "EMA" else "https://api.fda.gov/drug/event.json"
+    try:
+        parsed = urlsplit(value)
+        host = (parsed.hostname or "").rstrip(".").lower()
+        # Reject credentials, non-HTTPS schemes, explicit nonstandard ports,
+        # protocol-relative URLs, and empty paths.
+        if (
+            parsed.scheme != "https"
+            or not host
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.port not in (None, 443)
+            or not parsed.path.startswith("/")
+        ):
+            return fallback
+        if provider == "EMA":
+            allowed = host == "ema.europa.eu" or host.endswith(".ema.europa.eu")
+        elif provider == "FDA":
+            allowed = host == "fda.gov" or host.endswith(".fda.gov")
+        else:
+            return fallback
+        return value if allowed else fallback
+    except (TypeError, ValueError):
+        return fallback
 
 
 def _event_key(provider: str, identity: str) -> str:
