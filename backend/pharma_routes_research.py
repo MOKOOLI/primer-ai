@@ -63,6 +63,7 @@ from pharma_docking import (
 from pharma_intelligence import lookup_fda, lookup_ema, lookup_pubchem
 from pharma_regulatory import (lookup_fda_labels, RegulatorySourceUnavailable, get_dailymed_history, compare_dailymed_versions, RegulatoryRecordNotFound, RegulatoryVersionUnavailable)
 from pharma_observability import docking_event, upstream_event
+from pharma_ema import DATASETS as EMA_DATASETS, EMA_CACHE_TTL, fetch_ema_dataset, search_ema_records
 
 log = logging.getLogger("primerai.pharma")
 
@@ -464,6 +465,71 @@ def register_research_routes(
         upstream_event(provider="DailyMed", operation="label_diff", ok=True,
                        changes=result.get("total_changes", 0))
         return {**result, "provider": "DailyMed", "retrieved_at": _iso(ts)}
+
+
+    @router.get("/regulatory/ema/events")
+    async def regulatory_ema_events(
+        q: str = Query(..., min_length=2, max_length=100),
+        kind: Literal["all", "medicines", "post_authorisation", "dhpc", "psusa", "shortages", "referrals"] = "all",
+        limit: int = Query(30, ge=1, le=50),
+        user=Depends(get_current_user),
+    ):
+        """Search official EMA public JSON datasets with record-level source links."""
+        term = re.sub(r"\\s+", " ", q).strip()
+        if len(term) < 2:
+            raise HTTPException(422, "Search term must contain at least two characters")
+        selected = list(EMA_DATASETS) if kind == "all" else [kind]
+        records, sources, errors = [], [], []
+        for dataset_kind in selected:
+            try:
+                payload, fetched_at = await cached(
+                    f"ema-regulatory:{dataset_kind}:v1",
+                    lambda dataset_kind=dataset_kind: fetch_ema_dataset(dataset_kind),
+                    EMA_CACHE_TTL,
+                )
+                found = search_ema_records(payload, term, limit=50)
+                records.extend(found)
+                sources.append({
+                    "dataset": dataset_kind,
+                    "label": payload.get("label"),
+                    "total_records": payload.get("total_records", 0),
+                    "matched": len(found),
+                    "dataset_timestamp": payload.get("timestamp"),
+                    "retrieved_at": _iso(fetched_at),
+                    "source_url": payload.get("source_url"),
+                })
+                upstream_event(provider="EMA", operation=f"regulatory_{dataset_kind}", ok=True,
+                               matched=len(found))
+            except HTTPException as exc:
+                if exc.status_code != 502:
+                    raise
+                errors.append({"dataset": dataset_kind, "message": "This EMA dataset is temporarily unavailable."})
+                upstream_event(provider="EMA", operation=f"regulatory_{dataset_kind}", ok=False,
+                               error="source_unavailable")
+            except Exception:
+                errors.append({"dataset": dataset_kind, "message": "This EMA dataset could not be processed."})
+                upstream_event(provider="EMA", operation=f"regulatory_{dataset_kind}", ok=False,
+                               error="processing_failed")
+        if not sources:
+            raise HTTPException(502, "EMA public regulatory datasets are temporarily unavailable")
+        records = records[:limit]
+        return {
+            "provider": "European Medicines Agency (EMA)",
+            "query": term,
+            "kind": kind,
+            "records": records,
+            "total_matches": sum(source["matched"] for source in sources),
+            "returned": len(records),
+            "sources": sources,
+            "errors": errors,
+            "retrieved_at": _iso(datetime.now(timezone.utc)),
+            "disclaimer": (
+                "EMA public website datasets cover the stated centrally authorised medicines "
+                "and selected regulatory procedures; they are not a complete register of every "
+                "nationally authorised medicine in the EEA. Records link to the source page and "
+                "must be interpreted in their regulatory context. Research use only."
+            ),
+        }
 
     @router.get("/intelligence")
     async def research_intelligence(
