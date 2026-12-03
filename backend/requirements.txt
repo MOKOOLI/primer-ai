@@ -14,3 +14,4 @@ requests
 slowapi
 email-validator
 vina==1.2.5
+google-auth>=2.29,<3
