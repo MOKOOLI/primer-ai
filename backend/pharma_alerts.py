@@ -141,6 +141,13 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         )
         if existing:
             return {"item": dict(existing._mapping), "already_exists": True}
+        count = await database.fetch_val(
+            sqlalchemy.select(sqlalchemy.func.count()).select_from(watchlist).where(
+                watchlist.c.user_id == user["id"]
+            )
+        )
+        if int(count or 0) >= 10:
+            raise HTTPException(409, "Watchlist limit is 10 medicines")
         try:
             row_id = await database.execute(watchlist.insert().values(
                 user_id=user["id"], drug_name=name, normalized_name=normalized,
