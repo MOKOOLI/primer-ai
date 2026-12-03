@@ -70,7 +70,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
         setItems(a.items || []);
         setUnread(a.unread_count || 0);
         setHistory(h.items || []);
-        setSchedule({ enabled: Boolean(s.enabled), interval_hours: s.interval_hours || 24, next_run_at: s.next_run_at || null, last_run_at: s.last_run_at || null });
+        setSchedule({ enabled: Boolean(s.enabled), interval_hours: s.interval_hours || 24, next_run_at: s.next_run_at || null, last_run_at: s.last_run_at || null, scheduler_available: Boolean(s.scheduler_available) });
       } catch (e: any) {
         if (active) setError(String(e?.message || (fa ? "بارگذاری مرکز هشدار ناموفق بود." : "Could not load alert center.")));
       } finally {
