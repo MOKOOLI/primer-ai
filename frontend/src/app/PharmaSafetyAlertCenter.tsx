@@ -80,7 +80,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
     setSchedule({ enabled: Boolean(s.enabled), interval_hours: s.interval_hours || 24, next_run_at: s.next_run_at || null, last_run_at: s.last_run_at || null, scheduler_available: Boolean(s.scheduler_available) });
   }, [call]);
 
-  useEffect(() => { void loadSchedulerHealth(); }, [loadSchedulerHealth]);
+  useEffect(() => { void Promise.resolve().then(loadSchedulerHealth); }, [loadSchedulerHealth]);
 
   useEffect(() => {
     let active = true;
