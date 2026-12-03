@@ -59,7 +59,7 @@ export default function PharmaRegulatoryPanel({ call, lang }: Props) {
     } finally { setBusy(false); }
   };
 
-  const date = (value: string) => /^\\d{8}$/.test(value || "")
+  const date = (value: string) => /^\d{8}$/.test(value || "")
     ? `${value.slice(0,4)}-${value.slice(4,6)}-${value.slice(6,8)}` : (value || "—");
 
   return <section className="space-y-4 rounded-2xl border border-cyan-900/70 bg-[#101d34] p-4 text-slate-100" aria-labelledby="pharma-regulatory-title">
