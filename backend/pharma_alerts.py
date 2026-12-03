@@ -5,6 +5,7 @@ identity; they are research signals, not causality or clinical recommendations.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import re
 from datetime import datetime, timedelta, timezone
@@ -218,45 +219,63 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         inserted = 0
         source_errors = []
         now = datetime.now(timezone.utc).isoformat()
-        for drug in tracked:
+
+        # Load each bounded EMA dataset once per refresh, in parallel. The
+        # process cache then amortizes downloads across subsequent refreshes.
+        ema_results = await asyncio.gather(
+            *(asyncio.to_thread(_load_ema, kind) for kind in EMA_KINDS),
+            return_exceptions=True,
+        )
+        ema_datasets = {}
+        for kind, result in zip(EMA_KINDS, ema_results):
+            if isinstance(result, Exception):
+                source_errors.append({"source": f"EMA:{kind}"})
+            else:
+                ema_datasets[kind] = result
+
+        # Keep upstream concurrency bounded even when a user follows many drugs.
+        semaphore = asyncio.Semaphore(3)
+        async def load_fda(drug_name):
+            async with semaphore:
+                try:
+                    return await asyncio.to_thread(_fetch_fda_events, drug_name)
+                except Exception:
+                    return None
+
+        fda_results = await asyncio.gather(
+            *(load_fda(dict(row._mapping)["drug_name"]) for row in tracked)
+        )
+
+        for drug, fda_items in zip(tracked, fda_results):
             drug_row = dict(drug._mapping)
             candidates = []
-            try:
-                for kind in EMA_KINDS:
-                    try:
-                        dataset = await __import__("asyncio").to_thread(_load_ema, kind)
-                        for record in search_ema_records(dataset, drug_row["drug_name"], 8):
-                            identity = record.get("procedure_number") or record.get("source_url") or (
-                                record.get("name", "") + record.get("event_date", "")
-                            )
-                            candidates.append({
-                                "provider": "EMA", "identity": f"{kind}:{identity}",
-                                "category": record.get("dataset_label") or kind,
-                                "title": record.get("name") or "EMA regulatory event",
-                                "summary": " · ".join(filter(None, [
-                                    record.get("active_substance", ""), record.get("status", ""),
-                                    record.get("procedure_number", ""),
-                                ]))[:1500],
-                                "event_date": record.get("event_date") or record.get("published_date") or "",
-                                "source_url": _safe_url(record.get("source_url") or "", "EMA"),
-                            })
-                    except Exception:
-                        source_errors.append({"drug": drug_row["drug_name"], "source": f"EMA:{kind}"})
-            except Exception:
-                source_errors.append({"drug": drug_row["drug_name"], "source": "EMA"})
-            try:
-                fda_items = await __import__("asyncio").to_thread(_fetch_fda_events, drug_row["drug_name"])
+            for kind, dataset in ema_datasets.items():
+                try:
+                    for record in search_ema_records(dataset, drug_row["drug_name"], 8):
+                        identity = record.get("procedure_number") or record.get("source_url") or (
+                            record.get("name", "") + record.get("event_date", "")
+                        )
+                        candidates.append({
+                            "provider": "EMA", "identity": f"{kind}:{identity}",
+                            "category": record.get("dataset_label") or kind,
+                            "title": record.get("name") or "EMA regulatory event",
+                            "summary": " · ".join(filter(None, [
+                                record.get("active_substance", ""), record.get("status", ""),
+                                record.get("procedure_number", ""),
+                            ]))[:1500],
+                            "event_date": record.get("event_date") or record.get("published_date") or "",
+                            "source_url": _safe_url(record.get("source_url") or "", "EMA"),
+                        })
+                except Exception:
+                    source_errors.append({"drug": drug_row["drug_name"], "source": f"EMA:{kind}"})
+            if fda_items is None:
+                source_errors.append({"drug": drug_row["drug_name"], "source": "FDA FAERS"})
+            else:
                 for item in fda_items:
                     candidates.append({"provider": "FDA", **item})
-            except Exception:
-                source_errors.append({"drug": drug_row["drug_name"], "source": "FDA FAERS"})
+
             for item in candidates:
                 key = _event_key(item["provider"], item["identity"])
-                exists = await database.fetch_one(alerts.select().where(
-                    (alerts.c.user_id == user["id"]) & (alerts.c.event_key == key)
-                ))
-                if exists:
-                    continue
                 try:
                     await database.execute(alerts.insert().values(
                         user_id=user["id"], watchlist_id=drug_row["id"], event_key=key,
@@ -267,7 +286,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                     ))
                     inserted += 1
                 except sqlalchemy.exc.IntegrityError:
-                    # A concurrent refresh may have inserted the same source event.
+                    # A repeated or concurrent refresh cannot duplicate an event.
                     continue
         return {"new_alerts": inserted, "checked_drugs": len(tracked),
                 "source_errors": source_errors[:30], "retrieved_at": now,
