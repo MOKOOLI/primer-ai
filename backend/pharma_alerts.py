@@ -121,9 +121,14 @@ def _load_ema(kind: str) -> dict:
     return dataset
 
 
-def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user):
+def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None):
     watchlist, alerts = define_alert_tables(metadata)
     metadata.create_all(bind=engine, tables=[watchlist, alerts])
+
+    async def external_call(fn, provider, operation, *args):
+        if egress is not None:
+            return await egress.run_external(fn, provider, operation, args)
+        return await asyncio.to_thread(fn, *args)
 
     @router.get("/alerts/watchlist")
     async def list_watchlist(user=Depends(get_current_user)):
@@ -223,7 +228,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         # Load each bounded EMA dataset once per refresh, in parallel. The
         # process cache then amortizes downloads across subsequent refreshes.
         ema_results = await asyncio.gather(
-            *(asyncio.to_thread(_load_ema, kind) for kind in EMA_KINDS),
+            *(external_call(_load_ema, "EMA", "safety_alert_refresh", kind) for kind in EMA_KINDS),
             return_exceptions=True,
         )
         ema_datasets = {}
@@ -238,7 +243,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         async def load_fda(drug_name):
             async with semaphore:
                 try:
-                    return await asyncio.to_thread(_fetch_fda_events, drug_name)
+                    return await external_call(_fetch_fda_events, "FDA FAERS", "safety_alert_refresh", drug_name)
                 except Exception:
                     return None
 
