@@ -288,6 +288,30 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         ))
         return {"items": [dict(row._mapping) for row in rows], "unread_count": int(unread or 0)}
 
+    @router.get("/alerts/inbox/{alert_id}/versions")
+    async def list_alert_versions(
+        alert_id: int, limit: int = Query(50, ge=1, le=100),
+        user=Depends(get_current_user),
+    ):
+        alert = await database.fetch_one(alerts.select().where(
+            (alerts.c.id == alert_id) & (alerts.c.user_id == user["id"])
+        ))
+        if not alert:
+            raise HTTPException(404, "Alert not found")
+        rows = await database.fetch_all(versions.select().where(
+            (versions.c.user_id == user["id"]) &
+            (versions.c.event_key == alert["event_key"])
+        ).order_by(versions.c.observed_at.desc()).limit(limit))
+        items = []
+        for row in rows:
+            item = dict(row._mapping)
+            try:
+                item["snapshot"] = json.loads(item["snapshot"] or "{}")
+            except (TypeError, ValueError):
+                item["snapshot"] = {}
+            items.append(item)
+        return {"items": items}
+
     @router.post("/alerts/inbox/{alert_id}/read")
     async def mark_alert_read(alert_id: int, user=Depends(get_current_user)):
         result = await database.execute(alerts.update().where(
@@ -329,8 +353,9 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         if not tracked:
             raise HTTPException(400, "Add at least one medicine to the watchlist first")
         inserted = 0
+        updated_events = 0
         source_errors = []
-        source_counts = {"EMA": 0, "FDA": 0}
+        source_counts = {"EMA": 0, "FDA": 0, "updated_events": 0}
         started_dt = datetime.now(timezone.utc)
         now = started_dt.isoformat()
         run_id = await database.execute(runs.insert().values(
@@ -457,6 +482,9 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                         # Legacy alerts predate version history. Seed a baseline rather than
                         # falsely claiming that their first observed snapshot is a revision.
                         change_type = "updated" if prior_version else "baseline"
+                        if change_type == "updated":
+                            updated_events += 1
+                            source_counts["updated_events"] = updated_events
                         await database.execute(alerts.update().where(
                             (alerts.c.user_id == user["id"]) & (alerts.c.event_key == key)
                         ).values(
@@ -486,7 +514,8 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 source_counts=json.dumps(source_counts),
                 finished_at=finished_at, duration_ms=duration_ms,
             ))
-            return {"run_id": run_id, "status": status, "new_alerts": inserted, "checked_drugs": len(tracked),
+            return {"run_id": run_id, "status": status, "new_alerts": inserted,
+                    "updated_events": updated_events, "checked_drugs": len(tracked),
                     "source_errors": source_errors[:30], "source_counts": source_counts,
                     "retrieved_at": finished_at, "duration_ms": duration_ms,
                     "note": "A lack of returned reports is not evidence of safety. FAERS reports do not establish causality, incidence or comparative risk."}
