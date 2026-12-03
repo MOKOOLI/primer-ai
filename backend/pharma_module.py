@@ -84,6 +84,7 @@ from pharma_access import build_access_layer
 from pharma_runtime import build_runtime
 from pharma_routes_org import register_org_routes
 from pharma_routes_research import register_research_routes
+from pharma_alerts import register_safety_alert_routes
 try:  # optional modules: never block the core Pharma API
     from pharma_vaccine import register_vaccine_routes
     from pharma_workspace import register_workspace_routes
@@ -152,6 +153,10 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
         cached=cached,
         load_drug=load_drug,
         egress=egress,
+    )
+    register_safety_alert_routes(
+        router, database=database, metadata=metadata, engine=engine,
+        get_current_user=get_current_user, egress=egress,
     )
 
     if register_vaccine_routes is not None:

@@ -1,0 +1,184 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
+type WatchItem = { id: number; drug_name: string; created_at: string };
+type AlertItem = {
+  id: number; watchlist_id: number; drug_name: string; source: "FDA" | "EMA"; category: string;
+  title: string; summary: string; event_date: string; source_url: string;
+  retrieved_at: string; is_read: boolean;
+};
+
+const field = "min-w-0 w-full rounded-xl border border-slate-600 bg-[#172743] px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-400 focus:border-cyan-300 focus:outline-none";
+const action = "rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-50";
+const secondary = "rounded-xl border border-slate-600 bg-[#172743] px-3 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-300 disabled:opacity-50";
+
+export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
+  const fa = lang === "fa";
+  const [name, setName] = useState("");
+  const [watchlist, setWatchlist] = useState<WatchItem[]>([]);
+  const [items, setItems] = useState<AlertItem[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(async () => {
+    const [w, a] = await Promise.all([
+      call("/pharma/alerts/watchlist"),
+      call("/pharma/alerts/inbox?limit=100"),
+    ]);
+    setWatchlist(w.items || []);
+    setItems(a.items || []);
+    setUnread(a.unread_count || 0);
+  }, [call]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const [w, a] = await Promise.all([
+          call("/pharma/alerts/watchlist"),
+          call("/pharma/alerts/inbox?limit=100"),
+        ]);
+        if (!active) return;
+        setWatchlist(w.items || []);
+        setItems(a.items || []);
+        setUnread(a.unread_count || 0);
+      } catch (e: any) {
+        if (active) setError(String(e?.message || (fa ? "بارگذاری مرکز هشدار ناموفق بود." : "Could not load alert center.")));
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [call, fa]);
+
+  const add = async () => {
+    const term = name.trim();
+    if (term.length < 2) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await call("/pharma/alerts/watchlist", {
+        method: "POST", body: JSON.stringify({ drug_name: term }),
+      });
+      setName("");
+      await load();
+      setMessage(result.already_exists
+        ? (fa ? "این دارو از قبل در فهرست است." : "This medicine is already tracked.")
+        : (fa ? "دارو به فهرست پایش اضافه شد." : "Medicine added to your watchlist."));
+    } catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(false); }
+  };
+
+  const remove = async (id: number) => {
+    setBusy(true); setError("");
+    try { await call(`/pharma/alerts/watchlist/${id}`, { method: "DELETE" }); await load(); }
+    catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(false); }
+  };
+
+  const refresh = async () => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await call("/pharma/alerts/refresh", { method: "POST" });
+      await load();
+      setMessage(fa
+        ? `بررسی ${result.checked_drugs} دارو تمام شد؛ ${result.new_alerts} هشدار جدید ثبت شد.`
+        : `Checked ${result.checked_drugs} medicines; saved ${result.new_alerts} new alerts.`);
+      if (result.source_errors?.length) setError(fa
+        ? `برخی منابع پاسخ ندادند (${result.source_errors.length} خطا). نتایج موجود حفظ شده‌اند.`
+        : `Some sources were unavailable (${result.source_errors.length} errors). Available results were retained.`);
+    } catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(false); }
+  };
+
+  const markRead = async (id: number) => {
+    try {
+      await call(`/pharma/alerts/inbox/${id}/read`, { method: "POST" });
+      setItems(current => current.map(item => item.id === id ? { ...item, is_read: true } : item));
+      setUnread(current => Math.max(0, current - 1));
+    } catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  const markAllRead = async () => {
+    try {
+      await call("/pharma/alerts/inbox/read-all", { method: "POST" });
+      setItems(current => current.map(item => ({ ...item, is_read: true })));
+      setUnread(0);
+    } catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  return <section className="space-y-4 rounded-2xl border border-cyan-900/60 bg-[#0e1b30] p-4 text-slate-100" aria-labelledby="pharma-alert-center-title">
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div className="space-y-1">
+        <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">FDA FAERS · EMA public datasets</p>
+        <h3 id="pharma-alert-center-title" className="text-xl font-bold">{fa ? "مرکز هشدار ایمنی دارو" : "Drug Safety Alert Center"}</h3>
+        <p className="max-w-3xl text-sm leading-6 text-slate-300">{fa
+          ? "داروها را دنبال کنید و رویدادهای رگولاتوری و گزارش‌های پس از عرضه را در صندوق هشدار شخصی خود دریافت کنید. بررسی منابع با درخواست شما انجام می‌شود."
+          : "Follow medicines and collect regulatory events and post-marketing reports in your private alert inbox. Source checks run when you request them."}</p>
+      </div>
+      <div className="rounded-xl border border-cyan-700/50 bg-cyan-300/10 px-3 py-2 text-center">
+        <p className="text-[11px] text-cyan-200">{fa ? "خوانده‌نشده" : "Unread"}</p>
+        <p className="text-2xl font-bold tabular-nums">{unread}</p>
+      </div>
+    </header>
+
+    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <input className={field} dir="auto" value={name} onChange={e => setName(e.target.value)}
+        onKeyDown={e => { if (e.key === "Enter") void add(); }}
+        placeholder={fa ? "نام ژنریک یا نام دارو (حداقل ۲ نویسه)" : "Generic or brand medicine name (at least 2 characters)"} />
+      <button className={action} type="button" disabled={busy || name.trim().length < 2} onClick={() => void add()}>
+        {fa ? "افزودن به فهرست پایش" : "Add to watchlist"}
+      </button>
+    </div>
+
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm font-semibold">{fa ? `داروهای تحت پایش (${watchlist.length})` : `Tracked medicines (${watchlist.length})`}</p>
+      <button type="button" className={action} disabled={busy || watchlist.length === 0} onClick={() => void refresh()}>
+        {busy ? (fa ? "در حال بررسی…" : "Checking sources…") : (fa ? "بررسی منابع و دریافت هشدارها" : "Check sources & collect alerts")}
+      </button>
+    </div>
+    {watchlist.length === 0 && !loading && <p className="rounded-xl border border-slate-700 p-3 text-sm text-slate-400">{fa ? "هنوز دارویی اضافه نشده است." : "Your watchlist is empty."}</p>}
+    <div className="flex flex-wrap gap-2">
+      {watchlist.map(item => <span key={item.id} className="inline-flex items-center gap-2 rounded-full border border-slate-600 bg-[#172743] px-3 py-1.5 text-sm">
+        <span>{item.drug_name}</span>
+        <button type="button" disabled={busy} onClick={() => void remove(item.id)} aria-label={fa ? `حذف ${item.drug_name}` : `Remove ${item.drug_name}`} className="text-slate-400 hover:text-rose-300">×</button>
+      </span>)}
+    </div>
+
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 pt-4">
+      <p className="text-sm font-semibold">{fa ? "صندوق هشدار" : "Alert inbox"} <span className="text-slate-400">({items.length})</span></p>
+      {unread > 0 && <button type="button" className={secondary} onClick={() => void markAllRead()}>{fa ? "علامت‌گذاری همه به‌عنوان خوانده‌شده" : "Mark all as read"}</button>}
+    </div>
+    {loading && <p className="text-sm text-slate-400">{fa ? "در حال بارگذاری…" : "Loading…"}</p>}
+    {!loading && items.length === 0 && <p className="rounded-xl border border-slate-700 p-3 text-sm text-slate-400">{fa ? "هشداری ثبت نشده است. ابتدا دارو اضافه و منابع را بررسی کنید." : "No alerts yet. Add a medicine and check the sources."}</p>}
+    <div className="space-y-2">
+      {items.map(item => <article key={item.id} className={`space-y-2 rounded-xl border p-3 ${item.is_read ? "border-slate-700 bg-[#14233a]" : "border-cyan-700/60 bg-cyan-950/20"}`}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="font-semibold">{item.title}</p>
+            <p className="mt-1 text-xs text-cyan-200">{item.drug_name}</p>
+            <p className="mt-1 text-xs text-slate-400">{item.source} · {item.category}{item.event_date ? ` · ${item.event_date}` : ""}</p>
+          </div>
+          {!item.is_read && <span className="rounded-full bg-cyan-300/15 px-2 py-1 text-[11px] font-semibold text-cyan-200">{fa ? "جدید" : "New"}</span>}
+        </div>
+        {item.summary && <p className="text-sm leading-6 text-slate-300">{item.summary}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <a className="text-xs font-semibold text-cyan-200 underline" href={item.source_url} target="_blank" rel="noreferrer">{fa ? "مشاهده منبع اصلی ↗" : "Open primary source ↗"}</a>
+          {!item.is_read && <button type="button" className={secondary} onClick={() => void markRead(item.id)}>{fa ? "خوانده شد" : "Mark read"}</button>}
+        </div>
+      </article>)}
+    </div>
+    {message && <p role="status" className="rounded-xl border border-emerald-600/40 bg-emerald-950/30 p-3 text-sm text-emerald-200">{message}</p>}
+    {error && <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">{error}</p>}
+    <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100">
+      {fa
+        ? "گزارش‌های FAERS خوداظهاری و مستعد کم‌گزارشی، گزارش تکراری و سوگیری هستند و رابطه علت‌ومعلولی، میزان بروز یا خطر مقایسه‌ای را اثبات نمی‌کنند. نبود هشدار به معنی ایمن‌بودن دارو نیست. داده‌های EMA نیز فقط مجموعه‌داده‌های عمومی منتخب را پوشش می‌دهند. این مرکز ابزار پژوهشی است، نه سامانه تصمیم‌گیری درمانی."
+        : "FAERS reports are spontaneous and subject to under-reporting, duplicates and reporting bias; they do not establish causality, incidence or comparative risk. No alert does not mean a medicine is safe. EMA coverage is limited to selected public datasets. This is a research tool, not a clinical decision system."}
+    </p>
+  </section>;
+}
