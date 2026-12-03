@@ -305,6 +305,13 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
             await database.execute(watchlist.delete().where(
                 (watchlist.c.id == item_id) & (watchlist.c.user_id == user["id"])
             ))
+            remaining = await database.fetch_val(sqlalchemy.select(sqlalchemy.func.count()).select_from(watchlist).where(
+                watchlist.c.user_id == user["id"]
+            ))
+            if not int(remaining or 0):
+                await database.execute(schedules.update().where(schedules.c.user_id == user["id"]).values(
+                    enabled=False, updated_at=datetime.now(timezone.utc).isoformat()
+                ))
         return {"deleted": True}
 
     @router.get("/alerts/inbox")
