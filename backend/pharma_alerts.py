@@ -264,6 +264,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
             started_at=now, finished_at=now, duration_ms=0,
         ))
 
+        try:
             # Load each bounded EMA dataset once per refresh, in parallel. The
             # process cache then amortizes downloads across subsequent refreshes.
             ema_results = await asyncio.gather(
