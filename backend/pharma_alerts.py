@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -39,6 +40,19 @@ def define_alert_tables(metadata):
         sqlalchemy.Column("created_at", sqlalchemy.String(40), nullable=False),
         sqlalchemy.UniqueConstraint("user_id", "normalized_name", name="uq_pharma_watch_user_drug"),
     )
+    runs = sqlalchemy.Table(
+        "pharma_safety_refresh_runs", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, nullable=False, index=True),
+        sqlalchemy.Column("status", sqlalchemy.String(20), nullable=False),
+        sqlalchemy.Column("checked_drugs", sqlalchemy.Integer, nullable=False, default=0),
+        sqlalchemy.Column("new_alerts", sqlalchemy.Integer, nullable=False, default=0),
+        sqlalchemy.Column("source_errors", sqlalchemy.Text, nullable=False, default="[]"),
+        sqlalchemy.Column("source_counts", sqlalchemy.Text, nullable=False, default="{}"),
+        sqlalchemy.Column("started_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("finished_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("duration_ms", sqlalchemy.Integer, nullable=False, default=0),
+    )
     alerts = sqlalchemy.Table(
         "pharma_safety_alerts", metadata,
         sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
@@ -56,7 +70,7 @@ def define_alert_tables(metadata):
         sqlalchemy.Column("is_read", sqlalchemy.Boolean, nullable=False, default=False),
         sqlalchemy.UniqueConstraint("user_id", "event_key", name="uq_pharma_alert_user_event"),
     )
-    return watchlist, alerts
+    return watchlist, alerts, runs
 
 
 def _safe_url(value: str, provider: str) -> str:
@@ -123,8 +137,8 @@ def _load_ema(kind: str) -> dict:
 
 
 def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None):
-    watchlist, alerts = define_alert_tables(metadata)
-    metadata.create_all(bind=engine, tables=[watchlist, alerts])
+    watchlist, alerts, runs = define_alert_tables(metadata)
+    metadata.create_all(bind=engine, tables=[watchlist, alerts, runs])
 
     async def external_call(fn, provider, operation, *args):
         if egress is not None:
@@ -215,6 +229,23 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         ).values(is_read=True))
         return {"updated": True}
 
+    @router.get("/alerts/history")
+    async def list_refresh_history(limit: int = Query(20, ge=1, le=100), user=Depends(get_current_user)):
+        rows = await database.fetch_all(
+            runs.select().where(runs.c.user_id == user["id"])
+            .order_by(runs.c.started_at.desc()).limit(limit)
+        )
+        items = []
+        for row in rows:
+            item = dict(row._mapping)
+            try:
+                item["source_errors"] = json.loads(item["source_errors"] or "[]")
+                item["source_counts"] = json.loads(item["source_counts"] or "{}")
+            except (TypeError, ValueError):
+                item["source_errors"], item["source_counts"] = [], {}
+            items.append(item)
+        return {"items": items}
+
     @router.post("/alerts/refresh")
     async def refresh_alerts(user=Depends(get_current_user)):
         tracked = await database.fetch_all(watchlist.select().where(
@@ -224,7 +255,14 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
             raise HTTPException(400, "Add at least one medicine to the watchlist first")
         inserted = 0
         source_errors = []
-        now = datetime.now(timezone.utc).isoformat()
+        source_counts = {"EMA": 0, "FDA": 0}
+        started_dt = datetime.now(timezone.utc)
+        now = started_dt.isoformat()
+        run_id = await database.execute(runs.insert().values(
+            user_id=user["id"], status="running", checked_drugs=len(tracked),
+            new_alerts=0, source_errors="[]", source_counts="{}",
+            started_at=now, finished_at=now, duration_ms=0,
+        ))
 
         # Load each bounded EMA dataset once per refresh, in parallel. The
         # process cache then amortizes downloads across subsequent refreshes.
@@ -272,6 +310,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                             "event_date": record.get("event_date") or record.get("published_date") or "",
                             "source_url": _safe_url(record.get("source_url") or "", "EMA"),
                         })
+                        source_counts["EMA"] += 1
                 except Exception:
                     source_errors.append({"drug": drug_row["drug_name"], "source": f"EMA:{kind}"})
             if fda_items is None:
@@ -279,6 +318,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
             else:
                 for item in fda_items:
                     candidates.append({"provider": "FDA", **item})
+                    source_counts["FDA"] += 1
 
             for item in candidates:
                 key = _event_key(item["provider"], str(drug_row["id"]) + ":" + item["identity"])
@@ -295,6 +335,19 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 except sqlalchemy.exc.IntegrityError:
                     # A repeated or concurrent refresh cannot duplicate an event.
                     continue
-        return {"new_alerts": inserted, "checked_drugs": len(tracked),
-                "source_errors": source_errors[:30], "retrieved_at": now,
+        finished_dt = datetime.now(timezone.utc)
+        finished_at = finished_dt.isoformat()
+        status = "partial" if source_errors else "completed"
+        duration_ms = max(0, int((finished_dt - started_dt).total_seconds() * 1000))
+        await database.execute(runs.update().where(
+            (runs.c.id == run_id) & (runs.c.user_id == user["id"])
+        ).values(
+            status=status, new_alerts=inserted,
+            source_errors=json.dumps(source_errors[:30], ensure_ascii=False),
+            source_counts=json.dumps(source_counts),
+            finished_at=finished_at, duration_ms=duration_ms,
+        ))
+        return {"run_id": run_id, "status": status, "new_alerts": inserted, "checked_drugs": len(tracked),
+                "source_errors": source_errors[:30], "source_counts": source_counts,
+                "retrieved_at": finished_at, "duration_ms": duration_ms,
                 "note": "A lack of returned reports is not evidence of safety. FAERS reports do not establish causality, incidence or comparative risk."}
