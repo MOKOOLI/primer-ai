@@ -21,7 +21,7 @@ MAX_SECTIONS = 60
 MAX_CONTENT_BYTES = 1_500_000
 KINDS = {"uniprot", "bcell", "tcell", "coverage", "construct", "structure_qc", "interface", "codon", "clone", "enrichment", "string", "geo",
          "variant", "standard_curve", "genorm", "alignment", "conservancy", "primer_snp", "landscape", "vaccine_report", "primer", "sample_qc",
-         "qpcr_analysis", "note"}
+         "qpcr_analysis", "resource_plan", "licensing_opportunity", "data_room_document", "partner_qa", "note"}
 
 
 def now_iso() -> str:

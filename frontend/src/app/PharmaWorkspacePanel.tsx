@@ -27,7 +27,7 @@ function Bars({ data }: { data: Record<string, number> }) {
 export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const fa = lang === "fa";
   const L = (en: string, f: string) => (fa ? f : en);
-  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده")];
+  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات"), L("Management dashboard", "داشبورد مدیریتی"), L("Portfolio intelligence", "هوشمندی سبد کاندیدها"), L("Cost & resource planner", "برنامه‌ریز هزینه و منابع"), L("Licensing & partnerships", "لایسنسینگ و مشارکت‌ها"), L("Due diligence data room", "اتاق داده ارزیابی موشکافانه")];
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -51,7 +51,7 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const [comments, setComments] = useState<Record<string, string>>({});
 
   const loadList = useCallback(async () => { if (orgId) setList((await api(`/organizations/${orgId}/dossiers`)).items); }, [orgId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (orgId && tab === 0) { void loadList().catch(fail); void api(`/organizations/${orgId}/members`).then((r) => setMembers(r.items || [])).catch(() => setMembers([])); } }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (orgId && (tab === 0 || tab === 4)) { void loadList().catch(fail); void api(`/organizations/${orgId}/members`).then((r) => setMembers(r.items || [])).catch(() => setMembers([])); } }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const sectionsFromQueue = () => [...queue.map((q) => ({ kind: q.kind, title: q.title, data: q.data, text: q.text, added_at: q.added_at })), ...(noteText.trim() ? [{ kind: "note", title: L("Note", "یادداشت"), text: noteText.trim() }] : [])];
   const fetchDossier = async (id: string) => { setMethods(null); setAudit(null); setOpen(await api(`/organizations/${orgId}/dossiers/${id}`)); };
   const openDossier = (id: string) => run("open", async () => { await fetchDossier(id); });
@@ -85,6 +85,420 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
     w.document.close(); w.focus(); w.print();
   };
   const statusColor = (s: string) => (s === "approved" ? "text-emerald-300" : s === "changes_requested" ? "text-amber-200" : "text-slate-300");
+
+  /* ---------------- R&D action tracker ---------------- */
+  const [actions, setActions] = useState<any[]>([]);
+  const [actionTitle, setActionTitle] = useState("");
+  const [actionDescription, setActionDescription] = useState("");
+  const [actionAssignee, setActionAssignee] = useState("");
+  const [actionDue, setActionDue] = useState("");
+  const [actionPriority, setActionPriority] = useState("normal");
+  const [actionDossier, setActionDossier] = useState("");
+  const loadActions = async () => { if (orgId) setActions((await api(`/organizations/${orgId}/actions`)).items || []); };
+  useEffect(() => { if (orgId && tab === 4) void loadActions().catch(fail); }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const createAction = () => run("action-create", async () => {
+    await api(`/organizations/${orgId}/actions`, {
+      title: actionTitle, description: actionDescription, assignee_user_id: Number(actionAssignee),
+      priority: actionPriority, due_date: actionDue || null, dossier_id: actionDossier || null,
+    });
+    setActionTitle(""); setActionDescription(""); setActionDue(""); setActionDossier("");
+    await loadActions(); setMsg(L("Action assigned and recorded in the audit trail.", "اقدام تخصیص یافت و در ردپای ممیزی ثبت شد."));
+  });
+  const updateAction = (id: string, status: string) => run("action-" + id, async () => {
+    await call(`/pharma/organizations/${orgId}/actions/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+    await loadActions();
+  });
+  const actionStatus = (s: string) => s === "completed" ? "text-emerald-300" : s === "blocked" ? "text-rose-300" : s === "in_progress" ? "text-cyan-200" : "text-slate-200";
+
+  /* ---------------- organization R&D dashboard ---------------- */
+  const [dashboard, setDashboard] = useState<any>(null);
+  const loadDashboard = async () => { if (orgId) setDashboard(await api(`/organizations/${orgId}/dashboard`)); };
+  const printManagementReport = () => {
+    if (!dashboard) return;
+    const rows = (items: any[], cols: string[]) => items.map((item) =>
+      `<tr>${cols.map((key) => `<td>${esc(String(item?.[key] ?? "—"))}</td>`).join("")}</tr>`
+    ).join("");
+    const statusRows = Object.entries(dashboard.actions?.by_status || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`).join("");
+    const priorityRows = Object.entries(dashboard.actions?.by_priority || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`).join("");
+    const w = window.open("", "_blank");
+    if (!w) { setErr(L("The browser blocked the report window.", "مرورگر پنجره گزارش را مسدود کرد.")); return; }
+    const title = L("Pharmaceutical R&D — Management Report", "گزارش مدیریتی تحقیق و توسعه دارویی");
+    const generated = esc(String(dashboard.generated_at || "—"));
+    w.document.write(`<!doctype html><html lang="${fa ? "fa" : "en"}" dir="${fa ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(title)}</title>
+      <style>
+      *{box-sizing:border-box}body{font:13px/1.7 system-ui,-apple-system,Segoe UI,sans-serif;color:#142033;margin:28px auto;max-width:980px;padding:0 24px}
+      h1{font-size:23px;margin:0 0 4px;color:#0f766e}h2{font-size:16px;margin:24px 0 8px;border-bottom:1px solid #cbd5e1;padding-bottom:5px}
+      .muted{color:#64748b;font-size:11px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+      .metric{border:1px solid #cbd5e1;border-radius:8px;padding:12px}.metric b{display:block;font-size:24px;color:#0f766e}
+      table{width:100%;border-collapse:collapse;margin:8px 0 16px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:start;font-size:11px}th{background:#f1f5f9}
+      .notice{background:#f8fafc;border-inline-start:4px solid #0d9488;padding:12px;margin:16px 0;font-size:11px}
+      @media print{body{margin:0 auto;padding:10mm}.no-print{display:none}.metrics{break-inside:avoid}h2{break-after:avoid}tr{break-inside:avoid}}
+      </style></head><body>
+      <h1>${esc(title)}</h1><div class="muted">${L("Organization-scoped operational snapshot", "نمای لحظه‌ای عملیات در محدوده سازمان")} · ${L("Generated (UTC)", "زمان تولید (UTC)")}: ${generated}</div>
+      <div class="metrics">
+        <div class="metric">${L("Dossiers", "پرونده‌ها")}<b>${Number(dashboard.dossiers?.total || 0)}</b></div>
+        <div class="metric">${L("Action items", "اقدامات")}<b>${Number(dashboard.actions?.total || 0)}</b></div>
+        <div class="metric">${L("Overdue actions", "اقدامات معوق")}<b>${Number(dashboard.actions?.overdue || 0)}</b></div>
+        <div class="metric">${L("Pending reviews", "بازبینی‌های در انتظار")}<b>${Number(dashboard.reviews?.pending || 0)}</b></div>
+      </div>
+      <h2>${L("Action status", "وضعیت اقدامات")}</h2><table><thead><tr><th>${L("Status", "وضعیت")}</th><th>${L("Count", "تعداد")}</th></tr></thead><tbody>${statusRows}</tbody></table>
+      <h2>${L("Action priority", "اولویت اقدامات")}</h2><table><thead><tr><th>${L("Priority", "اولویت")}</th><th>${L("Count", "تعداد")}</th></tr></thead><tbody>${priorityRows}</tbody></table>
+      <h2>${L("Review outcomes", "نتایج بازبینی")}</h2><table><thead><tr><th>${L("Outcome", "نتیجه")}</th><th>${L("Count", "تعداد")}</th></tr></thead><tbody>
+      <tr><td>${L("Pending", "در انتظار")}</td><td>${Number(dashboard.reviews?.pending || 0)}</td></tr>
+      <tr><td>${L("Approved", "تأییدشده")}</td><td>${Number(dashboard.reviews?.approved || 0)}</td></tr>
+      <tr><td>${L("Changes requested", "نیازمند اصلاح")}</td><td>${Number(dashboard.reviews?.changes_requested || 0)}</td></tr></tbody></table>
+      <h2>${L("Recent dossiers (up to 8 returned)", "پرونده‌های اخیر (حداکثر ۸ مورد بازگردانده‌شده)")}</h2>
+      <table><thead><tr><th>${L("Title", "عنوان")}</th><th>${L("Last updated", "آخرین به‌روزرسانی")}</th></tr></thead><tbody>${rows(dashboard.dossiers?.recent || [], ["title","updated_at"]) || `<tr><td colspan="2">—</td></tr>`}</tbody></table>
+      <h2>${L("Recent action items (up to 8 returned)", "اقدامات اخیر (حداکثر ۸ مورد بازگردانده‌شده)")}</h2>
+      <table><thead><tr><th>${L("Action", "اقدام")}</th><th>${L("Status", "وضعیت")}</th><th>${L("Priority", "اولویت")}</th><th>${L("Due date", "مهلت")}</th></tr></thead><tbody>${rows(dashboard.actions?.recent || [], ["title","status","priority","due_date"]) || `<tr><td colspan="4">—</td></tr>`}</tbody></table>
+      <div class="notice">${esc(String(dashboard.interpretation || ""))}<br>${L("This report reflects only records returned by the workspace query (up to 500 dossiers and 1,000 actions/reviews). It is not a scientific risk score, efficacy/safety assessment, regulatory-readiness determination or go/no-go recommendation.", "این گزارش فقط سوابق بازگردانده‌شده توسط فضای کار را منعکس می‌کند (حداکثر ۵۰۰ پرونده و ۱۰۰۰ اقدام/بازبینی). این گزارش امتیاز ریسک علمی، ارزیابی اثربخشی/ایمنی، تعیین آمادگی مقرراتی یا توصیه تصمیم نهایی نیست.")}</div>
+      <button class="no-print" onclick="window.print()">${L("Print / Save as PDF", "چاپ / ذخیره به‌صورت PDF")}</button>
+      </body></html>`);
+    w.document.close(); w.focus();
+  };
+  useEffect(() => { if (orgId && tab === 5) void run("dashboard", loadDashboard); }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+
+
+
+  /* ---------------- candidate portfolio comparison ---------------- */
+  const [portfolioIds, setPortfolioIds] = useState<string[]>([]);
+  const [portfolioDetails, setPortfolioDetails] = useState<any[]>([]);
+  const [portfolioLoading, setPortfolioLoading] = useState(false);
+  const [portfolioError, setPortfolioError] = useState("");
+  useEffect(() => {
+    if (!orgId || tab !== 6) return;
+    let active = true;
+    setPortfolioLoading(true); setPortfolioError("");
+    api(`/organizations/${orgId}/dossiers`).then((r) => {
+      if (!active) return;
+      const items = (r.items || []).filter((d: any) => d.latest_version > 0);
+      setList(items);
+      setPortfolioIds((current) => current.length ? current.filter((id) => items.some((d: any) => d.id === id)) : items.slice(0, 3).map((d: any) => d.id));
+    }).catch((e) => { if (active) setPortfolioError(String(e?.message || e)); })
+      .finally(() => { if (active) setPortfolioLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!orgId || tab !== 6 || !portfolioIds.length) { if (tab === 6 && !portfolioIds.length) setPortfolioDetails([]); return; }
+    let active = true;
+    setPortfolioLoading(true); setPortfolioError("");
+    Promise.all(portfolioIds.slice(0, 4).map((id) => api(`/organizations/${orgId}/dossiers/${id}`)))
+      .then((items) => { if (active) setPortfolioDetails(items); })
+      .catch((e) => { if (active) setPortfolioError(String(e?.message || e)); })
+      .finally(() => { if (active) setPortfolioLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab, portfolioIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const portfolioBrief = (d: any) => {
+    const sections = d?.latest?.content?.sections || [];
+    const payload = sections.find((s: any) => s?.data?.target_product_profile || s?.data?.reference_compound)?.data || {};
+    const tpp = payload.target_product_profile || {};
+    const evidence = payload.evidence_gap_review?.statuses || {};
+    const reviewed = payload.cross_functional_review_domains_marked || [];
+    const reviews = d?.reviews || [];
+    const retrieved = payload.retrieved_evidence || {};
+    const trialCount = retrieved.clinical_trials?.items?.length;
+    const publicationCount = retrieved.publications?.items?.length;
+    return { tpp, evidence, reviewed, reviews, payload, trialCount, publicationCount };
+  };
+  const togglePortfolio = (id: string) => setPortfolioIds((current) => current.includes(id) ? current.filter((x) => x !== id) : current.length < 4 ? [...current, id] : current);
+
+
+  /* ---------------- development cost and resource planner ---------------- */
+  const resourceCategories = [
+    ["preclinical", "Preclinical studies", "مطالعات پیش‌بالینی"],
+    ["formulation", "Formulation & process development", "فرمولاسیون و توسعه فرایند"],
+    ["analytical", "Analytical development", "توسعه روش‌های آنالیتیکال"],
+    ["tox", "Toxicology & safety", "سم‌شناسی و ایمنی"],
+    ["clinical", "Clinical development", "توسعه بالینی"],
+    ["regulatory", "Regulatory & quality", "رگولاتوری و کیفیت"],
+    ["ip", "IP & legal review", "مالکیت فکری و بررسی حقوقی"],
+    ["other", "Other / contingency", "سایر / ذخیره احتیاطی"],
+  ] as const;
+  const [resourceDossier, setResourceDossier] = useState("");
+  const [resourceCurrency, setResourceCurrency] = useState("USD");
+  const [resourceMonths, setResourceMonths] = useState("12");
+  const [resourceFte, setResourceFte] = useState("");
+  const [resourceAssumptions, setResourceAssumptions] = useState("");
+  const [resourceCosts, setResourceCosts] = useState<Record<string, { budget: string; actual: string }>>(
+    Object.fromEntries(resourceCategories.map(([id]) => [id, { budget: "", actual: "" }]))
+  );
+  const [resourceHistory, setResourceHistory] = useState<any[]>([]);
+  const [resourceLoading, setResourceLoading] = useState(false);
+  const [resourceMessage, setResourceMessage] = useState("");
+  const resourceTotal = (key: "budget" | "actual") => resourceCategories.reduce((sum, [id]) => sum + Math.max(0, Number(resourceCosts[id]?.[key] || 0)), 0);
+  useEffect(() => {
+    if (!orgId || tab !== 7) return;
+    let active = true;
+    setResourceLoading(true);
+    api(`/organizations/${orgId}/dossiers`).then((r) => {
+      if (!active) return;
+      const items = r.items || [];
+      setList(items);
+      if (!resourceDossier && items.length) setResourceDossier(items[0].id);
+    }).catch(fail).finally(() => { if (active) setResourceLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!orgId || tab !== 7 || !resourceDossier) { if (tab === 7) setResourceHistory([]); return; }
+    let active = true;
+    setResourceLoading(true);
+    api(`/organizations/${orgId}/dossiers/${resourceDossier}`).then((d) => {
+      if (!active) return;
+      const entries = (d.latest?.content?.sections || []).filter((s: any) => s.kind === "resource_plan" && s.data);
+      setResourceHistory(entries.slice().reverse());
+      const latest = entries[entries.length - 1]?.data;
+      if (latest) {
+        setResourceCurrency(latest.currency || "USD");
+        setResourceMonths(String(latest.duration_months ?? "12"));
+        setResourceFte(String(latest.fte_months ?? ""));
+        setResourceAssumptions(latest.assumptions || "");
+        setResourceCosts(Object.fromEntries(resourceCategories.map(([id]) => [id, {
+          budget: String(latest.cost_lines?.find((x: any) => x.category === id)?.budget ?? ""),
+          actual: String(latest.cost_lines?.find((x: any) => x.category === id)?.actual ?? ""),
+        }])));
+      }
+    }).catch(fail).finally(() => { if (active) setResourceLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab, resourceDossier]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveResourcePlan = () => run("resource-save", async () => {
+    if (!resourceDossier) throw new Error(L("Select a dossier first.", "ابتدا یک پرونده انتخاب کنید."));
+    const detail = await api(`/organizations/${orgId}/dossiers/${resourceDossier}`);
+    const cost_lines = resourceCategories.map(([category]) => ({
+      category, budget: resourceCosts[category]?.budget === "" ? null : Number(resourceCosts[category].budget),
+      actual: resourceCosts[category]?.actual === "" ? null : Number(resourceCosts[category].actual),
+    }));
+    if (cost_lines.some((x) => [x.budget, x.actual].some((v) => v !== null && (!Number.isFinite(v) || v < 0)))) throw new Error(L("Costs must be non-negative numbers.", "هزینه‌ها باید عددی و غیرمنفی باشند."));
+    const plan = {
+      currency: resourceCurrency, duration_months: resourceMonths === "" ? null : Number(resourceMonths),
+      fte_months: resourceFte === "" ? null : Number(resourceFte), cost_lines,
+      total_budget: resourceTotal("budget"), total_actual: resourceTotal("actual"),
+      assumptions: resourceAssumptions.trim(), recorded_at: new Date().toISOString(),
+      provenance: "Manually entered by the organization; not a quote, validated forecast or vendor estimate.",
+    };
+    if (plan.duration_months !== null && (!Number.isInteger(plan.duration_months) || plan.duration_months < 1 || plan.duration_months > 240)) throw new Error(L("Duration must be 1–240 months.", "مدت باید بین ۱ تا ۲۴۰ ماه باشد."));
+    if (plan.fte_months !== null && (!Number.isFinite(plan.fte_months) || plan.fte_months < 0)) throw new Error(L("FTE-months must be non-negative.", "نفر-ماه باید غیرمنفی باشد."));
+    const sections = [...(detail.latest?.content?.sections || []), {
+      kind: "resource_plan", title: "Development cost and resource plan",
+      text: "Manually entered budget, actual spend and resourcing assumptions. Values require organizational validation.",
+      data: plan,
+    }];
+    const response = await api(`/organizations/${orgId}/dossiers/${resourceDossier}/versions`, {
+      sections, note: "Updated development cost and resource plan",
+    });
+    setResourceMessage(L(`Saved as dossier version ${response.version}.`, `برنامه در نسخه ${response.version} پرونده ذخیره شد.`));
+    const updated = await api(`/organizations/${orgId}/dossiers/${resourceDossier}`);
+    const entries = (updated.latest?.content?.sections || []).filter((s: any) => s.kind === "resource_plan" && s.data);
+    setResourceHistory(entries.slice().reverse());
+    await loadList().catch(() => undefined);
+  });
+
+
+  /* ---------------- licensing and partnership intelligence ---------------- */
+  const diligenceItems = [
+    ["scientific", "Scientific package & reproducibility", "بسته علمی و قابلیت بازتولید"],
+    ["ip", "IP ownership, claims & freedom-to-operate review", "مالکیت فکری، ادعاها و بررسی آزادی بهره‌برداری"],
+    ["regulatory", "Regulatory pathway & data exclusivity", "مسیر رگولاتوری و انحصار داده"],
+    ["clinical", "Clinical evidence & development obligations", "شواهد بالینی و تعهدات توسعه"],
+    ["manufacturing", "CMC, supply chain & technology transfer", "CMC، زنجیره تأمین و انتقال فناوری"],
+    ["finance", "Financial assumptions & payment conditions", "فرضیات مالی و شرایط پرداخت"],
+    ["legal", "Territory, rights, warranties & termination", "قلمرو، حقوق، تضمین‌ها و خاتمه قرارداد"],
+    ["compliance", "Sanctions, compliance & counterparty checks", "تحریم‌ها، انطباق و بررسی طرف معامله"],
+  ] as const;
+  const [dealDossier, setDealDossier] = useState("");
+  const [dealPartner, setDealPartner] = useState("");
+  const [dealType, setDealType] = useState("out_license");
+  const [dealStatus, setDealStatus] = useState("lead");
+  const [dealStage, setDealStage] = useState("");
+  const [dealTerritory, setDealTerritory] = useState("");
+  const [dealRights, setDealRights] = useState("");
+  const [dealExclusivity, setDealExclusivity] = useState("not_specified");
+  const [dealCurrency, setDealCurrency] = useState("USD");
+  const [dealUpfront, setDealUpfront] = useState("");
+  const [dealMilestones, setDealMilestones] = useState("");
+  const [dealRoyalty, setDealRoyalty] = useState("");
+  const [dealDeadline, setDealDeadline] = useState("");
+  const [dealOwner, setDealOwner] = useState("");
+  const [dealNotes, setDealNotes] = useState("");
+  const [dealDiligence, setDealDiligence] = useState<Record<string,string>>({});
+  const [dealHistory, setDealHistory] = useState<any[]>([]);
+  const [dealLoading, setDealLoading] = useState(false);
+  const [dealMessage, setDealMessage] = useState("");
+  useEffect(() => {
+    if (!orgId || tab !== 8) return;
+    let active = true;
+    setDealLoading(true);
+    api(`/organizations/${orgId}/dossiers`).then((r) => {
+      if (!active) return;
+      const items = r.items || [];
+      setList(items);
+      if (!dealDossier && items.length) setDealDossier(items[0].id);
+    }).catch(fail).finally(() => { if (active) setDealLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!orgId || tab !== 8 || !dealDossier) { if (tab === 8) setDealHistory([]); return; }
+    let active = true;
+    setDealLoading(true);
+    api(`/organizations/${orgId}/dossiers/${dealDossier}`).then((d) => {
+      if (!active) return;
+      const entries = (d.latest?.content?.sections || []).filter((s: any) => s.kind === "licensing_opportunity" && s.data);
+      setDealHistory(entries.slice().reverse());
+    }).catch(fail).finally(() => { if (active) setDealLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab, dealDossier]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveDeal = () => run("deal-save", async () => {
+    if (!dealDossier || dealPartner.trim().length < 2) throw new Error(L("Select a dossier and enter a partner or counterparty.", "پرونده را انتخاب و نام شریک یا طرف مذاکره را وارد کنید."));
+    const money = (v: string, label: string) => {
+      if (!v.trim()) return null;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0) throw new Error(L(`${label} must be a non-negative number.`, `${label} باید عددی غیرمنفی باشد.`));
+      return n;
+    };
+    const royalty = money(dealRoyalty, "Royalty");
+    if (royalty !== null && royalty > 100) throw new Error(L("Royalty must be between 0 and 100 percent.", "درصد رویالتی باید بین صفر تا ۱۰۰ باشد."));
+    const detail = await api(`/organizations/${orgId}/dossiers/${dealDossier}`);
+    const data = {
+      partner: dealPartner.trim(), deal_type: dealType, status: dealStatus, candidate_stage: dealStage.trim(),
+      territory: dealTerritory.trim(), rights_scope: dealRights.trim(), exclusivity: dealExclusivity,
+      currency: dealCurrency, upfront: money(dealUpfront, "Upfront"), milestone_total: money(dealMilestones, "Milestones"),
+      royalty_percent: royalty, response_deadline: dealDeadline || null, internal_owner: dealOwner.trim(),
+      diligence: dealDiligence, notes: dealNotes.trim(), recorded_at: new Date().toISOString(),
+      provenance: "Manually entered negotiation record; not a binding offer, valuation, legal opinion or verified counterparty statement.",
+    };
+    const sections = [...(detail.latest?.content?.sections || []), {
+      kind: "licensing_opportunity", title: `${dealPartner.trim()} — ${dealType.replaceAll("_", " ")}`,
+      text: "Manually captured partnership and licensing opportunity. Validate all commercial, scientific and legal terms independently.",
+      data,
+    }];
+    const response = await api(`/organizations/${orgId}/dossiers/${dealDossier}/versions`, {
+      sections, note: "Recorded licensing / partnership opportunity",
+    });
+    const updated = await api(`/organizations/${orgId}/dossiers/${dealDossier}`);
+    const entries = (updated.latest?.content?.sections || []).filter((s: any) => s.kind === "licensing_opportunity" && s.data);
+    setDealHistory(entries.slice().reverse());
+    await loadList().catch(() => undefined);
+    setDealMessage(L(`Opportunity saved in dossier version ${response.version}.`, `فرصت همکاری در نسخه ${response.version} پرونده ذخیره شد.`));
+  });
+
+
+  /* ---------------- due diligence data room and private document vault ---------------- */
+  const roomCategories = [
+    ["scientific", "Scientific / nonclinical", "علمی / غیر بالینی"], ["clinical", "Clinical", "بالینی"],
+    ["cmc", "CMC / manufacturing", "CMC / تولید"], ["quality", "Quality / GxP", "کیفیت / GxP"],
+    ["regulatory", "Regulatory", "رگولاتوری"], ["ip", "IP / patents", "مالکیت فکری / پتنت"],
+    ["financial", "Financial", "مالی"], ["market", "Market / commercial", "بازار / تجاری"],
+    ["legal", "Corporate / legal", "شرکتی / حقوقی"],
+  ] as const;
+  const [roomDossier, setRoomDossier] = useState("");
+  const [roomDocs, setRoomDocs] = useState<any[]>([]);
+  const [roomQuestions, setRoomQuestions] = useState<any[]>([]);
+  const [roomTitle, setRoomTitle] = useState("");
+  const [roomCategory, setRoomCategory] = useState("scientific");
+  const [roomOwner, setRoomOwner] = useState("");
+  const [roomConfidentiality, setRoomConfidentiality] = useState("internal");
+  const [roomStatus, setRoomStatus] = useState("draft");
+  const [roomVersion, setRoomVersion] = useState("1");
+  const [roomReviewer, setRoomReviewer] = useState("");
+  const [roomExpiry, setRoomExpiry] = useState("");
+  const [roomReference, setRoomReference] = useState("");
+  const [roomNote, setRoomNote] = useState("");
+  const [roomQuestion, setRoomQuestion] = useState("");
+  const [roomAnswer, setRoomAnswer] = useState("");
+  const [roomQaOwner, setRoomQaOwner] = useState("");
+  const [roomQaStatus, setRoomQaStatus] = useState("open");
+  const [roomMessage, setRoomMessage] = useState("");
+  const [roomLoading, setRoomLoading] = useState(false);
+  const [vaultFiles, setVaultFiles] = useState<any[]>([]);
+  const [vaultConfigured, setVaultConfigured] = useState(false);
+  const [vaultFile, setVaultFile] = useState<File | null>(null);
+  const [vaultConfidentiality, setVaultConfidentiality] = useState("internal");
+  useEffect(() => {
+    if (!orgId || tab !== 9) return;
+    let active = true;
+    setRoomLoading(true);
+    api(`/organizations/${orgId}/dossiers`).then((r) => {
+      if (!active) return;
+      const items = r.items || [];
+      setList(items);
+      if (!roomDossier && items.length) setRoomDossier(items[0].id);
+    }).catch(fail).finally(() => { if (active) setRoomLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!orgId || tab !== 9 || !roomDossier) { if (tab === 9) { setRoomDocs([]); setRoomQuestions([]); } return; }
+    let active = true;
+    setRoomLoading(true);
+    api(`/organizations/${orgId}/dossiers/${roomDossier}`).then((d) => {
+      if (!active) return;
+      const sections = d.latest?.content?.sections || [];
+      setRoomDocs(sections.filter((s: any) => s.kind === "data_room_document" && s.data).slice().reverse());
+      setRoomQuestions(sections.filter((s: any) => s.kind === "partner_qa" && s.data).slice().reverse());
+      return api("/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files").then((vault) => {
+        if (active) { setVaultFiles(vault.items || []); setVaultConfigured(!!vault.storage_configured); }
+      });
+    }).catch(fail).finally(() => { if (active) setRoomLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab, roomDossier]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveRoomEntry = (kind: string, titleText: string, data: any, note: string) => run("room-save", async () => {
+    if (!roomDossier) throw new Error(L("Select a candidate dossier first.", "ابتدا پرونده کاندید را انتخاب کنید."));
+    const detail = await api(`/organizations/${orgId}/dossiers/${roomDossier}`);
+    const sections = [...(detail.latest?.content?.sections || []), { kind, title: titleText, text: note, data }];
+    const response = await api(`/organizations/${orgId}/dossiers/${roomDossier}/versions`, { sections, note });
+    const updated = await api(`/organizations/${orgId}/dossiers/${roomDossier}`);
+    const all = updated.latest?.content?.sections || [];
+    setRoomDocs(all.filter((s: any) => s.kind === "data_room_document" && s.data).slice().reverse());
+    setRoomQuestions(all.filter((s: any) => s.kind === "partner_qa" && s.data).slice().reverse());
+    await loadList().catch(() => undefined);
+    setRoomMessage(L(`Saved in dossier version ${response.version}.`, `در نسخه ${response.version} پرونده ذخیره شد.`));
+  });
+  const addRoomDocument = () => {
+    if (roomTitle.trim().length < 2) { setErr(L("Enter a document title.", "عنوان سند را وارد کنید.")); return; }
+    if (roomReference && !/^https?:\//i.test(roomReference) && !/^[A-Za-z0-9._/-]{2,200}$/.test(roomReference)) { setErr(L("Reference must be an HTTP(S) URL or a short internal document ID.", "مرجع باید لینک HTTP(S) یا شناسه داخلی کوتاه باشد.")); return; }
+    void saveRoomEntry("data_room_document", roomTitle.trim(), {
+      category: roomCategory, owner: roomOwner.trim(), confidentiality: roomConfidentiality, status: roomStatus,
+      document_version: roomVersion.trim() || "1", reviewer: roomReviewer.trim(), review_or_expiry_date: roomExpiry || null,
+      reference: roomReference.trim(), note: roomNote.trim(), recorded_at: new Date().toISOString(),
+      provenance: "Manually entered document metadata; no file is uploaded or stored by this register.",
+    }, "Added due diligence document-register entry").then(() => { setRoomTitle(""); setRoomReference(""); setRoomNote(""); });
+  };
+  const refreshVault = async () => {
+    const vault = await api("/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files");
+    setVaultFiles(vault.items || []); setVaultConfigured(!!vault.storage_configured);
+  };
+  const uploadVaultFile = () => run("vault-upload", async () => {
+    if (!roomDossier || !vaultFile) throw new Error(L("Select a file and candidate dossier.", "پرونده و فایل را انتخاب کنید."));
+    const form = new FormData(); form.append("file", vaultFile); form.append("confidentiality", vaultConfidentiality);
+    await call("/pharma/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files", { method: "POST", body: form });
+    setVaultFile(null); await refreshVault();
+    setRoomMessage(L("File uploaded to the configured private object-storage bucket.", "فایل در فضای ذخیره‌سازی خصوصی پیکربندی‌شده بارگذاری شد."));
+  });
+  const downloadVaultFile = (fileId: string) => run("vault-download", async () => {
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) throw new Error(L("Allow pop-ups to open the temporary download.", "برای باز کردن دانلود موقت، پنجره‌های بازشو را مجاز کنید."));
+    try {
+      const result = await api("/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files/" + fileId + "/download");
+      popup.location.href = result.url;
+    } catch (error) {
+      popup.close();
+      throw error;
+    }
+  });
+  const deleteVaultFile = (fileId: string) => run("vault-delete", async () => {
+    await call("/pharma/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files/" + fileId, { method: "DELETE" });
+    await refreshVault();
+  });
+
+  const addRoomQuestion = () => {
+    if (roomQuestion.trim().length < 5) { setErr(L("Enter the partner question.", "پرسش شریک را وارد کنید.")); return; }
+    void saveRoomEntry("partner_qa", "Partner Q&A", {
+      question: roomQuestion.trim(), answer: roomAnswer.trim(), owner: roomQaOwner.trim(), status: roomQaStatus,
+      recorded_at: new Date().toISOString(), provenance: "Internal Q&A log; no message was sent to an external partner.",
+    }, "Added internal partner Q&A record").then(() => { setRoomQuestion(""); setRoomAnswer(""); });
+  };
+  const roomCounts = roomDocs.reduce((acc: Record<string, number>, d: any) => {
+    const key = d.data?.status || "unknown"; acc[key] = (acc[key] || 0) + 1; return acc;
+  }, {});
 
   /* ---------------- landscape ---------------- */
   const [lc, setLc] = useState(""); const [li, setLi] = useState(""); const [lt, setLt] = useState(""); const [land, setLand] = useState<any>(null);
@@ -234,6 +648,189 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
         </div></details>
     </div>}
 
+    {tab === 5 && !noOrg && <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h4 className="font-bold text-emerald-200">{L("R&D operations overview", "نمای کلی عملیات تحقیق و توسعه")}</h4>
+          <p className={sub}>{L("Live counts from organization dossiers, action items and review records.", "آمار زنده از پرونده‌ها، اقدامات و سوابق بازبینی سازمان.")}</p></div>
+        <button type="button" className={btnG} disabled={!!busy} onClick={() => void run("dashboard-refresh", loadDashboard)}>{L("Refresh", "به‌روزرسانی")}</button>
+        <button type="button" className={btnP} disabled={!dashboard || !!busy} onClick={printManagementReport}>{L("Export management report · PDF", "خروجی گزارش مدیریتی · PDF")}</button>
+      </div>
+      {!dashboard && <p className={sub}>{busy === "dashboard" ? L("Loading organization metrics…", "در حال دریافت آمار سازمان…") : L("No dashboard data loaded yet.", "هنوز داده‌ای برای داشبورد دریافت نشده است.")}</p>}
+      {dashboard && <>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            [L("Dossiers", "پرونده‌ها"), dashboard.dossiers?.total ?? 0, "text-cyan-200"],
+            [L("Action items", "اقدامات"), dashboard.actions?.total ?? 0, "text-emerald-200"],
+            [L("Overdue actions", "اقدامات معوق"), dashboard.actions?.overdue ?? 0, "text-amber-200"],
+            [L("Pending reviews", "بازبینی‌های در انتظار"), dashboard.reviews?.pending ?? 0, "text-violet-200"],
+          ].map(([label, value, color]: any) => <div key={label} className={card}><p className={sub}>{label}</p><p className={`mt-1 text-3xl font-bold tabular-nums ${color}`}>{value}</p></div>)}
+        </div>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className={card}><h5 className="mb-3 font-semibold">{L("Action status", "وضعیت اقدامات")}</h5><Bars data={dashboard.actions?.by_status || {}} /></div>
+          <div className={card}><h5 className="mb-3 font-semibold">{L("Action priority", "اولویت اقدامات")}</h5><Bars data={dashboard.actions?.by_priority || {}} /></div>
+          <div className={card}><h5 className="mb-3 font-semibold">{L("Review outcomes", "نتایج بازبینی")}</h5><Bars data={{ [L("Pending", "در انتظار")]: dashboard.reviews?.pending || 0, [L("Approved", "تأییدشده")]: dashboard.reviews?.approved || 0, [L("Changes requested", "نیازمند اصلاح")]: dashboard.reviews?.changes_requested || 0 }} /></div>
+          <div className={card}><h5 className="mb-3 font-semibold">{L("Recent dossiers", "پرونده‌های اخیر")}</h5>
+            {(dashboard.dossiers?.recent || []).length === 0 ? <p className={sub}>{L("No dossiers recorded.", "پرونده‌ای ثبت نشده است.")}</p> :
+              <ul className="space-y-2">{dashboard.dossiers.recent.map((d: any) => <li key={d.id} className="flex items-start justify-between gap-2 border-b border-slate-700 pb-2 text-sm"><span className="min-w-0 flex-1 truncate">{d.title}</span><span className={sub}>{String(d.updated_at || "").slice(0, 10)}</span></li>)}</ul>}
+          </div>
+        </div>
+        <div className={card}><h5 className="font-semibold">{L("Recent action items", "اقدامات اخیر")}</h5>
+          {(dashboard.actions?.recent || []).length === 0 ? <p className={`${sub} mt-2`}>{L("No action items recorded.", "اقدامی ثبت نشده است.")}</p> :
+            <div className="mt-2 overflow-x-auto"><table className="w-full text-start text-xs"><thead className="text-slate-400"><tr><th className="p-2">{L("Action", "اقدام")}</th><th className="p-2">{L("Status", "وضعیت")}</th><th className="p-2">{L("Priority", "اولویت")}</th><th className="p-2">{L("Due date", "مهلت")}</th></tr></thead>
+              <tbody>{dashboard.actions.recent.map((a: any) => <tr key={a.id} className="border-t border-slate-700"><td className="p-2">{a.title}</td><td className="p-2">{a.status}</td><td className="p-2">{a.priority}</td><td className="p-2">{a.due_date || "—"}</td></tr>)}</tbody></table></div>}
+        </div>
+        <p className="text-[11px] leading-relaxed text-slate-400">{dashboard.interpretation} {L("Counts are limited to the records returned by the workspace query (up to 500 dossiers and 1,000 actions/reviews).", "آمار محدود به سوابق بازگردانده‌شده توسط فضای کار است (حداکثر ۵۰۰ پرونده و ۱۰۰۰ اقدام/بازبینی).")}</p>
+        <p className="text-[10px] text-slate-500">{L("Last refreshed", "آخرین به‌روزرسانی")}: {String(dashboard.generated_at || "").replace("T", " ").slice(0, 19)} UTC</p>
+      </>}
+    </div>}
+
+
+
+
+    {tab === 8 && !noOrg && <div className="space-y-3">
+      <div className={card}>
+        <h4 className="font-bold text-emerald-200">{L("Licensing & strategic partnership pipeline", "خط لایسنسینگ و مشارکت‌های راهبردی")}</h4>
+        <p className={sub}>{L("Capture in-licensing, out-licensing, co-development and technology-transfer opportunities against a candidate dossier. Records are versioned and organization-scoped.", "فرصت‌های دریافت یا اعطای لایسنس، توسعه مشترک و انتقال فناوری را در پرونده کاندید ثبت کنید. سوابق نسخه‌بندی شده و مختص سازمان هستند.")}</p>
+        <label className="mt-3 block text-sm">{L("Linked candidate dossier", "پرونده کاندید مرتبط")}
+          <select className={`${field} mt-1`} value={dealDossier} onChange={(e) => { setDealDossier(e.target.value); setDealMessage(""); }}><option value="">{L("Select dossier", "انتخاب پرونده")}</option>{list.map((d: any) => <option key={d.id} value={d.id}>{d.title} · v{d.latest_version}</option>)}</select>
+        </label>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="text-sm">{L("Partner / counterparty", "شریک / طرف مذاکره")}<input className={`${field} mt-1`} value={dealPartner} onChange={(e) => setDealPartner(e.target.value)} maxLength={200} /></label>
+          <label className="text-sm">{L("Opportunity type", "نوع همکاری")}<select className={`${field} mt-1`} value={dealType} onChange={(e) => setDealType(e.target.value)}><option value="out_license">{L("Out-licensing", "اعطای لایسنس")}</option><option value="in_license">{L("In-licensing", "دریافت لایسنس")}</option><option value="co_development">{L("Co-development", "توسعه مشترک")}</option><option value="technology_transfer">{L("Technology transfer", "انتقال فناوری")}</option><option value="research_collaboration">{L("Research collaboration", "همکاری پژوهشی")}</option><option value="distribution">{L("Distribution / commercialization", "توزیع / تجاری‌سازی")}</option></select></label>
+          <label className="text-sm">{L("Pipeline status", "وضعیت مذاکره")}<select className={`${field} mt-1`} value={dealStatus} onChange={(e) => setDealStatus(e.target.value)}><option value="lead">{L("Lead identified", "شناسایی فرصت")}</option><option value="contacted">{L("Contacted", "تماس برقرار شده")}</option><option value="nda">{L("NDA / confidential exchange", "توافق محرمانگی")}</option><option value="due_diligence">{L("Due diligence", "ارزیابی موشکافانه")}</option><option value="term_sheet">{L("Term sheet", "ترم‌شیت")}</option><option value="negotiation">{L("Negotiation", "مذاکره")}</option><option value="signed">{L("Signed", "امضاشده")}</option><option value="on_hold">{L("On hold", "متوقف موقت")}</option><option value="closed_lost">{L("Closed / not proceeding", "مختومه / عدم ادامه")}</option></select></label>
+          <label className="text-sm">{L("Candidate development stage", "مرحله توسعه کاندید")}<input className={`${field} mt-1`} value={dealStage} onChange={(e) => setDealStage(e.target.value)} maxLength={120} placeholder={L("e.g. preclinical / Phase II", "مثلاً پیش‌بالینی / فاز دو")} /></label>
+          <label className="text-sm">{L("Territory", "قلمرو جغرافیایی")}<input className={`${field} mt-1`} value={dealTerritory} onChange={(e) => setDealTerritory(e.target.value)} maxLength={300} placeholder={L("Countries / regions covered", "کشورها / مناطق تحت پوشش")} /></label>
+          <label className="text-sm">{L("Rights scope", "دامنه حقوق")}<input className={`${field} mt-1`} value={dealRights} onChange={(e) => setDealRights(e.target.value)} maxLength={500} placeholder={L("Indication, field, formulation, know-how…", "اندیکاسیون، حوزه کاربرد، فرمولاسیون، دانش فنی…")} /></label>
+          <label className="text-sm">{L("Exclusivity", "انحصار")}<select className={`${field} mt-1`} value={dealExclusivity} onChange={(e) => setDealExclusivity(e.target.value)}><option value="not_specified">{L("Not specified", "مشخص نشده")}</option><option value="exclusive">{L("Exclusive", "انحصاری")}</option><option value="non_exclusive">{L("Non-exclusive", "غیرانحصاری")}</option><option value="sole">{L("Sole license", "لایسنس انحصاری محدود")}</option></select></label>
+          <label className="text-sm">{L("Internal deal owner", "مسئول داخلی مذاکره")}<input className={`${field} mt-1`} value={dealOwner} onChange={(e) => setDealOwner(e.target.value)} maxLength={160} /></label>
+          <label className="text-sm">{L("Response / offer deadline", "مهلت پاسخ / پیشنهاد")}<input type="date" className={`${field} mt-1`} value={dealDeadline} onChange={(e) => setDealDeadline(e.target.value)} /></label>
+        </div>
+      </div>
+      <div className={card}>
+        <h5 className="font-semibold">{L("Commercial terms — entered values only", "شرایط تجاری — فقط مقادیر واردشده")}</h5>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-sm">{L("Currency", "واحد پول")}<select className={`${field} mt-1`} value={dealCurrency} onChange={(e) => setDealCurrency(e.target.value)}>{["USD","EUR","GBP","IRR","AED","CHF"].map((x) => <option key={x}>{x}</option>)}</select></label>
+          <label className="text-sm">{L("Upfront payment", "پرداخت اولیه")}<input type="number" min="0" step="0.01" className={`${field} mt-1`} value={dealUpfront} onChange={(e) => setDealUpfront(e.target.value)} placeholder="—" /></label>
+          <label className="text-sm">{L("Milestones total (entered)", "جمع پرداخت‌های مرحله‌ای")}<input type="number" min="0" step="0.01" className={`${field} mt-1`} value={dealMilestones} onChange={(e) => setDealMilestones(e.target.value)} placeholder="—" /></label>
+          <label className="text-sm">{L("Royalty (%)", "رویالتی (درصد)")}<input type="number" min="0" max="100" step="0.01" className={`${field} mt-1`} value={dealRoyalty} onChange={(e) => setDealRoyalty(e.target.value)} placeholder="—" /></label>
+        </div>
+        <p className={`${sub} mt-2`}>{L("No currency conversion, deal valuation, probability weighting or implied enterprise value is calculated.", "تبدیل ارز، ارزش‌گذاری معامله، وزن‌دهی احتمالات یا ارزش ضمنی شرکت محاسبه نمی‌شود.")}</p>
+      </div>
+      <div className={card}>
+        <h5 className="font-semibold">{L("Due diligence workstreams", "حوزه‌های ارزیابی موشکافانه")}</h5>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">{diligenceItems.map(([id,en,faLabel]) => <label key={id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-600 p-2 text-sm"><span>{L(en,faLabel)}</span><select className={`${field} max-w-36`} value={dealDiligence[id] || "not_assessed"} onChange={(e) => setDealDiligence((v) => ({...v,[id]:e.target.value}))}><option value="not_assessed">{L("Not assessed", "بررسی نشده")}</option><option value="in_progress">{L("In progress", "در حال بررسی")}</option><option value="evidence_identified">{L("Evidence identified", "شواهد شناسایی شد")}</option><option value="gap">{L("Gap / issue", "شکاف / مسئله")}</option><option value="not_applicable">{L("Not applicable", "نامرتبط")}</option></select></label>)}</div>
+        <label className="mt-3 block text-sm">{L("Negotiation notes, conditions and open questions", "یادداشت مذاکره، شروط و پرسش‌های باز")}<textarea rows={3} maxLength={5000} className={`${field} mt-1`} value={dealNotes} onChange={(e) => setDealNotes(e.target.value)} /></label>
+        <button type="button" className={`${btnP} mt-3`} disabled={!!busy || !dealDossier || dealPartner.trim().length < 2} onClick={saveDeal}>{busy === "deal-save" ? L("Saving opportunity…", "در حال ذخیره فرصت…") : L("Save opportunity as dossier version", "ذخیره فرصت در نسخه جدید پرونده")}</button>
+        {dealMessage && <p role="status" className="mt-2 text-sm text-emerald-200">{dealMessage}</p>}
+      </div>
+      <div className={card}>
+        <h5 className="font-semibold">{L("Recorded opportunities for this candidate", "فرصت‌های ثبت‌شده برای این کاندید")}</h5>
+        {dealLoading ? <p className={sub}>{L("Loading…", "در حال بارگذاری…")}</p> : dealHistory.length === 0 ? <p className={`${sub} mt-2`}>{L("No opportunity records yet.", "هنوز فرصت همکاری ثبت نشده است.")}</p> :
+          <ul className="mt-2 space-y-2">{dealHistory.map((entry: any, i: number) => <li key={i} className="rounded-lg border border-slate-600 p-3"><div className="flex flex-wrap justify-between gap-2 text-sm font-semibold"><span>{entry.data?.partner}</span><span>{String(entry.data?.status || "").replaceAll("_"," ")} · {entry.data?.deal_type?.replaceAll("_"," ")}</span></div><p className="mt-1 text-xs text-slate-300">{entry.data?.territory || L("Territory not entered", "قلمرو ثبت نشده")} · {entry.data?.currency || "—"} · {String(entry.data?.recorded_at || "").slice(0,10)}</p><p className="mt-1 text-xs text-slate-300">{L("Upfront", "پرداخت اولیه")}: {entry.data?.upfront == null ? "—" : Number(entry.data.upfront).toLocaleString()} · {L("Milestones", "مرحله‌ای")}: {entry.data?.milestone_total == null ? "—" : Number(entry.data.milestone_total).toLocaleString()} · {L("Royalty", "رویالتی")}: {entry.data?.royalty_percent == null ? "—" : `${entry.data.royalty_percent}%`}</p><p className={`${sub} mt-1`}>{L("Due diligence gaps / issues", "شکاف‌ها و مسائل ارزیابی")}: {Object.values(entry.data?.diligence || {}).filter((v: any) => v === "gap").length}</p></li>)}</ul>}
+      </div>
+      <p className="text-[11px] leading-5 text-amber-200">{L("This is an internal opportunity register, not a binding term sheet, valuation, legal opinion, FTO analysis, counterparty verification, sanctions clearance or investment recommendation. Validate IP, regulatory, tax, competition-law and contractual terms with qualified specialists before any transaction. Do not enter confidential deal terms unless your organization has approved this workspace for that data.", "این بخش دفتر داخلی فرصت‌هاست، نه ترم‌شیت الزام‌آور، ارزش‌گذاری، نظر حقوقی، تحلیل FTO، احراز طرف معامله، تأیید تحریم‌ها یا توصیه سرمایه‌گذاری. پیش از هر معامله، مالکیت فکری، رگولاتوری، مالیات، حقوق رقابت و شروط قراردادی را با متخصصان واجد صلاحیت بررسی کنید. اطلاعات محرمانه معامله را بدون تأیید سازمان برای استفاده از این فضا وارد نکنید.")}</p>
+    </div>}
+
+    {tab === 7 && !noOrg && <div className="space-y-3">
+      <div className={card}>
+        <h4 className="font-bold text-emerald-200">{L("Development cost & resource planner", "برنامه‌ریز هزینه و منابع توسعه")}</h4>
+        <p className={sub}>{L("Record organization-supplied budget and actual spend by workstream. Each save creates an immutable dossier version with SHA-256 integrity tracking.", "بودجه و هزینه واقعی اعلام‌شده توسط سازمان را در هر حوزه ثبت کنید. هر ذخیره یک نسخه تغییرناپذیر با رهگیری یکپارچگی SHA-256 ایجاد می‌کند.")}</p>
+        <label className="mt-3 block text-sm">{L("Candidate dossier", "پرونده کاندید دارویی")}
+          <select className={`${field} mt-1`} value={resourceDossier} onChange={(e) => { setResourceDossier(e.target.value); setResourceMessage(""); }}><option value="">{L("Select dossier", "انتخاب پرونده")}</option>{list.map((d: any) => <option key={d.id} value={d.id}>{d.title} · v{d.latest_version}</option>)}</select>
+        </label>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <label className="text-sm">{L("Currency", "واحد پول")}<select className={`${field} mt-1`} value={resourceCurrency} onChange={(e) => setResourceCurrency(e.target.value)}>{["USD","EUR","GBP","IRR","AED","CHF"].map((x) => <option key={x}>{x}</option>)}</select></label>
+          <label className="text-sm">{L("Planned duration (months)", "مدت برنامه‌ریزی‌شده (ماه)")}<input type="number" min="1" max="240" className={`${field} mt-1`} value={resourceMonths} onChange={(e) => setResourceMonths(e.target.value)} /></label>
+          <label className="text-sm">{L("Effort (FTE-months)", "نیروی انسانی (نفر-ماه)")}<input type="number" min="0" step="0.1" className={`${field} mt-1`} value={resourceFte} onChange={(e) => setResourceFte(e.target.value)} placeholder="e.g. 18.5" /></label>
+        </div>
+      </div>
+      <div className={card}>
+        <div className="flex items-center justify-between gap-2"><h5 className="font-semibold">{L("Workstream costs", "هزینه حوزه‌های کاری")}</h5><span className={sub}>{resourceCurrency}</span></div>
+        <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[560px] text-start text-xs"><thead className="text-slate-400"><tr><th className="p-2">{L("Category", "حوزه")}</th><th className="p-2">{L("Budget", "بودجه")}</th><th className="p-2">{L("Actual spend", "هزینه واقعی")}</th></tr></thead>
+          <tbody>{resourceCategories.map(([id,en,faLabel]) => <tr key={id} className="border-t border-slate-700"><th className="p-2 font-medium">{L(en,faLabel)}</th>
+            {(["budget","actual"] as const).map((key) => <td key={key} className="p-2"><input aria-label={`${en} ${key}`} type="number" min="0" step="0.01" className={field} value={resourceCosts[id]?.[key] || ""} onChange={(e) => setResourceCosts((v) => ({...v,[id]:{...v[id],[key]:e.target.value}}))} placeholder="0.00" /></td>)}</tr>)}</tbody>
+          <tfoot className="border-t border-slate-500 font-bold"><tr><td className="p-2">{L("Recorded totals", "جمع ثبت‌شده")}</td><td className="p-2 tabular-nums">{resourceTotal("budget").toLocaleString()}</td><td className="p-2 tabular-nums">{resourceTotal("actual").toLocaleString()}</td></tr></tfoot>
+        </table></div>
+        <label className="mt-3 block text-sm">{L("Assumptions, exclusions and source of estimates", "فرضیات، موارد خارج از محدوده و منبع برآورد")}<textarea rows={3} maxLength={4000} className={`${field} mt-1`} value={resourceAssumptions} onChange={(e) => setResourceAssumptions(e.target.value)} placeholder={L("e.g. vendor quote date, internal labor rates, tax and contingency assumptions…", "مثلاً تاریخ استعلام تأمین‌کننده، نرخ نیروی داخلی، مالیات و فرضیات ذخیره احتیاطی…")} /></label>
+        <button type="button" className={`${btnP} mt-3`} disabled={!!busy || !resourceDossier} onClick={saveResourcePlan}>{busy === "resource-save" ? L("Saving version…", "در حال ذخیره نسخه…") : L("Save plan as new dossier version", "ذخیره برنامه در نسخه جدید پرونده")}</button>
+        {resourceMessage && <p role="status" className="mt-2 text-sm text-emerald-200">{resourceMessage}</p>}
+      </div>
+      <div className={card}>
+        <h5 className="font-semibold">{L("Saved plan history", "تاریخچه برنامه‌های ذخیره‌شده")}</h5>
+        {resourceLoading ? <p className={sub}>{L("Loading…", "در حال بارگذاری…")}</p> : resourceHistory.length === 0 ? <p className={`${sub} mt-2`}>{L("No resource plan saved for this dossier yet.", "هنوز برنامه منابعی برای این پرونده ذخیره نشده است.")}</p> :
+          <ul className="mt-2 space-y-2">{resourceHistory.map((entry: any, i: number) => <li key={i} className="rounded-lg border border-slate-600 p-3"><div className="flex flex-wrap justify-between gap-2 text-sm font-semibold"><span>{entry.title}</span><span>{entry.data?.currency || "—"} · {String(entry.data?.recorded_at || "").slice(0,10)}</span></div><p className="mt-1 text-xs text-slate-300">{L("Budget", "بودجه")}: {Number(entry.data?.total_budget || 0).toLocaleString()} · {L("Actual", "واقعی")}: {Number(entry.data?.total_actual || 0).toLocaleString()} · {L("Duration", "مدت")}: {entry.data?.duration_months ?? "—"} {L("months", "ماه")}</p></li>)}</ul>}
+      </div>
+      <p className="text-[11px] leading-5 text-amber-200">{L("All values are manually entered, not market prices or validated forecasts. Budget and actual totals are only additive within the selected currency; do not compare across currencies without a dated exchange-rate source. No automatic cost-of-goods, clinical-trial costing or probability-adjusted NPV is inferred.", "تمام مقادیر دستی وارد می‌شوند و قیمت بازار یا پیش‌بینی تأییدشده نیستند. جمع بودجه و هزینه فقط در همان واحد پول قابل جمع است؛ بدون منبع نرخ ارز تاریخ‌دار، ارزهای مختلف را مقایسه نکنید. هزینه ساخت، هزینه کارآزمایی یا NPV تعدیل‌شده با احتمال به‌صورت خودکار استنباط نمی‌شود.")}</p>
+    </div>}
+
+    {tab === 6 && !noOrg && <div className="space-y-3">
+      <div className={card}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div><h4 className="font-bold text-emerald-200">{L("Candidate portfolio comparison", "مقایسه کاندیدهای دارویی")}</h4>
+            <p className={sub}>{L("Compare saved R&D briefs side by side. Only fields actually captured in dossier versions are shown.", "پرونده‌های ذخیره‌شده را کنار هم مقایسه کنید. فقط فیلدهایی نمایش داده می‌شوند که واقعاً در نسخه پرونده ثبت شده‌اند.")}</p></div>
+          <span className={sub}>{portfolioIds.length}/4</span>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((d: any) => <label key={d.id} className="flex items-start gap-2 rounded-lg border border-slate-600 p-2 text-sm">
+            <input type="checkbox" checked={portfolioIds.includes(d.id)} onChange={() => togglePortfolio(d.id)} disabled={!portfolioIds.includes(d.id) && portfolioIds.length >= 4} />
+            <span className="min-w-0"><span className="block break-words font-medium">{d.title}</span><span className={sub}>v{d.latest_version} · {String(d.updated_at || "").slice(0,10)}</span></span>
+          </label>)}
+          {!list.length && !portfolioLoading && <p className={sub}>{L("No saved dossiers yet. Save R&D briefs from Molecular Design Studio to populate this comparison.", "هنوز پرونده‌ای ذخیره نشده است. برای مقایسه، ابتدا خلاصه‌های R&D را از استودیوی طراحی مولکولی ذخیره کنید.")}</p>}
+        </div>
+      </div>
+      {portfolioError && <p role="alert" className="text-sm text-amber-200">{portfolioError}</p>}
+      {portfolioLoading && <p className={sub}>{L("Loading portfolio records…", "در حال دریافت پرونده‌های سبد…")}</p>}
+      {portfolioDetails.length > 0 && <div className="overflow-x-auto rounded-xl border border-slate-600">
+        <table className="w-full min-w-[760px] text-start text-xs">
+          <thead className="bg-[#0c182a]"><tr><th className="p-3">{L("Comparison field", "شاخص مقایسه")}</th>{portfolioDetails.map((d: any) => <th key={d.id} className="p-3 text-cyan-100">{d.title}</th>)}</tr></thead>
+          <tbody>
+            {[
+              [L("Indication", "اندیکاسیون"), (d: any) => portfolioBrief(d).tpp.indication],
+              [L("Development stage", "مرحله توسعه"), (d: any) => portfolioBrief(d).tpp.stage],
+              [L("Route", "راه تجویز"), (d: any) => portfolioBrief(d).tpp.route],
+              [L("Dosage form", "شکل دارویی"), (d: any) => portfolioBrief(d).tpp.dosageForm],
+              [L("Target population", "جمعیت هدف"), (d: any) => portfolioBrief(d).tpp.population],
+              [L("Comparator / standard of care", "درمان مقایسه‌ای / استاندارد مراقبت"), (d: any) => portfolioBrief(d).tpp.comparator],
+              [L("Differentiation hypothesis", "فرضیه تمایز محصول"), (d: any) => portfolioBrief(d).tpp.differentiation],
+              [L("Next experiment", "آزمایش بعدی"), (d: any) => portfolioBrief(d).tpp.nextExperiment],
+              [L("Reviewed workstreams", "حوزه‌های بررسی‌شده"), (d: any) => portfolioBrief(d).reviewed.length ? portfolioBrief(d).reviewed.length + "/9" : "—"],
+              [L("Evidence gaps recorded", "شکاف‌های شواهد ثبت‌شده"), (d: any) => Object.values(portfolioBrief(d).evidence).filter((v: any) => v === "evidence_gap").length || "—"],
+              [L("Clinical trial records in saved snapshot", "رکورد کارآزمایی در snapshot ذخیره‌شده"), (d: any) => portfolioBrief(d).trialCount ?? "—"],
+              [L("Publication records in saved snapshot", "رکورد مقاله در snapshot ذخیره‌شده"), (d: any) => portfolioBrief(d).publicationCount ?? "—"],
+              [L("Latest review outcome", "آخرین نتیجه بازبینی"), (d: any) => portfolioBrief(d).reviews[0]?.status || L("No review", "بدون بازبینی")],
+              [L("Version integrity", "یکپارچگی نسخه"), (d: any) => d.latest?.integrity_ok ? "SHA-256 OK" : d.latest ? "CHECK REQUIRED" : "—"],
+            ].map(([label, getter]: any, i) => <tr key={i} className="border-t border-slate-700 align-top"><th className="w-48 p-3 text-slate-300">{label}</th>{portfolioDetails.map((d: any) => <td key={d.id} className="max-w-64 whitespace-pre-wrap break-words p-3 text-slate-100">{String(getter(d) || "—")}</td>)}</tr>)}
+          </tbody>
+        </table>
+      </div>}
+      <p className="text-[11px] leading-5 text-amber-200">{L("Portfolio comparison is a structured review aid, not a ranking, scientific risk score, efficacy or safety assessment, FTO opinion, clinical-readiness determination or investment recommendation. Evidence counts refer only to the saved snapshot and may be stale; refresh or re-save the dossier after new research.", "این مقایسه ابزار ساختاریافته بازبینی است، نه رتبه‌بندی، امتیاز ریسک علمی، ارزیابی اثربخشی یا ایمنی، نظر حقوقی FTO، تعیین آمادگی بالینی یا توصیه سرمایه‌گذاری. تعداد شواهد فقط به snapshot ذخیره‌شده مربوط است و ممکن است قدیمی باشد؛ پس از پژوهش جدید پرونده را به‌روزرسانی و دوباره ذخیره کنید.")}</p>
+    </div>}
+
+    {tab === 4 && !noOrg && <div className="space-y-3">
+      <div className={card}>
+        <h4 className="font-bold text-emerald-200">{L("Assign a cross-functional R&D action", "تخصیص اقدام بین‌رشته‌ای تحقیق و توسعه")}</h4>
+        <p className={sub}>{L("Assign work to an organization member, set a due date and priority, and link it to a dossier. All changes are recorded in the organization audit trail.", "کار را به یکی از اعضای سازمان تخصیص دهید، مهلت و اولویت تعیین کنید و به پرونده پیوند دهید. همه تغییرات در ردپای ممیزی سازمان ثبت می‌شوند.")}</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <label className="text-sm sm:col-span-2">{L("Action title", "عنوان اقدام")}<input className={`${field} mt-1`} value={actionTitle} onChange={(e) => setActionTitle(e.target.value)} maxLength={180} /></label>
+          <label className="text-sm sm:col-span-2">{L("Description / expected deliverable", "شرح / خروجی مورد انتظار")}<textarea rows={2} className={`${field} mt-1`} value={actionDescription} onChange={(e) => setActionDescription(e.target.value)} maxLength={3000} /></label>
+          <label className="text-sm">{L("Assignee", "مسئول اقدام")}<select className={`${field} mt-1`} value={actionAssignee} onChange={(e) => setActionAssignee(e.target.value)}><option value="">{L("Select a member", "انتخاب عضو")}</option>{members.map((m: any) => <option key={m.user_id} value={m.user_id}>{m.email} · {m.role}</option>)}</select></label>
+          <label className="text-sm">{L("Linked dossier (optional)", "پرونده مرتبط (اختیاری)")}<select className={`${field} mt-1`} value={actionDossier} onChange={(e) => setActionDossier(e.target.value)}><option value="">{L("No dossier link", "بدون پیوند پرونده")}</option>{list.map((d: any) => <option key={d.id} value={d.id}>{d.title}</option>)}</select></label>
+          <label className="text-sm">{L("Due date", "مهلت انجام")}<input type="date" className={`${field} mt-1`} value={actionDue} onChange={(e) => setActionDue(e.target.value)} /></label>
+          <label className="text-sm">{L("Priority", "اولویت")}<select className={`${field} mt-1`} value={actionPriority} onChange={(e) => setActionPriority(e.target.value)}><option value="low">{L("Low", "کم")}</option><option value="normal">{L("Normal", "عادی")}</option><option value="high">{L("High", "زیاد")}</option><option value="critical">{L("Critical", "بحرانی")}</option></select></label>
+        </div>
+        <button type="button" className={`${btnP} mt-3`} disabled={!!busy || actionTitle.trim().length < 3 || !actionAssignee} onClick={createAction}>{busy === "action-create" ? L("Assigning…", "در حال تخصیص…") : L("Assign action", "تخصیص اقدام")}</button>
+      </div>
+      <div className={card}>
+        <div className="flex items-center justify-between gap-2"><h4 className="font-bold text-emerald-200">{L("Organization action register", "دفتر اقدامات سازمان")}</h4><button type="button" className={btnG} disabled={!!busy} onClick={() => void run("actions-refresh", loadActions)}>{L("Refresh", "تازه‌سازی")}</button></div>
+        {actions.length === 0 ? <p className={`${sub} mt-2`}>{L("No actions assigned yet.", "هنوز اقدامی تخصیص داده نشده است.")}</p> :
+          <ul className="mt-3 space-y-2">{actions.map((a: any) => <li key={a.id} className="rounded-lg border border-slate-600 p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="font-semibold">{a.title}</p><p className={sub}>{a.description || "—"}</p></div><span className={`text-xs font-semibold ${actionStatus(a.status)}`}>{a.status.replace("_", " ")}</span></div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300"><span>{L("Assignee", "مسئول")}: {members.find((m: any) => m.user_id === a.assignee_id)?.email || `#${a.assignee_id}`}</span><span>{L("Priority", "اولویت")}: {a.priority}</span><span>{L("Due", "مهلت")}: {a.due_date || "—"}</span><span>{L("Created", "ایجاد")}: {String(a.created_at || "").slice(0, 10)}</span></div>
+            <div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-xs">{L("Update status", "تغییر وضعیت")}<select aria-label={L("Action status", "وضعیت اقدام")} className={`${field} mt-1 min-w-40`} value={a.status} disabled={!!busy} onChange={(e) => void updateAction(a.id, e.target.value)}><option value="open">{L("Open", "باز")}</option><option value="in_progress">{L("In progress", "در حال انجام")}</option><option value="blocked">{L("Blocked", "متوقف")}</option><option value="completed">{L("Completed", "تکمیل‌شده")}</option><option value="cancelled">{L("Cancelled", "لغوشده")}</option></select></label></div>
+          </li>)}</ul>}
+      </div>
+    </div>}
+
     {tab === 3 && <div className="space-y-3">
       <div className={card}><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="font-bold text-emerald-200">{L("Private mode", "حالت خصوصی")}</h4>
         <p className={sub}>{L("When on, tools that send data to external services (IEDB, UniProt, g:Profiler, STRING, NCBI, Ensembl, ClinicalTrials.gov) are refused for your account. Local calculations keep working.",
@@ -244,5 +841,71 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
           <div className="mt-2 overflow-x-auto"><table className="w-full text-start text-xs" dir="ltr"><thead className="text-slate-400"><tr><th className="p-1 text-start">Time</th><th className="p-1 text-start">Provider</th><th className="p-1 text-start">Operation</th><th className="p-1 text-start">Payload SHA-256</th><th className="p-1 text-start">Bytes</th><th className="p-1 text-start">Status</th></tr></thead>
             <tbody>{ledger.items.map((e: any) => <tr key={e.id} className="border-t border-slate-700"><td className="p-1">{String(e.created_at).slice(0, 19)}</td><td className="p-1">{e.provider}</td><td className="p-1">{e.operation}</td><td className="p-1 font-mono">{e.payload_sha256.slice(0, 12)}…</td><td className="p-1">{e.payload_bytes}</td><td className="p-1">{e.status}</td></tr>)}</tbody></table></div>}</>}</div>
     </div>}
+
+    {tab === 9 && !noOrg && <div className="space-y-3">
+      <div className={card}>
+        <h4 className="font-bold text-emerald-200">{L("Due diligence document register", "دفتر ثبت اسناد ارزیابی موشکافانه")}</h4>
+        <p className={sub}>{L("Track document metadata, review state, ownership and references for a candidate. Entries are stored as immutable dossier versions.", "فراداده اسناد، وضعیت بازبینی، مالکیت و مراجع را برای هر کاندید پیگیری کنید. سوابق در نسخه‌های تغییرناپذیر پرونده ذخیره می‌شوند.")}</p>
+        <label className="mt-3 block text-sm">{L("Candidate dossier", "پرونده کاندید")}<select className={`${field} mt-1`} value={roomDossier} onChange={(e) => setRoomDossier(e.target.value)}><option value="">{L("Select dossier", "انتخاب پرونده")}</option>{list.map((d: any) => <option key={d.id} value={d.id}>{d.title} · v{d.latest_version}</option>)}</select></label>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="text-sm">{L("Document title", "عنوان سند")}<input className={`${field} mt-1`} value={roomTitle} onChange={(e) => setRoomTitle(e.target.value)} maxLength={160}/></label>
+          <label className="text-sm">{L("Category", "دسته")}<select className={`${field} mt-1`} value={roomCategory} onChange={(e) => setRoomCategory(e.target.value)}>{roomCategories.map(([id,en,faLabel]) => <option key={id} value={id}>{L(en,faLabel)}</option>)}</select></label>
+          <label className="text-sm">{L("Document owner", "مالک سند")}<input className={`${field} mt-1`} value={roomOwner} onChange={(e) => setRoomOwner(e.target.value)} maxLength={160}/></label>
+          <label className="text-sm">{L("Confidentiality", "سطح محرمانگی")}<select className={`${field} mt-1`} value={roomConfidentiality} onChange={(e) => setRoomConfidentiality(e.target.value)}><option value="internal">{L("Internal", "داخلی")}</option><option value="confidential">{L("Confidential", "محرمانه")}</option><option value="partner_shareable">{L("Partner-shareable (authorization required)", "قابل اشتراک با شریک (با مجوز)")}</option></select></label>
+          <label className="text-sm">{L("Document status", "وضعیت سند")}<select className={`${field} mt-1`} value={roomStatus} onChange={(e) => setRoomStatus(e.target.value)}><option value="not_prepared">{L("Not prepared", "تهیه نشده")}</option><option value="draft">{L("Draft", "پیش‌نویس")}</option><option value="internal_review">{L("Internal review", "بازبینی داخلی")}</option><option value="approved_for_sharing">{L("Approved for sharing", "تأیید برای اشتراک")}</option><option value="shared">{L("Shared", "به‌اشتراک‌گذاشته‌شده")}</option><option value="superseded">{L("Superseded", "منسوخ / جایگزین‌شده")}</option><option value="restricted">{L("Restricted", "محدود")}</option></select></label>
+          <label className="text-sm">{L("Document version", "نسخه سند")}<input className={`${field} mt-1`} value={roomVersion} onChange={(e) => setRoomVersion(e.target.value)} maxLength={40}/></label>
+          <label className="text-sm">{L("Reviewer", "بازبین")}<input className={`${field} mt-1`} value={roomReviewer} onChange={(e) => setRoomReviewer(e.target.value)} maxLength={160}/></label>
+          <label className="text-sm">{L("Review / expiry date", "تاریخ بازبینی / انقضا")}<input type="date" className={`${field} mt-1`} value={roomExpiry} onChange={(e) => setRoomExpiry(e.target.value)}/></label>
+          <label className="text-sm sm:col-span-2">{L("Document reference (URL or internal ID)", "مرجع سند (لینک یا شناسه داخلی)")}<input className={`${field} mt-1`} value={roomReference} onChange={(e) => setRoomReference(e.target.value)} maxLength={300}/></label>
+          <label className="text-sm sm:col-span-3">{L("Reviewer note / change summary", "یادداشت بازبین / خلاصه تغییر")}<textarea rows={2} className={`${field} mt-1`} value={roomNote} onChange={(e) => setRoomNote(e.target.value)} maxLength={3000}/></label>
+        </div>
+        <button type="button" className={`${btnP} mt-3`} disabled={!!busy || !roomDossier || roomTitle.trim().length < 2} onClick={addRoomDocument}>{L("Add document record", "افزودن سابقه سند")}</button>
+      </div>
+      <div className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h5 className="font-semibold">{L("Secure document vault", "خزانه امن اسناد")}</h5>
+          <span className="rounded-full border border-slate-500 px-2 py-1 text-xs">{vaultConfigured ? L("Storage configured", "ذخیره‌سازی پیکربندی شده") : L("Storage not configured", "ذخیره‌سازی پیکربندی نشده")}</span>
+        </div>
+        <p className={sub}>{L("Private S3-compatible storage, organization-scoped access and 120-second signed download links. Maximum file size: 25 MB. Allowed: PDF, DOCX, XLSX, CSV and TXT.", "ذخیره‌سازی خصوصی سازگار با S3، دسترسی محدود به سازمان و لینک دانلود امضاشده ۱۲۰ ثانیه‌ای. حداکثر حجم: ۲۵ مگابایت. فرمت‌ها: PDF، DOCX، XLSX، CSV و TXT.")}</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+          <input type="file" accept=".pdf,.docx,.xlsx,.csv,.txt" className={field} onChange={(e) => setVaultFile(e.target.files?.[0] || null)} disabled={!vaultConfigured || !!busy}/>
+          <select className={field} value={vaultConfidentiality} onChange={(e) => setVaultConfidentiality(e.target.value)} disabled={!vaultConfigured || !!busy}>
+            <option value="internal">{L("Internal", "داخلی")}</option><option value="confidential">{L("Confidential — writers only", "محرمانه — فقط نقش‌های نویسنده")}</option>
+          </select>
+          <button type="button" className={btnP} onClick={uploadVaultFile} disabled={!vaultConfigured || !vaultFile || !!busy}>{L("Upload file", "بارگذاری فایل")}</button>
+        </div>
+        {!vaultConfigured && <p className="mt-2 text-xs text-amber-200">{L("Upload is disabled until the backend storage bucket, credentials and private-bucket acknowledgement are configured. No file is sent to public storage.", "بارگذاری تا زمان پیکربندی باکت، اعتبارنامه‌ها و تأیید خصوصی‌بودن باکت در بک‌اند غیرفعال است. هیچ فایلی به فضای عمومی ارسال نمی‌شود.")}</p>}
+        {vaultFiles.length === 0 ? <p className={sub + " mt-3"}>{L("No uploaded files for this dossier.", "فایلی برای این پرونده بارگذاری نشده است.")}</p> :
+          <div className="mt-3 space-y-2">{vaultFiles.map((file: any) => <div key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-600 p-3 text-xs">
+            <div className="min-w-0"><p className="break-all font-semibold">{file.filename}</p><p className={sub}>{(file.size_bytes / 1024 / 1024).toFixed(2)} MB · {file.confidentiality} · SHA-256 {file.sha256.slice(0,12)}…</p></div>
+            <div className="flex gap-2"><button type="button" className={btnG} disabled={!!busy} onClick={() => downloadVaultFile(file.id)}>{L("Temporary download", "دانلود موقت")}</button><button type="button" className={btnG} disabled={!!busy} onClick={() => deleteVaultFile(file.id)}>{L("Delete", "حذف")}</button></div>
+          </div>)}</div>}
+        <p className="mt-3 text-[11px] text-amber-200">{L("The bucket must be configured as private in the storage provider. Confidential files require a writer role; other files require organization membership. External partner accounts and sharing are not enabled.", "باکت باید در ارائه‌دهنده ذخیره‌سازی خصوصی تنظیم شود. فایل محرمانه به نقش نویسنده و سایر فایل‌ها به عضویت سازمان نیاز دارند. حساب شریک خارجی و اشتراک‌گذاری بیرونی فعال نیست.")}</p>
+      </div>
+
+      {roomMessage && <p role="status" className="text-sm text-emerald-300">{roomMessage}</p>}
+      <div className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h5 className="font-semibold">{L("Document register & readiness snapshot", "دفتر اسناد و نمای وضعیت مستندات")}</h5><span className={sub}>{roomDocs.length} {L("records", "سابقه")}</span></div>
+        <div className="mt-2 flex flex-wrap gap-2">{Object.entries(roomCounts).map(([k,v]) => <span key={k} className="rounded-full border border-slate-600 px-2 py-1 text-xs">{k.replaceAll("_"," ")} · {v}</span>)}</div>
+        {roomLoading ? <p className={sub}>{L("Loading…", "در حال بارگذاری…")}</p> : roomDocs.length === 0 ? <p className={`${sub} mt-2`}>{L("No document metadata recorded for this dossier.", "فراداده سندی برای این پرونده ثبت نشده است.")}</p> :
+          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[780px] text-start text-xs"><thead className="text-slate-400"><tr><th className="p-2">{L("Document", "سند")}</th><th className="p-2">{L("Category", "دسته")}</th><th className="p-2">{L("Owner / reviewer", "مالک / بازبین")}</th><th className="p-2">{L("Status", "وضعیت")}</th><th className="p-2">{L("Confidentiality", "محرمانگی")}</th><th className="p-2">{L("Version / date", "نسخه / تاریخ")}</th><th className="p-2">{L("Reference", "مرجع")}</th></tr></thead>
+            <tbody>{roomDocs.map((d: any,i: number) => <tr key={i} className="border-t border-slate-700 align-top"><td className="p-2 font-medium">{d.title}</td><td className="p-2">{d.data.category}</td><td className="p-2">{d.data.owner || "—"} / {d.data.reviewer || "—"}</td><td className="p-2">{d.data.status}</td><td className="p-2">{d.data.confidentiality}</td><td className="p-2">{d.data.document_version} · {d.data.review_or_expiry_date || "—"}</td><td className="p-2 break-all">{/^https?:\/\//i.test(d.data.reference || "") ? <a href={d.data.reference} target="_blank" rel="noreferrer" className="text-emerald-200 underline">{L("Open reference", "بازکردن مرجع")}</a> : d.data.reference || "—"}</td></tr>)}</tbody></table></div>}
+        <p className="mt-3 text-[11px] text-amber-200">{L("Readiness snapshot is a count of manually registered statuses only. It is not a completeness score, quality approval, GxP validation or authorization to disclose documents.", "نمای آمادگی فقط شمارش وضعیت‌های دستی ثبت‌شده است؛ امتیاز کامل‌بودن، تأیید کیفیت، اعتبارسنجی GxP یا مجوز افشای اسناد نیست.")}</p>
+      </div>
+      <div className={card}>
+        <h5 className="font-semibold">{L("Partner Q&A log (internal)", "دفتر پرسش و پاسخ شریک (داخلی)")}</h5>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <label className="text-sm sm:col-span-2">{L("Question", "پرسش")}<textarea rows={2} className={`${field} mt-1`} value={roomQuestion} onChange={(e) => setRoomQuestion(e.target.value)} maxLength={4000}/></label>
+          <label className="text-sm sm:col-span-2">{L("Proposed / approved answer", "پاسخ پیشنهادی / تأییدشده")}<textarea rows={2} className={`${field} mt-1`} value={roomAnswer} onChange={(e) => setRoomAnswer(e.target.value)} maxLength={4000}/></label>
+          <label className="text-sm">{L("Internal owner", "مسئول داخلی")}<input className={`${field} mt-1`} value={roomQaOwner} onChange={(e) => setRoomQaOwner(e.target.value)} maxLength={160}/></label>
+          <label className="text-sm">{L("Status", "وضعیت")}<select className={`${field} mt-1`} value={roomQaStatus} onChange={(e) => setRoomQaStatus(e.target.value)}><option value="open">{L("Open", "باز")}</option><option value="draft_answer">{L("Draft answer", "پاسخ پیش‌نویس")}</option><option value="internal_approval">{L("Internal approval", "تأیید داخلی")}</option><option value="approved">{L("Approved", "تأییدشده")}</option><option value="sent_externally">{L("Sent externally (manual record)", "ارسال بیرونی (ثبت دستی)")}</option><option value="closed">{L("Closed", "بسته")}</option></select></label>
+        </div>
+        <button type="button" className={`${btnP} mt-3`} disabled={!!busy || !roomDossier || roomQuestion.trim().length < 5} onClick={addRoomQuestion}>{L("Save Q&A record", "ذخیره سابقه پرسش و پاسخ")}</button>
+        {roomQuestions.length === 0 ? <p className={`${sub} mt-3`}>{L("No Q&A entries recorded.", "هنوز پرسش و پاسخی ثبت نشده است.")}</p> :
+          <ul className="mt-3 space-y-2">{roomQuestions.map((q: any,i: number) => <li key={i} className="rounded-lg border border-slate-600 p-3 text-sm"><p className="font-semibold">{q.data.question}</p><p className="mt-1 whitespace-pre-wrap text-slate-300">{q.data.answer || L("No answer recorded.", "پاسخی ثبت نشده است.")}</p><p className={sub}>{q.data.owner || "—"} · {q.data.status} · {String(q.data.recorded_at || "").slice(0,10)}</p></li>)}</ul>}
+        <p className="mt-2 text-[11px] text-amber-200">{L("This is an internal log only. It does not send questions or answers to partners and does not provide external portal access.", "این فقط دفتر ثبت داخلی است؛ پرسش یا پاسخی برای شرکا ارسال نمی‌کند و دسترسی پورتال خارجی فراهم نمی‌کند.")}</p>
+      </div>
+    </div>}
+
   </section>;
 }

@@ -435,7 +435,7 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
       {drug && <DrugResearchPanel drug={drug} call={call} lang={lang} />}
       {drug && <KnowledgeGraphPanel key={drug.id} drug={drug} call={call} lang={lang} orgId={orgId} canWrite={canWrite} />}
       {drug && <div key={drug.id}><PharmaCompoundProfile drugId={drug.id} call={call} lang={lang} /></div>}
-      {drug && <div key={`design-${drug.id}`}><DrugDesignStudio drugId={drug.id} call={call} lang={lang} /></div>}
+      {drug && <div key={`design-${drug.id}`}><DrugDesignStudio drugId={drug.id} call={call} lang={lang} orgId={orgId} canWrite={canWrite} /></div>}
       {drug && <div key={drug.id}><PharmaEvidencePanel drugId={drug.id} call={call} lang={lang} /></div>}
 
       <section className="rounded-2xl border p-4 space-y-3">

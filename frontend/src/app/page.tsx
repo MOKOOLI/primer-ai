@@ -342,7 +342,7 @@ const AA3: Record<string, string> = { ALA: "A", ARG: "R", ASN: "N", ASP: "D", CY
 
 async function apiFetch(path: string, token: string | null, init: RequestInit = {}) {
   const headers: Record<string, string> = { ...((init.headers as any) || {}) };
-  if (init.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+  if (init.body && !(typeof FormData !== "undefined" && init.body instanceof FormData) && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
   const storedAccess = typeof window !== "undefined" ? (sessionStorage.getItem("token") || localStorage.getItem("token")) : null;
   let activeToken = storedAccess || token;
   const send = (access: string | null) => {

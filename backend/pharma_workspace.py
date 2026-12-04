@@ -6,14 +6,20 @@ All routes are attached to the access-gated Pharma router and are organization-s
   * every dossier action is written to an audit table.
 Research and teaching use only. This is a documentation workflow, not a regulatory system.
 """
+import hashlib
+import io
 import json
 import logging
+import mimetypes
+import os
+import re
 import uuid
+import zipfile
 from datetime import datetime, timezone
 from typing import Optional
 
 import sqlalchemy
-from fastapi import Depends, HTTPException
+from fastapi import Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -51,7 +57,23 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
     submissions = table("ws_submissions", S.Column("id", S.String(36), primary_key=True), S.Column("challenge_id", S.String(36), nullable=False, index=True),
                         S.Column("user_id", S.Integer, nullable=False, index=True), S.Column("label", S.String(80), nullable=False), S.Column("score", S.Float, nullable=False),
                         S.Column("valid", S.Boolean, nullable=False), S.Column("details", S.Text), ts())
-    metadata.create_all(bind=engine, tables=[dossiers, versions, reviews, audit_t, challenges, submissions])
+    actions = table("ws_action_items", S.Column("id", S.String(36), primary_key=True), S.Column("organization_id", S.String(36), nullable=False, index=True),
+                    S.Column("dossier_id", S.String(36), index=True), S.Column("title", S.String(180), nullable=False), S.Column("description", S.Text),
+                    S.Column("assignee_id", S.Integer, nullable=False, index=True), S.Column("created_by", S.Integer, nullable=False),
+                    S.Column("priority", S.String(12), nullable=False), S.Column("status", S.String(20), nullable=False),
+                    S.Column("due_date", S.Date), S.Column("completed_at", S.DateTime(timezone=True)), ts())
+    vault_files = table("ws_dataroom_files", S.Column("id", S.String(36), primary_key=True),
+                        S.Column("organization_id", S.String(36), nullable=False, index=True),
+                        S.Column("dossier_id", S.String(36), nullable=False, index=True),
+                        S.Column("object_key", S.String(500), nullable=False, unique=True),
+                        S.Column("filename", S.String(240), nullable=False),
+                        S.Column("content_type", S.String(120), nullable=False),
+                        S.Column("size_bytes", S.Integer, nullable=False),
+                        S.Column("sha256", S.String(64), nullable=False),
+                        S.Column("confidentiality", S.String(24), nullable=False),
+                        S.Column("uploaded_by", S.Integer, nullable=False),
+                        S.Column("is_deleted", S.Boolean, nullable=False, server_default=S.false()), ts())
+    metadata.create_all(bind=engine, tables=[dossiers, versions, reviews, audit_t, challenges, submissions, actions, vault_files])
 
     # ------------------------------------------------------------- models
     class DossierCreate(BaseModel):
@@ -82,6 +104,17 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
     class Submit(BaseModel):
         label: str = Field(min_length=2, max_length=80)
         payload: dict
+
+    class ActionCreate(BaseModel):
+        title: str = Field(min_length=3, max_length=180)
+        description: str = Field("", max_length=3000)
+        assignee_user_id: int
+        dossier_id: Optional[str] = Field(None, max_length=36)
+        priority: str = Field("normal", max_length=12)
+        due_date: Optional[str] = Field(None, max_length=10)
+
+    class ActionUpdate(BaseModel):
+        status: str = Field(max_length=20)
 
     class Landscape(BaseModel):
         condition: str = Field("", max_length=150)
@@ -122,6 +155,165 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         await database.execute(versions.insert().values(id=str(uuid.uuid4()), dossier_id=did, version=n, content=canonical_json(content), sha256=sha, note=note.strip(), created_by=_uid(user)))
         await database.execute(dossiers.update().where(dossiers.c.id == did).values(updated_at=datetime.now(timezone.utc)))
         return sha
+
+
+    # ------------------------------------------------------- private document vault
+    VAULT_MAX_BYTES = 25 * 1024 * 1024
+    VAULT_ALLOWED = {
+        ".pdf": {"application/pdf"}, ".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+        ".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+        ".csv": {"text/csv", "application/csv", "text/plain"},
+        ".txt": {"text/plain"},
+    }
+
+    def storage_client():
+        endpoint = os.getenv("PHARMA_STORAGE_ENDPOINT_URL", "").strip() or None
+        bucket = os.getenv("PHARMA_STORAGE_BUCKET", "").strip()
+        access = os.getenv("PHARMA_STORAGE_ACCESS_KEY_ID", "").strip()
+        secret = os.getenv("PHARMA_STORAGE_SECRET_ACCESS_KEY", "").strip()
+        private_ack = os.getenv("PHARMA_STORAGE_PRIVATE_BUCKET_ACK", "").strip().lower() == "true"
+        region = os.getenv("PHARMA_STORAGE_REGION", "us-east-1").strip()
+        if not (bucket and access and secret and private_ack):
+            raise HTTPException(503, "Private document storage is not configured")
+        if endpoint and not endpoint.startswith("https://") and os.getenv("ENV", "").lower() == "production":
+            raise HTTPException(503, "Private document storage endpoint must use HTTPS")
+        try:
+            import boto3
+            from botocore.config import Config
+            return boto3.client("s3", endpoint_url=endpoint, aws_access_key_id=access,
+                                aws_secret_access_key=secret, region_name=region,
+                                config=Config(signature_version="s3v4", s3={"addressing_style": "path"})), bucket
+        except ImportError as exc:
+            log.exception("boto3 is unavailable for private document storage")
+            raise HTTPException(503, "Private document storage dependency is unavailable") from exc
+
+    def vault_file_out(row):
+        d = _row(row)
+        return {"id": d["id"], "dossier_id": d["dossier_id"], "filename": d["filename"],
+                "content_type": d["content_type"], "size_bytes": d["size_bytes"], "sha256": d["sha256"],
+                "confidentiality": d["confidentiality"], "uploaded_by": d["uploaded_by"],
+                "created_at": _iso(d["created_at"])}
+
+    @router.get("/organizations/{organization_id}/dossiers/{dossier_id}/vault/files")
+    async def list_vault_files(organization_id: str, dossier_id: str, user=Depends(get_current_user)):
+        await require(organization_id, user)
+        await get_dossier(organization_id, dossier_id)
+        rows = await database.fetch_all(S.select(vault_files).where(
+            vault_files.c.organization_id == organization_id, vault_files.c.dossier_id == dossier_id,
+            vault_files.c.is_deleted.is_(False)).order_by(vault_files.c.created_at.desc()).limit(200))
+        return {"items": [vault_file_out(r) for r in rows], "storage_configured": bool(
+            os.getenv("PHARMA_STORAGE_BUCKET") and os.getenv("PHARMA_STORAGE_ACCESS_KEY_ID") and
+            os.getenv("PHARMA_STORAGE_SECRET_ACCESS_KEY") and os.getenv("PHARMA_STORAGE_PRIVATE_BUCKET_ACK", "").lower() == "true")}
+
+    @router.post("/organizations/{organization_id}/dossiers/{dossier_id}/vault/files", status_code=201)
+    async def upload_vault_file(organization_id: str, dossier_id: str, file: UploadFile = File(...),
+                                confidentiality: str = Form("internal"), user=Depends(get_current_user)):
+        await require(organization_id, user, *WRITERS)
+        await get_dossier(organization_id, dossier_id)
+        if confidentiality not in {"internal", "confidential"}:
+            raise HTTPException(422, "Confidentiality must be internal or confidential")
+        existing_count = await database.fetch_val(S.select(S.func.count()).select_from(vault_files).where(
+            vault_files.c.organization_id == organization_id, vault_files.c.dossier_id == dossier_id,
+            vault_files.c.is_deleted.is_(False)))
+        if existing_count >= 200:
+            raise HTTPException(409, "This dossier has reached the 200-file vault limit")
+        filename = os.path.basename((file.filename or "document").replace("\\", "/")).strip()
+        ext = os.path.splitext(filename)[1].lower()
+        if ext not in VAULT_ALLOWED:
+            raise HTTPException(415, "Unsupported document type; allowed: PDF, DOCX, XLSX, CSV and TXT")
+        content_type = (file.content_type or mimetypes.guess_type(filename)[0] or "application/octet-stream").split(";")[0].strip().lower()
+        if content_type not in VAULT_ALLOWED[ext]:
+            raise HTTPException(415, "File extension and content type do not match")
+        raw = await file.read(VAULT_MAX_BYTES + 1)
+        if not raw or len(raw) > VAULT_MAX_BYTES:
+            raise HTTPException(413, "File must be between 1 byte and 25 MB")
+        if ext == ".pdf" and not raw.startswith(b"%PDF-"):
+            raise HTTPException(415, "PDF signature is invalid")
+        if ext in {".docx", ".xlsx"}:
+            if not raw.startswith(b"PK\x03\x04"):
+                raise HTTPException(415, "Office document signature is invalid")
+            try:
+                with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                    names = set(archive.namelist())
+                required = {"[Content_Types].xml", "word/document.xml"} if ext == ".docx" else {"[Content_Types].xml", "xl/workbook.xml"}
+                if not required.issubset(names):
+                    raise HTTPException(415, "Office document package structure is invalid")
+            except zipfile.BadZipFile as exc:
+                raise HTTPException(415, "Office document package is invalid") from exc
+        if ext in {".csv", ".txt"} and b"\x00" in raw[:8192]:
+            raise HTTPException(415, "Binary content is not accepted for text files")
+        client, bucket = storage_client()
+        file_id = str(uuid.uuid4())
+        object_key = f"pharma-vault/{organization_id}/{dossier_id}/{file_id}"
+        digest = hashlib.sha256(raw).hexdigest()
+        try:
+            await run_in_threadpool(client.put_object, Bucket=bucket, Key=object_key, Body=raw,
+                                    ContentType=content_type, Metadata={"sha256": digest, "file-id": file_id})
+        except Exception as exc:
+            log.exception("Private vault upload failed")
+            raise HTTPException(502, "Private document storage upload failed") from exc
+        try:
+            await database.execute(vault_files.insert().values(
+                id=file_id, organization_id=organization_id, dossier_id=dossier_id, object_key=object_key,
+                filename=filename[:240], content_type=content_type, size_bytes=len(raw), sha256=digest,
+                confidentiality=confidentiality, uploaded_by=_uid(user), is_deleted=False))
+        except Exception as exc:
+            log.exception("Vault metadata insert failed; removing orphaned object")
+            try:
+                await run_in_threadpool(client.delete_object, Bucket=bucket, Key=object_key)
+            except Exception:
+                log.exception("Could not clean up orphaned vault object %s", file_id)
+            raise HTTPException(500, "Document metadata could not be saved") from exc
+        await audit(organization_id, dossier_id, user, "vault_uploaded", f"{file_id} {digest[:12]} {len(raw)} bytes")
+        return {"file": {"id": file_id, "filename": filename[:240], "size_bytes": len(raw), "sha256": digest,
+                         "confidentiality": confidentiality}, "storage": "private_object_storage"}
+
+    @router.get("/organizations/{organization_id}/dossiers/{dossier_id}/vault/files/{file_id}/download")
+    async def download_vault_file(organization_id: str, dossier_id: str, file_id: str, user=Depends(get_current_user)):
+        role = await require(organization_id, user)
+        await get_dossier(organization_id, dossier_id)
+        row = await database.fetch_one(S.select(vault_files).where(
+            vault_files.c.id == file_id, vault_files.c.organization_id == organization_id,
+            vault_files.c.dossier_id == dossier_id, vault_files.c.is_deleted.is_(False)))
+        if not row:
+            raise HTTPException(404, "Document not found")
+        item = _row(row)
+        if item["confidentiality"] == "confidential" and role not in WRITERS:
+            raise HTTPException(403, "Writer role is required for confidential documents")
+        client, bucket = storage_client()
+        try:
+            safe_name = re.sub(r"[^A-Za-z0-9._ -]", "_", item["filename"]).strip() or "document"
+            url = await run_in_threadpool(client.generate_presigned_url, "get_object",
+                                          Params={"Bucket": bucket, "Key": item["object_key"],
+                                                  "ResponseContentType": "application/octet-stream",
+                                                  "ResponseContentDisposition": f'attachment; filename="{safe_name}"'},
+                                          ExpiresIn=120)
+        except Exception as exc:
+            log.exception("Private vault download URL generation failed")
+            raise HTTPException(502, "Could not create a temporary download link") from exc
+        await audit(organization_id, dossier_id, user, "vault_download_link", f"{file_id} expires in 120 seconds")
+        return {"url": url, "expires_in": 120, "filename": item["filename"], "sha256": item["sha256"]}
+
+    @router.delete("/organizations/{organization_id}/dossiers/{dossier_id}/vault/files/{file_id}")
+    async def delete_vault_file(organization_id: str, dossier_id: str, file_id: str, user=Depends(get_current_user)):
+        await require(organization_id, user, *WRITERS)
+        await get_dossier(organization_id, dossier_id)
+        row = await database.fetch_one(S.select(vault_files).where(
+            vault_files.c.id == file_id, vault_files.c.organization_id == organization_id,
+            vault_files.c.dossier_id == dossier_id, vault_files.c.is_deleted.is_(False)))
+        if not row:
+            raise HTTPException(404, "Document not found")
+        item = _row(row)
+        client, bucket = storage_client()
+        try:
+            await run_in_threadpool(client.delete_object, Bucket=bucket, Key=item["object_key"])
+        except Exception as exc:
+            log.exception("Private vault object deletion failed")
+            raise HTTPException(502, "Could not delete the private document") from exc
+        await database.execute(vault_files.update().where(vault_files.c.id == file_id).values(is_deleted=True))
+        await audit(organization_id, dossier_id, user, "vault_deleted", file_id)
+        return {"deleted": True, "id": file_id}
+
 
     def review_out(r, uid):
         d = _row(r)
@@ -320,3 +512,107 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             raise HTTPException(404, str(exc)) from exc
         except RuntimeError as exc:
             raise HTTPException(502, str(exc)) from exc
+
+
+    # ------------------------------------------------------- R&D management dashboard
+    @router.get("/organizations/{organization_id}/dashboard")
+    async def organization_dashboard(organization_id: str, user=Depends(get_current_user)):
+        await require(organization_id, user)
+        dossier_rows = await database.fetch_all(
+            S.select(dossiers.c.id, dossiers.c.title, dossiers.c.updated_at)
+            .where(dossiers.c.organization_id == organization_id)
+            .order_by(dossiers.c.updated_at.desc()).limit(500)
+        )
+        action_rows = await database.fetch_all(
+            S.select(actions).where(actions.c.organization_id == organization_id)
+            .order_by(actions.c.created_at.desc()).limit(1000)
+        )
+        review_rows = await database.fetch_all(
+            S.select(reviews).where(reviews.c.organization_id == organization_id)
+            .order_by(reviews.c.created_at.desc()).limit(1000)
+        )
+        action_items = [action_out(r) for r in action_rows]
+        today = datetime.now(timezone.utc).date()
+        status_counts = {key: 0 for key in ("open", "in_progress", "blocked", "completed", "cancelled")}
+        priority_counts = {key: 0 for key in ("low", "normal", "high", "critical")}
+        overdue = 0
+        for item in action_items:
+            if item["status"] in status_counts:
+                status_counts[item["status"]] += 1
+            if item["priority"] in priority_counts:
+                priority_counts[item["priority"]] += 1
+            if item["due_date"] and item["status"] not in ("completed", "cancelled") and item["due_date"] < today.isoformat():
+                overdue += 1
+        review_items = [_row(r) for r in review_rows]
+        return {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "dossiers": {"total": len(dossier_rows), "recent": [
+                {"id": _row(r)["id"], "title": _row(r)["title"], "updated_at": _iso(_row(r)["updated_at"])}
+                for r in dossier_rows[:8]
+            ]},
+            "actions": {"total": len(action_items), "by_status": status_counts, "by_priority": priority_counts,
+                        "overdue": overdue, "recent": action_items[:8]},
+            "reviews": {"total": len(review_items), "pending": sum(1 for item in review_items if item["status"] == "requested"),
+                        "approved": sum(1 for item in review_items if item["status"] == "approved"),
+                        "changes_requested": sum(1 for item in review_items if item["status"] == "changes_requested")},
+            "interpretation": "Operational workflow metrics only. These counts do not measure scientific validity, clinical efficacy, safety, regulatory readiness or probability of success.",
+        }
+
+    # ------------------------------------------------------- R&D action tracker
+    def action_out(row):
+        d = _row(row)
+        d["created_at"] = _iso(d.get("created_at"))
+        d["completed_at"] = _iso(d.get("completed_at"))
+        d["due_date"] = d["due_date"].isoformat() if d.get("due_date") else None
+        return d
+
+    @router.get("/organizations/{organization_id}/actions")
+    async def list_actions(organization_id: str, dossier_id: Optional[str] = None, user=Depends(get_current_user)):
+        await require(organization_id, user)
+        query = S.select(actions).where(actions.c.organization_id == organization_id)
+        if dossier_id:
+            query = query.where(actions.c.dossier_id == dossier_id)
+        rows = await database.fetch_all(query.order_by(actions.c.due_date.asc().nullslast(), actions.c.created_at.desc()).limit(500))
+        return {"items": [action_out(r) for r in rows]}
+
+    @router.post("/organizations/{organization_id}/actions", status_code=201)
+    async def create_action(organization_id: str, req: ActionCreate, user=Depends(get_current_user)):
+        await require(organization_id, user, *WRITERS)
+        if req.priority not in ("low", "normal", "high", "critical"):
+            raise HTTPException(422, "Priority must be low, normal, high or critical")
+        await require(organization_id, {"id": req.assignee_user_id}, *WRITERS)
+        if req.dossier_id:
+            await get_dossier(organization_id, req.dossier_id)
+        due = None
+        if req.due_date:
+            try:
+                due = datetime.strptime(req.due_date, "%Y-%m-%d").date()
+            except ValueError as exc:
+                raise HTTPException(422, "due_date must use YYYY-MM-DD") from exc
+        aid = str(uuid.uuid4())
+        await database.execute(actions.insert().values(
+            id=aid, organization_id=organization_id, dossier_id=req.dossier_id,
+            title=req.title.strip(), description=req.description.strip(),
+            assignee_id=req.assignee_user_id, created_by=_uid(user),
+            priority=req.priority, status="open", due_date=due,
+        ))
+        await audit(organization_id, req.dossier_id, user, "action_created", f"{aid}: assigned to {req.assignee_user_id}")
+        row = await database.fetch_one(S.select(actions).where(actions.c.id == aid))
+        return action_out(row)
+
+    @router.patch("/organizations/{organization_id}/actions/{action_id}")
+    async def update_action(organization_id: str, action_id: str, req: ActionUpdate, user=Depends(get_current_user)):
+        role = await require(organization_id, user, *WRITERS)
+        row = await database.fetch_one(S.select(actions).where(actions.c.id == action_id, actions.c.organization_id == organization_id))
+        if not row:
+            raise HTTPException(404, "Action item not found")
+        item = _row(row)
+        if req.status not in ("open", "in_progress", "blocked", "completed", "cancelled"):
+            raise HTTPException(422, "Invalid action status")
+        if role not in MANAGERS and item["assignee_id"] != _uid(user) and item["created_by"] != _uid(user):
+            raise HTTPException(403, "Only the assignee, creator or organization manager can update this action")
+        completed_at = datetime.now(timezone.utc) if req.status == "completed" else None
+        await database.execute(actions.update().where(actions.c.id == action_id).values(status=req.status, completed_at=completed_at))
+        await audit(organization_id, item.get("dossier_id"), user, "action_" + req.status, action_id)
+        updated = await database.fetch_one(S.select(actions).where(actions.c.id == action_id))
+        return action_out(updated)
