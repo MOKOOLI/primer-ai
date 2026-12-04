@@ -280,6 +280,32 @@ def register_partner_access_routes(
         await record(organization_id, invite["dossier_id"], user, "file_granted", req.file_id)
         return {"id": grant_id, "file_id": req.file_id, "status": "active"}
 
+    @router.get("/organizations/{organization_id}/partner-invitations/{invitation_id}/grants")
+    async def list_file_grants(organization_id: str, invitation_id: str,
+                               user=Depends(get_current_user)):
+        await require(organization_id, user, *MANAGERS)
+        invite = await database.fetch_one(S.select(invitations.c.id).where(
+            invitations.c.id == invitation_id,
+            invitations.c.organization_id == organization_id))
+        if not invite:
+            raise HTTPException(404, "Invitation not found")
+        rows = await database.fetch_all(S.select(
+            grants.c.id, grants.c.file_id, grants.c.dossier_id,
+            grants.c.created_at, grants.c.revoked_at, vault.c.filename,
+            vault.c.confidentiality,
+        ).select_from(grants.outerjoin(vault, vault.c.id == grants.c.file_id)).where(
+            grants.c.invitation_id == invitation_id,
+            grants.c.organization_id == organization_id,
+        ).order_by(grants.c.created_at.desc()).limit(500))
+        return {"items": [{
+            "id": _row(row)["id"], "file_id": _row(row)["file_id"],
+            "dossier_id": _row(row)["dossier_id"], "filename": _row(row).get("filename"),
+            "confidentiality": _row(row).get("confidentiality"),
+            "created_at": _iso(_row(row)["created_at"]),
+            "revoked_at": _iso(_row(row)["revoked_at"]),
+            "status": "revoked" if _row(row)["revoked_at"] else "active",
+        } for row in rows]}
+
     @router.delete("/organizations/{organization_id}/partner-invitations/{invitation_id}/grants/{grant_id}")
     async def revoke_file_grant(organization_id: str, invitation_id: str, grant_id: str,
                                 user=Depends(get_current_user)):
