@@ -80,7 +80,7 @@ def _scheduler_alert_message(snapshot: dict[str, Any]) -> tuple[str, str]:
 
 
 async def _send_scheduler_admin_alert(snapshot: dict[str, Any]) -> bool:
-    """Send a transition-only operational alert; fail closed when SMTP is absent."""
+    """Send an operational alert; callers record successful delivery to prevent repeats."""
     recipients = _scheduler_admin_recipients(os.getenv("ADMIN_EMAILS"))
     host = os.getenv("SMTP_HOST", "").strip()
     sender = (os.getenv("SMTP_FROM") or os.getenv("SMTP_USER", "")).strip()
@@ -180,7 +180,7 @@ def _scheduler_health_snapshot(rows, now: datetime | None = None) -> dict[str, A
 
 
 def define_scheduler_incident_table(metadata):
-    """Create an append-only operational incident history table."""
+    """Create the operational incident and recovery audit table."""
     return sqlalchemy.Table(
         "pharma_safety_scheduler_incidents", metadata,
         sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
