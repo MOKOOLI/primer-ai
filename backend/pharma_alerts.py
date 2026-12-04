@@ -179,6 +179,35 @@ def _scheduler_health_snapshot(rows, now: datetime | None = None) -> dict[str, A
     }
 
 
+def define_scheduler_incident_table(metadata):
+    """Create an append-only operational incident history table."""
+    return sqlalchemy.Table(
+        "pharma_safety_scheduler_incidents", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("status", sqlalchemy.String(20), nullable=False),
+        sqlalchemy.Column("severity", sqlalchemy.String(20), nullable=False),
+        sqlalchemy.Column("reason", sqlalchemy.String(80), nullable=False),
+        sqlalchemy.Column("consecutive_failures", sqlalchemy.Integer, nullable=False, default=0),
+        sqlalchemy.Column("first_seen_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("last_seen_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("resolved_at", sqlalchemy.String(40), nullable=False, default=""),
+        sqlalchemy.Column("notification_sent_at", sqlalchemy.String(40), nullable=False, default=""),
+    )
+
+
+def _scheduler_incident_fields(snapshot: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    status = snapshot.get("status", "unknown")
+    return {
+        "severity": "critical" if status == "critical" else "warning",
+        "reason": str(snapshot.get("reason") or "scheduler_degraded")[:80],
+        "consecutive_failures": int(snapshot.get("consecutive_failures") or 0),
+        "last_seen_at": current.isoformat(),
+    }
+
+
 def define_alert_tables(metadata):
     watchlist = sqlalchemy.Table(
         "pharma_safety_watchlist", metadata,
@@ -382,18 +411,7 @@ def _load_ema(kind: str) -> dict:
 
 def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None, scheduler_router: APIRouter | None = None):
     watchlist, alerts, runs, versions, schedules, scheduler_runs = define_alert_tables(metadata)
-    scheduler_incidents = sqlalchemy.Table(
-        "pharma_safety_scheduler_incidents", metadata,
-        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-        sqlalchemy.Column("status", sqlalchemy.String(20), nullable=False),
-        sqlalchemy.Column("severity", sqlalchemy.String(20), nullable=False),
-        sqlalchemy.Column("reason", sqlalchemy.String(80), nullable=False),
-        sqlalchemy.Column("consecutive_failures", sqlalchemy.Integer, nullable=False, default=0),
-        sqlalchemy.Column("first_seen_at", sqlalchemy.String(40), nullable=False),
-        sqlalchemy.Column("last_seen_at", sqlalchemy.String(40), nullable=False),
-        sqlalchemy.Column("resolved_at", sqlalchemy.String(40), nullable=False, default=""),
-        sqlalchemy.Column("notification_sent_at", sqlalchemy.String(40), nullable=False, default=""),
-    )
+    scheduler_incidents = define_scheduler_incident_table(metadata)
     # Additive tables preserve existing user alerts and audit history.
     metadata.create_all(bind=engine, tables=[
         watchlist, alerts, runs, versions, schedules, scheduler_runs, scheduler_incidents
@@ -788,12 +806,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
             return None
         if status not in ("degraded", "critical"):
             return active["id"] if active else None
-        values = {
-            "severity": "critical" if status == "critical" else "warning",
-            "reason": str(snapshot.get("reason") or "scheduler_degraded")[:80],
-            "consecutive_failures": int(snapshot.get("consecutive_failures") or 0),
-            "last_seen_at": now,
-        }
+        values = _scheduler_incident_fields(snapshot)
         if active:
             await database.execute(scheduler_incidents.update().where(
                 scheduler_incidents.c.id == active["id"]
