@@ -194,7 +194,7 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
         try:
             register_partner_access_routes(
                 root, database=database, metadata=metadata, engine=engine, users_table=users_table,
-                get_current_user=get_current_user, require=require, WRITERS=WRITERS,
+                get_current_user=get_current_user, require=require, MANAGERS=MANAGERS,
                 send_email=send_email, app_base_url=app_base_url,
             )
         except Exception:  # pragma: no cover
