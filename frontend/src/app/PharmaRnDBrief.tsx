@@ -41,6 +41,8 @@ export default function PharmaRnDBrief({ profile, structure, smiles }: Props) {
     stage: "discovery", differentiation: "", nextExperiment: "",
   });
   const [reviewed, setReviewed] = useState<string[]>([]);
+  const [evidenceStatus, setEvidenceStatus] = useState<Record<string, string>>({});
+  const [decisionNote, setDecisionNote] = useState("");
 
   const update = (key: keyof typeof brief, value: string) =>
     setBrief(current => ({ ...current, [key]: value }));
@@ -56,6 +58,7 @@ export default function PharmaRnDBrief({ profile, structure, smiles }: Props) {
       },
       target_product_profile: brief,
       cross_functional_review_domains_marked: reviewed,
+      evidence_gap_review: { statuses: evidenceStatus, decision_note: decisionNote, domains_not_reviewed: domains.filter(([id]) => !reviewed.includes(id)).map(([id]) => id), interpretation: "Workflow completeness aid only; not a scientific risk score or go/no-go recommendation." },
       available_descriptors: {
         molecular_weight: structure?.molecular_weight ?? null,
         xlogp: structure?.xlogp ?? null,
@@ -151,6 +154,23 @@ export default function PharmaRnDBrief({ profile, structure, smiles }: Props) {
         <p className="mt-3 text-[11px] text-slate-400">{fa
           ? `${reviewed.length} از ۹ حوزه علامت‌گذاری شده‌اند؛ این کار به معنی تأیید علمی یا تکمیل مستندات نیست.`
           : `${reviewed.length} of 9 domains marked; this does not certify scientific review or document completion.`}</p>
+      </div>
+      <div className="rounded-xl border border-cyan-500/25 bg-[#0c1a2c] p-3 space-y-3">
+        <h5 className="text-sm font-semibold text-cyan-200">{fa ? "تحلیل شکاف شواهد و آمادگی پرونده" : "Evidence gap & dossier completeness review"}</h5>
+        <p className="text-[11px] text-slate-400">{fa ? "این بخش شکاف‌های اطلاعاتی پرونده را نشان می‌دهد؛ امتیاز اثربخشی یا ایمنی تولید نمی‌کند." : "This section exposes missing dossier information; it does not generate efficacy or safety scores."}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {domains.map(([id, en, faLabel]) => <label key={id} className="text-xs text-slate-300">{fa ? faLabel : en}
+            <select value={evidenceStatus[id] || "not-assessed"} onChange={event => setEvidenceStatus(current => ({...current, [id]: event.target.value}))} className={field}>
+              <option value="not-assessed">{fa ? "ارزیابی نشده" : "Not assessed"}</option>
+              <option value="evidence-available">{fa ? "شواهد شناسایی شده؛ ارزیابی نشده" : "Evidence identified; appraisal pending"}</option>
+              <option value="gap">{fa ? "شکاف شواهد شناسایی شده" : "Evidence gap identified"}</option>
+              <option value="not-applicable">{fa ? "غیرقابل اعمال؛ نیازمند توجیه" : "Not applicable; rationale required"}</option>
+            </select>
+          </label>)}
+        </div>
+        <label className="block text-xs text-slate-300">{fa ? "یادداشت جلسه تصمیم‌گیری و دلیل اقدام بعدی" : "Decision meeting note and rationale"}
+          <textarea rows={3} value={decisionNote} onChange={event => setDecisionNote(event.target.value)} placeholder={fa ? "شواهد بررسی‌شده، عدم قطعیت‌ها، مسئول اقدام و موعد پیگیری را ثبت کنید." : "Record evidence reviewed, uncertainties, action owner and follow-up date."} className={field} />
+        </label>
       </div>
       <p className="text-[11px] leading-5 text-amber-200">{fa
         ? "مرز علمی: این ابزار برای تعریف محصول و مدیریت تصمیم است. از روی ساختار مولکولی به‌تنهایی نمی‌توان دوز انسانی، اثربخشی، ایمنی، آمادگی توسعه یا مجوزپذیری را نتیجه گرفت. تصمیم‌ها به داده‌های معتبر و بازبینی مسئولان تخصصی نیاز دارند."
