@@ -49,6 +49,14 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
   const [publicationData, setPublicationData] = useState<any>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceError, setEvidenceError] = useState("");
+  const [patentReview, setPatentReview] = useState({
+    publicationNumber: "", title: "", assignee: "", jurisdiction: "",
+    filingDate: "", priorityDate: "", legalStatus: "", family: "",
+    claimScope: "", sourceUrl: "", reviewerNote: "",
+  });
+
+  const updatePatent = (key: keyof typeof patentReview, value: string) =>
+    setPatentReview(current => ({ ...current, [key]: value }));
 
   const update = (key: keyof typeof brief, value: string) =>
     setBrief(current => ({ ...current, [key]: value }));
@@ -98,6 +106,11 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
       },
       source_urls: [profile.molecule_url, structure?.compound_url].filter(Boolean),
       retrieved_evidence: { fda_faers: safetyData, fda_labels: labelData, clinical_trials: trialData, publications: publicationData },
+      patent_review: {
+        record: patentReview,
+        provenance: "Manually entered by the reviewer; not retrieved or legally verified by BioAIFlow.",
+        interpretation: "Preliminary research capture only. Not a freedom-to-operate opinion or legal status determination.",
+      },
       exported_at: new Date().toISOString(),
       status: "Draft for multidisciplinary review; not a validated clinical, regulatory or development-readiness assessment.",
     };
@@ -245,6 +258,58 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
           <a className="text-cyan-200 underline" href={"https://patents.google.com/?q=" + encodeURIComponent(profile.name)} target="_blank" rel="noreferrer">Google Patents search ↗</a>
         </div>
         <p className="text-[11px] leading-5 text-amber-200">{fa ? "گزارش‌های FAERS خوداظهاری‌اند و ممکن است تکراری، ناقص یا دارای سوگیری باشند؛ رابطه علّی، شیوع یا مقایسه ریسک را ثابت نمی‌کنند. جست‌وجوی نامی نیز تطبیق قطعی مولکول نیست." : "FAERS reports are spontaneous and may be duplicated, incomplete or biased; they do not establish causality, incidence or comparative risk. Name-based matches are not definitive compound identity."}</p>
+      </div>
+      <div className="rounded-xl border border-amber-500/25 bg-[#0c1a2c] p-3 space-y-3">
+        <div>
+          <h5 className="text-sm font-semibold text-cyan-200">{fa ? "هوشمندی پتنت و ثبت شواهد مالکیت فکری" : "Patent intelligence & IP evidence capture"}</h5>
+          <p className="mt-1 text-[11px] leading-5 text-slate-400">{fa
+            ? "جست‌وجو در پایگاه‌های پتنت و ثبت دستی رکوردی که پژوهشگر بررسی کرده است. در این نسخه، داده پتنت خودکار واکشی یا از نظر حقوقی اعتبارسنجی نمی‌شود."
+            : "Search patent databases and capture a record inspected by a reviewer. This version does not automatically retrieve or legally validate patent data."}</p>
+        </div>
+        <div className="flex flex-wrap gap-3 text-xs">
+          <a className="text-cyan-200 underline" href={"https://patents.google.com/?q=" + encodeURIComponent(profile.name)} target="_blank" rel="noreferrer">Google Patents ↗</a>
+          <a className="text-cyan-200 underline" href={"https://worldwide.espacenet.com/patent/search?q=" + encodeURIComponent(profile.name)} target="_blank" rel="noreferrer">EPO Espacenet ↗</a>
+          <a className="text-cyan-200 underline" href="https://patentscope.wipo.int/" target="_blank" rel="noreferrer">WIPO PATENTSCOPE ↗</a>
+          <a className="text-cyan-200 underline" href="https://patentcenter.uspto.gov/" target="_blank" rel="noreferrer">USPTO Patent Center ↗</a>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className={label}>{fa ? "شماره انتشار / درخواست" : "Publication / application number"}
+            <input value={patentReview.publicationNumber} onChange={e => updatePatent("publicationNumber", e.target.value)} placeholder="e.g. WO2024…" className={field} />
+          </label>
+          <label className={label}>{fa ? "عنوان پتنت" : "Patent title"}
+            <input value={patentReview.title} onChange={e => updatePatent("title", e.target.value)} className={field} />
+          </label>
+          <label className={label}>{fa ? "مالک / متقاضی" : "Assignee / applicant"}
+            <input value={patentReview.assignee} onChange={e => updatePatent("assignee", e.target.value)} className={field} />
+          </label>
+          <label className={label}>{fa ? "حوزه قضایی" : "Jurisdiction"}
+            <input value={patentReview.jurisdiction} onChange={e => updatePatent("jurisdiction", e.target.value)} placeholder="WO / US / EP / …" className={field} />
+          </label>
+          <label className={label}>{fa ? "تاریخ ثبت" : "Filing date"}
+            <input value={patentReview.filingDate} onChange={e => updatePatent("filingDate", e.target.value)} placeholder="YYYY-MM-DD" className={field} />
+          </label>
+          <label className={label}>{fa ? "تاریخ اولویت" : "Priority date"}
+            <input value={patentReview.priorityDate} onChange={e => updatePatent("priorityDate", e.target.value)} placeholder="YYYY-MM-DD" className={field} />
+          </label>
+          <label className={label}>{fa ? "وضعیت حقوقی طبق منبع" : "Legal status as shown by source"}
+            <input value={patentReview.legalStatus} onChange={e => updatePatent("legalStatus", e.target.value)} className={field} />
+          </label>
+          <label className={label}>{fa ? "خانواده پتنت" : "Patent family"}
+            <input value={patentReview.family} onChange={e => updatePatent("family", e.target.value)} className={field} />
+          </label>
+          <label className={label}>{fa ? "لینک رکورد اصلی" : "Primary record URL"}
+            <input value={patentReview.sourceUrl} onChange={e => updatePatent("sourceUrl", e.target.value)} placeholder="https://…" className={field} />
+          </label>
+        </div>
+        <label className={label}>{fa ? "دامنه ادعاها و ارتباط با ترکیب، کاربرد یا فرمولاسیون" : "Claim scope and relevance to compound, use or formulation"}
+          <textarea rows={2} value={patentReview.claimScope} onChange={e => updatePatent("claimScope", e.target.value)} className={field} />
+        </label>
+        <label className={label}>{fa ? "یادداشت بازبین و پرسش‌های حقوقی" : "Reviewer notes and questions for counsel"}
+          <textarea rows={2} value={patentReview.reviewerNote} onChange={e => updatePatent("reviewerNote", e.target.value)} className={field} />
+        </label>
+        <p className="text-[11px] leading-5 text-amber-200">{fa
+          ? "ثبت یا انتشار سند به‌تنهایی وضعیت حقوقی جاری، پوشش ادعاها یا آزادی بهره‌برداری را ثابت نمی‌کند. خانواده، کشور، تمدیدها، اعتراض‌ها و ادعاهای معتبر باید در مرجع رسمی هر حوزه بررسی شوند."
+          : "Publication or grant alone does not establish current legal status, claim coverage or freedom to operate. Verify family, jurisdiction, renewals, oppositions and live claims in the relevant official register."}</p>
       </div>
       <p className="text-[11px] leading-5 text-amber-200">{fa
         ? "مرز علمی: این ابزار برای تعریف محصول و مدیریت تصمیم است. از روی ساختار مولکولی به‌تنهایی نمی‌توان دوز انسانی، اثربخشی، ایمنی، آمادگی توسعه یا مجوزپذیری را نتیجه گرفت. تصمیم‌ها به داده‌های معتبر و بازبینی مسئولان تخصصی نیاز دارند."
