@@ -4,6 +4,7 @@ import unittest
 from pharma_alerts import (
     _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables,
     _scheduler_retry_at, _scheduler_admin_recipients, _scheduler_alert_message,
+    define_scheduler_incident_table, _scheduler_incident_fields,
 )
 import sqlalchemy
 
@@ -123,6 +124,31 @@ class PharmaAlertTests(unittest.TestCase):
             _scheduler_retry_at(now),
             "2026-12-04T13:00:00+00:00",
         )
+
+    def test_scheduler_incident_table_has_recovery_and_notification_audit_fields(self):
+        metadata = sqlalchemy.MetaData()
+        incidents = define_scheduler_incident_table(metadata)
+        engine = sqlalchemy.create_engine("sqlite:///:memory:")
+        metadata.create_all(engine)
+        expected = {
+            "status", "severity", "reason", "consecutive_failures",
+            "first_seen_at", "last_seen_at", "resolved_at", "notification_sent_at",
+        }
+        self.assertTrue(expected.issubset(set(incidents.c.keys())))
+        engine.dispose()
+
+    def test_scheduler_incident_fields_classify_critical_and_warning(self):
+        now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+        critical = _scheduler_incident_fields({
+            "status": "critical", "reason": "repeated_failures", "consecutive_failures": 3,
+        }, now)
+        warning = _scheduler_incident_fields({
+            "status": "degraded", "reason": "execution_stale", "consecutive_failures": 0,
+        }, now)
+        self.assertEqual(critical["severity"], "critical")
+        self.assertEqual(critical["consecutive_failures"], 3)
+        self.assertEqual(warning["severity"], "warning")
+        self.assertEqual(warning["reason"], "execution_stale")
 
     def test_scheduler_admin_recipients_are_normalized_and_deduplicated(self):
         self.assertEqual(
