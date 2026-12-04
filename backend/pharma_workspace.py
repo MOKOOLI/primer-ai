@@ -7,12 +7,14 @@ All routes are attached to the access-gated Pharma router and are organization-s
 Research and teaching use only. This is a documentation workflow, not a regulatory system.
 """
 import hashlib
+import io
 import json
 import logging
 import mimetypes
 import os
 import re
 import uuid
+import zipfile
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -227,8 +229,17 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             raise HTTPException(413, "File must be between 1 byte and 25 MB")
         if ext == ".pdf" and not raw.startswith(b"%PDF-"):
             raise HTTPException(415, "PDF signature is invalid")
-        if ext in {".docx", ".xlsx"} and not raw.startswith(b"PK\x03\x04"):
-            raise HTTPException(415, "Office document signature is invalid")
+        if ext in {".docx", ".xlsx"}:
+            if not raw.startswith(b"PK\x03\x04"):
+                raise HTTPException(415, "Office document signature is invalid")
+            try:
+                with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                    names = set(archive.namelist())
+                required = {"[Content_Types].xml", "word/document.xml"} if ext == ".docx" else {"[Content_Types].xml", "xl/workbook.xml"}
+                if not required.issubset(names):
+                    raise HTTPException(415, "Office document package structure is invalid")
+            except zipfile.BadZipFile as exc:
+                raise HTTPException(415, "Office document package is invalid") from exc
         if ext in {".csv", ".txt"} and b"\x00" in raw[:8192]:
             raise HTTPException(415, "Binary content is not accepted for text files")
         client, bucket = storage_client()
