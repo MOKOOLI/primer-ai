@@ -15,6 +15,7 @@ const PharmaVaccinePanel = dynamic(() => import("./PharmaVaccinePanel"), { ssr: 
 const PharmaWorkspacePanel = dynamic(() => import("./PharmaWorkspacePanel"), { ssr: false });
 const DrugResearchPanel = dynamic(() => import("./DrugResearchPanel"), { ssr: false });
 const PharmaCompoundProfile = dynamic(() => import("./PharmaCompoundProfile"), { ssr: false });
+const DrugDesignStudio = dynamic(() => import("./DrugDesignStudio"), { ssr: false });
 const PharmaEvidencePanel = dynamic(() => import("./PharmaEvidencePanel"), { ssr: false });
 const PharmaComparePanel = dynamic(() => import("./PharmaComparePanel"), { ssr: false });
 const PharmaSafetyPanel = dynamic(() => import("./PharmaSafetyPanel"), { ssr: false });
@@ -434,6 +435,7 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
       {drug && <DrugResearchPanel drug={drug} call={call} lang={lang} />}
       {drug && <KnowledgeGraphPanel key={drug.id} drug={drug} call={call} lang={lang} orgId={orgId} canWrite={canWrite} />}
       {drug && <div key={drug.id}><PharmaCompoundProfile drugId={drug.id} call={call} lang={lang} /></div>}
+      {drug && <div key={`design-${drug.id}`}><DrugDesignStudio drugId={drug.id} call={call} lang={lang} /></div>}
       {drug && <div key={drug.id}><PharmaEvidencePanel drugId={drug.id} call={call} lang={lang} /></div>}
 
       <section className="rounded-2xl border p-4 space-y-3">
