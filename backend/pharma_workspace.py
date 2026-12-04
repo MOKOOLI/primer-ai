@@ -338,6 +338,50 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             raise HTTPException(502, str(exc)) from exc
 
 
+    # ------------------------------------------------------- R&D management dashboard
+    @router.get("/organizations/{organization_id}/dashboard")
+    async def organization_dashboard(organization_id: str, user=Depends(get_current_user)):
+        await require(organization_id, user)
+        dossier_rows = await database.fetch_all(
+            S.select(dossiers.c.id, dossiers.c.title, dossiers.c.updated_at)
+            .where(dossiers.c.organization_id == organization_id)
+            .order_by(dossiers.c.updated_at.desc()).limit(500)
+        )
+        action_rows = await database.fetch_all(
+            S.select(actions).where(actions.c.organization_id == organization_id)
+            .order_by(actions.c.created_at.desc()).limit(1000)
+        )
+        review_rows = await database.fetch_all(
+            S.select(reviews).where(reviews.c.organization_id == organization_id)
+            .order_by(reviews.c.created_at.desc()).limit(1000)
+        )
+        action_items = [action_out(r) for r in action_rows]
+        today = datetime.now(timezone.utc).date()
+        status_counts = {key: 0 for key in ("open", "in_progress", "blocked", "completed", "cancelled")}
+        priority_counts = {key: 0 for key in ("low", "normal", "high", "critical")}
+        overdue = 0
+        for item in action_items:
+            if item["status"] in status_counts:
+                status_counts[item["status"]] += 1
+            if item["priority"] in priority_counts:
+                priority_counts[item["priority"]] += 1
+            if item["due_date"] and item["status"] not in ("completed", "cancelled") and item["due_date"] < today.isoformat():
+                overdue += 1
+        review_items = [_row(r) for r in review_rows]
+        return {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "dossiers": {"total": len(dossier_rows), "recent": [
+                {"id": _row(r)["id"], "title": _row(r)["title"], "updated_at": _iso(_row(r)["updated_at"])}
+                for r in dossier_rows[:8]
+            ]},
+            "actions": {"total": len(action_items), "by_status": status_counts, "by_priority": priority_counts,
+                        "overdue": overdue, "recent": action_items[:8]},
+            "reviews": {"total": len(review_items), "pending": sum(1 for item in review_items if item["status"] == "requested"),
+                        "approved": sum(1 for item in review_items if item["status"] == "approved"),
+                        "changes_requested": sum(1 for item in review_items if item["status"] == "changes_requested")},
+            "interpretation": "Operational workflow metrics only. These counts do not measure scientific validity, clinical efficacy, safety, regulatory readiness or probability of success.",
+        }
+
     # ------------------------------------------------------- R&D action tracker
     def action_out(row):
         d = _row(row)
