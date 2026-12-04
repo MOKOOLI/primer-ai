@@ -82,6 +82,9 @@ if not SECRET_KEY:
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 15
 REFRESH_TOKEN_EXPIRE_DAYS = 30
+# Resend is the preferred transactional email provider; SMTP remains as a backwards-compatible fallback.
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+RESEND_FROM = os.getenv("RESEND_FROM", "").strip()
 SMTP_HOST = os.getenv("SMTP_HOST", "")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "")
@@ -91,10 +94,11 @@ SMTP_STARTTLS = os.getenv("SMTP_STARTTLS", "true").lower() == "true"
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 APP_BASE_URL = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/")
 ADMIN_EMAILS = {email.strip().lower() for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()}
-EMAIL_ENABLED = bool(SMTP_HOST and SMTP_FROM and APP_BASE_URL)
-if SMTP_HOST and not EMAIL_ENABLED:
-    log.warning("Email workflows are disabled until SMTP_FROM and APP_BASE_URL are configured.")
+EMAIL_ENABLED = bool(APP_BASE_URL and ((RESEND_API_KEY and RESEND_FROM) or (SMTP_HOST and SMTP_FROM)))
+if not EMAIL_ENABLED:
+    log.warning("Email workflows are disabled until a complete Resend or SMTP sender is configured.")
 log.info("Outbound email transport configured: %s", EMAIL_ENABLED)
+log.info("Outbound email provider: %s", "resend" if RESEND_API_KEY and RESEND_FROM else ("smtp" if SMTP_HOST and SMTP_FROM else "disabled"))
 
 
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -387,6 +391,20 @@ async def _consume_auth_token(raw: str, purpose: str):
 
 
 def _send_email_sync(to: str, subject: str, body: str):
+    # Prefer Resend when configured. Never log API keys or message contents.
+    if RESEND_API_KEY and RESEND_FROM:
+        response = requests.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {RESEND_API_KEY}", "Content-Type": "application/json"},
+            json={"from": RESEND_FROM, "to": [to], "subject": subject, "text": body},
+            timeout=20,
+        )
+        response.raise_for_status()
+        result = response.json()
+        log.info("Transactional email accepted by Resend (id=%s)", result.get("id", "unknown"))
+        return
+
+    # Backwards-compatible SMTP fallback for existing deployments.
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = SMTP_FROM, to, subject
     msg.set_content(body)
@@ -397,7 +415,7 @@ def _send_email_sync(to: str, subject: str, body: str):
 
 
 async def _send_email(to: str, subject: str, body: str):
-    if not EMAIL_ENABLED: raise RuntimeError("SMTP is not configured")
+    if not EMAIL_ENABLED: raise RuntimeError("No email provider is configured")
     await asyncio.to_thread(_send_email_sync, to, subject, body)
 
 
