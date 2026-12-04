@@ -462,6 +462,26 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
       provenance: "Manually entered document metadata; no file is uploaded or stored by this register.",
     }, "Added due diligence document-register entry").then(() => { setRoomTitle(""); setRoomReference(""); setRoomNote(""); });
   };
+  const refreshVault = async () => {
+    const vault = await api("/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files");
+    setVaultFiles(vault.items || []); setVaultConfigured(!!vault.storage_configured);
+  };
+  const uploadVaultFile = () => run("vault-upload", async () => {
+    if (!roomDossier || !vaultFile) throw new Error(L("Select a file and candidate dossier.", "پرونده و فایل را انتخاب کنید."));
+    const form = new FormData(); form.append("file", vaultFile); form.append("confidentiality", vaultConfidentiality);
+    await call("/pharma/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files", { method: "POST", body: form });
+    setVaultFile(null); await refreshVault();
+    setRoomMessage(L("File uploaded to the configured private object-storage bucket.", "فایل در فضای ذخیره‌سازی خصوصی پیکربندی‌شده بارگذاری شد."));
+  });
+  const downloadVaultFile = (fileId: string) => run("vault-download", async () => {
+    const result = await api("/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files/" + fileId + "/download");
+    window.open(result.url, "_blank", "noopener,noreferrer");
+  });
+  const deleteVaultFile = (fileId: string) => run("vault-delete", async () => {
+    await call("/pharma/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files/" + fileId, { method: "DELETE" });
+    await refreshVault();
+  });
+
   const addRoomQuestion = () => {
     if (roomQuestion.trim().length < 5) { setErr(L("Enter the partner question.", "پرسش شریک را وارد کنید.")); return; }
     void saveRoomEntry("partner_qa", "Partner Q&A", {
