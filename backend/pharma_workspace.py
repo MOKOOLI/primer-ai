@@ -220,9 +220,9 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             raise HTTPException(413, "File must be between 1 byte and 25 MB")
         if ext == ".pdf" and not raw.startswith(b"%PDF-"):
             raise HTTPException(415, "PDF signature is invalid")
-        if ext in {".docx", ".xlsx"} and not raw.startswith(b"PK\\x03\\x04"):
+        if ext in {".docx", ".xlsx"} and not raw.startswith(b"PK\x03\x04"):
             raise HTTPException(415, "Office document signature is invalid")
-        if ext in {".csv", ".txt"} and b"\\x00" in raw[:8192]:
+        if ext in {".csv", ".txt"} and b"\x00" in raw[:8192]:
             raise HTTPException(415, "Binary content is not accepted for text files")
         client, bucket = storage_client()
         file_id = str(uuid.uuid4())
