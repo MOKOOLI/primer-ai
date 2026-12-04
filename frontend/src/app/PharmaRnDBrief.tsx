@@ -1,0 +1,160 @@
+"use client";
+
+import { useState } from "react";
+
+type Profile = {
+  id: string;
+  name: string;
+  canonical_smiles: string | null;
+  standard_inchi_key: string | null;
+  molecule_url: string;
+};
+type Structure = {
+  cid: number;
+  canonical_smiles: string | null;
+  inchikey: string | null;
+  molecular_weight: number | null;
+  xlogp: number | null;
+  hbd: number | null;
+  hba: number | null;
+  compound_url: string;
+} | null;
+
+type Props = { profile: Profile; structure: Structure; smiles: string };
+
+const domains = [
+  ["chemistry", "Medicinal chemistry & API identity", "شیمی دارویی و هویت ماده مؤثره"],
+  ["formulation", "Formulation, solubility & stability", "فرمولاسیون، حلالیت و پایداری"],
+  ["analytical", "Analytical methods & impurities", "روش‌های آنالیتیکال و ناخالصی‌ها"],
+  ["pk", "Pharmacokinetics & DMPK", "فارماکوکینتیک و DMPK"],
+  ["safety", "Toxicology & safety assessment", "سم‌شناسی و ارزیابی ایمنی"],
+  ["clinical", "Clinical evidence & unmet need", "شواهد بالینی و نیاز درمانی"],
+  ["regulatory", "Regulatory pathway & GxP quality", "مسیر رگولاتوری و کیفیت GxP"],
+  ["ip", "IP landscape & freedom to operate", "مالکیت فکری و آزادی بهره‌برداری"],
+  ["market", "Market, competitors & product value", "بازار، رقبا و ارزش محصول"],
+] as const;
+
+export default function PharmaRnDBrief({ profile, structure, smiles }: Props) {
+  const [fa] = useState(() => typeof document !== "undefined" && document.documentElement.lang.toLowerCase().startsWith("fa"));
+  const [brief, setBrief] = useState({
+    indication: "", route: "", dosageForm: "", population: "", comparator: "",
+    stage: "discovery", differentiation: "", nextExperiment: "",
+  });
+  const [reviewed, setReviewed] = useState<string[]>([]);
+
+  const update = (key: keyof typeof brief, value: string) =>
+    setBrief(current => ({ ...current, [key]: value }));
+
+  const exportBrief = () => {
+    const payload = {
+      project: "BioAIFlow Pharmaceutical R&D",
+      reference_compound: { chembl_id: profile.id, name: profile.name },
+      candidate_identity: {
+        pubchem_cid: structure?.cid ?? null,
+        canonical_smiles: structure?.canonical_smiles || smiles || profile.canonical_smiles,
+        inchikey: structure?.inchikey || profile.standard_inchi_key,
+      },
+      target_product_profile: brief,
+      cross_functional_review_domains_marked: reviewed,
+      available_descriptors: {
+        molecular_weight: structure?.molecular_weight ?? null,
+        xlogp: structure?.xlogp ?? null,
+        hbd: structure?.hbd ?? null,
+        hba: structure?.hba ?? null,
+      },
+      source_urls: [profile.molecule_url, structure?.compound_url].filter(Boolean),
+      exported_at: new Date().toISOString(),
+      status: "Draft for multidisciplinary review; not a validated clinical, regulatory or development-readiness assessment.",
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `BioAIFlow-RD-brief-${profile.id || "candidate"}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const field = "mt-1 w-full rounded-lg border border-slate-600 bg-[#0b1728] p-2 text-sm text-white";
+  const label = "block text-xs text-slate-300";
+
+  return (
+    <section dir={fa ? "rtl" : "ltr"} className="space-y-4 rounded-xl border border-cyan-500/30 bg-[#12243a] p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Pharmaceutical R&D · Decision workspace</p>
+          <h4 className="mt-1 text-lg font-bold text-white">{fa ? "پرونده توسعه دارویی و تعریف محصول هدف" : "Drug development brief & Target Product Profile"}</h4>
+          <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-300">{fa
+            ? "از دید شرکت دارویی، مولکول باید در قالب یک محصول درمانی تعریف شود: بیمار هدف، اندیکاسیون، مسیر تجویز، شکل دارویی، مزیت رقابتی و شواهد موردنیاز. این پیش‌نویس فعلاً فقط در نشست مرورگر نگهداری می‌شود."
+            : "For a pharma team, a molecule must be framed as a therapeutic product: target patient, indication, route, dosage form, differentiation and evidence needs. This draft currently remains in the browser session."}</p>
+        </div>
+        <button type="button" onClick={exportBrief} className="rounded-lg bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950">
+          {fa ? "خروجی پرونده R&D (JSON)" : "Export R&D brief (JSON)"}
+        </button>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label className={label}>{fa ? "اندیکاسیون / کاربرد درمانی هدف" : "Target indication"}
+          <input value={brief.indication} onChange={e => update("indication", e.target.value)} placeholder={fa ? "کاربرد درمانی موردنظر" : "Intended therapeutic use"} className={field} />
+        </label>
+        <label className={label}>{fa ? "مسیر تجویز" : "Intended route"}
+          <select value={brief.route} onChange={e => update("route", e.target.value)} className={field}>
+            <option value="">{fa ? "انتخاب نشده" : "Not selected"}</option>
+            {["Oral", "Intravenous", "Subcutaneous", "Intramuscular", "Topical", "Inhaled", "Ophthalmic", "Other"].map(x => <option key={x}>{x}</option>)}
+          </select>
+        </label>
+        <label className={label}>{fa ? "شکل دارویی هدف" : "Target dosage form"}
+          <select value={brief.dosageForm} onChange={e => update("dosageForm", e.target.value)} className={field}>
+            <option value="">{fa ? "انتخاب نشده" : "Not selected"}</option>
+            {["Immediate-release tablet", "Capsule", "Oral solution/suspension", "Extended-release", "Sterile solution", "Lyophilized powder", "Cream/gel", "Inhalation product", "Other"].map(x => <option key={x}>{x}</option>)}
+          </select>
+        </label>
+        <label className={label}>{fa ? "جمعیت هدف" : "Target population"}
+          <input value={brief.population} onChange={e => update("population", e.target.value)} placeholder={fa ? "سن، شرایط و زیرگروه بیمار" : "Age, condition, patient subgroup"} className={field} />
+        </label>
+        <label className={label}>{fa ? "درمان مقایسه‌ای / استاندارد مراقبت" : "Comparator / standard of care"}
+          <input value={brief.comparator} onChange={e => update("comparator", e.target.value)} placeholder={fa ? "درمان استاندارد فعلی" : "Current standard of care"} className={field} />
+        </label>
+        <label className={label}>{fa ? "مرحله توسعه" : "Development stage"}
+          <select value={brief.stage} onChange={e => update("stage", e.target.value)} className={field}>
+            <option value="discovery">Discovery</option><option value="lead-optimization">Lead optimization</option>
+            <option value="preclinical">Preclinical</option><option value="phase-1">Clinical Phase I</option>
+            <option value="phase-2">Clinical Phase II</option><option value="phase-3">Clinical Phase III</option>
+            <option value="registration">Registration</option><option value="lifecycle">Lifecycle management</option>
+          </select>
+        </label>
+      </div>
+
+      <label className={label}>{fa ? "مزیت درمانی / اولویت محصول" : "Intended differentiation / product value"}
+        <textarea rows={2} value={brief.differentiation} onChange={e => update("differentiation", e.target.value)}
+          placeholder={fa ? "مثلاً بهبود تحمل‌پذیری، سهولت مصرف، پایداری یا نیاز درمانی برآورده‌نشده" : "e.g. tolerability, convenience, stability or unmet need"} className={field} />
+      </label>
+      <label className={label}>{fa ? "آزمایش یا اقدام بعدی پیشنهادی" : "Proposed next experiment / action"}
+        <textarea rows={2} value={brief.nextExperiment} onChange={e => update("nextExperiment", e.target.value)}
+          placeholder={fa ? "فرضیه، روش، خروجی مورد انتظار و معیار تصمیم را مشخص کنید" : "State hypothesis, method, expected output and decision criterion"} className={field} />
+      </label>
+
+      <div className="rounded-xl border border-slate-600 bg-[#0c1a2c] p-3">
+        <h5 className="text-sm font-semibold text-cyan-200">{fa ? "چک‌لیست بازبینی بین‌رشته‌ای شرکت دارویی" : "Pharmaceutical cross-functional review checklist"}</h5>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {domains.map(([id, en, faLabel]) => (
+            <label key={id} className="flex items-start gap-2 text-xs text-slate-300">
+              <input type="checkbox" checked={reviewed.includes(id)}
+                onChange={() => setReviewed(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id])}
+                className="mt-0.5 accent-cyan-400" />
+              <span>{fa ? faLabel : en}</span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-3 text-[11px] text-slate-400">{fa
+          ? `${reviewed.length} از ۹ حوزه علامت‌گذاری شده‌اند؛ این کار به معنی تأیید علمی یا تکمیل مستندات نیست.`
+          : `${reviewed.length} of 9 domains marked; this does not certify scientific review or document completion.`}</p>
+      </div>
+      <p className="text-[11px] leading-5 text-amber-200">{fa
+        ? "مرز علمی: این ابزار برای تعریف محصول و مدیریت تصمیم است. از روی ساختار مولکولی به‌تنهایی نمی‌توان دوز انسانی، اثربخشی، ایمنی، آمادگی توسعه یا مجوزپذیری را نتیجه گرفت. تصمیم‌ها به داده‌های معتبر و بازبینی مسئولان تخصصی نیاز دارند."
+        : "Scientific boundary: this tool structures product requirements and decisions. Human dose, efficacy, safety, development readiness or approval likelihood cannot be inferred from molecular structure alone. Decisions require valid evidence and qualified review."}</p>
+    </section>
+  );
+}
