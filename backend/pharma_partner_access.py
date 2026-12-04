@@ -149,7 +149,7 @@ def register_partner_access_routes(
             email=email, token_hash=token_hash, status="pending", invited_by=_uid(user),
             expires_at=expires,
         ))
-        accept_url = f"{app_base_url.rstrip('/')}/pharma?partner_invite={raw_token}"
+        accept_url = f"{app_base_url.rstrip('/')}/pharma#partner-invite={raw_token}"
         try:
             await send_email(
                 email, "BioAIFlow Pharma collaboration invitation",
@@ -326,6 +326,8 @@ def register_partner_access_routes(
         if not (bucket and access and secret and os.getenv("PHARMA_STORAGE_PRIVATE_BUCKET_ACK", "").lower() == "true"):
             raise HTTPException(503, "Private document storage is not configured")
         endpoint = os.getenv("PHARMA_STORAGE_ENDPOINT_URL", "").strip() or None
+        if endpoint and not endpoint.startswith("https://") and os.getenv("ENV", "").lower() == "production":
+            raise HTTPException(503, "Private document storage endpoint must use HTTPS")
         client = boto3.client("s3", endpoint_url=endpoint, aws_access_key_id=access,
             aws_secret_access_key=secret, region_name=os.getenv("PHARMA_STORAGE_REGION", "us-east-1"),
             config=Config(signature_version="s3v4", s3={"addressing_style": "path"}))
