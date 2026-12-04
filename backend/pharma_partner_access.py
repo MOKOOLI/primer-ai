@@ -45,6 +45,14 @@ def _utc(value):
         return None
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
+def _dedupe_partner_files(rows):
+    """Collapse duplicate grants so a partner sees each file once."""
+    unique = {}
+    for row in rows:
+        item = _row(row)
+        unique.setdefault(item["id"], item)
+    return list(unique.values())
+
 
 def register_partner_access_routes(
     router: APIRouter, *, database, metadata, engine, users_table,
@@ -194,12 +202,22 @@ def register_partner_access_routes(
         if _utc(item["expires_at"]) <= datetime.now(timezone.utc):
             await database.execute(invitations.update().where(invitations.c.id == item["id"]).values(status="expired"))
             raise HTTPException(410, "Invitation has expired")
+        accepted_at = datetime.now(timezone.utc)
         changed = await database.execute(invitations.update().where(
             invitations.c.id == item["id"], invitations.c.status == "pending",
-            invitations.c.revoked_at.is_(None)).values(
-                status="accepted", accepted_by=_uid(user), accepted_at=datetime.now(timezone.utc)))
+            invitations.c.revoked_at.is_(None),
+            invitations.c.expires_at > accepted_at).values(
+                status="accepted", accepted_by=_uid(user), accepted_at=accepted_at))
         if not changed:
-            raise HTTPException(409, "Invitation has already been accepted")
+            latest = await database.fetch_one(S.select(
+                invitations.c.status, invitations.c.expires_at, invitations.c.revoked_at
+            ).where(invitations.c.id == item["id"]))
+            if latest and _utc(_row(latest)["expires_at"]) <= datetime.now(timezone.utc):
+                await database.execute(invitations.update().where(
+                    invitations.c.id == item["id"], invitations.c.status == "pending"
+                ).values(status="expired"))
+                raise HTTPException(410, "Invitation has expired")
+            raise HTTPException(409, "Invitation has already been accepted or revoked")
         await record(item["organization_id"], item["dossier_id"], user, "invitation_accepted", item["id"])
         return {"status": "accepted", "organization_id": item["organization_id"],
                 "dossier_id": item["dossier_id"], "access_scope": "explicitly_granted_files_only"}
@@ -294,10 +312,12 @@ def register_partner_access_routes(
                  invitations.c.revoked_at.is_(None), grants.c.revoked_at.is_(None),
                  vault.c.is_deleted.is_(False), invitations.c.expires_at > current)
           .order_by(vault.c.filename).limit(500))
-        if rows:
-            first = _row(rows[0])
-            await record(first["organization_id"], first["dossier_id"], user, "partner_file_listed")
-        return {"items": [{**_row(r)} for r in rows]}
+        items = _dedupe_partner_files(rows)
+        # One audit event per organization/dossier represented in the returned list.
+        scopes = sorted({(item["organization_id"], item["dossier_id"]) for item in items})
+        for organization_id, dossier_id in scopes:
+            await record(organization_id, dossier_id, user, "partner_file_listed")
+        return {"items": items}
 
     @router.get("/partner/vault/files/{file_id}/download")
     async def partner_download_file(file_id: str, user=Depends(get_current_user)):
