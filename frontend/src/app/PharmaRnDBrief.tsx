@@ -20,7 +20,7 @@ type Structure = {
   compound_url: string;
 } | null;
 
-type Props = { profile: Profile; structure: Structure; smiles: string; lang?: string; call: (path: string, init?: RequestInit) => Promise<any> };
+type Props = { profile: Profile; structure: Structure; smiles: string; lang?: string; call: (path: string, init?: RequestInit) => Promise<any>; orgId?: string; canWrite?: boolean };
 
 const domains = [
   ["chemistry", "Medicinal chemistry & API identity", "شیمی دارویی و هویت ماده مؤثره"],
@@ -34,7 +34,7 @@ const domains = [
   ["market", "Market, competitors & product value", "بازار، رقبا و ارزش محصول"],
 ] as const;
 
-export default function PharmaRnDBrief({ profile, structure, smiles, call }: Props) {
+export default function PharmaRnDBrief({ profile, structure, smiles, call, orgId, canWrite }: Props) {
   const [fa] = useState(() => typeof document !== "undefined" && document.documentElement.lang.toLowerCase().startsWith("fa"));
   const [brief, setBrief] = useState({
     indication: "", route: "", dosageForm: "", population: "", comparator: "",
@@ -49,6 +49,8 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
   const [publicationData, setPublicationData] = useState<any>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceError, setEvidenceError] = useState("");
+  const [dossierSaving, setDossierSaving] = useState(false);
+  const [dossierMessage, setDossierMessage] = useState("");
   const [patentReview, setPatentReview] = useState({
     publicationNumber: "", title: "", assignee: "", jurisdiction: "",
     filingDate: "", priorityDate: "", legalStatus: "", family: "",
@@ -86,34 +88,36 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
   const providerError = (data: any, provider: string) =>
     Array.isArray(data?.source_errors) ? data.source_errors.find((item: any) => item.provider === provider)?.message : undefined;
 
+  const buildBriefPayload = () => ({
+    project: "BioAIFlow Pharmaceutical R&D",
+    reference_compound: { chembl_id: profile.id, name: profile.name },
+    candidate_identity: {
+      pubchem_cid: structure?.cid ?? null,
+      canonical_smiles: structure?.canonical_smiles || smiles || profile.canonical_smiles,
+      inchikey: structure?.inchikey || profile.standard_inchi_key,
+    },
+    target_product_profile: brief,
+    cross_functional_review_domains_marked: reviewed,
+    evidence_gap_review: { statuses: evidenceStatus, decision_note: decisionNote, domains_not_reviewed: domains.filter(([id]) => !reviewed.includes(id)).map(([id]) => id), interpretation: "Workflow completeness aid only; not a scientific risk score or go/no-go recommendation." },
+    available_descriptors: {
+      molecular_weight: structure?.molecular_weight ?? null,
+      xlogp: structure?.xlogp ?? null,
+      hbd: structure?.hbd ?? null,
+      hba: structure?.hba ?? null,
+    },
+    source_urls: [profile.molecule_url, structure?.compound_url].filter(Boolean),
+    retrieved_evidence: { fda_faers: safetyData, fda_labels: labelData, clinical_trials: trialData, publications: publicationData },
+    patent_review: {
+      record: patentReview,
+      provenance: "Manually entered by the reviewer; not retrieved or legally verified by BioAIFlow.",
+      interpretation: "Preliminary research capture only. Not a freedom-to-operate opinion or legal status determination.",
+    },
+    exported_at: new Date().toISOString(),
+    status: "Draft for multidisciplinary review; not a validated clinical, regulatory or development-readiness assessment.",
+  });
+
   const exportBrief = () => {
-    const payload = {
-      project: "BioAIFlow Pharmaceutical R&D",
-      reference_compound: { chembl_id: profile.id, name: profile.name },
-      candidate_identity: {
-        pubchem_cid: structure?.cid ?? null,
-        canonical_smiles: structure?.canonical_smiles || smiles || profile.canonical_smiles,
-        inchikey: structure?.inchikey || profile.standard_inchi_key,
-      },
-      target_product_profile: brief,
-      cross_functional_review_domains_marked: reviewed,
-      evidence_gap_review: { statuses: evidenceStatus, decision_note: decisionNote, domains_not_reviewed: domains.filter(([id]) => !reviewed.includes(id)).map(([id]) => id), interpretation: "Workflow completeness aid only; not a scientific risk score or go/no-go recommendation." },
-      available_descriptors: {
-        molecular_weight: structure?.molecular_weight ?? null,
-        xlogp: structure?.xlogp ?? null,
-        hbd: structure?.hbd ?? null,
-        hba: structure?.hba ?? null,
-      },
-      source_urls: [profile.molecule_url, structure?.compound_url].filter(Boolean),
-      retrieved_evidence: { fda_faers: safetyData, fda_labels: labelData, clinical_trials: trialData, publications: publicationData },
-      patent_review: {
-        record: patentReview,
-        provenance: "Manually entered by the reviewer; not retrieved or legally verified by BioAIFlow.",
-        interpretation: "Preliminary research capture only. Not a freedom-to-operate opinion or legal status determination.",
-      },
-      exported_at: new Date().toISOString(),
-      status: "Draft for multidisciplinary review; not a validated clinical, regulatory or development-readiness assessment.",
-    };
+    const payload = buildBriefPayload();
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -123,6 +127,36 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const saveToDossier = async () => {
+    if (!orgId || !canWrite || dossierSaving) return;
+    setDossierSaving(true);
+    setDossierMessage("");
+    try {
+      const payload = buildBriefPayload();
+      const title = `R&D brief · ${profile.name}`.slice(0, 200);
+      const response = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/dossiers`, {
+        method: "POST",
+        body: JSON.stringify({
+          title,
+          sections: [{
+            kind: "note",
+            title: "Pharmaceutical R&D decision brief",
+            text: "Structured candidate profile, evidence review and patent research notes. Review the structured data before making development decisions.",
+            data: payload,
+          }],
+          note: "Initial R&D brief captured from Molecular Design Studio",
+        }),
+      });
+      setDossierMessage(fa
+        ? `پرونده سازمانی ذخیره شد؛ نسخه ${response.version || 1} · آماده بازبینی تیمی`
+        : `Saved to organization dossier · version ${response.version || 1} · ready for team review`);
+    } catch (error: any) {
+      setDossierMessage(error?.message || (fa ? "ذخیره پرونده ناموفق بود." : "Could not save the dossier."));
+    } finally {
+      setDossierSaving(false);
+    }
   };
 
   const field = "mt-1 w-full rounded-lg border border-slate-600 bg-[#0b1728] p-2 text-sm text-white";
@@ -138,11 +172,18 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
             ? "از دید شرکت دارویی، مولکول باید در قالب یک محصول درمانی تعریف شود: بیمار هدف، اندیکاسیون، مسیر تجویز، شکل دارویی، مزیت رقابتی و شواهد موردنیاز. این پیش‌نویس فعلاً فقط در نشست مرورگر نگهداری می‌شود."
             : "For a pharma team, a molecule must be framed as a therapeutic product: target patient, indication, route, dosage form, differentiation and evidence needs. This draft currently remains in the browser session."}</p>
         </div>
-        <button type="button" onClick={exportBrief} className="rounded-lg bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950">
-          {fa ? "خروجی پرونده R&D (JSON)" : "Export R&D brief (JSON)"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={exportBrief} className="rounded-lg bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950">
+            {fa ? "خروجی پرونده R&D (JSON)" : "Export R&D brief (JSON)"}
+          </button>
+          {orgId && canWrite && <button type="button" onClick={() => void saveToDossier()} disabled={dossierSaving} className="rounded-lg border border-emerald-300 px-3 py-2 text-xs font-bold text-emerald-200 disabled:opacity-50">
+            {dossierSaving ? (fa ? "در حال ذخیره…" : "Saving…") : (fa ? "ذخیره در پرونده سازمانی" : "Save to team dossier")}
+          </button>}
+        </div>
       </div>
 
+      {dossierMessage && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-2 text-xs text-emerald-200">{dossierMessage}</p>}
+      {!orgId && <p className="text-[11px] text-slate-400">{fa ? "برای ذخیره نسخه تیمی، ابتدا یک سازمان در فضای پژوهش انتخاب کنید." : "Select an organization in the research workspace to save a team dossier."}</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className={label}>{fa ? "اندیکاسیون / کاربرد درمانی هدف" : "Target indication"}
           <input value={brief.indication} onChange={e => update("indication", e.target.value)} placeholder={fa ? "کاربرد درمانی موردنظر" : "Intended therapeutic use"} className={field} />
