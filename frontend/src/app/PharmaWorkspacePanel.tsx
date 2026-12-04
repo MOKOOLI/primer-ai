@@ -474,8 +474,15 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
     setRoomMessage(L("File uploaded to the configured private object-storage bucket.", "فایل در فضای ذخیره‌سازی خصوصی پیکربندی‌شده بارگذاری شد."));
   });
   const downloadVaultFile = (fileId: string) => run("vault-download", async () => {
-    const result = await api("/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files/" + fileId + "/download");
-    window.open(result.url, "_blank", "noopener,noreferrer");
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) throw new Error(L("Allow pop-ups to open the temporary download.", "برای باز کردن دانلود موقت، پنجره‌های بازشو را مجاز کنید."));
+    try {
+      const result = await api("/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files/" + fileId + "/download");
+      popup.location.href = result.url;
+    } catch (error) {
+      popup.close();
+      throw error;
+    }
   });
   const deleteVaultFile = (fileId: string) => run("vault-delete", async () => {
     await call("/pharma/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files/" + fileId, { method: "DELETE" });
