@@ -953,6 +953,16 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 incident_rows = await database.fetch_all(
                     scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
                 )
-                await record_scheduler_incident(_scheduler_health_snapshot(incident_rows))
+                failed_health = _scheduler_health_snapshot(incident_rows)
+                incident_id = await record_scheduler_incident(failed_health)
+                if (
+                    failed_health.get("status") == "critical"
+                    and previous_health.get("status") != "critical"
+                ):
+                    delivered = await _send_scheduler_admin_alert(failed_health)
+                    if delivered and incident_id is not None:
+                        await database.execute(scheduler_incidents.update().where(
+                            scheduler_incidents.c.id == incident_id
+                        ).values(notification_sent_at=datetime.now(timezone.utc).isoformat()))
                 raise HTTPException(502, "Scheduled monitoring cycle failed; the attempt was audited") from None
 
