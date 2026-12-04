@@ -2,7 +2,8 @@
 import unittest
 
 from pharma_alerts import (
-    _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables, _scheduler_retry_at,
+    _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables,
+    _scheduler_retry_at, _scheduler_admin_recipients, _scheduler_alert_message,
 )
 import sqlalchemy
 
@@ -122,6 +123,23 @@ class PharmaAlertTests(unittest.TestCase):
             _scheduler_retry_at(now),
             "2026-12-04T13:00:00+00:00",
         )
+
+    def test_scheduler_admin_recipients_are_normalized_and_deduplicated(self):
+        self.assertEqual(
+            _scheduler_admin_recipients(" admin@example.com, ADMIN@example.com, invalid, second@example.com "),
+            ["admin@example.com", "second@example.com"],
+        )
+
+    def test_scheduler_alert_message_contains_operational_summary_without_user_ids(self):
+        subject, body = _scheduler_alert_message({
+            "status": "critical",
+            "consecutive_failures": 3,
+            "last_attempt_at": "2026-12-04T12:00:00+00:00",
+        })
+        self.assertIn("scheduler", subject.lower())
+        self.assertIn("3", body)
+        self.assertIn("2026-12-04T12:00:00+00:00", body)
+        self.assertNotIn("user_id", body)
 
     def test_scheduler_health_reports_unknown_when_no_runs_exist(self):
         from datetime import datetime, timezone
