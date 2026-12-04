@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
+import PharmaRnDBrief from "./PharmaRnDBrief";
 
 type Profile = {
   id: string; name: string; formula: string | null; molecular_weight: string | null;
@@ -171,6 +172,8 @@ export default function DrugDesignStudio({ drugId, call, lang }: Props) {
 
     {error && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-sm text-amber-100">{error}</p>}
     {busy && <p role="status" className="text-sm text-slate-300">{fa ? "در حال اتصال به ChEMBL و PubChem…" : "Connecting to ChEMBL and PubChem…"}</p>}
+
+    {profile && <PharmaRnDBrief profile={profile} structure={structure} smiles={smilesInput} />}
 
     {profile && <div className="rounded-xl border border-slate-600 bg-[#172743] p-3">
       <label htmlFor="drug-design-smiles" className="block text-sm font-semibold text-emerald-200">
