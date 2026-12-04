@@ -51,7 +51,12 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
     submissions = table("ws_submissions", S.Column("id", S.String(36), primary_key=True), S.Column("challenge_id", S.String(36), nullable=False, index=True),
                         S.Column("user_id", S.Integer, nullable=False, index=True), S.Column("label", S.String(80), nullable=False), S.Column("score", S.Float, nullable=False),
                         S.Column("valid", S.Boolean, nullable=False), S.Column("details", S.Text), ts())
-    metadata.create_all(bind=engine, tables=[dossiers, versions, reviews, audit_t, challenges, submissions])
+    actions = table("ws_action_items", S.Column("id", S.String(36), primary_key=True), S.Column("organization_id", S.String(36), nullable=False, index=True),
+                    S.Column("dossier_id", S.String(36), index=True), S.Column("title", S.String(180), nullable=False), S.Column("description", S.Text),
+                    S.Column("assignee_id", S.Integer, nullable=False, index=True), S.Column("created_by", S.Integer, nullable=False),
+                    S.Column("priority", S.String(12), nullable=False), S.Column("status", S.String(20), nullable=False),
+                    S.Column("due_date", S.Date), S.Column("completed_at", S.DateTime(timezone=True)), ts())
+    metadata.create_all(bind=engine, tables=[dossiers, versions, reviews, audit_t, challenges, submissions, actions])
 
     # ------------------------------------------------------------- models
     class DossierCreate(BaseModel):
@@ -82,6 +87,17 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
     class Submit(BaseModel):
         label: str = Field(min_length=2, max_length=80)
         payload: dict
+
+    class ActionCreate(BaseModel):
+        title: str = Field(min_length=3, max_length=180)
+        description: str = Field("", max_length=3000)
+        assignee_user_id: int
+        dossier_id: Optional[str] = Field(None, max_length=36)
+        priority: str = Field("normal", max_length=12)
+        due_date: Optional[str] = Field(None, max_length=10)
+
+    class ActionUpdate(BaseModel):
+        status: str = Field(max_length=20)
 
     class Landscape(BaseModel):
         condition: str = Field("", max_length=150)
@@ -320,3 +336,63 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             raise HTTPException(404, str(exc)) from exc
         except RuntimeError as exc:
             raise HTTPException(502, str(exc)) from exc
+
+
+    # ------------------------------------------------------- R&D action tracker
+    def action_out(row):
+        d = _row(row)
+        d["created_at"] = _iso(d.get("created_at"))
+        d["completed_at"] = _iso(d.get("completed_at"))
+        d["due_date"] = d["due_date"].isoformat() if d.get("due_date") else None
+        return d
+
+    @router.get("/organizations/{organization_id}/actions")
+    async def list_actions(organization_id: str, dossier_id: Optional[str] = None, user=Depends(get_current_user)):
+        await require(organization_id, user)
+        query = S.select(actions).where(actions.c.organization_id == organization_id)
+        if dossier_id:
+            query = query.where(actions.c.dossier_id == dossier_id)
+        rows = await database.fetch_all(query.order_by(actions.c.due_date.asc().nullslast(), actions.c.created_at.desc()).limit(500))
+        return {"items": [action_out(r) for r in rows]}
+
+    @router.post("/organizations/{organization_id}/actions", status_code=201)
+    async def create_action(organization_id: str, req: ActionCreate, user=Depends(get_current_user)):
+        await require(organization_id, user, *WRITERS)
+        if req.priority not in ("low", "normal", "high", "critical"):
+            raise HTTPException(422, "Priority must be low, normal, high or critical")
+        await require(organization_id, {"id": req.assignee_user_id}, *WRITERS)
+        if req.dossier_id:
+            await get_dossier(organization_id, req.dossier_id)
+        due = None
+        if req.due_date:
+            try:
+                due = datetime.strptime(req.due_date, "%Y-%m-%d").date()
+            except ValueError as exc:
+                raise HTTPException(422, "due_date must use YYYY-MM-DD") from exc
+        aid = str(uuid.uuid4())
+        await database.execute(actions.insert().values(
+            id=aid, organization_id=organization_id, dossier_id=req.dossier_id,
+            title=req.title.strip(), description=req.description.strip(),
+            assignee_id=req.assignee_user_id, created_by=_uid(user),
+            priority=req.priority, status="open", due_date=due,
+        ))
+        await audit(organization_id, req.dossier_id, user, "action_created", f"{aid}: assigned to {req.assignee_user_id}")
+        row = await database.fetch_one(S.select(actions).where(actions.c.id == aid))
+        return action_out(row)
+
+    @router.patch("/organizations/{organization_id}/actions/{action_id}")
+    async def update_action(organization_id: str, action_id: str, req: ActionUpdate, user=Depends(get_current_user)):
+        role = await require(organization_id, user, *WRITERS)
+        row = await database.fetch_one(S.select(actions).where(actions.c.id == action_id, actions.c.organization_id == organization_id))
+        if not row:
+            raise HTTPException(404, "Action item not found")
+        item = _row(row)
+        if req.status not in ("open", "in_progress", "blocked", "completed", "cancelled"):
+            raise HTTPException(422, "Invalid action status")
+        if role not in MANAGERS and item["assignee_id"] != _uid(user) and item["created_by"] != _uid(user):
+            raise HTTPException(403, "Only the assignee, creator or organization manager can update this action")
+        completed_at = datetime.now(timezone.utc) if req.status == "completed" else None
+        await database.execute(actions.update().where(actions.c.id == action_id).values(status=req.status, completed_at=completed_at))
+        await audit(organization_id, item.get("dossier_id"), user, "action_" + req.status, action_id)
+        updated = await database.fetch_one(S.select(actions).where(actions.c.id == action_id))
+        return action_out(updated)
