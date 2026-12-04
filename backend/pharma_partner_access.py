@@ -157,7 +157,7 @@ def register_partner_access_routes(
             email=email, token_hash=token_hash, status="pending", invited_by=_uid(user),
             expires_at=expires,
         ))
-        accept_url = f"{app_base_url.rstrip('/')}/pharma#partner-invite={raw_token}"
+        accept_url = f"{app_base_url.rstrip('/')}/?tool=pharma#partner-invite={raw_token}"
         try:
             await send_email(
                 email, "BioAIFlow Pharma collaboration invitation",
