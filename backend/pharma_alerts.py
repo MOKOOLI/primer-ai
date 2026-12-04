@@ -868,10 +868,6 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         if scheduler_lock.locked():
             raise HTTPException(409, "A scheduled monitoring cycle is already running")
         async with scheduler_lock:
-            previous_rows = await database.fetch_all(
-                scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
-            )
-            previous_health = _scheduler_health_snapshot(previous_rows)
             started_dt = datetime.now(timezone.utc)
             started_at = started_dt.isoformat()
             scheduler_run_id = await database.execute(scheduler_runs.insert().values(
