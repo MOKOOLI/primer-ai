@@ -37,7 +37,7 @@ def _token_digest(token: str) -> str:
 
 
 def _valid_email(value: str) -> bool:
-    return bool(re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", value.strip().lower()))
+    return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value.strip().lower()))
 
 
 def _utc(value):
