@@ -62,6 +62,18 @@ def _grant_scope_clause(sqlalchemy_module, grants, invitations):
     )
 
 
+def _accept_invitation_statement(sqlalchemy_module, invitations, invitation_id, accepted_at, user):
+    """Build a compare-and-set acceptance update that returns a row only once."""
+    return invitations.update().where(
+        invitations.c.id == invitation_id,
+        invitations.c.status == "pending",
+        invitations.c.revoked_at.is_(None),
+        invitations.c.expires_at > accepted_at,
+    ).values(
+        status="accepted", accepted_by=_uid(user), accepted_at=accepted_at,
+    ).returning(invitations.c.id)
+
+
 def _dedupe_partner_files(rows):
     """Collapse duplicate grants so a partner sees each file once."""
     unique = {}
@@ -220,12 +232,13 @@ def register_partner_access_routes(
             await database.execute(invitations.update().where(invitations.c.id == item["id"]).values(status="expired"))
             raise HTTPException(410, "Invitation has expired")
         accepted_at = datetime.now(timezone.utc)
-        changed = await database.execute(invitations.update().where(
-            invitations.c.id == item["id"], invitations.c.status == "pending",
-            invitations.c.revoked_at.is_(None),
-            invitations.c.expires_at > accepted_at).values(
-                status="accepted", accepted_by=_uid(user), accepted_at=accepted_at))
-        if not changed:
+        # UPDATE ... RETURNING is important here: Database.execute() returns a
+        # last-insert id (often None for UPDATE), not a reliable affected-row count.
+        # fetch_one() therefore confirms this request won the one-time transition.
+        accepted = await database.fetch_one(
+            _accept_invitation_statement(S, invitations, item["id"], accepted_at, user)
+        )
+        if not accepted:
             latest = await database.fetch_one(S.select(
                 invitations.c.status, invitations.c.expires_at, invitations.c.revoked_at
             ).where(invitations.c.id == item["id"]))
