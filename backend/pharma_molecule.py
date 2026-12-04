@@ -83,7 +83,7 @@ def load_pubchem_structure(raw_smiles: str) -> dict:
 
     properties_url = (
         f"{PUG}/compound/cid/{cid}/property/"
-        "MolecularFormula,MolecularWeight,CanonicalSMILES,IsomericSMILES,InChIKey/JSON"
+        "MolecularFormula,MolecularWeight,CanonicalSMILES,IsomericSMILES,InChIKey,XLogP,TPSA,HBondDonorCount,HBondAcceptorCount,RotatableBondCount/JSON"
     )
     try:
         properties_payload = json.loads(_get_bytes(properties_url, MAX_JSON_BYTES))
@@ -117,6 +117,11 @@ def load_pubchem_structure(raw_smiles: str) -> dict:
         "canonical_smiles": properties.get("ConnectivitySMILES") or properties.get("CanonicalSMILES"),
         "isomeric_smiles": properties.get("SMILES") or properties.get("IsomericSMILES"),
         "inchikey": properties.get("InChIKey"),
+        "xlogp": properties.get("XLogP"),
+        "tpsa": properties.get("TPSA"),
+        "hbd": properties.get("HBondDonorCount"),
+        "hba": properties.get("HBondAcceptorCount"),
+        "rotatable_bonds": properties.get("RotatableBondCount"),
         "image_url": f"{PUG}/compound/cid/{cid}/PNG?image_size=large",
         "sdf_3d": sdf if conformer_available else None,
         "conformer_3d_available": conformer_available,
