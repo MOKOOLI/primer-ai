@@ -198,6 +198,30 @@ class PartnerAccessValidationTests(unittest.TestCase):
             self.assertEqual(connection.execute(query).scalars().all(), ["valid"])
         engine.dispose()
 
+    def test_partner_identity_filters_wrong_user_and_wrong_email(self):
+        metadata = sa.MetaData()
+        invitations = sa.Table(
+            "invitations", metadata,
+            sa.Column("id", sa.String(36), primary_key=True),
+            sa.Column("accepted_by", sa.Integer),
+            sa.Column("email", sa.String(254)),
+        )
+        engine = sa.create_engine("sqlite:///:memory:")
+        metadata.create_all(engine)
+        with engine.begin() as connection:
+            connection.execute(invitations.insert(), [
+                {"id": "match", "accepted_by": 42, "email": "partner@example.com"},
+                {"id": "wrong-user", "accepted_by": 43, "email": "partner@example.com"},
+                {"id": "wrong-email", "accepted_by": 42, "email": "other@example.com"},
+            ])
+            query = sa.select(invitations.c.id).where(
+                _partner_identity_clause(sa, invitations, {
+                    "id": 42, "email": " Partner@Example.COM "
+                })
+            )
+            self.assertEqual(connection.execute(query).scalars().all(), ["match"])
+        engine.dispose()
+
     def test_partner_file_listing_deduplicates_multiple_grants(self):
         rows = [
             {"id": "file-1", "filename": "protocol.pdf", "organization_id": "org-a", "dossier_id": "dossier-a"},
