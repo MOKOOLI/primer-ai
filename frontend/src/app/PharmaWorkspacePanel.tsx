@@ -27,7 +27,7 @@ function Bars({ data }: { data: Record<string, number> }) {
 export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const fa = lang === "fa";
   const L = (en: string, f: string) => (fa ? f : en);
-  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات"), L("Management dashboard", "داشبورد مدیریتی"), L("Portfolio intelligence", "هوشمندی سبد کاندیدها"), L("Cost & resource planner", "برنامه‌ریز هزینه و منابع")];
+  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات"), L("Management dashboard", "داشبورد مدیریتی"), L("Portfolio intelligence", "هوشمندی سبد کاندیدها"), L("Cost & resource planner", "برنامه‌ریز هزینه و منابع"), L("Licensing & partnerships", "لایسنسینگ و مشارکت‌ها")];
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -293,6 +293,94 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
     await loadList().catch(() => undefined);
   });
 
+
+  /* ---------------- licensing and partnership intelligence ---------------- */
+  const diligenceItems = [
+    ["scientific", "Scientific package & reproducibility", "بسته علمی و قابلیت بازتولید"],
+    ["ip", "IP ownership, claims & freedom-to-operate review", "مالکیت فکری، ادعاها و بررسی آزادی بهره‌برداری"],
+    ["regulatory", "Regulatory pathway & data exclusivity", "مسیر رگولاتوری و انحصار داده"],
+    ["clinical", "Clinical evidence & development obligations", "شواهد بالینی و تعهدات توسعه"],
+    ["manufacturing", "CMC, supply chain & technology transfer", "CMC، زنجیره تأمین و انتقال فناوری"],
+    ["finance", "Financial assumptions & payment conditions", "فرضیات مالی و شرایط پرداخت"],
+    ["legal", "Territory, rights, warranties & termination", "قلمرو، حقوق، تضمین‌ها و خاتمه قرارداد"],
+    ["compliance", "Sanctions, compliance & counterparty checks", "تحریم‌ها، انطباق و بررسی طرف معامله"],
+  ] as const;
+  const [dealDossier, setDealDossier] = useState("");
+  const [dealPartner, setDealPartner] = useState("");
+  const [dealType, setDealType] = useState("out_license");
+  const [dealStatus, setDealStatus] = useState("lead");
+  const [dealStage, setDealStage] = useState("");
+  const [dealTerritory, setDealTerritory] = useState("");
+  const [dealRights, setDealRights] = useState("");
+  const [dealExclusivity, setDealExclusivity] = useState("not_specified");
+  const [dealCurrency, setDealCurrency] = useState("USD");
+  const [dealUpfront, setDealUpfront] = useState("");
+  const [dealMilestones, setDealMilestones] = useState("");
+  const [dealRoyalty, setDealRoyalty] = useState("");
+  const [dealDeadline, setDealDeadline] = useState("");
+  const [dealOwner, setDealOwner] = useState("");
+  const [dealNotes, setDealNotes] = useState("");
+  const [dealDiligence, setDealDiligence] = useState<Record<string,string>>({});
+  const [dealHistory, setDealHistory] = useState<any[]>([]);
+  const [dealLoading, setDealLoading] = useState(false);
+  const [dealMessage, setDealMessage] = useState("");
+  useEffect(() => {
+    if (!orgId || tab !== 8) return;
+    let active = true;
+    setDealLoading(true);
+    api(`/organizations/${orgId}/dossiers`).then((r) => {
+      if (!active) return;
+      const items = r.items || [];
+      setList(items);
+      if (!dealDossier && items.length) setDealDossier(items[0].id);
+    }).catch(fail).finally(() => { if (active) setDealLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!orgId || tab !== 8 || !dealDossier) { if (tab === 8) setDealHistory([]); return; }
+    let active = true;
+    setDealLoading(true);
+    api(`/organizations/${orgId}/dossiers/${dealDossier}`).then((d) => {
+      if (!active) return;
+      const entries = (d.latest?.content?.sections || []).filter((s: any) => s.kind === "licensing_opportunity" && s.data);
+      setDealHistory(entries.slice().reverse());
+    }).catch(fail).finally(() => { if (active) setDealLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab, dealDossier]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveDeal = () => run("deal-save", async () => {
+    if (!dealDossier || dealPartner.trim().length < 2) throw new Error(L("Select a dossier and enter a partner or counterparty.", "پرونده را انتخاب و نام شریک یا طرف مذاکره را وارد کنید."));
+    const money = (v: string, label: string) => {
+      if (!v.trim()) return null;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0) throw new Error(L(`${label} must be a non-negative number.`, `${label} باید عددی غیرمنفی باشد.`));
+      return n;
+    };
+    const royalty = money(dealRoyalty, "Royalty");
+    if (royalty !== null && royalty > 100) throw new Error(L("Royalty must be between 0 and 100 percent.", "درصد رویالتی باید بین صفر تا ۱۰۰ باشد."));
+    const detail = await api(`/organizations/${orgId}/dossiers/${dealDossier}`);
+    const data = {
+      partner: dealPartner.trim(), deal_type: dealType, status: dealStatus, candidate_stage: dealStage.trim(),
+      territory: dealTerritory.trim(), rights_scope: dealRights.trim(), exclusivity: dealExclusivity,
+      currency: dealCurrency, upfront: money(dealUpfront, "Upfront"), milestone_total: money(dealMilestones, "Milestones"),
+      royalty_percent: royalty, response_deadline: dealDeadline || null, internal_owner: dealOwner.trim(),
+      diligence: dealDiligence, notes: dealNotes.trim(), recorded_at: new Date().toISOString(),
+      provenance: "Manually entered negotiation record; not a binding offer, valuation, legal opinion or verified counterparty statement.",
+    };
+    const sections = [...(detail.latest?.content?.sections || []), {
+      kind: "licensing_opportunity", title: `${dealPartner.trim()} — ${dealType.replaceAll("_", " ")}`,
+      text: "Manually captured partnership and licensing opportunity. Validate all commercial, scientific and legal terms independently.",
+      data,
+    }];
+    const response = await api(`/organizations/${orgId}/dossiers/${dealDossier}/versions`, {
+      sections, note: "Recorded licensing / partnership opportunity",
+    });
+    const updated = await api(`/organizations/${orgId}/dossiers/${dealDossier}`);
+    const entries = (updated.latest?.content?.sections || []).filter((s: any) => s.kind === "licensing_opportunity" && s.data);
+    setDealHistory(entries.slice().reverse());
+    await loadList().catch(() => undefined);
+    setDealMessage(L(`Opportunity saved in dossier version ${response.version}.`, `فرصت همکاری در نسخه ${response.version} پرونده ذخیره شد.`));
+  });
+
   /* ---------------- landscape ---------------- */
   const [lc, setLc] = useState(""); const [li, setLi] = useState(""); const [lt, setLt] = useState(""); const [land, setLand] = useState<any>(null);
 
@@ -478,6 +566,51 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
     </div>}
 
 
+
+
+    {tab === 8 && !noOrg && <div className="space-y-3">
+      <div className={card}>
+        <h4 className="font-bold text-emerald-200">{L("Licensing & strategic partnership pipeline", "خط لایسنسینگ و مشارکت‌های راهبردی")}</h4>
+        <p className={sub}>{L("Capture in-licensing, out-licensing, co-development and technology-transfer opportunities against a candidate dossier. Records are versioned and organization-scoped.", "فرصت‌های دریافت یا اعطای لایسنس، توسعه مشترک و انتقال فناوری را در پرونده کاندید ثبت کنید. سوابق نسخه‌بندی شده و مختص سازمان هستند.")}</p>
+        <label className="mt-3 block text-sm">{L("Linked candidate dossier", "پرونده کاندید مرتبط")}
+          <select className={`${field} mt-1`} value={dealDossier} onChange={(e) => { setDealDossier(e.target.value); setDealMessage(""); }}><option value="">{L("Select dossier", "انتخاب پرونده")}</option>{list.map((d: any) => <option key={d.id} value={d.id}>{d.title} · v{d.latest_version}</option>)}</select>
+        </label>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="text-sm">{L("Partner / counterparty", "شریک / طرف مذاکره")}<input className={`${field} mt-1`} value={dealPartner} onChange={(e) => setDealPartner(e.target.value)} maxLength={200} /></label>
+          <label className="text-sm">{L("Opportunity type", "نوع همکاری")}<select className={`${field} mt-1`} value={dealType} onChange={(e) => setDealType(e.target.value)}><option value="out_license">{L("Out-licensing", "اعطای لایسنس")}</option><option value="in_license">{L("In-licensing", "دریافت لایسنس")}</option><option value="co_development">{L("Co-development", "توسعه مشترک")}</option><option value="technology_transfer">{L("Technology transfer", "انتقال فناوری")}</option><option value="research_collaboration">{L("Research collaboration", "همکاری پژوهشی")}</option><option value="distribution">{L("Distribution / commercialization", "توزیع / تجاری‌سازی")}</option></select></label>
+          <label className="text-sm">{L("Pipeline status", "وضعیت مذاکره")}<select className={`${field} mt-1`} value={dealStatus} onChange={(e) => setDealStatus(e.target.value)}><option value="lead">{L("Lead identified", "شناسایی فرصت")}</option><option value="contacted">{L("Contacted", "تماس برقرار شده")}</option><option value="nda">{L("NDA / confidential exchange", "توافق محرمانگی")}</option><option value="due_diligence">{L("Due diligence", "ارزیابی موشکافانه")}</option><option value="term_sheet">{L("Term sheet", "ترم‌شیت")}</option><option value="negotiation">{L("Negotiation", "مذاکره")}</option><option value="signed">{L("Signed", "امضاشده")}</option><option value="on_hold">{L("On hold", "متوقف موقت")}</option><option value="closed_lost">{L("Closed / not proceeding", "مختومه / عدم ادامه")}</option></select></label>
+          <label className="text-sm">{L("Candidate development stage", "مرحله توسعه کاندید")}<input className={`${field} mt-1`} value={dealStage} onChange={(e) => setDealStage(e.target.value)} maxLength={120} placeholder={L("e.g. preclinical / Phase II", "مثلاً پیش‌بالینی / فاز دو")} /></label>
+          <label className="text-sm">{L("Territory", "قلمرو جغرافیایی")}<input className={`${field} mt-1`} value={dealTerritory} onChange={(e) => setDealTerritory(e.target.value)} maxLength={300} placeholder={L("Countries / regions covered", "کشورها / مناطق تحت پوشش")} /></label>
+          <label className="text-sm">{L("Rights scope", "دامنه حقوق")}<input className={`${field} mt-1`} value={dealRights} onChange={(e) => setDealRights(e.target.value)} maxLength={500} placeholder={L("Indication, field, formulation, know-how…", "اندیکاسیون، حوزه کاربرد، فرمولاسیون، دانش فنی…")} /></label>
+          <label className="text-sm">{L("Exclusivity", "انحصار")}<select className={`${field} mt-1`} value={dealExclusivity} onChange={(e) => setDealExclusivity(e.target.value)}><option value="not_specified">{L("Not specified", "مشخص نشده")}</option><option value="exclusive">{L("Exclusive", "انحصاری")}</option><option value="non_exclusive">{L("Non-exclusive", "غیرانحصاری")}</option><option value="sole">{L("Sole license", "لایسنس انحصاری محدود")}</option></select></label>
+          <label className="text-sm">{L("Internal deal owner", "مسئول داخلی مذاکره")}<input className={`${field} mt-1`} value={dealOwner} onChange={(e) => setDealOwner(e.target.value)} maxLength={160} /></label>
+          <label className="text-sm">{L("Response / offer deadline", "مهلت پاسخ / پیشنهاد")}<input type="date" className={`${field} mt-1`} value={dealDeadline} onChange={(e) => setDealDeadline(e.target.value)} /></label>
+        </div>
+      </div>
+      <div className={card}>
+        <h5 className="font-semibold">{L("Commercial terms — entered values only", "شرایط تجاری — فقط مقادیر واردشده")}</h5>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-sm">{L("Currency", "واحد پول")}<select className={`${field} mt-1`} value={dealCurrency} onChange={(e) => setDealCurrency(e.target.value)}>{["USD","EUR","GBP","IRR","AED","CHF"].map((x) => <option key={x}>{x}</option>)}</select></label>
+          <label className="text-sm">{L("Upfront payment", "پرداخت اولیه")}<input type="number" min="0" step="0.01" className={`${field} mt-1`} value={dealUpfront} onChange={(e) => setDealUpfront(e.target.value)} placeholder="—" /></label>
+          <label className="text-sm">{L("Milestones total (entered)", "جمع پرداخت‌های مرحله‌ای")}<input type="number" min="0" step="0.01" className={`${field} mt-1`} value={dealMilestones} onChange={(e) => setDealMilestones(e.target.value)} placeholder="—" /></label>
+          <label className="text-sm">{L("Royalty (%)", "رویالتی (درصد)")}<input type="number" min="0" max="100" step="0.01" className={`${field} mt-1`} value={dealRoyalty} onChange={(e) => setDealRoyalty(e.target.value)} placeholder="—" /></label>
+        </div>
+        <p className={`${sub} mt-2`}>{L("No currency conversion, deal valuation, probability weighting or implied enterprise value is calculated.", "تبدیل ارز، ارزش‌گذاری معامله، وزن‌دهی احتمالات یا ارزش ضمنی شرکت محاسبه نمی‌شود.")}</p>
+      </div>
+      <div className={card}>
+        <h5 className="font-semibold">{L("Due diligence workstreams", "حوزه‌های ارزیابی موشکافانه")}</h5>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">{diligenceItems.map(([id,en,faLabel]) => <label key={id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-600 p-2 text-sm"><span>{L(en,faLabel)}</span><select className={`${field} max-w-36`} value={dealDiligence[id] || "not_assessed"} onChange={(e) => setDealDiligence((v) => ({...v,[id]:e.target.value}))}><option value="not_assessed">{L("Not assessed", "بررسی نشده")}</option><option value="in_progress">{L("In progress", "در حال بررسی")}</option><option value="evidence_identified">{L("Evidence identified", "شواهد شناسایی شد")}</option><option value="gap">{L("Gap / issue", "شکاف / مسئله")}</option><option value="not_applicable">{L("Not applicable", "نامرتبط")}</option></select></label>)}</div>
+        <label className="mt-3 block text-sm">{L("Negotiation notes, conditions and open questions", "یادداشت مذاکره، شروط و پرسش‌های باز")}<textarea rows={3} maxLength={5000} className={`${field} mt-1`} value={dealNotes} onChange={(e) => setDealNotes(e.target.value)} /></label>
+        <button type="button" className={`${btnP} mt-3`} disabled={!!busy || !dealDossier || dealPartner.trim().length < 2} onClick={saveDeal}>{busy === "deal-save" ? L("Saving opportunity…", "در حال ذخیره فرصت…") : L("Save opportunity as dossier version", "ذخیره فرصت در نسخه جدید پرونده")}</button>
+        {dealMessage && <p role="status" className="mt-2 text-sm text-emerald-200">{dealMessage}</p>}
+      </div>
+      <div className={card}>
+        <h5 className="font-semibold">{L("Recorded opportunities for this candidate", "فرصت‌های ثبت‌شده برای این کاندید")}</h5>
+        {dealLoading ? <p className={sub}>{L("Loading…", "در حال بارگذاری…")}</p> : dealHistory.length === 0 ? <p className={`${sub} mt-2`}>{L("No opportunity records yet.", "هنوز فرصت همکاری ثبت نشده است.")}</p> :
+          <ul className="mt-2 space-y-2">{dealHistory.map((entry: any, i: number) => <li key={i} className="rounded-lg border border-slate-600 p-3"><div className="flex flex-wrap justify-between gap-2 text-sm font-semibold"><span>{entry.data?.partner}</span><span>{String(entry.data?.status || "").replaceAll("_"," ")} · {entry.data?.deal_type?.replaceAll("_"," ")}</span></div><p className="mt-1 text-xs text-slate-300">{entry.data?.territory || L("Territory not entered", "قلمرو ثبت نشده")} · {entry.data?.currency || "—"} · {String(entry.data?.recorded_at || "").slice(0,10)}</p><p className="mt-1 text-xs text-slate-300">{L("Upfront", "پرداخت اولیه")}: {entry.data?.upfront == null ? "—" : Number(entry.data.upfront).toLocaleString()} · {L("Milestones", "مرحله‌ای")}: {entry.data?.milestone_total == null ? "—" : Number(entry.data.milestone_total).toLocaleString()} · {L("Royalty", "رویالتی")}: {entry.data?.royalty_percent == null ? "—" : `${entry.data.royalty_percent}%`}</p><p className={`${sub} mt-1`}>{L("Due diligence gaps / issues", "شکاف‌ها و مسائل ارزیابی")}: {Object.values(entry.data?.diligence || {}).filter((v: any) => v === "gap").length}</p></li>)}</ul>}
+      </div>
+      <p className="text-[11px] leading-5 text-amber-200">{L("This is an internal opportunity register, not a binding term sheet, valuation, legal opinion, FTO analysis, counterparty verification, sanctions clearance or investment recommendation. Validate IP, regulatory, tax, competition-law and contractual terms with qualified specialists before any transaction. Do not enter confidential deal terms unless your organization has approved this workspace for that data.", "این بخش دفتر داخلی فرصت‌هاست، نه ترم‌شیت الزام‌آور، ارزش‌گذاری، نظر حقوقی، تحلیل FTO، احراز طرف معامله، تأیید تحریم‌ها یا توصیه سرمایه‌گذاری. پیش از هر معامله، مالکیت فکری، رگولاتوری، مالیات، حقوق رقابت و شروط قراردادی را با متخصصان واجد صلاحیت بررسی کنید. اطلاعات محرمانه معامله را بدون تأیید سازمان برای استفاده از این فضا وارد نکنید.")}</p>
+    </div>}
 
     {tab === 7 && !noOrg && <div className="space-y-3">
       <div className={card}>
