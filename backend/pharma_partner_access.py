@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
 import sqlalchemy
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from pharma_helpers import _iso, _row, _uid
@@ -22,7 +23,7 @@ log = logging.getLogger("primerai.pharma.partners")
 
 
 class InvitationCreate(BaseModel):
-    email: EmailStr
+    email: str = Field(min_length=5, max_length=254)
     dossier_id: str = Field(min_length=1, max_length=36)
     expires_in_days: int = Field(default=7, ge=1, le=30)
 
@@ -123,6 +124,8 @@ def register_partner_access_routes(
         if not dossier:
             raise HTTPException(404, "Dossier not found")
         email = str(req.email).strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise HTTPException(422, "A valid partner email address is required")
         target = await database.fetch_one(S.select(users_table.c.id, users_table.c.email_verified).where(
             S.func.lower(users_table.c.email) == email))
         if target and bool(_row(target).get("email_verified")) is False:
@@ -132,6 +135,7 @@ def register_partner_access_routes(
             invitations.c.dossier_id == req.dossier_id,
             invitations.c.email == email,
             invitations.c.status == "pending",
+            invitations.c.expires_at > datetime.now(timezone.utc),
             invitations.c.revoked_at.is_(None),
         ))
         if duplicate:
@@ -145,7 +149,7 @@ def register_partner_access_routes(
             email=email, token_hash=token_hash, status="pending", invited_by=_uid(user),
             expires_at=expires,
         ))
-        accept_url = f"{app_base_url.rstrip('/')}/pharma/partner/accept?token={raw_token}"
+        accept_url = f"{app_base_url.rstrip('/')}/pharma?partner_invite={raw_token}"
         try:
             await send_email(
                 email, "BioAIFlow Pharma collaboration invitation",
@@ -299,8 +303,6 @@ def register_partner_access_routes(
         if not row:
             raise HTTPException(404, "Shared document not found")
         item = _row(row)
-        if _utc(item["expires_at"]) <= datetime.now(timezone.utc) if "expires_at" in item else False:
-            raise HTTPException(403, "Partner invitation has expired")
         # Confirm at least one currently valid invitation still grants this exact file.
         valid = await database.fetch_one(S.select(invitations.c.id).select_from(
             grants.join(invitations, grants.c.invitation_id == invitations.c.id)).where(
