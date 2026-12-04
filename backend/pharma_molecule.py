@@ -33,7 +33,7 @@ def validate_smiles(value: str) -> str:
     if not isinstance(value, str):
         raise ValueError("SMILES must be text")
     smiles = value.strip()
-    if not smiles or len(smiles) > MAX_SMILES_LENGTH or not SMILES_RE.fullmatch(smiles):
+    if not smiles or len(smiles) > MAX_SMILES_LENGTH or "://" in smiles or not SMILES_RE.fullmatch(smiles):
         raise ValueError("Enter a valid SMILES string (maximum 2,000 characters)")
     return smiles
 
