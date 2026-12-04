@@ -312,7 +312,8 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h4 className="font-bold text-emerald-200">{L("R&D operations overview", "نمای کلی عملیات تحقیق و توسعه")}</h4>
           <p className={sub}>{L("Live counts from organization dossiers, action items and review records.", "آمار زنده از پرونده‌ها، اقدامات و سوابق بازبینی سازمان.")}</p></div>
-        <button type="button" className={btnG} disabled={!!busy} onClick={() => void run("dashboard-refresh", loadDashboard)}>{L("Refresh", "به‌روزرسانی")}</button>\n        <button type="button" className={btnP} disabled={!dashboard || !!busy} onClick={printManagementReport}>{L("Export management report · PDF", "خروجی گزارش مدیریتی · PDF")}</button>
+        <button type="button" className={btnG} disabled={!!busy} onClick={() => void run("dashboard-refresh", loadDashboard)}>{L("Refresh", "به‌روزرسانی")}</button>
+        <button type="button" className={btnP} disabled={!dashboard || !!busy} onClick={printManagementReport}>{L("Export management report · PDF", "خروجی گزارش مدیریتی · PDF")}</button>
       </div>
       {!dashboard && <p className={sub}>{busy === "dashboard" ? L("Loading organization metrics…", "در حال دریافت آمار سازمان…") : L("No dashboard data loaded yet.", "هنوز داده‌ای برای داشبورد دریافت نشده است.")}</p>}
       {dashboard && <>
