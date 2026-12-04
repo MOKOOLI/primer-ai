@@ -409,6 +409,10 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const [roomQaStatus, setRoomQaStatus] = useState("open");
   const [roomMessage, setRoomMessage] = useState("");
   const [roomLoading, setRoomLoading] = useState(false);
+  const [vaultFiles, setVaultFiles] = useState<any[]>([]);
+  const [vaultConfigured, setVaultConfigured] = useState(false);
+  const [vaultFile, setVaultFile] = useState<File | null>(null);
+  const [vaultConfidentiality, setVaultConfidentiality] = useState("internal");
   useEffect(() => {
     if (!orgId || tab !== 9) return;
     let active = true;
@@ -430,6 +434,9 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
       const sections = d.latest?.content?.sections || [];
       setRoomDocs(sections.filter((s: any) => s.kind === "data_room_document" && s.data).slice().reverse());
       setRoomQuestions(sections.filter((s: any) => s.kind === "partner_qa" && s.data).slice().reverse());
+      return api("/organizations/" + orgId + "/dossiers/" + roomDossier + "/vault/files").then((vault) => {
+        if (active) { setVaultFiles(vault.items || []); setVaultConfigured(!!vault.storage_configured); }
+      });
     }).catch(fail).finally(() => { if (active) setRoomLoading(false); });
     return () => { active = false; };
   }, [orgId, tab, roomDossier]); // eslint-disable-line react-hooks/exhaustive-deps
