@@ -18,7 +18,7 @@ type Structure = {
   compound_url: string; source_url: string; properties_url: string; retrieved_at: string;
   structure_note: string;
 };
-type Props = { drugId: string; call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
+type Props = { drugId: string; call: (path: string, init?: RequestInit) => Promise<any>; lang?: string; orgId?: string; canWrite?: boolean };
 
 const value = (x: unknown) => x == null || x === "" ? "—" : String(x);
 
@@ -30,7 +30,7 @@ function downloadSdf(cid: number, sdf: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function DrugDesignStudio({ drugId, call, lang }: Props) {
+export default function DrugDesignStudio({ drugId, call, lang, orgId, canWrite }: Props) {
   const fa = lang === "fa";
   const [profile, setProfile] = useState<Profile | null>(null);
   const [structure, setStructure] = useState<Structure | null>(null);
@@ -173,7 +173,7 @@ export default function DrugDesignStudio({ drugId, call, lang }: Props) {
     {error && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-sm text-amber-100">{error}</p>}
     {busy && <p role="status" className="text-sm text-slate-300">{fa ? "در حال اتصال به ChEMBL و PubChem…" : "Connecting to ChEMBL and PubChem…"}</p>}
 
-    {profile && <PharmaRnDBrief profile={profile} structure={structure} smiles={smilesInput} lang={lang} call={call} />}
+    {profile && <PharmaRnDBrief profile={profile} structure={structure} smiles={smilesInput} lang={lang} call={call} orgId={orgId} canWrite={canWrite} />}
 
     {profile && <div className="rounded-xl border border-slate-600 bg-[#172743] p-3">
       <label htmlFor="drug-design-smiles" className="block text-sm font-semibold text-emerald-200">
