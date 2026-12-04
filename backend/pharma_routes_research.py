@@ -51,6 +51,7 @@ from pharma_schemas import DockingRequest
 from pharma_structures import load_experimental_structure
 from pharma_evidence import load_chembl_activities, load_clinical_study
 from pharma_discovery import load_compound_profile, search_uniprot_structures
+from pharma_molecule import load_pubchem_structure, PubChemNotFound, PubChemUnavailable
 from pharma_docking import (
     docking_status,
     run_docking,
@@ -178,6 +179,20 @@ def register_research_routes(
         except RuntimeError as exc:
             upstream_event(provider="ChEMBL", operation="compound_profile", ok=False, error=str(exc))
             raise HTTPException(502, "ChEMBL molecule data unavailable") from exc
+
+    @router.get("/compounds/structure")
+    async def compound_structure(smiles: str = Query(..., min_length=1, max_length=2000),
+                                 user=Depends(get_current_user)):
+        """Return source-linked 2D depiction and an optional computed PubChem 3D conformer."""
+        try:
+            return await external_call(load_pubchem_structure, "PubChem", "compound_structure", smiles)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except PubChemNotFound as exc:
+            raise HTTPException(404, "No PubChem compound matched this SMILES") from exc
+        except PubChemUnavailable as exc:
+            upstream_event(provider="PubChem", operation="compound_structure", ok=False, error=str(exc))
+            raise HTTPException(502, "PubChem structure data is temporarily unavailable") from exc
 
     @router.get("/structure-search")
     async def structure_search(uniprot: str = Query(..., min_length=6, max_length=10),
