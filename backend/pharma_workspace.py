@@ -282,8 +282,12 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             raise HTTPException(403, "Writer role is required for confidential documents")
         client, bucket = storage_client()
         try:
+            safe_name = re.sub(r"[^A-Za-z0-9._ -]", "_", item["filename"]).strip() or "document"
             url = await run_in_threadpool(client.generate_presigned_url, "get_object",
-                                          Params={"Bucket": bucket, "Key": item["object_key"]}, ExpiresIn=120)
+                                          Params={"Bucket": bucket, "Key": item["object_key"],
+                                                  "ResponseContentType": "application/octet-stream",
+                                                  "ResponseContentDisposition": f'attachment; filename="{safe_name}"'},
+                                          ExpiresIn=120)
         except Exception as exc:
             log.exception("Private vault download URL generation failed")
             raise HTTPException(502, "Could not create a temporary download link") from exc
