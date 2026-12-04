@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from pharma_partner_access import (
     InvitationCreate,
+    _accept_invitation_statement,
     _dedupe_partner_files,
     _grant_scope_clause,
     _partner_identity_clause,
@@ -79,6 +80,30 @@ class PartnerAccessValidationTests(unittest.TestCase):
         sql = str(clause.compile(dialect=sa.dialects.sqlite.dialect()))
         self.assertIn("grants.organization_id = invitations.organization_id", sql)
         self.assertIn("grants.dossier_id = invitations.dossier_id", sql)
+
+    def test_acceptance_update_uses_returning_and_compare_and_set(self):
+        metadata = sa.MetaData()
+        invitations = sa.Table(
+            "invitations", metadata,
+            sa.Column("id", sa.String(36), primary_key=True),
+            sa.Column("status", sa.String(24)),
+            sa.Column("revoked_at", sa.DateTime(timezone=True)),
+            sa.Column("expires_at", sa.DateTime(timezone=True)),
+            sa.Column("accepted_by", sa.Integer),
+            sa.Column("accepted_at", sa.DateTime(timezone=True)),
+        )
+        accepted_at = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+        statement = _accept_invitation_statement(
+            sa, invitations, "invite-1", accepted_at, {"id": 42}
+        )
+        compiled = statement.compile(dialect=sqlite.dialect())
+        sql = str(compiled).lower()
+        self.assertIn("status = ?", sql)
+        self.assertIn("revoked_at is null", sql)
+        self.assertIn("expires_at >", sql)
+        self.assertIn("returning invitations.id", sql)
+        self.assertIn("accepted", compiled.params.values())
+        self.assertIn(42, compiled.params.values())
 
     def test_partner_file_listing_deduplicates_multiple_grants(self):
         rows = [
