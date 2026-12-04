@@ -27,7 +27,7 @@ function Bars({ data }: { data: Record<string, number> }) {
 export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const fa = lang === "fa";
   const L = (en: string, f: string) => (fa ? f : en);
-  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده")];
+  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات")];
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -51,7 +51,7 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const [comments, setComments] = useState<Record<string, string>>({});
 
   const loadList = useCallback(async () => { if (orgId) setList((await api(`/organizations/${orgId}/dossiers`)).items); }, [orgId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (orgId && tab === 0) { void loadList().catch(fail); void api(`/organizations/${orgId}/members`).then((r) => setMembers(r.items || [])).catch(() => setMembers([])); } }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (orgId && (tab === 0 || tab === 4)) { if (tab === 0) void loadList().catch(fail); void api(`/organizations/${orgId}/members`).then((r) => setMembers(r.items || [])).catch(() => setMembers([])); } }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const sectionsFromQueue = () => [...queue.map((q) => ({ kind: q.kind, title: q.title, data: q.data, text: q.text, added_at: q.added_at })), ...(noteText.trim() ? [{ kind: "note", title: L("Note", "یادداشت"), text: noteText.trim() }] : [])];
   const fetchDossier = async (id: string) => { setMethods(null); setAudit(null); setOpen(await api(`/organizations/${orgId}/dossiers/${id}`)); };
   const openDossier = (id: string) => run("open", async () => { await fetchDossier(id); });
@@ -85,6 +85,31 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
     w.document.close(); w.focus(); w.print();
   };
   const statusColor = (s: string) => (s === "approved" ? "text-emerald-300" : s === "changes_requested" ? "text-amber-200" : "text-slate-300");
+
+  /* ---------------- R&D action tracker ---------------- */
+  const [actions, setActions] = useState<any[]>([]);
+  const [actionTitle, setActionTitle] = useState("");
+  const [actionDescription, setActionDescription] = useState("");
+  const [actionAssignee, setActionAssignee] = useState("");
+  const [actionDue, setActionDue] = useState("");
+  const [actionPriority, setActionPriority] = useState("normal");
+  const [actionDossier, setActionDossier] = useState("");
+  const loadActions = async () => { if (orgId) setActions((await api(`/organizations/${orgId}/actions`)).items || []); };
+  useEffect(() => { if (orgId && tab === 4) void loadActions().catch(fail); }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const createAction = () => run("action-create", async () => {
+    await api(`/organizations/${orgId}/actions`, {
+      title: actionTitle, description: actionDescription, assignee_user_id: Number(actionAssignee),
+      priority: actionPriority, due_date: actionDue || null, dossier_id: actionDossier || null,
+    });
+    setActionTitle(""); setActionDescription(""); setActionDue(""); setActionDossier("");
+    await loadActions(); setMsg(L("Action assigned and recorded in the audit trail.", "اقدام تخصیص یافت و در ردپای ممیزی ثبت شد."));
+  });
+  const updateAction = (id: string, status: string) => run("action-" + id, async () => {
+    await call(`/pharma/organizations/${orgId}/actions/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+    await loadActions();
+  });
+  const actionStatus = (s: string) => s === "completed" ? "text-emerald-300" : s === "blocked" ? "text-rose-300" : s === "in_progress" ? "text-cyan-200" : "text-slate-200";
+
 
   /* ---------------- landscape ---------------- */
   const [lc, setLc] = useState(""); const [li, setLi] = useState(""); const [lt, setLt] = useState(""); const [land, setLand] = useState<any>(null);
@@ -232,6 +257,31 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
               <label className="block">{L("Min epitopes, max epitopes, max length", "حداقل اپی‌توپ، حداکثر اپی‌توپ، حداکثر طول")}<input dir="ltr" className={`${field} mt-1 w-40`} value={nLim} onChange={(e) => setNLim(e.target.value)} /></label></>}
           <button type="button" className={btnP} disabled={!!busy || nt.trim().length < 2} onClick={createCh}>{L("Create challenge", "ساخت چالش")}</button>
         </div></details>
+    </div>}
+
+    {tab === 4 && !noOrg && <div className="space-y-3">
+      <div className={card}>
+        <h4 className="font-bold text-emerald-200">{L("Assign a cross-functional R&D action", "تخصیص اقدام بین‌رشته‌ای تحقیق و توسعه")}</h4>
+        <p className={sub}>{L("Assign work to an organization member, set a due date and priority, and link it to a dossier. All changes are recorded in the organization audit trail.", "کار را به یکی از اعضای سازمان تخصیص دهید، مهلت و اولویت تعیین کنید و به پرونده پیوند دهید. همه تغییرات در ردپای ممیزی سازمان ثبت می‌شوند.")}</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <label className="text-sm sm:col-span-2">{L("Action title", "عنوان اقدام")}<input className={`${field} mt-1`} value={actionTitle} onChange={(e) => setActionTitle(e.target.value)} maxLength={180} /></label>
+          <label className="text-sm sm:col-span-2">{L("Description / expected deliverable", "شرح / خروجی مورد انتظار")}<textarea rows={2} className={`${field} mt-1`} value={actionDescription} onChange={(e) => setActionDescription(e.target.value)} maxLength={3000} /></label>
+          <label className="text-sm">{L("Assignee", "مسئول اقدام")}<select className={`${field} mt-1`} value={actionAssignee} onChange={(e) => setActionAssignee(e.target.value)}><option value="">{L("Select a member", "انتخاب عضو")}</option>{members.map((m: any) => <option key={m.user_id} value={m.user_id}>{m.email} · {m.role}</option>)}</select></label>
+          <label className="text-sm">{L("Linked dossier (optional)", "پرونده مرتبط (اختیاری)")}<select className={`${field} mt-1`} value={actionDossier} onChange={(e) => setActionDossier(e.target.value)}><option value="">{L("No dossier link", "بدون پیوند پرونده")}</option>{list.map((d: any) => <option key={d.id} value={d.id}>{d.title}</option>)}</select></label>
+          <label className="text-sm">{L("Due date", "مهلت انجام")}<input type="date" className={`${field} mt-1`} value={actionDue} onChange={(e) => setActionDue(e.target.value)} /></label>
+          <label className="text-sm">{L("Priority", "اولویت")}<select className={`${field} mt-1`} value={actionPriority} onChange={(e) => setActionPriority(e.target.value)}><option value="low">{L("Low", "کم")}</option><option value="normal">{L("Normal", "عادی")}</option><option value="high">{L("High", "زیاد")}</option><option value="critical">{L("Critical", "بحرانی")}</option></select></label>
+        </div>
+        <button type="button" className={`${btnP} mt-3`} disabled={!!busy || actionTitle.trim().length < 3 || !actionAssignee} onClick={createAction}>{busy === "action-create" ? L("Assigning…", "در حال تخصیص…") : L("Assign action", "تخصیص اقدام")}</button>
+      </div>
+      <div className={card}>
+        <div className="flex items-center justify-between gap-2"><h4 className="font-bold text-emerald-200">{L("Organization action register", "دفتر اقدامات سازمان")}</h4><button type="button" className={btnG} disabled={!!busy} onClick={() => void run("actions-refresh", loadActions)}>{L("Refresh", "تازه‌سازی")}</button></div>
+        {actions.length === 0 ? <p className={`${sub} mt-2`}>{L("No actions assigned yet.", "هنوز اقدامی تخصیص داده نشده است.")}</p> :
+          <ul className="mt-3 space-y-2">{actions.map((a: any) => <li key={a.id} className="rounded-lg border border-slate-600 p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="font-semibold">{a.title}</p><p className={sub}>{a.description || "—"}</p></div><span className={`text-xs font-semibold ${actionStatus(a.status)}`}>{a.status.replace("_", " ")}</span></div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300"><span>{L("Assignee ID", "شناسه مسئول")}: {a.assignee_id}</span><span>{L("Priority", "اولویت")}: {a.priority}</span><span>{L("Due", "مهلت")}: {a.due_date || "—"}</span><span>{L("Created", "ایجاد")}: {String(a.created_at || "").slice(0, 10)}</span></div>
+            <div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-xs">{L("Update status", "تغییر وضعیت")}<select aria-label={L("Action status", "وضعیت اقدام")} className={`${field} mt-1 min-w-40`} value={a.status} disabled={!!busy} onChange={(e) => void updateAction(a.id, e.target.value)}><option value="open">{L("Open", "باز")}</option><option value="in_progress">{L("In progress", "در حال انجام")}</option><option value="blocked">{L("Blocked", "متوقف")}</option><option value="completed">{L("Completed", "تکمیل‌شده")}</option><option value="cancelled">{L("Cancelled", "لغوشده")}</option></select></label></div>
+          </li>)}</ul>}
+      </div>
     </div>}
 
     {tab === 3 && <div className="space-y-3">
