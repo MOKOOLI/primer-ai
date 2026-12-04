@@ -40,6 +40,15 @@ class SchedulePreference(BaseModel):
 
 SCHEDULER_STALE_AFTER = timedelta(minutes=45)
 SCHEDULER_FAILURE_ALERT_THRESHOLD = 3
+SCHEDULER_RETRY_DELAY = timedelta(hours=1)
+
+
+def _scheduler_retry_at(now: datetime | None = None) -> str:
+    """Return a bounded retry time for an unsuccessful scheduled refresh."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    return (current + SCHEDULER_RETRY_DELAY).isoformat()
 
 
 def _scheduler_health_snapshot(rows, now: datetime | None = None) -> dict[str, Any]:
@@ -745,8 +754,14 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                         await refresh_alerts(user={"id": user_id})
                         checked += 1
                     except HTTPException as exc:
+                        await database.execute(schedules.update().where(
+                            (schedules.c.id == item["id"]) & schedules.c.enabled.is_(True)
+                        ).values(next_run_at=_scheduler_retry_at(), updated_at=datetime.now(timezone.utc).isoformat()))
                         errors.append({"user_id": user_id, "status_code": exc.status_code})
                     except Exception:
+                        await database.execute(schedules.update().where(
+                            (schedules.c.id == item["id"]) & schedules.c.enabled.is_(True)
+                        ).values(next_run_at=_scheduler_retry_at(), updated_at=datetime.now(timezone.utc).isoformat()))
                         log.exception("Scheduled safety refresh failed for user_id=%s", user_id)
                         errors.append({"user_id": user_id, "error": "refresh_failed"})
                 finished_dt = datetime.now(timezone.utc)
