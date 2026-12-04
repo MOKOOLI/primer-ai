@@ -1,6 +1,7 @@
 import unittest
 
 import sqlalchemy as sa
+from sqlalchemy.dialects import sqlite
 from datetime import datetime, timezone
 
 from pharma_partner_access import (
@@ -56,7 +57,7 @@ class PartnerAccessValidationTests(unittest.TestCase):
         )
         user = {"id": 42, "email": " Partner@Example.COM "}
         clause = _partner_identity_clause(sa, invitations, user)
-        compiled = clause.compile(dialect=sa.dialects.sqlite.dialect())
+        compiled = clause.compile(dialect=sqlite.dialect())
         self.assertIn("accepted_by", str(compiled))
         self.assertIn("lower(invitations.email)", str(compiled))
         self.assertIn(42, compiled.params.values())
