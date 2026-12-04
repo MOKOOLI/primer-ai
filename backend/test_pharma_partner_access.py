@@ -1,9 +1,13 @@
 import unittest
+
+import sqlalchemy as sa
 from datetime import datetime, timezone
 
 from pharma_partner_access import (
     InvitationCreate,
     _dedupe_partner_files,
+    _grant_scope_clause,
+    _partner_identity_clause,
     _token_digest,
     _utc,
     _valid_email,
@@ -41,6 +45,39 @@ class PartnerAccessValidationTests(unittest.TestCase):
         aware = datetime(2026, 12, 4, 12, 0, 0, tzinfo=timezone.utc)
         self.assertIs(_utc(aware), aware)
 
+
+
+    def test_partner_identity_predicate_binds_user_and_normalized_email(self):
+        metadata = sa.MetaData()
+        invitations = sa.Table(
+            "invitations", metadata,
+            sa.Column("accepted_by", sa.Integer),
+            sa.Column("email", sa.String(254)),
+        )
+        user = {"id": 42, "email": " Partner@Example.COM "}
+        clause = _partner_identity_clause(sa, invitations, user)
+        compiled = clause.compile(dialect=sa.dialects.sqlite.dialect())
+        self.assertIn("accepted_by", str(compiled))
+        self.assertIn("lower(invitations.email)", str(compiled))
+        self.assertIn(42, compiled.params.values())
+        self.assertIn("partner@example.com", compiled.params.values())
+
+    def test_grant_scope_predicate_requires_same_organization_and_dossier(self):
+        metadata = sa.MetaData()
+        grants = sa.Table(
+            "grants", metadata,
+            sa.Column("organization_id", sa.String(36)),
+            sa.Column("dossier_id", sa.String(36)),
+        )
+        invitations = sa.Table(
+            "invitations", metadata,
+            sa.Column("organization_id", sa.String(36)),
+            sa.Column("dossier_id", sa.String(36)),
+        )
+        clause = _grant_scope_clause(sa, grants, invitations)
+        sql = str(clause.compile(dialect=sa.dialects.sqlite.dialect()))
+        self.assertIn("grants.organization_id = invitations.organization_id", sql)
+        self.assertIn("grants.dossier_id = invitations.dossier_id", sql)
 
     def test_partner_file_listing_deduplicates_multiple_grants(self):
         rows = [
