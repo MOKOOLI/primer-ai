@@ -75,6 +75,9 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
     return () => { active = false; };
   }, [profile.name, call, fa]);
 
+  const providerError = (data: any, provider: string) =>
+    Array.isArray(data?.source_errors) ? data.source_errors.find((item: any) => item.provider === provider)?.message : undefined;
+
   const exportBrief = () => {
     const payload = {
       project: "BioAIFlow Pharmaceutical R&D",
@@ -225,14 +228,14 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
             <p className="text-xs font-semibold text-slate-200">ClinicalTrials.gov · {trialData?.items?.length ?? "—"}</p>
             {Array.isArray(trialData?.items) && trialData.items.length ? trialData.items.slice(0,5).map((item:any) => <a key={item.id} href={item.url} target="_blank" rel="noreferrer" className="mt-2 block rounded-md bg-slate-800/70 p-2 text-xs text-cyan-100">
               <span className="font-semibold">{item.title}</span><span className="mt-1 block text-[11px] text-slate-400">{item.id} · {item.summary || item.provider}</span>
-            </a>) : <p className="mt-2 text-[11px] text-slate-400">{fa ? "مطالعه‌ای در نتایج این جست‌وجو برنگشت." : "No study records returned."}</p>}
+            </a>) : <p className={`mt-2 text-[11px] ${providerError(trialData, "ClinicalTrials.gov") ? "text-amber-200" : "text-slate-400"}`}>{providerError(trialData, "ClinicalTrials.gov") ? (fa ? "منبع ClinicalTrials.gov موقتاً در دسترس نیست." : "ClinicalTrials.gov is temporarily unavailable.") : trialData ? (fa ? "در این جست‌وجو رکوردی پیدا نشد." : "No matching trial records found.") : (fa ? "هنوز داده‌ای دریافت نشده است." : "No data received yet.")}</p>}
             {trialData?.retrieved_at && <p className="mt-2 text-[10px] text-slate-500">{trialData.retrieved_at}</p>}
           </div>
           <div className="rounded-lg border border-slate-700 p-3">
             <p className="text-xs font-semibold text-slate-200">Europe PMC · {publicationData?.items?.length ?? "—"}</p>
             {Array.isArray(publicationData?.items) && publicationData.items.length ? publicationData.items.slice(0,5).map((item:any) => <a key={item.id} href={item.url} target="_blank" rel="noreferrer" className="mt-2 block rounded-md bg-slate-800/70 p-2 text-xs text-cyan-100">
               <span className="font-semibold">{item.title}</span><span className="mt-1 block text-[11px] text-slate-400">{item.summary || item.provider}</span>
-            </a>) : <p className="mt-2 text-[11px] text-slate-400">{fa ? "مقاله‌ای در نتایج این جست‌وجو برنگشت." : "No publication records returned."}</p>}
+            </a>) : <p className={`mt-2 text-[11px] ${providerError(publicationData, "Europe PMC") ? "text-amber-200" : "text-slate-400"}`}>{providerError(publicationData, "Europe PMC") ? (fa ? "منبع Europe PMC موقتاً در دسترس نیست." : "Europe PMC is temporarily unavailable.") : publicationData ? (fa ? "در این جست‌وجو رکوردی پیدا نشد." : "No matching publication records found.") : (fa ? "هنوز داده‌ای دریافت نشده است." : "No data received yet.")}</p>}
             {publicationData?.retrieved_at && <p className="mt-2 text-[10px] text-slate-500">{publicationData.retrieved_at}</p>}
           </div>
         </div>
