@@ -382,8 +382,22 @@ def _load_ema(kind: str) -> dict:
 
 def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None, scheduler_router: APIRouter | None = None):
     watchlist, alerts, runs, versions, schedules, scheduler_runs = define_alert_tables(metadata)
+    scheduler_incidents = sqlalchemy.Table(
+        "pharma_safety_scheduler_incidents", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("status", sqlalchemy.String(20), nullable=False),
+        sqlalchemy.Column("severity", sqlalchemy.String(20), nullable=False),
+        sqlalchemy.Column("reason", sqlalchemy.String(80), nullable=False),
+        sqlalchemy.Column("consecutive_failures", sqlalchemy.Integer, nullable=False, default=0),
+        sqlalchemy.Column("first_seen_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("last_seen_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("resolved_at", sqlalchemy.String(40), nullable=False, default=""),
+        sqlalchemy.Column("notification_sent_at", sqlalchemy.String(40), nullable=False, default=""),
+    )
     # Additive tables preserve existing user alerts and audit history.
-    metadata.create_all(bind=engine, tables=[watchlist, alerts, runs, versions, schedules, scheduler_runs])
+    metadata.create_all(bind=engine, tables=[
+        watchlist, alerts, runs, versions, schedules, scheduler_runs, scheduler_incidents
+    ])
     scheduler_lock = asyncio.Lock()
     scheduler_target = scheduler_router or router
 
@@ -758,6 +772,59 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 detail="Safety-source refresh failed; the attempt was recorded in audit history",
             ) from None
 
+    async def record_scheduler_incident(snapshot: dict[str, Any]):
+        now = datetime.now(timezone.utc).isoformat()
+        active = await database.fetch_one(
+            scheduler_incidents.select().where(
+                scheduler_incidents.c.status == "open"
+            ).order_by(scheduler_incidents.c.first_seen_at.desc()).limit(1)
+        )
+        status = snapshot.get("status", "unknown")
+        if status == "healthy":
+            if active:
+                await database.execute(scheduler_incidents.update().where(
+                    scheduler_incidents.c.id == active["id"]
+                ).values(status="resolved", resolved_at=now, last_seen_at=now))
+            return None
+        if status not in ("degraded", "critical"):
+            return active["id"] if active else None
+        values = {
+            "severity": "critical" if status == "critical" else "warning",
+            "reason": str(snapshot.get("reason") or "scheduler_degraded")[:80],
+            "consecutive_failures": int(snapshot.get("consecutive_failures") or 0),
+            "last_seen_at": now,
+        }
+        if active:
+            await database.execute(scheduler_incidents.update().where(
+                scheduler_incidents.c.id == active["id"]
+            ).values(**values))
+            return active["id"]
+        return await database.execute(scheduler_incidents.insert().values(
+            status="open", first_seen_at=now, resolved_at="", notification_sent_at="", **values
+        ))
+
+    @router.get("/alerts/admin/scheduler-incidents")
+    async def get_scheduler_incidents(user=Depends(get_current_user), limit: int = Query(default=30, ge=1, le=100)):
+        allowed_admins = {
+            email.strip().casefold()
+            for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()
+        }
+        user_email = str(user.get("email") or "").strip().casefold()
+        if not allowed_admins or user_email not in allowed_admins:
+            raise HTTPException(404, "Not found")
+        rows = await database.fetch_all(
+            scheduler_incidents.select().order_by(
+                scheduler_incidents.c.first_seen_at.desc()
+            ).limit(limit)
+        )
+        return {"incidents": [{
+            "id": row["id"], "status": row["status"], "severity": row["severity"],
+            "reason": row["reason"], "consecutive_failures": row["consecutive_failures"],
+            "first_seen_at": row["first_seen_at"], "last_seen_at": row["last_seen_at"],
+            "resolved_at": row["resolved_at"],
+            "notification_sent_at": row["notification_sent_at"] or None,
+        } for row in rows]}
+
     @router.get("/alerts/admin/scheduler-health")
     async def get_scheduler_health(user=Depends(get_current_user)):
         allowed_admins = {
@@ -846,12 +913,17 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                     scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
                 )
                 current_health = _scheduler_health_snapshot(latest_rows)
+                incident_id = await record_scheduler_incident(current_health)
                 if (
                     current_health.get("status") == "critical"
                     and previous_health.get("status") != "critical"
                 ):
-                    await _send_scheduler_admin_alert(current_health)
-                return {"run_id": scheduler_run_id, "status": status, "users_due": len(due),
+                    delivered = await _send_scheduler_admin_alert(current_health)
+                    if delivered and incident_id is not None:
+                        await database.execute(scheduler_incidents.update().where(
+                            scheduler_incidents.c.id == incident_id
+                        ).values(notification_sent_at=datetime.now(timezone.utc).isoformat()))
+                return {"run_id": scheduler_run_id, "status": status,
                         "users_checked": checked, "errors": errors[:50],
                         "finished_at": finished_dt.isoformat()}
             except Exception:
@@ -865,5 +937,9 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                     duration_ms=max(0, int((finished_dt - started_dt).total_seconds() * 1000)),
                 ))
                 log.exception("Scheduled pharmaceutical monitoring cycle failed")
+                incident_rows = await database.fetch_all(
+                    scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
+                )
+                await record_scheduler_incident(_scheduler_health_snapshot(incident_rows))
                 raise HTTPException(502, "Scheduled monitoring cycle failed; the attempt was audited") from None
 
