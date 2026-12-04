@@ -20,7 +20,7 @@ type Structure = {
   compound_url: string;
 } | null;
 
-type Props = { profile: Profile; structure: Structure; smiles: string };
+type Props = { profile: Profile; structure: Structure; smiles: string; lang?: string };
 
 const domains = [
   ["chemistry", "Medicinal chemistry & API identity", "شیمی دارویی و هویت ماده مؤثره"],
