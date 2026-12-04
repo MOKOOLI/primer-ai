@@ -14,6 +14,11 @@ type SchedulerHealth = {
   scheduler_configured: boolean;
   recent_runs: { run_id: number; status: string; users_due: number; users_checked: number; started_at: string; duration_ms: number }[];
 };
+type SchedulerIncident = {
+  id: number; status: "open" | "resolved"; severity: "warning" | "critical"; reason: string;
+  consecutive_failures: number; first_seen_at: string; last_seen_at: string;
+  resolved_at: string | null; notification_sent_at: string | null;
+};
 type WatchItem = { id: number; drug_name: string; created_at: string };
 type SchedulePreference = { enabled: boolean; interval_hours: number; next_run_at: string | null; last_run_at: string | null; scheduler_available: boolean };
 type RefreshRun = {
@@ -64,13 +69,18 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
   const [versionsBusy, setVersionsBusy] = useState(false);
   const [schedule, setSchedule] = useState<SchedulePreference>({ enabled: false, interval_hours: 24, next_run_at: null, last_run_at: null, scheduler_available: false });
   const [schedulerHealth, setSchedulerHealth] = useState<SchedulerHealth | null>(null);
+  const [schedulerIncidents, setSchedulerIncidents] = useState<SchedulerIncident[]>([]);
   const [healthBusy, setHealthBusy] = useState(false);
 
   const loadSchedulerHealth = useCallback(async () => {
     setHealthBusy(true);
     try {
-      const result = await call("/pharma/alerts/admin/scheduler-health");
+      const [result, incidentResult] = await Promise.all([
+        call("/pharma/alerts/admin/scheduler-health"),
+        call("/pharma/alerts/admin/scheduler-incidents?limit=20"),
+      ]);
       setSchedulerHealth(result as SchedulerHealth);
+      setSchedulerIncidents(incidentResult.incidents || []);
     } catch {
       // Non-admin users intentionally receive 404 and never see this panel.
       setSchedulerHealth(null);
@@ -325,6 +335,29 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
         {schedulerHealth.scheduler_configured ? (fa ? "کلید زمان‌بند پیکربندی شده" : "Scheduler secret configured") : (fa ? "زمان‌بند پیکربندی نشده" : "Scheduler secret not configured")}
       </p>
       <p className="text-xs text-slate-400">{fa ? "علت وضعیت: " : "Health reason: "}{schedulerReasonLabel(schedulerHealth.reason, fa)}</p>
+      <div className="space-y-2 border-t border-slate-700 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-slate-200">{fa ? "تاریخچه رخدادهای زمان‌بند" : "Scheduler incident history"}</p>
+          <span className="text-[11px] text-slate-500">{fa ? "۲۰ رخداد اخیر" : "Last 20 incidents"}</span>
+        </div>
+        {schedulerIncidents.length === 0
+          ? <p className="text-xs text-slate-400">{fa ? "رخداد بحرانی یا اختلال ثبت‌شده‌ای وجود ندارد." : "No scheduler incidents have been recorded."}</p>
+          : schedulerIncidents.map(incident => <article key={incident.id} className="rounded-lg border border-slate-700 bg-[#0e1b30] p-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={incident.status === "resolved" ? "font-semibold text-emerald-300" : incident.severity === "critical" ? "font-semibold text-rose-300" : "font-semibold text-amber-300"}>
+                {incident.status === "resolved" ? (fa ? "بازیابی‌شده" : "Resolved") : incident.severity === "critical" ? (fa ? "بحرانی · باز" : "Critical · Open") : (fa ? "هشدار · باز" : "Warning · Open")}
+              </span>
+              <span className="text-slate-500">#{incident.id} · {incident.consecutive_failures} {fa ? "شکست متوالی" : "consecutive failures"}</span>
+            </div>
+            <p className="mt-1 text-slate-300">{schedulerReasonLabel(incident.reason, fa)}</p>
+            <p className="mt-1 text-slate-500">
+              {fa ? "شروع: " : "First seen: "}{new Date(incident.first_seen_at).toLocaleString(fa ? "fa-IR" : "en-US")}
+              {" · "}{fa ? "آخرین مشاهده: " : "Last seen: "}{new Date(incident.last_seen_at).toLocaleString(fa ? "fa-IR" : "en-US")}
+            </p>
+            {incident.resolved_at && <p className="mt-1 text-emerald-300">{fa ? "بازیابی: " : "Recovered: "}{new Date(incident.resolved_at).toLocaleString(fa ? "fa-IR" : "en-US")}</p>}
+            {incident.notification_sent_at && <p className="mt-1 text-cyan-300">{fa ? "ایمیل هشدار ارسال شد: " : "Alert email sent: "}{new Date(incident.notification_sent_at).toLocaleString(fa ? "fa-IR" : "en-US")}</p>}
+          </article>)}
+      </div>
       {schedulerHealth.recent_runs.length > 0 && <div className="space-y-1">
         <p className="text-xs font-semibold text-slate-300">{fa ? "اجراهای اخیر" : "Recent cycles"}</p>
         {schedulerHealth.recent_runs.slice(0, 5).map(run => <div key={run.run_id} className="flex flex-wrap justify-between gap-2 rounded-md bg-[#0e1b30] px-2 py-1.5 text-xs">
