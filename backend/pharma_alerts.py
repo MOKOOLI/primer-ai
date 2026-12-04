@@ -51,6 +51,71 @@ def _scheduler_retry_at(now: datetime | None = None) -> str:
     return (current + SCHEDULER_RETRY_DELAY).isoformat()
 
 
+def _scheduler_admin_recipients(raw: str | None) -> list[str]:
+    """Return normalized, deduplicated admin email recipients."""
+    recipients = []
+    seen = set()
+    for value in (raw or "").split(","):
+        email = value.strip()
+        key = email.casefold()
+        if email and key not in seen and "@" in email:
+            recipients.append(email)
+            seen.add(key)
+    return recipients
+
+
+def _scheduler_alert_message(snapshot: dict[str, Any]) -> tuple[str, str]:
+    failures = int(snapshot.get("consecutive_failures") or 0)
+    last_attempt = str(snapshot.get("last_attempt_at") or "unknown")
+    subject = "[BioAIFlow] Pharma scheduler requires attention"
+    body = (
+        "The Pharma safety scheduler has reached its consecutive-failure alert threshold.\n\n"
+        f"Status: {snapshot.get('status', 'unknown')}\n"
+        f"Consecutive failed/partial cycles: {failures}\n"
+        f"Last attempt (UTC): {last_attempt}\n"
+        "Open the Pharma Safety Alert Center and review Scheduler Health for details.\n\n"
+        "This operational alert contains no patient or user identifiers."
+    )
+    return subject, body
+
+
+async def _send_scheduler_admin_alert(snapshot: dict[str, Any]) -> bool:
+    """Send a transition-only operational alert; fail closed when SMTP is absent."""
+    recipients = _scheduler_admin_recipients(os.getenv("ADMIN_EMAILS"))
+    host = os.getenv("SMTP_HOST", "").strip()
+    sender = (os.getenv("SMTP_FROM") or os.getenv("SMTP_USER", "")).strip()
+    if not recipients or not host or not sender:
+        log.warning("Scheduler critical alert not emailed: admin recipients or SMTP are not configured")
+        return False
+    import smtplib
+    from email.message import EmailMessage
+
+    subject, body = _scheduler_alert_message(snapshot)
+    message = EmailMessage()
+    message["From"] = sender
+    message["To"] = ", ".join(recipients)
+    message["Subject"] = subject
+    message.set_content(body)
+
+    def deliver():
+        port = int(os.getenv("SMTP_PORT", "587"))
+        starttls = os.getenv("SMTP_STARTTLS", "true").strip().lower() == "true"
+        with smtplib.SMTP(host, port, timeout=20) as server:
+            if starttls:
+                server.starttls()
+            smtp_user = os.getenv("SMTP_USER", "").strip()
+            if smtp_user:
+                server.login(smtp_user, os.getenv("SMTP_PASSWORD", ""))
+            server.send_message(message)
+
+    try:
+        await asyncio.to_thread(deliver)
+        return True
+    except Exception:
+        log.exception("Pharma scheduler admin alert email delivery failed")
+        return False
+
+
 def _scheduler_health_snapshot(rows, now: datetime | None = None) -> dict[str, Any]:
     """Summarize scheduler execution health without returning raw errors or user IDs."""
     current = now or datetime.now(timezone.utc)
@@ -723,6 +788,10 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
         if scheduler_lock.locked():
             raise HTTPException(409, "A scheduled monitoring cycle is already running")
         async with scheduler_lock:
+            previous_rows = await database.fetch_all(
+                scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
+            )
+            previous_health = _scheduler_health_snapshot(previous_rows)
             started_dt = datetime.now(timezone.utc)
             started_at = started_dt.isoformat()
             scheduler_run_id = await database.execute(scheduler_runs.insert().values(
@@ -773,6 +842,15 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                     errors=json.dumps(errors[:50]), finished_at=finished_dt.isoformat(),
                     duration_ms=max(0, int((finished_dt - started_dt).total_seconds() * 1000)),
                 ))
+                latest_rows = await database.fetch_all(
+                    scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
+                )
+                current_health = _scheduler_health_snapshot(latest_rows)
+                if (
+                    current_health.get("status") == "critical"
+                    and previous_health.get("status") != "critical"
+                ):
+                    await _send_scheduler_admin_alert(current_health)
                 return {"run_id": scheduler_run_id, "status": status, "users_due": len(due),
                         "users_checked": checked, "errors": errors[:50],
                         "finished_at": finished_dt.isoformat()}
