@@ -293,7 +293,9 @@ def register_partner_access_routes(
             grants.c.id, grants.c.file_id, grants.c.dossier_id,
             grants.c.created_at, grants.c.revoked_at, vault.c.filename,
             vault.c.confidentiality,
-        ).select_from(grants.outerjoin(vault, vault.c.id == grants.c.file_id)).where(
+        ).select_from(grants.outerjoin(vault, (vault.c.id == grants.c.file_id) &
+                (vault.c.organization_id == grants.c.organization_id) &
+                (vault.c.dossier_id == grants.c.dossier_id))).where(
             grants.c.invitation_id == invitation_id,
             grants.c.organization_id == organization_id,
         ).order_by(grants.c.created_at.desc()).limit(500))
@@ -334,8 +336,9 @@ def register_partner_access_routes(
           .join(vault, (vault.c.id == grants.c.file_id) &
                 (vault.c.organization_id == grants.c.organization_id) &
                 (vault.c.dossier_id == grants.c.dossier_id)))
-          .where(invitations.c.accepted_by == _uid(user), invitations.c.status == "accepted",
-                 invitations.c.revoked_at.is_(None), grants.c.revoked_at.is_(None),
+          .where(invitations.c.accepted_by == _uid(user),
+                 S.func.lower(invitations.c.email) == str(user.get("email") or "").strip().lower(),
+                 invitations.c.status == "accepted", invitations.c.revoked_at.is_(None), grants.c.revoked_at.is_(None),
                  vault.c.is_deleted.is_(False), invitations.c.expires_at > current)
           .order_by(vault.c.filename).limit(500))
         items = _dedupe_partner_files(rows)
@@ -357,6 +360,7 @@ def register_partner_access_routes(
                 (vault.c.organization_id == grants.c.organization_id) &
                 (vault.c.dossier_id == grants.c.dossier_id)))
           .where(vault.c.id == file_id, invitations.c.accepted_by == _uid(user),
+                 S.func.lower(invitations.c.email) == str(user.get("email") or "").strip().lower(),
                  invitations.c.status == "accepted", invitations.c.revoked_at.is_(None),
                  grants.c.revoked_at.is_(None), vault.c.is_deleted.is_(False)))
         if not row:
@@ -366,7 +370,11 @@ def register_partner_access_routes(
         valid = await database.fetch_one(S.select(invitations.c.id).select_from(
             grants.join(invitations, grants.c.invitation_id == invitations.c.id)).where(
                 grants.c.file_id == file_id, grants.c.revoked_at.is_(None),
-                invitations.c.accepted_by == _uid(user), invitations.c.status == "accepted",
+                grants.c.organization_id == invitations.c.organization_id,
+                grants.c.dossier_id == invitations.c.dossier_id,
+                invitations.c.accepted_by == _uid(user),
+                S.func.lower(invitations.c.email) == str(user.get("email") or "").strip().lower(),
+                invitations.c.status == "accepted",
                 invitations.c.revoked_at.is_(None), invitations.c.expires_at > datetime.now(timezone.utc)))
         if not valid:
             raise HTTPException(404, "Shared document not found")
