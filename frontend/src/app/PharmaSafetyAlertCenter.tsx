@@ -84,6 +84,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
     } catch {
       // Non-admin users intentionally receive 404 and never see this panel.
       setSchedulerHealth(null);
+      setSchedulerIncidents([]);
     } finally {
       setHealthBusy(false);
     }
