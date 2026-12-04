@@ -438,7 +438,7 @@ except Exception:  # pragma: no cover
     egress = None
 
 app.include_router(
-    create_pharma_router(database, metadata, engine, users_table, get_current_user, egress=egress, send_email=_send_email, app_base_url=APP_BASE_URL)
+    create_pharma_router(database, metadata, engine, users_table, get_current_user, egress=egress, send_email=_send_email if EMAIL_ENABLED else None, app_base_url=APP_BASE_URL)
 )
 
 
