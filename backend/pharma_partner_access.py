@@ -40,7 +40,7 @@ def _utc(value):
 
 def register_partner_access_routes(
     router: APIRouter, *, database, metadata, engine, users_table,
-    get_current_user, require, WRITERS, send_email, app_base_url,
+    get_current_user, require, MANAGERS, send_email, app_base_url,
 ):
     """Register authenticated invitation, grant, and partner-only vault routes."""
     S = sqlalchemy
@@ -116,7 +116,7 @@ def register_partner_access_routes(
     @router.post("/organizations/{organization_id}/partner-invitations", status_code=201)
     async def create_invitation(organization_id: str, req: InvitationCreate,
                                 user=Depends(get_current_user)):
-        await require(organization_id, user, *WRITERS)
+        await require(organization_id, user, *MANAGERS)
         if send_email is None:
             raise HTTPException(503, "Transactional email is not configured")
         dossier = await database.fetch_one(S.select(dossiers.c.id).where(
@@ -242,6 +242,8 @@ def register_partner_access_routes(
             vault.c.dossier_id == invite["dossier_id"], vault.c.is_deleted.is_(False)))
         if not file_row:
             raise HTTPException(404, "File not found in the invited dossier")
+        if _row(file_row)["confidentiality"] == "confidential" and await require(organization_id, user) not in MANAGERS:
+            raise HTTPException(403, "Only an organization owner or admin may share confidential files")
         grant_id = str(uuid.uuid4())
         try:
             await database.execute(grants.insert().values(
@@ -284,6 +286,9 @@ def register_partner_access_routes(
                  invitations.c.revoked_at.is_(None), grants.c.revoked_at.is_(None),
                  vault.c.is_deleted.is_(False), invitations.c.expires_at > current)
           .order_by(vault.c.filename).limit(500))
+        if rows:
+            first = _row(rows[0])
+            await record(first["organization_id"], first["dossier_id"], user, "partner_file_listed")
         return {"items": [{**_row(r)} for r in rows]}
 
     @router.get("/partner/vault/files/{file_id}/download")
