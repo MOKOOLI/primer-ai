@@ -27,7 +27,7 @@ function Bars({ data }: { data: Record<string, number> }) {
 export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const fa = lang === "fa";
   const L = (en: string, f: string) => (fa ? f : en);
-  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات")];
+  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات"), L("Management dashboard", "داشبورد مدیریتی")];
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -109,6 +109,12 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
     await loadActions();
   });
   const actionStatus = (s: string) => s === "completed" ? "text-emerald-300" : s === "blocked" ? "text-rose-300" : s === "in_progress" ? "text-cyan-200" : "text-slate-200";
+
+  /* ---------------- organization R&D dashboard ---------------- */
+  const [dashboard, setDashboard] = useState<any>(null);
+  const loadDashboard = async () => { if (orgId) setDashboard(await api(`/organizations/${orgId}/dashboard`)); };
+  useEffect(() => { if (orgId && tab === 5) void run("dashboard", loadDashboard); }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
 
   /* ---------------- landscape ---------------- */
@@ -257,6 +263,41 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
               <label className="block">{L("Min epitopes, max epitopes, max length", "حداقل اپی‌توپ، حداکثر اپی‌توپ، حداکثر طول")}<input dir="ltr" className={`${field} mt-1 w-40`} value={nLim} onChange={(e) => setNLim(e.target.value)} /></label></>}
           <button type="button" className={btnP} disabled={!!busy || nt.trim().length < 2} onClick={createCh}>{L("Create challenge", "ساخت چالش")}</button>
         </div></details>
+    </div>}
+
+    {tab === 5 && !noOrg && <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h4 className="font-bold text-emerald-200">{L("R&D operations overview", "نمای کلی عملیات تحقیق و توسعه")}</h4>
+          <p className={sub}>{L("Live counts from organization dossiers, action items and review records.", "آمار زنده از پرونده‌ها، اقدامات و سوابق بازبینی سازمان.")}</p></div>
+        <button type="button" className={btnG} disabled={!!busy} onClick={() => void run("dashboard-refresh", loadDashboard)}>{L("Refresh", "به‌روزرسانی")}</button>
+      </div>
+      {!dashboard && <p className={sub}>{busy === "dashboard" ? L("Loading organization metrics…", "در حال دریافت آمار سازمان…") : L("No dashboard data loaded yet.", "هنوز داده‌ای برای داشبورد دریافت نشده است.")}</p>}
+      {dashboard && <>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            [L("Dossiers", "پرونده‌ها"), dashboard.dossiers?.total ?? 0, "text-cyan-200"],
+            [L("Action items", "اقدامات"), dashboard.actions?.total ?? 0, "text-emerald-200"],
+            [L("Overdue actions", "اقدامات معوق"), dashboard.actions?.overdue ?? 0, "text-amber-200"],
+            [L("Pending reviews", "بازبینی‌های در انتظار"), dashboard.reviews?.pending ?? 0, "text-violet-200"],
+          ].map(([label, value, color]: any) => <div key={label} className={card}><p className={sub}>{label}</p><p className={`mt-1 text-3xl font-bold tabular-nums ${color}`}>{value}</p></div>)}
+        </div>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className={card}><h5 className="mb-3 font-semibold">{L("Action status", "وضعیت اقدامات")}</h5><Bars data={dashboard.actions?.by_status || {}} /></div>
+          <div className={card}><h5 className="mb-3 font-semibold">{L("Action priority", "اولویت اقدامات")}</h5><Bars data={dashboard.actions?.by_priority || {}} /></div>
+          <div className={card}><h5 className="mb-3 font-semibold">{L("Review outcomes", "نتایج بازبینی")}</h5><Bars data={{ [L("Pending", "در انتظار")]: dashboard.reviews?.pending || 0, [L("Approved", "تأییدشده")]: dashboard.reviews?.approved || 0, [L("Changes requested", "نیازمند اصلاح")]: dashboard.reviews?.changes_requested || 0 }} /></div>
+          <div className={card}><h5 className="mb-3 font-semibold">{L("Recent dossiers", "پرونده‌های اخیر")}</h5>
+            {(dashboard.dossiers?.recent || []).length === 0 ? <p className={sub}>{L("No dossiers recorded.", "پرونده‌ای ثبت نشده است.")}</p> :
+              <ul className="space-y-2">{dashboard.dossiers.recent.map((d: any) => <li key={d.id} className="flex items-start justify-between gap-2 border-b border-slate-700 pb-2 text-sm"><span className="min-w-0 flex-1 truncate">{d.title}</span><span className={sub}>{String(d.updated_at || "").slice(0, 10)}</span></li>)}</ul>}
+          </div>
+        </div>
+        <div className={card}><h5 className="font-semibold">{L("Recent action items", "اقدامات اخیر")}</h5>
+          {(dashboard.actions?.recent || []).length === 0 ? <p className={`${sub} mt-2`}>{L("No action items recorded.", "اقدامی ثبت نشده است.")}</p> :
+            <div className="mt-2 overflow-x-auto"><table className="w-full text-start text-xs"><thead className="text-slate-400"><tr><th className="p-2">{L("Action", "اقدام")}</th><th className="p-2">{L("Status", "وضعیت")}</th><th className="p-2">{L("Priority", "اولویت")}</th><th className="p-2">{L("Due date", "مهلت")}</th></tr></thead>
+              <tbody>{dashboard.actions.recent.map((a: any) => <tr key={a.id} className="border-t border-slate-700"><td className="p-2">{a.title}</td><td className="p-2">{a.status}</td><td className="p-2">{a.priority}</td><td className="p-2">{a.due_date || "—"}</td></tr>)}</tbody></table></div>}
+        </div>
+        <p className="text-[11px] leading-relaxed text-slate-400">{dashboard.interpretation} {L("Counts are limited to the records returned by the workspace query (up to 500 dossiers and 1,000 actions/reviews).", "آمار محدود به سوابق بازگردانده‌شده توسط فضای کار است (حداکثر ۵۰۰ پرونده و ۱۰۰۰ اقدام/بازبینی).")}</p>
+        <p className="text-[10px] text-slate-500">{L("Last refreshed", "آخرین به‌روزرسانی")}: {String(dashboard.generated_at || "").replace("T", " ").slice(0, 19)} UTC</p>
+      </>}
     </div>}
 
     {tab === 4 && !noOrg && <div className="space-y-3">
