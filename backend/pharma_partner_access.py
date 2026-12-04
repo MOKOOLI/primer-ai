@@ -198,7 +198,7 @@ def register_partner_access_routes(
 
     @router.get("/organizations/{organization_id}/partner-invitations")
     async def list_invitations(organization_id: str, user=Depends(get_current_user)):
-        await require(organization_id, user, *WRITERS)
+        await require(organization_id, user, *MANAGERS)
         rows = await database.fetch_all(S.select(invitations).where(
             invitations.c.organization_id == organization_id).order_by(invitations.c.created_at.desc()).limit(500))
         return {"items": [{
@@ -209,7 +209,7 @@ def register_partner_access_routes(
 
     @router.post("/organizations/{organization_id}/partner-invitations/{invitation_id}/revoke")
     async def revoke_invitation(organization_id: str, invitation_id: str, user=Depends(get_current_user)):
-        await require(organization_id, user, *WRITERS)
+        await require(organization_id, user, *MANAGERS)
         row = await database.fetch_one(S.select(invitations).where(
             invitations.c.id == invitation_id, invitations.c.organization_id == organization_id))
         if not row:
@@ -227,7 +227,7 @@ def register_partner_access_routes(
     @router.post("/organizations/{organization_id}/partner-invitations/{invitation_id}/grants", status_code=201)
     async def grant_file(organization_id: str, invitation_id: str, req: FileGrantCreate,
                          user=Depends(get_current_user)):
-        await require(organization_id, user, *WRITERS)
+        await require(organization_id, user, *MANAGERS)
         invite_row = await database.fetch_one(S.select(invitations).where(
             invitations.c.id == invitation_id, invitations.c.organization_id == organization_id))
         if not invite_row:
@@ -257,7 +257,7 @@ def register_partner_access_routes(
     @router.delete("/organizations/{organization_id}/partner-invitations/{invitation_id}/grants/{grant_id}")
     async def revoke_file_grant(organization_id: str, invitation_id: str, grant_id: str,
                                 user=Depends(get_current_user)):
-        await require(organization_id, user, *WRITERS)
+        await require(organization_id, user, *MANAGERS)
         row = await database.fetch_one(S.select(grants).where(
             grants.c.id == grant_id, grants.c.invitation_id == invitation_id,
             grants.c.organization_id == organization_id, grants.c.revoked_at.is_(None)))
