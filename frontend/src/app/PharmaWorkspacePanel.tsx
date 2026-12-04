@@ -854,6 +854,28 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
         </div>
         <button type="button" className={`${btnP} mt-3`} disabled={!!busy || !roomDossier || roomTitle.trim().length < 2} onClick={addRoomDocument}>{L("Add document record", "افزودن سابقه سند")}</button>
       </div>
+      <div className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h5 className="font-semibold">{L("Secure document vault", "خزانه امن اسناد")}</h5>
+          <span className="rounded-full border border-slate-500 px-2 py-1 text-xs">{vaultConfigured ? L("Storage configured", "ذخیره‌سازی پیکربندی شده") : L("Storage not configured", "ذخیره‌سازی پیکربندی نشده")}</span>
+        </div>
+        <p className={sub}>{L("Private S3-compatible storage, organization-scoped access and 120-second signed download links. Maximum file size: 25 MB. Allowed: PDF, DOCX, XLSX, CSV and TXT.", "ذخیره‌سازی خصوصی سازگار با S3، دسترسی محدود به سازمان و لینک دانلود امضاشده ۱۲۰ ثانیه‌ای. حداکثر حجم: ۲۵ مگابایت. فرمت‌ها: PDF، DOCX، XLSX، CSV و TXT.")}</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+          <input type="file" accept=".pdf,.docx,.xlsx,.csv,.txt" className={field} onChange={(e) => setVaultFile(e.target.files?.[0] || null)} disabled={!vaultConfigured || !!busy}/>
+          <select className={field} value={vaultConfidentiality} onChange={(e) => setVaultConfidentiality(e.target.value)} disabled={!vaultConfigured || !!busy}>
+            <option value="internal">{L("Internal", "داخلی")}</option><option value="confidential">{L("Confidential — writers only", "محرمانه — فقط نقش‌های نویسنده")}</option>
+          </select>
+          <button type="button" className={btnP} onClick={uploadVaultFile} disabled={!vaultConfigured || !vaultFile || !!busy}>{L("Upload file", "بارگذاری فایل")}</button>
+        </div>
+        {!vaultConfigured && <p className="mt-2 text-xs text-amber-200">{L("Upload is disabled until the backend storage bucket, credentials and private-bucket acknowledgement are configured. No file is sent to public storage.", "بارگذاری تا زمان پیکربندی باکت، اعتبارنامه‌ها و تأیید خصوصی‌بودن باکت در بک‌اند غیرفعال است. هیچ فایلی به فضای عمومی ارسال نمی‌شود.")}</p>}
+        {vaultFiles.length === 0 ? <p className={sub + " mt-3"}>{L("No uploaded files for this dossier.", "فایلی برای این پرونده بارگذاری نشده است.")}</p> :
+          <div className="mt-3 space-y-2">{vaultFiles.map((file: any) => <div key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-600 p-3 text-xs">
+            <div className="min-w-0"><p className="break-all font-semibold">{file.filename}</p><p className={sub}>{(file.size_bytes / 1024 / 1024).toFixed(2)} MB · {file.confidentiality} · SHA-256 {file.sha256.slice(0,12)}…</p></div>
+            <div className="flex gap-2"><button type="button" className={btnG} disabled={!!busy} onClick={() => downloadVaultFile(file.id)}>{L("Temporary download", "دانلود موقت")}</button><button type="button" className={btnG} disabled={!!busy} onClick={() => deleteVaultFile(file.id)}>{L("Delete", "حذف")}</button></div>
+          </div>)}</div>}
+        <p className="mt-3 text-[11px] text-amber-200">{L("The bucket must be configured as private in the storage provider. Confidential files require a writer role; other files require organization membership. External partner accounts and sharing are not enabled.", "باکت باید در ارائه‌دهنده ذخیره‌سازی خصوصی تنظیم شود. فایل محرمانه به نقش نویسنده و سایر فایل‌ها به عضویت سازمان نیاز دارند. حساب شریک خارجی و اشتراک‌گذاری بیرونی فعال نیست.")}</p>
+      </div>
+
       {roomMessage && <p role="status" className="text-sm text-emerald-300">{roomMessage}</p>}
       <div className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h5 className="font-semibold">{L("Document register & readiness snapshot", "دفتر اسناد و نمای وضعیت مستندات")}</h5><span className={sub}>{roomDocs.length} {L("records", "سابقه")}</span></div>
