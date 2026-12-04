@@ -447,7 +447,7 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   });
   const addRoomDocument = () => {
     if (roomTitle.trim().length < 2) { setErr(L("Enter a document title.", "عنوان سند را وارد کنید.")); return; }
-    if (roomReference && !/^https?:\\/\\//i.test(roomReference) && !/^[A-Za-z0-9._/-]{2,200}$/.test(roomReference)) { setErr(L("Reference must be an HTTP(S) URL or a short internal document ID.", "مرجع باید لینک HTTP(S) یا شناسه داخلی کوتاه باشد.")); return; }
+    if (roomReference && !/^https?:\\//i.test(roomReference) && !/^[A-Za-z0-9._/-]{2,200}$/.test(roomReference)) { setErr(L("Reference must be an HTTP(S) URL or a short internal document ID.", "مرجع باید لینک HTTP(S) یا شناسه داخلی کوتاه باشد.")); return; }
     void saveRoomEntry("data_room_document", roomTitle.trim(), {
       category: roomCategory, owner: roomOwner.trim(), confidentiality: roomConfidentiality, status: roomStatus,
       document_version: roomVersion.trim() || "1", reviewer: roomReviewer.trim(), review_or_expiry_date: roomExpiry || null,
