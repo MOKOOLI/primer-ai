@@ -382,7 +382,7 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   });
 
 
-  /* ---------------- due diligence data room (metadata register; no file storage) ---------------- */
+  /* ---------------- due diligence data room and private document vault ---------------- */
   const roomCategories = [
     ["scientific", "Scientific / nonclinical", "علمی / غیر بالینی"], ["clinical", "Clinical", "بالینی"],
     ["cmc", "CMC / manufacturing", "CMC / تولید"], ["quality", "Quality / GxP", "کیفیت / GxP"],
