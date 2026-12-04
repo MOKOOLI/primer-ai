@@ -45,6 +45,8 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
   const [decisionNote, setDecisionNote] = useState("");
   const [safetyData, setSafetyData] = useState<any>(null);
   const [labelData, setLabelData] = useState<any>(null);
+  const [trialData, setTrialData] = useState<any>(null);
+  const [publicationData, setPublicationData] = useState<any>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceError, setEvidenceError] = useState("");
 
@@ -60,10 +62,14 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
     Promise.allSettled([
       call("/pharma/safety/events?q=" + encodeURIComponent(term) + "&limit=10"),
       call("/pharma/regulatory/labels?q=" + encodeURIComponent(term) + "&limit=10"),
+      call("/pharma/catalog/search?q=" + encodeURIComponent(term) + "&kind=trial"),
+      call("/pharma/catalog/search?q=" + encodeURIComponent(term) + "&kind=publication"),
     ]).then(results => {
       if (!active) return;
       if (results[0].status === "fulfilled") setSafetyData(results[0].value);
       if (results[1].status === "fulfilled") setLabelData(results[1].value);
+      if (results[2].status === "fulfilled") setTrialData(results[2].value);
+      if (results[3].status === "fulfilled") setPublicationData(results[3].value);
       if (results.every(item => item.status === "rejected")) setEvidenceError(fa ? "دریافت شواهد FDA ناموفق بود؛ اتصال یا دسترسی را بررسی کنید." : "FDA evidence lookup failed. Check connectivity or access.");
     }).finally(() => { if (active) setEvidenceLoading(false); });
     return () => { active = false; };
@@ -88,6 +94,7 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
         hba: structure?.hba ?? null,
       },
       source_urls: [profile.molecule_url, structure?.compound_url].filter(Boolean),
+      retrieved_evidence: { fda_faers: safetyData, fda_labels: labelData, clinical_trials: trialData, publications: publicationData },
       exported_at: new Date().toISOString(),
       status: "Draft for multidisciplinary review; not a validated clinical, regulatory or development-readiness assessment.",
     };
@@ -211,6 +218,22 @@ export default function PharmaRnDBrief({ profile, structure, smiles, call }: Pro
             <p className="mt-1 text-2xl font-bold text-white">{labelData?.total ?? labelData?.items?.length ?? "—"}</p>
             <p className="text-[11px] text-slate-400">{fa ? "تطبیق بر اساس نام است؛ هویت ماده و فرآورده باید تأیید شود." : "Name-based matching; verify active ingredient and product identity."}</p>
             {Array.isArray(labelData?.items) && labelData.items.slice(0,3).map((item:any) => <a key={item.set_id || item.source_url} className="mt-2 block text-[11px] text-cyan-200 underline" href={item.source_url} target="_blank" rel="noreferrer">{(item.brand_names || item.generic_names || ["FDA label"]).join(", ")} · {item.effective_time || "—"} ↗</a>)}
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border border-slate-700 p-3">
+            <p className="text-xs font-semibold text-slate-200">ClinicalTrials.gov · {trialData?.items?.length ?? "—"}</p>
+            {Array.isArray(trialData?.items) && trialData.items.length ? trialData.items.slice(0,5).map((item:any) => <a key={item.id} href={item.url} target="_blank" rel="noreferrer" className="mt-2 block rounded-md bg-slate-800/70 p-2 text-xs text-cyan-100">
+              <span className="font-semibold">{item.title}</span><span className="mt-1 block text-[11px] text-slate-400">{item.id} · {item.summary || item.provider}</span>
+            </a>) : <p className="mt-2 text-[11px] text-slate-400">{fa ? "مطالعه‌ای در نتایج این جست‌وجو برنگشت." : "No study records returned."}</p>}
+            {trialData?.retrieved_at && <p className="mt-2 text-[10px] text-slate-500">{trialData.retrieved_at}</p>}
+          </div>
+          <div className="rounded-lg border border-slate-700 p-3">
+            <p className="text-xs font-semibold text-slate-200">Europe PMC · {publicationData?.items?.length ?? "—"}</p>
+            {Array.isArray(publicationData?.items) && publicationData.items.length ? publicationData.items.slice(0,5).map((item:any) => <a key={item.id} href={item.url} target="_blank" rel="noreferrer" className="mt-2 block rounded-md bg-slate-800/70 p-2 text-xs text-cyan-100">
+              <span className="font-semibold">{item.title}</span><span className="mt-1 block text-[11px] text-slate-400">{item.summary || item.provider}</span>
+            </a>) : <p className="mt-2 text-[11px] text-slate-400">{fa ? "مقاله‌ای در نتایج این جست‌وجو برنگشت." : "No publication records returned."}</p>}
+            {publicationData?.retrieved_at && <p className="mt-2 text-[10px] text-slate-500">{publicationData.retrieved_at}</p>}
           </div>
         </div>
         <div className="flex flex-wrap gap-3 text-xs">
