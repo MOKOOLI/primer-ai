@@ -35,6 +35,19 @@ const field = "min-w-0 w-full rounded-xl border border-slate-600 bg-[#172743] px
 const action = "rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-50";
 const secondary = "rounded-xl border border-slate-600 bg-[#172743] px-3 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-300 disabled:opacity-50";
 
+const schedulerReasonLabel = (reason: string, fa: boolean) => {
+  const labels: Record<string, [string, string]> = {
+    no_runs: ["No scheduler runs have been recorded yet.", "هنوز اجرایی برای زمان‌بند ثبت نشده است."],
+    repeated_failures: ["Three or more consecutive scheduler cycles failed or were partial.", "سه اجرای متوالی یا بیشتر با شکست یا نتیجه ناقص روبه‌رو شده‌اند."],
+    execution_stale: ["No scheduler attempt has been recorded within the last 45 minutes.", "در ۴۵ دقیقه اخیر اجرای جدیدی برای زمان‌بند ثبت نشده است."],
+    latest_run_not_clean: ["The latest scheduler cycle did not complete successfully.", "آخرین اجرای زمان‌بند با موفقیت کامل نشده است."],
+    latest_run_incomplete: ["The latest scheduler cycle is still incomplete.", "آخرین اجرای زمان‌بند هنوز کامل نشده است."],
+    recent_success: ["The latest scheduler cycle completed successfully.", "آخرین اجرای زمان‌بند با موفقیت کامل شده است."],
+  };
+  const [en, faLabel] = labels[reason] ?? [reason, reason];
+  return fa ? faLabel : en;
+};
+
 export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
   const fa = lang === "fa";
   const [name, setName] = useState("");
@@ -311,7 +324,7 @@ export default function PharmaSafetyAlertCenter({ call, lang }: Props) {
         {" · "}
         {schedulerHealth.scheduler_configured ? (fa ? "کلید زمان‌بند پیکربندی شده" : "Scheduler secret configured") : (fa ? "زمان‌بند پیکربندی نشده" : "Scheduler secret not configured")}
       </p>
-      <p className="text-xs text-slate-400">{fa ? "علت وضعیت: " : "Health reason: "}{schedulerHealth.reason}</p>
+      <p className="text-xs text-slate-400">{fa ? "علت وضعیت: " : "Health reason: "}{schedulerReasonLabel(schedulerHealth.reason, fa)}</p>
       {schedulerHealth.recent_runs.length > 0 && <div className="space-y-1">
         <p className="text-xs font-semibold text-slate-300">{fa ? "اجراهای اخیر" : "Recent cycles"}</p>
         {schedulerHealth.recent_runs.slice(0, 5).map(run => <div key={run.run_id} className="flex flex-wrap justify-between gap-2 rounded-md bg-[#0e1b30] px-2 py-1.5 text-xs">
