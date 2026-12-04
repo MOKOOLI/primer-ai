@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Profile = {
   id: string;
@@ -20,7 +20,7 @@ type Structure = {
   compound_url: string;
 } | null;
 
-type Props = { profile: Profile; structure: Structure; smiles: string; lang?: string };
+type Props = { profile: Profile; structure: Structure; smiles: string; lang?: string; call: (path: string, init?: RequestInit) => Promise<any> };
 
 const domains = [
   ["chemistry", "Medicinal chemistry & API identity", "شیمی دارویی و هویت ماده مؤثره"],
@@ -34,7 +34,7 @@ const domains = [
   ["market", "Market, competitors & product value", "بازار، رقبا و ارزش محصول"],
 ] as const;
 
-export default function PharmaRnDBrief({ profile, structure, smiles }: Props) {
+export default function PharmaRnDBrief({ profile, structure, smiles, call }: Props) {
   const [fa] = useState(() => typeof document !== "undefined" && document.documentElement.lang.toLowerCase().startsWith("fa"));
   const [brief, setBrief] = useState({
     indication: "", route: "", dosageForm: "", population: "", comparator: "",
@@ -43,9 +43,31 @@ export default function PharmaRnDBrief({ profile, structure, smiles }: Props) {
   const [reviewed, setReviewed] = useState<string[]>([]);
   const [evidenceStatus, setEvidenceStatus] = useState<Record<string, string>>({});
   const [decisionNote, setDecisionNote] = useState("");
+  const [safetyData, setSafetyData] = useState<any>(null);
+  const [labelData, setLabelData] = useState<any>(null);
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
+  const [evidenceError, setEvidenceError] = useState("");
 
   const update = (key: keyof typeof brief, value: string) =>
     setBrief(current => ({ ...current, [key]: value }));
+
+  useEffect(() => {
+    let active = true;
+    const term = profile.name.trim();
+    if (term.length < 2) return;
+    setEvidenceLoading(true);
+    setEvidenceError("");
+    Promise.allSettled([
+      call("/pharma/safety/events?q=" + encodeURIComponent(term) + "&limit=10"),
+      call("/pharma/regulatory/labels?q=" + encodeURIComponent(term) + "&limit=10"),
+    ]).then(results => {
+      if (!active) return;
+      if (results[0].status === "fulfilled") setSafetyData(results[0].value);
+      if (results[1].status === "fulfilled") setLabelData(results[1].value);
+      if (results.every(item => item.status === "rejected")) setEvidenceError(fa ? "دریافت شواهد FDA ناموفق بود؛ اتصال یا دسترسی را بررسی کنید." : "FDA evidence lookup failed. Check connectivity or access.");
+    }).finally(() => { if (active) setEvidenceLoading(false); });
+    return () => { active = false; };
+  }, [profile.name, call, fa]);
 
   const exportBrief = () => {
     const payload = {
@@ -171,6 +193,32 @@ export default function PharmaRnDBrief({ profile, structure, smiles }: Props) {
         <label className="block text-xs text-slate-300">{fa ? "یادداشت جلسه تصمیم‌گیری و دلیل اقدام بعدی" : "Decision meeting note and rationale"}
           <textarea rows={3} value={decisionNote} onChange={event => setDecisionNote(event.target.value)} placeholder={fa ? "شواهد بررسی‌شده، عدم قطعیت‌ها، مسئول اقدام و موعد پیگیری را ثبت کنید." : "Record evidence reviewed, uncertainties, action owner and follow-up date."} className={field} />
         </label>
+      </div>
+      <div className="rounded-xl border border-cyan-500/25 bg-[#0c1a2c] p-3 space-y-3">
+        <h5 className="text-sm font-semibold text-cyan-200">{fa ? "پایش شواهد رگولاتوری و ایمنی FDA" : "FDA regulatory & post-marketing safety evidence"}</h5>
+        <p className="text-[11px] text-slate-400">{evidenceLoading ? (fa ? "در حال دریافت…" : "Loading…") : (fa ? "منابع بررسی‌شده در زمان بازیابی" : "Sources queried at retrieval time")}</p>
+        {evidenceError && <p role="alert" className="text-xs text-amber-200">{evidenceError}</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border border-slate-700 p-3">
+            <p className="text-xs font-semibold text-slate-200">FDA FAERS</p>
+            <p className="mt-1 text-2xl font-bold text-white">{safetyData?.total_reports ?? "—"}</p>
+            <p className="text-[11px] text-slate-400">{fa ? "تعداد گزارش‌های خوداظهاری؛ نه نرخ بروز یا رابطه علّی." : "Spontaneous report count; not incidence or causality."}</p>
+            {safetyData?.source_url && <a className="mt-2 inline-block text-xs text-cyan-200 underline" href={safetyData.source_url} target="_blank" rel="noreferrer">FDA FAERS ↗</a>}
+            {Array.isArray(safetyData?.items) && safetyData.items.slice(0,3).map((item:any) => <p key={item.safety_report_id} className="mt-2 text-[11px] text-slate-300">{item.received_date || "—"} · {item.serious ? (fa ? "جدی" : "Serious") : (fa ? "جدی گزارش نشده" : "Not marked serious")} · {(item.reactions || []).slice(0,2).join(", ")}</p>)}
+          </div>
+          <div className="rounded-lg border border-slate-700 p-3">
+            <p className="text-xs font-semibold text-slate-200">{fa ? "برچسب‌های رسمی دارویی FDA" : "FDA official drug labels"}</p>
+            <p className="mt-1 text-2xl font-bold text-white">{labelData?.total ?? labelData?.items?.length ?? "—"}</p>
+            <p className="text-[11px] text-slate-400">{fa ? "تطبیق بر اساس نام است؛ هویت ماده و فرآورده باید تأیید شود." : "Name-based matching; verify active ingredient and product identity."}</p>
+            {Array.isArray(labelData?.items) && labelData.items.slice(0,3).map((item:any) => <a key={item.set_id || item.source_url} className="mt-2 block text-[11px] text-cyan-200 underline" href={item.source_url} target="_blank" rel="noreferrer">{(item.brand_names || item.generic_names || ["FDA label"]).join(", ")} · {item.effective_time || "—"} ↗</a>)}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-3 text-xs">
+          <a className="text-cyan-200 underline" href={"https://clinicaltrials.gov/search?term=" + encodeURIComponent(profile.name)} target="_blank" rel="noreferrer">ClinicalTrials.gov search ↗</a>
+          <a className="text-cyan-200 underline" href={"https://europepmc.org/search?query=" + encodeURIComponent(profile.name)} target="_blank" rel="noreferrer">Europe PMC literature search ↗</a>
+          <a className="text-cyan-200 underline" href={"https://patents.google.com/?q=" + encodeURIComponent(profile.name)} target="_blank" rel="noreferrer">Google Patents search ↗</a>
+        </div>
+        <p className="text-[11px] leading-5 text-amber-200">{fa ? "گزارش‌های FAERS خوداظهاری‌اند و ممکن است تکراری، ناقص یا دارای سوگیری باشند؛ رابطه علّی، شیوع یا مقایسه ریسک را ثابت نمی‌کنند. جست‌وجوی نامی نیز تطبیق قطعی مولکول نیست." : "FAERS reports are spontaneous and may be duplicated, incomplete or biased; they do not establish causality, incidence or comparative risk. Name-based matches are not definitive compound identity."}</p>
       </div>
       <p className="text-[11px] leading-5 text-amber-200">{fa
         ? "مرز علمی: این ابزار برای تعریف محصول و مدیریت تصمیم است. از روی ساختار مولکولی به‌تنهایی نمی‌توان دوز انسانی، اثربخشی، ایمنی، آمادگی توسعه یا مجوزپذیری را نتیجه گرفت. تصمیم‌ها به داده‌های معتبر و بازبینی مسئولان تخصصی نیاز دارند."
