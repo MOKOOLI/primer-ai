@@ -12,6 +12,7 @@ type Profile = {
 type Structure = {
   provider: string; cid: number; formula: string | null; molecular_weight: number | null;
   canonical_smiles: string | null; isomeric_smiles: string | null; inchikey: string | null;
+  xlogp: number | null; tpsa: number | null; hbd: number | null; hba: number | null; rotatable_bonds: number | null;
   image_url: string; sdf_3d: string | null; conformer_3d_available: boolean;
   compound_url: string; source_url: string; properties_url: string; retrieved_at: string;
   structure_note: string;
@@ -32,6 +33,7 @@ export default function DrugDesignStudio({ drugId, call, lang }: Props) {
   const fa = lang === "fa";
   const [profile, setProfile] = useState<Profile | null>(null);
   const [structure, setStructure] = useState<Structure | null>(null);
+  const [smilesInput, setSmilesInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copyState, setCopyState] = useState("");
@@ -48,6 +50,7 @@ export default function DrugDesignStudio({ drugId, call, lang }: Props) {
       const compound = await call(`/pharma/drugs/${encodeURIComponent(drugId)}/compound-profile`) as Profile;
       if (n !== request.current) return;
       setProfile(compound);
+      setSmilesInput(compound.canonical_smiles || "");
       if (!compound.canonical_smiles) {
         setError(fa ? "برای این رکورد SMILES در ChEMBL ثبت نشده است." : "ChEMBL has no canonical SMILES for this record.");
         return;
@@ -101,20 +104,43 @@ export default function DrugDesignStudio({ drugId, call, lang }: Props) {
     };
   }, [structure, viewerReady, fa]);
 
-  const copySmiles = async () => {
-    if (!profile?.canonical_smiles) return;
+  const analyzeSmiles = async () => {
+    const candidate = smilesInput.trim();
+    if (!candidate) {
+      setError(fa ? "یک SMILES وارد کنید." : "Enter a SMILES string.");
+      return;
+    }
+    const n = ++request.current;
+    setBusy(true); setError(""); setStructure(null); setViewerError("");
     try {
-      await navigator.clipboard.writeText(profile.canonical_smiles);
+      const result = await call(`/pharma/compounds/structure?smiles=${encodeURIComponent(candidate)}`) as Structure;
+      if (n === request.current) setStructure(result);
+    } catch (err: any) {
+      if (n === request.current) {
+        const status = Number(err?.status || err?.code || 0);
+        setError(status === 404
+          ? (fa ? "ساختار متناظر در PubChem پیدا نشد." : "No matching PubChem structure was found.")
+          : (fa ? "ساختار این SMILES دریافت نشد؛ ورودی و اتصال را بررسی کنید." : "Could not resolve this SMILES. Check the input and source connection."));
+      }
+    } finally {
+      if (n === request.current) setBusy(false);
+    }
+  };
+
+  const copySmiles = async () => {
+    if (!smilesInput.trim()) return;
+    try {
+      await navigator.clipboard.writeText(smilesInput.trim());
       setCopyState(fa ? "کپی شد" : "Copied");
     } catch {
       setCopyState(fa ? "کپی خودکار در دسترس نیست" : "Clipboard unavailable");
     }
   };
 
-  const mw = Number(profile?.molecular_weight);
-  const logP = Number(profile?.alogp);
-  const hbd = Number(profile?.hbd);
-  const hba = Number(profile?.hba);
+  const mw = Number(profile?.molecular_weight ?? structure?.molecular_weight);
+  const logP = Number(profile?.alogp ?? structure?.xlogp);
+  const hbd = Number(profile?.hbd ?? structure?.hbd);
+  const hba = Number(profile?.hba ?? structure?.hba);
   const violations = [
     Number.isFinite(mw) && mw > 500,
     Number.isFinite(logP) && logP > 5,
@@ -145,6 +171,24 @@ export default function DrugDesignStudio({ drugId, call, lang }: Props) {
 
     {error && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-sm text-amber-100">{error}</p>}
     {busy && <p role="status" className="text-sm text-slate-300">{fa ? "در حال اتصال به ChEMBL و PubChem…" : "Connecting to ChEMBL and PubChem…"}</p>}
+
+    {profile && <div className="rounded-xl border border-slate-600 bg-[#172743] p-3">
+      <label htmlFor="drug-design-smiles" className="block text-sm font-semibold text-emerald-200">
+        {fa ? "ویرایش یا واردکردن SMILES برای تحلیل یک کاندید جدید" : "Edit or enter SMILES to analyze a new candidate"}
+      </label>
+      <textarea id="drug-design-smiles" dir="ltr" rows={3} value={smilesInput}
+        onChange={(event) => setSmilesInput(event.target.value)}
+        className="mt-2 w-full rounded-lg border border-slate-500 bg-[#0c182a] p-3 font-mono text-xs text-white"
+        placeholder="CC(=O)Oc1ccccc1C(=O)O" />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button type="button" className={action} disabled={busy || !smilesInput.trim()} onClick={() => void analyzeSmiles()}>
+          {busy ? (fa ? "در حال تحلیل…" : "Analyzing…") : (fa ? "تحلیل ساختار SMILES" : "Analyze SMILES")}
+        </button>
+        <span className="text-xs text-slate-400">{fa
+          ? "ورودی به PubChem ارسال می‌شود؛ رکورد مرجع ChEMBL تغییر نمی‌کند."
+          : "The input is resolved through PubChem; the ChEMBL reference record is not modified."}</span>
+      </div>
+    </div>}
 
     {profile && <div className="grid gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <div className="space-y-3">
@@ -186,11 +230,11 @@ export default function DrugDesignStudio({ drugId, call, lang }: Props) {
             {[
               ["Formula", value(profile.formula || structure?.formula)],
               ["MW (g/mol)", value(profile.molecular_weight || structure?.molecular_weight)],
-              ["ALogP", value(profile.alogp)],
-              ["TPSA (Å²)", value(profile.polar_surface_area)],
-              ["HBD", value(profile.hbd)],
-              ["HBA", value(profile.hba)],
-              [fa ? "پیوند چرخشی" : "Rotatable bonds", value(profile.rotatable_bonds)],
+              ["ALogP / XLogP", value(profile.alogp ?? structure?.xlogp)],
+              ["TPSA (Å²)", value(profile.polar_surface_area ?? structure?.tpsa)],
+              ["HBD", value(profile.hbd ?? structure?.hbd)],
+              ["HBA", value(profile.hba ?? structure?.hba)],
+              [fa ? "پیوند چرخشی" : "Rotatable bonds", value(profile.rotatable_bonds ?? structure?.rotatable_bonds)],
               ["InChIKey", value(profile.standard_inchi_key || structure?.inchikey)],
             ].map(([label, val]) => <div key={label} className={metric}>
               <p className="text-[11px] text-slate-400">{label}</p><p className="mt-1 break-words text-sm font-semibold">{val}</p>
@@ -227,12 +271,12 @@ export default function DrugDesignStudio({ drugId, call, lang }: Props) {
           {copyState && <p role="status" className="mt-2 text-xs text-emerald-200">{copyState}</p>}
         </div>
 
-        {profile.canonical_smiles && <div className="rounded-xl border border-slate-600 bg-[#172743] p-3">
+        {smilesInput && <div className="rounded-xl border border-slate-600 bg-[#172743] p-3">
           <div className="flex items-center justify-between gap-2">
             <h4 className="font-semibold text-emerald-200">Canonical SMILES</h4>
             <button type="button" className={action} onClick={() => void copySmiles()}>{fa ? "کپی" : "Copy"}</button>
           </div>
-          <p dir="ltr" className="mt-2 break-all font-mono text-xs text-slate-200">{profile.canonical_smiles}</p>
+          <p dir="ltr" className="mt-2 break-all font-mono text-xs text-slate-200">{smilesInput}</p>
         </div>}
       </div>
     </div>}
