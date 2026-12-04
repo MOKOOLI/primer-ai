@@ -210,6 +210,11 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         await get_dossier(organization_id, dossier_id)
         if confidentiality not in {"internal", "confidential"}:
             raise HTTPException(422, "Confidentiality must be internal or confidential")
+        existing_count = await database.fetch_val(S.select(S.func.count()).select_from(vault_files).where(
+            vault_files.c.organization_id == organization_id, vault_files.c.dossier_id == dossier_id,
+            vault_files.c.is_deleted.is_(False)))
+        if existing_count >= 200:
+            raise HTTPException(409, "This dossier has reached the 200-file vault limit")
         filename = os.path.basename((file.filename or "document").replace("\\", "/")).strip()
         ext = os.path.splitext(filename)[1].lower()
         if ext not in VAULT_ALLOWED:
@@ -236,10 +241,18 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         except Exception as exc:
             log.exception("Private vault upload failed")
             raise HTTPException(502, "Private document storage upload failed") from exc
-        await database.execute(vault_files.insert().values(
-            id=file_id, organization_id=organization_id, dossier_id=dossier_id, object_key=object_key,
-            filename=filename[:240], content_type=content_type, size_bytes=len(raw), sha256=digest,
-            confidentiality=confidentiality, uploaded_by=_uid(user), is_deleted=False))
+        try:
+            await database.execute(vault_files.insert().values(
+                id=file_id, organization_id=organization_id, dossier_id=dossier_id, object_key=object_key,
+                filename=filename[:240], content_type=content_type, size_bytes=len(raw), sha256=digest,
+                confidentiality=confidentiality, uploaded_by=_uid(user), is_deleted=False))
+        except Exception as exc:
+            log.exception("Vault metadata insert failed; removing orphaned object")
+            try:
+                await run_in_threadpool(client.delete_object, Bucket=bucket, Key=object_key)
+            except Exception:
+                log.exception("Could not clean up orphaned vault object %s", file_id)
+            raise HTTPException(500, "Document metadata could not be saved") from exc
         await audit(organization_id, dossier_id, user, "vault_uploaded", f"{file_id} {digest[:12]} {len(raw)} bytes")
         return {"file": {"id": file_id, "filename": filename[:240], "size_bytes": len(raw), "sha256": digest,
                          "confidentiality": confidentiality}, "storage": "private_object_storage"}
