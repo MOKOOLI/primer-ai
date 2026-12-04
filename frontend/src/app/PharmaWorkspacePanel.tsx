@@ -27,7 +27,7 @@ function Bars({ data }: { data: Record<string, number> }) {
 export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const fa = lang === "fa";
   const L = (en: string, f: string) => (fa ? f : en);
-  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات"), L("Management dashboard", "داشبورد مدیریتی"), L("Portfolio intelligence", "هوشمندی سبد کاندیدها")];
+  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات"), L("Management dashboard", "داشبورد مدیریتی"), L("Portfolio intelligence", "هوشمندی سبد کاندیدها"), L("Cost & resource planner", "برنامه‌ریز هزینه و منابع")];
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -202,6 +202,96 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
     return { tpp, evidence, reviewed, reviews, payload, trialCount, publicationCount };
   };
   const togglePortfolio = (id: string) => setPortfolioIds((current) => current.includes(id) ? current.filter((x) => x !== id) : current.length < 4 ? [...current, id] : current);
+
+
+  /* ---------------- development cost and resource planner ---------------- */
+  const resourceCategories = [
+    ["preclinical", "Preclinical studies", "مطالعات پیش‌بالینی"],
+    ["formulation", "Formulation & process development", "فرمولاسیون و توسعه فرایند"],
+    ["analytical", "Analytical development", "توسعه روش‌های آنالیتیکال"],
+    ["tox", "Toxicology & safety", "سم‌شناسی و ایمنی"],
+    ["clinical", "Clinical development", "توسعه بالینی"],
+    ["regulatory", "Regulatory & quality", "رگولاتوری و کیفیت"],
+    ["ip", "IP & legal review", "مالکیت فکری و بررسی حقوقی"],
+    ["other", "Other / contingency", "سایر / ذخیره احتیاطی"],
+  ] as const;
+  const [resourceDossier, setResourceDossier] = useState("");
+  const [resourceCurrency, setResourceCurrency] = useState("USD");
+  const [resourceMonths, setResourceMonths] = useState("12");
+  const [resourceFte, setResourceFte] = useState("");
+  const [resourceAssumptions, setResourceAssumptions] = useState("");
+  const [resourceCosts, setResourceCosts] = useState<Record<string, { budget: string; actual: string }>>(
+    Object.fromEntries(resourceCategories.map(([id]) => [id, { budget: "", actual: "" }]))
+  );
+  const [resourceHistory, setResourceHistory] = useState<any[]>([]);
+  const [resourceLoading, setResourceLoading] = useState(false);
+  const [resourceMessage, setResourceMessage] = useState("");
+  const resourceTotal = (key: "budget" | "actual") => resourceCategories.reduce((sum, [id]) => sum + Math.max(0, Number(resourceCosts[id]?.[key] || 0)), 0);
+  useEffect(() => {
+    if (!orgId || tab !== 7) return;
+    let active = true;
+    setResourceLoading(true);
+    api(`/organizations/${orgId}/dossiers`).then((r) => {
+      if (!active) return;
+      const items = r.items || [];
+      setList(items);
+      if (!resourceDossier && items.length) setResourceDossier(items[0].id);
+    }).catch(fail).finally(() => { if (active) setResourceLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!orgId || tab !== 7 || !resourceDossier) { if (tab === 7) setResourceHistory([]); return; }
+    let active = true;
+    setResourceLoading(true);
+    api(`/organizations/${orgId}/dossiers/${resourceDossier}`).then((d) => {
+      if (!active) return;
+      const entries = (d.latest?.content?.sections || []).filter((s: any) => s.kind === "resource_plan" && s.data);
+      setResourceHistory(entries.slice().reverse());
+      const latest = entries[entries.length - 1]?.data;
+      if (latest) {
+        setResourceCurrency(latest.currency || "USD");
+        setResourceMonths(String(latest.duration_months ?? "12"));
+        setResourceFte(String(latest.fte_months ?? ""));
+        setResourceAssumptions(latest.assumptions || "");
+        setResourceCosts(Object.fromEntries(resourceCategories.map(([id]) => [id, {
+          budget: String(latest.cost_lines?.find((x: any) => x.category === id)?.budget ?? ""),
+          actual: String(latest.cost_lines?.find((x: any) => x.category === id)?.actual ?? ""),
+        }])));
+      }
+    }).catch(fail).finally(() => { if (active) setResourceLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab, resourceDossier]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveResourcePlan = () => run("resource-save", async () => {
+    if (!resourceDossier) throw new Error(L("Select a dossier first.", "ابتدا یک پرونده انتخاب کنید."));
+    const detail = await api(`/organizations/${orgId}/dossiers/${resourceDossier}`);
+    const cost_lines = resourceCategories.map(([category]) => ({
+      category, budget: resourceCosts[category]?.budget === "" ? null : Number(resourceCosts[category].budget),
+      actual: resourceCosts[category]?.actual === "" ? null : Number(resourceCosts[category].actual),
+    }));
+    if (cost_lines.some((x) => [x.budget, x.actual].some((v) => v !== null && (!Number.isFinite(v) || v < 0)))) throw new Error(L("Costs must be non-negative numbers.", "هزینه‌ها باید عددی و غیرمنفی باشند."));
+    const plan = {
+      currency: resourceCurrency, duration_months: resourceMonths === "" ? null : Number(resourceMonths),
+      fte_months: resourceFte === "" ? null : Number(resourceFte), cost_lines,
+      total_budget: resourceTotal("budget"), total_actual: resourceTotal("actual"),
+      assumptions: resourceAssumptions.trim(), recorded_at: new Date().toISOString(),
+      provenance: "Manually entered by the organization; not a quote, validated forecast or vendor estimate.",
+    };
+    if (plan.duration_months !== null && (!Number.isInteger(plan.duration_months) || plan.duration_months < 1 || plan.duration_months > 240)) throw new Error(L("Duration must be 1–240 months.", "مدت باید بین ۱ تا ۲۴۰ ماه باشد."));
+    if (plan.fte_months !== null && (!Number.isFinite(plan.fte_months) || plan.fte_months < 0)) throw new Error(L("FTE-months must be non-negative.", "نفر-ماه باید غیرمنفی باشد."));
+    const sections = [...(detail.latest?.content?.sections || []), {
+      kind: "resource_plan", title: "Development cost and resource plan",
+      text: "Manually entered budget, actual spend and resourcing assumptions. Values require organizational validation.",
+      data: plan,
+    }];
+    const response = await api(`/organizations/${orgId}/dossiers/${resourceDossier}/versions`, {
+      sections, note: "Updated development cost and resource plan",
+    });
+    setResourceMessage(L(`Saved as dossier version ${response.version}.`, `برنامه در نسخه ${response.version} پرونده ذخیره شد.`));
+    const updated = await api(`/organizations/${orgId}/dossiers/${resourceDossier}`);
+    const entries = (updated.latest?.content?.sections || []).filter((s: any) => s.kind === "resource_plan" && s.data);
+    setResourceHistory(entries.slice().reverse());
+    await loadList().catch(() => undefined);
+  });
 
   /* ---------------- landscape ---------------- */
   const [lc, setLc] = useState(""); const [li, setLi] = useState(""); const [lt, setLt] = useState(""); const [land, setLand] = useState<any>(null);
@@ -387,6 +477,39 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
       </>}
     </div>}
 
+
+
+    {tab === 7 && !noOrg && <div className="space-y-3">
+      <div className={card}>
+        <h4 className="font-bold text-emerald-200">{L("Development cost & resource planner", "برنامه‌ریز هزینه و منابع توسعه")}</h4>
+        <p className={sub}>{L("Record organization-supplied budget and actual spend by workstream. Each save creates an immutable dossier version with SHA-256 integrity tracking.", "بودجه و هزینه واقعی اعلام‌شده توسط سازمان را در هر حوزه ثبت کنید. هر ذخیره یک نسخه تغییرناپذیر با رهگیری یکپارچگی SHA-256 ایجاد می‌کند.")}</p>
+        <label className="mt-3 block text-sm">{L("Candidate dossier", "پرونده کاندید دارویی")}
+          <select className={`${field} mt-1`} value={resourceDossier} onChange={(e) => { setResourceDossier(e.target.value); setResourceMessage(""); }}><option value="">{L("Select dossier", "انتخاب پرونده")}</option>{list.map((d: any) => <option key={d.id} value={d.id}>{d.title} · v{d.latest_version}</option>)}</select>
+        </label>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <label className="text-sm">{L("Currency", "واحد پول")}<select className={`${field} mt-1`} value={resourceCurrency} onChange={(e) => setResourceCurrency(e.target.value)}>{["USD","EUR","GBP","IRR","AED","CHF"].map((x) => <option key={x}>{x}</option>)}</select></label>
+          <label className="text-sm">{L("Planned duration (months)", "مدت برنامه‌ریزی‌شده (ماه)")}<input type="number" min="1" max="240" className={`${field} mt-1`} value={resourceMonths} onChange={(e) => setResourceMonths(e.target.value)} /></label>
+          <label className="text-sm">{L("Effort (FTE-months)", "نیروی انسانی (نفر-ماه)")}<input type="number" min="0" step="0.1" className={`${field} mt-1`} value={resourceFte} onChange={(e) => setResourceFte(e.target.value)} placeholder="e.g. 18.5" /></label>
+        </div>
+      </div>
+      <div className={card}>
+        <div className="flex items-center justify-between gap-2"><h5 className="font-semibold">{L("Workstream costs", "هزینه حوزه‌های کاری")}</h5><span className={sub}>{resourceCurrency}</span></div>
+        <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[560px] text-start text-xs"><thead className="text-slate-400"><tr><th className="p-2">{L("Category", "حوزه")}</th><th className="p-2">{L("Budget", "بودجه")}</th><th className="p-2">{L("Actual spend", "هزینه واقعی")}</th></tr></thead>
+          <tbody>{resourceCategories.map(([id,en,faLabel]) => <tr key={id} className="border-t border-slate-700"><th className="p-2 font-medium">{L(en,faLabel)}</th>
+            {(["budget","actual"] as const).map((key) => <td key={key} className="p-2"><input aria-label={`${en} ${key}`} type="number" min="0" step="0.01" className={field} value={resourceCosts[id]?.[key] || ""} onChange={(e) => setResourceCosts((v) => ({...v,[id]:{...v[id],[key]:e.target.value}}))} placeholder="0.00" /></td>)}</tr>)}</tbody>
+          <tfoot className="border-t border-slate-500 font-bold"><tr><td className="p-2">{L("Recorded totals", "جمع ثبت‌شده")}</td><td className="p-2 tabular-nums">{resourceTotal("budget").toLocaleString()}</td><td className="p-2 tabular-nums">{resourceTotal("actual").toLocaleString()}</td></tr></tfoot>
+        </table></div>
+        <label className="mt-3 block text-sm">{L("Assumptions, exclusions and source of estimates", "فرضیات، موارد خارج از محدوده و منبع برآورد")}<textarea rows={3} maxLength={4000} className={`${field} mt-1`} value={resourceAssumptions} onChange={(e) => setResourceAssumptions(e.target.value)} placeholder={L("e.g. vendor quote date, internal labor rates, tax and contingency assumptions…", "مثلاً تاریخ استعلام تأمین‌کننده، نرخ نیروی داخلی، مالیات و فرضیات ذخیره احتیاطی…")} /></label>
+        <button type="button" className={`${btnP} mt-3`} disabled={!!busy || !resourceDossier} onClick={saveResourcePlan}>{busy === "resource-save" ? L("Saving version…", "در حال ذخیره نسخه…") : L("Save plan as new dossier version", "ذخیره برنامه در نسخه جدید پرونده")}</button>
+        {resourceMessage && <p role="status" className="mt-2 text-sm text-emerald-200">{resourceMessage}</p>}
+      </div>
+      <div className={card}>
+        <h5 className="font-semibold">{L("Saved plan history", "تاریخچه برنامه‌های ذخیره‌شده")}</h5>
+        {resourceLoading ? <p className={sub}>{L("Loading…", "در حال بارگذاری…")}</p> : resourceHistory.length === 0 ? <p className={`${sub} mt-2`}>{L("No resource plan saved for this dossier yet.", "هنوز برنامه منابعی برای این پرونده ذخیره نشده است.")}</p> :
+          <ul className="mt-2 space-y-2">{resourceHistory.map((entry: any, i: number) => <li key={i} className="rounded-lg border border-slate-600 p-3"><div className="flex flex-wrap justify-between gap-2 text-sm font-semibold"><span>{entry.title}</span><span>{entry.data?.currency || "—"} · {String(entry.data?.recorded_at || "").slice(0,10)}</span></div><p className="mt-1 text-xs text-slate-300">{L("Budget", "بودجه")}: {Number(entry.data?.total_budget || 0).toLocaleString()} · {L("Actual", "واقعی")}: {Number(entry.data?.total_actual || 0).toLocaleString()} · {L("Duration", "مدت")}: {entry.data?.duration_months ?? "—"} {L("months", "ماه")}</p></li>)}</ul>}
+      </div>
+      <p className="text-[11px] leading-5 text-amber-200">{L("All values are manually entered, not market prices or validated forecasts. Budget and actual totals are only additive within the selected currency; do not compare across currencies without a dated exchange-rate source. No automatic cost-of-goods, clinical-trial costing or probability-adjusted NPV is inferred.", "تمام مقادیر دستی وارد می‌شوند و قیمت بازار یا پیش‌بینی تأییدشده نیستند. جمع بودجه و هزینه فقط در همان واحد پول قابل جمع است؛ بدون منبع نرخ ارز تاریخ‌دار، ارزهای مختلف را مقایسه نکنید. هزینه ساخت، هزینه کارآزمایی یا NPV تعدیل‌شده با احتمال به‌صورت خودکار استنباط نمی‌شود.")}</p>
+    </div>}
 
     {tab === 6 && !noOrg && <div className="space-y-3">
       <div className={card}>
