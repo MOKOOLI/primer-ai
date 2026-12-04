@@ -105,6 +105,68 @@ class PartnerAccessValidationTests(unittest.TestCase):
         self.assertIn("accepted", compiled.params.values())
         self.assertIn(42, compiled.params.values())
 
+    def test_acceptance_is_one_time_against_real_sqlite_database(self):
+        metadata = sa.MetaData()
+        invitations = sa.Table(
+            "invitations", metadata,
+            sa.Column("id", sa.String(36), primary_key=True),
+            sa.Column("status", sa.String(24), nullable=False),
+            sa.Column("revoked_at", sa.DateTime(timezone=True)),
+            sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("accepted_by", sa.Integer),
+            sa.Column("accepted_at", sa.DateTime(timezone=True)),
+        )
+        engine = sa.create_engine("sqlite:///:memory:")
+        metadata.create_all(engine)
+        accepted_at = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+        with engine.begin() as connection:
+            connection.execute(invitations.insert().values(
+                id="invite-1", status="pending", revoked_at=None,
+                expires_at=datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc),
+            ))
+            statement = _accept_invitation_statement(
+                sa, invitations, "invite-1", accepted_at, {"id": 42}
+            )
+            first = connection.execute(statement).first()
+            second = connection.execute(statement).first()
+            self.assertIsNotNone(first)
+            self.assertEqual(first.id, "invite-1")
+            self.assertIsNone(second)
+            saved = connection.execute(sa.select(invitations).where(
+                invitations.c.id == "invite-1"
+            )).mappings().one()
+            self.assertEqual(saved["status"], "accepted")
+            self.assertEqual(saved["accepted_by"], 42)
+        engine.dispose()
+
+    def test_expired_or_revoked_invitation_cannot_be_accepted(self):
+        metadata = sa.MetaData()
+        invitations = sa.Table(
+            "invitations", metadata,
+            sa.Column("id", sa.String(36), primary_key=True),
+            sa.Column("status", sa.String(24), nullable=False),
+            sa.Column("revoked_at", sa.DateTime(timezone=True)),
+            sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("accepted_by", sa.Integer),
+            sa.Column("accepted_at", sa.DateTime(timezone=True)),
+        )
+        engine = sa.create_engine("sqlite:///:memory:")
+        metadata.create_all(engine)
+        now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+        with engine.begin() as connection:
+            connection.execute(invitations.insert(), [
+                {"id": "expired", "status": "pending", "revoked_at": None,
+                 "expires_at": datetime(2026, 12, 4, 11, 59, tzinfo=timezone.utc)},
+                {"id": "revoked", "status": "pending", "revoked_at": now,
+                 "expires_at": datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)},
+            ])
+            for invitation_id in ("expired", "revoked"):
+                result = connection.execute(_accept_invitation_statement(
+                    sa, invitations, invitation_id, now, {"id": 42}
+                )).first()
+                self.assertIsNone(result)
+        engine.dispose()
+
     def test_partner_file_listing_deduplicates_multiple_grants(self):
         rows = [
             {"id": "file-1", "filename": "protocol.pdf", "organization_id": "org-a", "dossier_id": "dossier-a"},
