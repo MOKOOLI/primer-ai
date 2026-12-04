@@ -101,7 +101,7 @@ class PartnerAccessValidationTests(unittest.TestCase):
         self.assertIn("status = ?", sql)
         self.assertIn("revoked_at is null", sql)
         self.assertIn("expires_at >", sql)
-        self.assertIn("returning invitations.id", sql)
+        self.assertIn("returning id", sql)
         self.assertIn("accepted", compiled.params.values())
         self.assertIn(42, compiled.params.values())
 
