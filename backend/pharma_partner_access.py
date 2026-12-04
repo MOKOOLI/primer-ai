@@ -32,6 +32,14 @@ class FileGrantCreate(BaseModel):
     file_id: str = Field(min_length=1, max_length=36)
 
 
+def _token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _valid_email(value: str) -> bool:
+    return bool(re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", value.strip().lower()))
+
+
 def _utc(value):
     if value is None:
         return None
@@ -141,7 +149,7 @@ def register_partner_access_routes(
         if duplicate:
             raise HTTPException(409, "A pending invitation already exists for this partner")
         raw_token = secrets.token_urlsafe(32)
-        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        token_hash = _token_digest(raw_token)
         invitation_id = str(uuid.uuid4())
         expires = datetime.now(timezone.utc) + timedelta(days=req.expires_in_days)
         await database.execute(invitations.insert().values(
@@ -174,7 +182,7 @@ def register_partner_access_routes(
         email = str(user.get("email") or "").strip().lower()
         if not email or not bool(user.get("email_verified")):
             raise HTTPException(403, "A verified email address is required")
-        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        digest = _token_digest(token)
         row = await database.fetch_one(S.select(invitations).where(
             invitations.c.token_hash == digest, invitations.c.status == "pending",
             invitations.c.revoked_at.is_(None)))
