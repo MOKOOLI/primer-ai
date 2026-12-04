@@ -51,7 +51,7 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const [comments, setComments] = useState<Record<string, string>>({});
 
   const loadList = useCallback(async () => { if (orgId) setList((await api(`/organizations/${orgId}/dossiers`)).items); }, [orgId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (orgId && (tab === 0 || tab === 4)) { if (tab === 0) void loadList().catch(fail); void api(`/organizations/${orgId}/members`).then((r) => setMembers(r.items || [])).catch(() => setMembers([])); } }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (orgId && (tab === 0 || tab === 4)) { void loadList().catch(fail); void api(`/organizations/${orgId}/members`).then((r) => setMembers(r.items || [])).catch(() => setMembers([])); } }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const sectionsFromQueue = () => [...queue.map((q) => ({ kind: q.kind, title: q.title, data: q.data, text: q.text, added_at: q.added_at })), ...(noteText.trim() ? [{ kind: "note", title: L("Note", "یادداشت"), text: noteText.trim() }] : [])];
   const fetchDossier = async (id: string) => { setMethods(null); setAudit(null); setOpen(await api(`/organizations/${orgId}/dossiers/${id}`)); };
   const openDossier = (id: string) => run("open", async () => { await fetchDossier(id); });
@@ -278,7 +278,7 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
         {actions.length === 0 ? <p className={`${sub} mt-2`}>{L("No actions assigned yet.", "هنوز اقدامی تخصیص داده نشده است.")}</p> :
           <ul className="mt-3 space-y-2">{actions.map((a: any) => <li key={a.id} className="rounded-lg border border-slate-600 p-3">
             <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="font-semibold">{a.title}</p><p className={sub}>{a.description || "—"}</p></div><span className={`text-xs font-semibold ${actionStatus(a.status)}`}>{a.status.replace("_", " ")}</span></div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300"><span>{L("Assignee ID", "شناسه مسئول")}: {a.assignee_id}</span><span>{L("Priority", "اولویت")}: {a.priority}</span><span>{L("Due", "مهلت")}: {a.due_date || "—"}</span><span>{L("Created", "ایجاد")}: {String(a.created_at || "").slice(0, 10)}</span></div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300"><span>{L("Assignee", "مسئول")}: {members.find((m: any) => m.user_id === a.assignee_id)?.email || `#${a.assignee_id}`}</span><span>{L("Priority", "اولویت")}: {a.priority}</span><span>{L("Due", "مهلت")}: {a.due_date || "—"}</span><span>{L("Created", "ایجاد")}: {String(a.created_at || "").slice(0, 10)}</span></div>
             <div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-xs">{L("Update status", "تغییر وضعیت")}<select aria-label={L("Action status", "وضعیت اقدام")} className={`${field} mt-1 min-w-40`} value={a.status} disabled={!!busy} onChange={(e) => void updateAction(a.id, e.target.value)}><option value="open">{L("Open", "باز")}</option><option value="in_progress">{L("In progress", "در حال انجام")}</option><option value="blocked">{L("Blocked", "متوقف")}</option><option value="completed">{L("Completed", "تکمیل‌شده")}</option><option value="cancelled">{L("Cancelled", "لغوشده")}</option></select></label></div>
           </li>)}</ul>}
       </div>
