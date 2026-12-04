@@ -15,6 +15,7 @@ export default function PharmaPartnerAdminPanel({ call, orgId, lang }: Props) {
   const [dossierId, setDossierId] = useState("");
   const [files, setFiles] = useState<any[]>([]);
   const [invitations, setInvitations] = useState<any[]>([]);
+  const [grants, setGrants] = useState<any[]>([]);
   const [email, setEmail] = useState("");
   const [days, setDays] = useState("7");
   const [selectedInvite, setSelectedInvite] = useState("");
@@ -47,9 +48,17 @@ export default function PharmaPartnerAdminPanel({ call, orgId, lang }: Props) {
     } catch (e: any) { setFiles([]); setError(String(e?.message || e)); }
   }, [call, orgId, dossierId]);
 
+  const loadGrants = useCallback(async () => {
+    if (!orgId || !selectedInvite) { setGrants([]); return; }
+    try {
+      const result = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/partner-invitations/${encodeURIComponent(selectedInvite)}/grants`);
+      setGrants(result.items || []);
+    } catch (e: any) { setGrants([]); setError(String(e?.message || e)); }
+  }, [call, orgId, selectedInvite]);
+
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { void loadFiles(); }, [loadFiles]);
-
+  useEffect(() => { void loadGrants(); }, [loadGrants]);
   const create = async () => {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -72,10 +81,21 @@ export default function PharmaPartnerAdminPanel({ call, orgId, lang }: Props) {
       });
       setNotice(fa ? "مجوز دسترسی به فایل ثبت شد." : "File access granted.");
       setSelectedFile("");
+      await loadGrants();
     } catch (e: any) { setError(String(e?.message || e)); }
     finally { setBusy(false); }
   };
 
+  const revokeGrant = async (grantId: string) => {
+    if (!selectedInvite || !window.confirm(fa ? "مجوز این فایل لغو شود؟" : "Revoke access to this file?")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await call(`/pharma/organizations/${encodeURIComponent(orgId)}/partner-invitations/${encodeURIComponent(selectedInvite)}/grants/${encodeURIComponent(grantId)}`, { method: "DELETE" });
+      setNotice(fa ? "مجوز این فایل لغو شد." : "File grant revoked.");
+      await loadGrants();
+    } catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(false); }
+  };
   const revoke = async (id: string) => {
     if (!window.confirm(fa ? "دعوت و تمام مجوزهای فایل آن لغو شود؟" : "Revoke this invitation and all its file grants?")) return;
     setBusy(true); setError(""); setNotice("");
@@ -129,6 +149,14 @@ export default function PharmaPartnerAdminPanel({ call, orgId, lang }: Props) {
       </div>
       {chosen && dossierId && chosen.dossier_id !== dossierId && <p className="mt-2 text-xs text-amber-200">{fa ? "پرونده دعوت با پرونده انتخاب‌شده مطابقت ندارد." : "Selected invitation belongs to a different dossier."}</p>}
       <button type="button" className={primary + " mt-3"} disabled={busy || !selectedInvite || !selectedFile || !chosen || chosen.dossier_id !== dossierId} onClick={() => void grant()}>{fa ? "اعطای مجوز فایل" : "Grant this file"}</button>
+      {selectedInvite && <div className="mt-4 border-t border-slate-600 pt-3">
+        <h5 className="text-sm font-semibold text-white">{fa ? "مجوزهای فایل این شریک" : "This partner's file grants"}</h5>
+        {grants.length === 0 ? <p className="mt-2 text-xs text-slate-400">{fa ? "مجوزی ثبت نشده است." : "No file grants recorded."}</p> :
+          <div className="mt-2 space-y-2">{grants.map((g: any) => <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-600 p-2 text-xs">
+            <div className="min-w-0"><p className="break-all font-medium text-white">{g.filename || g.file_id}</p><p className="text-slate-400">{g.confidentiality || "—"} · {g.status}</p></div>
+            {g.status === "active" && <button type="button" className={secondary} disabled={busy} onClick={() => void revokeGrant(g.id)}>{fa ? "لغو مجوز فایل" : "Revoke file access"}</button>}
+          </div>)}</div>}
+      </div>}
       {filesForDossier.length === 0 && <p className="mt-2 text-xs text-slate-400">{fa ? "برای این پرونده فایلی در خزانه امن وجود ندارد." : "No files are currently uploaded to this dossier's private vault."}</p>}
     </div>
 
