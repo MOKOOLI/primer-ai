@@ -167,6 +167,37 @@ class PartnerAccessValidationTests(unittest.TestCase):
                 self.assertIsNone(result)
         engine.dispose()
 
+    def test_grant_scope_filters_cross_organization_and_dossier_rows(self):
+        metadata = sa.MetaData()
+        grants = sa.Table(
+            "grants", metadata,
+            sa.Column("id", sa.String(36), primary_key=True),
+            sa.Column("organization_id", sa.String(36)),
+            sa.Column("dossier_id", sa.String(36)),
+        )
+        invitations = sa.Table(
+            "invitations", metadata,
+            sa.Column("id", sa.String(36), primary_key=True),
+            sa.Column("organization_id", sa.String(36)),
+            sa.Column("dossier_id", sa.String(36)),
+        )
+        engine = sa.create_engine("sqlite:///:memory:")
+        metadata.create_all(engine)
+        with engine.begin() as connection:
+            connection.execute(invitations.insert().values(
+                id="invite-1", organization_id="org-a", dossier_id="dossier-a"
+            ))
+            connection.execute(grants.insert(), [
+                {"id": "valid", "organization_id": "org-a", "dossier_id": "dossier-a"},
+                {"id": "wrong-org", "organization_id": "org-b", "dossier_id": "dossier-a"},
+                {"id": "wrong-dossier", "organization_id": "org-a", "dossier_id": "dossier-b"},
+            ])
+            query = sa.select(grants.c.id).select_from(
+                grants.join(invitations, _grant_scope_clause(sa, grants, invitations))
+            ).where(invitations.c.id == "invite-1")
+            self.assertEqual(connection.execute(query).scalars().all(), ["valid"])
+        engine.dispose()
+
     def test_partner_file_listing_deduplicates_multiple_grants(self):
         rows = [
             {"id": "file-1", "filename": "protocol.pdf", "organization_id": "org-a", "dossier_id": "dossier-a"},
