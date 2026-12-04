@@ -137,10 +137,10 @@ export default function DrugDesignStudio({ drugId, call, lang }: Props) {
     }
   };
 
-  const mw = Number(profile?.molecular_weight ?? structure?.molecular_weight);
-  const logP = Number(profile?.alogp ?? structure?.xlogp);
-  const hbd = Number(profile?.hbd ?? structure?.hbd);
-  const hba = Number(profile?.hba ?? structure?.hba);
+  const mw = Number(structure?.molecular_weight ?? profile?.molecular_weight);
+  const logP = Number(structure?.xlogp ?? profile?.alogp);
+  const hbd = Number(structure?.hbd ?? profile?.hbd);
+  const hba = Number(structure?.hba ?? profile?.hba);
   const violations = [
     Number.isFinite(mw) && mw > 500,
     Number.isFinite(logP) && logP > 5,
@@ -228,14 +228,14 @@ export default function DrugDesignStudio({ drugId, call, lang }: Props) {
           <h4 className="font-semibold text-emerald-200">{fa ? "ویژگی‌های فیزیکوشیمیایی" : "Physicochemical profile"}</h4>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {[
-              ["Formula", value(profile.formula || structure?.formula)],
-              ["MW (g/mol)", value(profile.molecular_weight || structure?.molecular_weight)],
-              ["ALogP / XLogP", value(profile.alogp ?? structure?.xlogp)],
-              ["TPSA (Å²)", value(profile.polar_surface_area ?? structure?.tpsa)],
-              ["HBD", value(profile.hbd ?? structure?.hbd)],
-              ["HBA", value(profile.hba ?? structure?.hba)],
-              [fa ? "پیوند چرخشی" : "Rotatable bonds", value(profile.rotatable_bonds ?? structure?.rotatable_bonds)],
-              ["InChIKey", value(profile.standard_inchi_key || structure?.inchikey)],
+              ["Formula", value(structure?.formula || profile.formula)],
+              ["MW (g/mol)", value(structure?.molecular_weight ?? profile.molecular_weight)],
+              ["ALogP / XLogP", value(structure?.xlogp ?? profile.alogp)],
+              ["TPSA (Å²)", value(structure?.tpsa ?? profile.polar_surface_area)],
+              ["HBD", value(structure?.hbd ?? profile.hbd)],
+              ["HBA", value(structure?.hba ?? profile.hba)],
+              [fa ? "پیوند چرخشی" : "Rotatable bonds", value(structure?.rotatable_bonds ?? profile.rotatable_bonds)],
+              ["InChIKey", value(structure?.inchikey || profile.standard_inchi_key)],
             ].map(([label, val]) => <div key={label} className={metric}>
               <p className="text-[11px] text-slate-400">{label}</p><p className="mt-1 break-words text-sm font-semibold">{val}</p>
             </div>)}
