@@ -27,7 +27,7 @@ function Bars({ data }: { data: Record<string, number> }) {
 export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const fa = lang === "fa";
   const L = (en: string, f: string) => (fa ? f : en);
-  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات"), L("Management dashboard", "داشبورد مدیریتی")];
+  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات"), L("Management dashboard", "داشبورد مدیریتی"), L("Portfolio intelligence", "هوشمندی سبد کاندیدها")];
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -159,6 +159,49 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   useEffect(() => { if (orgId && tab === 5) void run("dashboard", loadDashboard); }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
+
+
+  /* ---------------- candidate portfolio comparison ---------------- */
+  const [portfolioIds, setPortfolioIds] = useState<string[]>([]);
+  const [portfolioDetails, setPortfolioDetails] = useState<any[]>([]);
+  const [portfolioLoading, setPortfolioLoading] = useState(false);
+  const [portfolioError, setPortfolioError] = useState("");
+  useEffect(() => {
+    if (!orgId || tab !== 6) return;
+    let active = true;
+    setPortfolioLoading(true); setPortfolioError("");
+    api(`/organizations/${orgId}/dossiers`).then((r) => {
+      if (!active) return;
+      const items = (r.items || []).filter((d: any) => d.latest_version > 0);
+      setList(items);
+      setPortfolioIds((current) => current.length ? current.filter((id) => items.some((d: any) => d.id === id)) : items.slice(0, 3).map((d: any) => d.id));
+    }).catch((e) => { if (active) setPortfolioError(String(e?.message || e)); })
+      .finally(() => { if (active) setPortfolioLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!orgId || tab !== 6 || !portfolioIds.length) { if (tab === 6 && !portfolioIds.length) setPortfolioDetails([]); return; }
+    let active = true;
+    setPortfolioLoading(true); setPortfolioError("");
+    Promise.all(portfolioIds.slice(0, 4).map((id) => api(`/organizations/${orgId}/dossiers/${id}`)))
+      .then((items) => { if (active) setPortfolioDetails(items); })
+      .catch((e) => { if (active) setPortfolioError(String(e?.message || e)); })
+      .finally(() => { if (active) setPortfolioLoading(false); });
+    return () => { active = false; };
+  }, [orgId, tab, portfolioIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const portfolioBrief = (d: any) => {
+    const sections = d?.latest?.content?.sections || [];
+    const payload = sections.find((s: any) => s?.data?.target_product_profile || s?.data?.reference_compound)?.data || {};
+    const tpp = payload.target_product_profile || {};
+    const evidence = payload.evidence_gap_review?.statuses || {};
+    const reviewed = payload.cross_functional_review_domains_marked || [];
+    const reviews = d?.reviews || [];
+    const retrieved = payload.retrieved_evidence || {};
+    const trialCount = retrieved.clinical_trials?.items?.length;
+    const publicationCount = retrieved.publications?.items?.length;
+    return { tpp, evidence, reviewed, reviews, payload, trialCount, publicationCount };
+  };
+  const togglePortfolio = (id: string) => setPortfolioIds((current) => current.includes(id) ? current.filter((x) => x !== id) : current.length < 4 ? [...current, id] : current);
 
   /* ---------------- landscape ---------------- */
   const [lc, setLc] = useState(""); const [li, setLi] = useState(""); const [lt, setLt] = useState(""); const [land, setLand] = useState<any>(null);
@@ -342,6 +385,50 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
         <p className="text-[11px] leading-relaxed text-slate-400">{dashboard.interpretation} {L("Counts are limited to the records returned by the workspace query (up to 500 dossiers and 1,000 actions/reviews).", "آمار محدود به سوابق بازگردانده‌شده توسط فضای کار است (حداکثر ۵۰۰ پرونده و ۱۰۰۰ اقدام/بازبینی).")}</p>
         <p className="text-[10px] text-slate-500">{L("Last refreshed", "آخرین به‌روزرسانی")}: {String(dashboard.generated_at || "").replace("T", " ").slice(0, 19)} UTC</p>
       </>}
+    </div>}
+
+
+    {tab === 6 && !noOrg && <div className="space-y-3">
+      <div className={card}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div><h4 className="font-bold text-emerald-200">{L("Candidate portfolio comparison", "مقایسه کاندیدهای دارویی")}</h4>
+            <p className={sub}>{L("Compare saved R&D briefs side by side. Only fields actually captured in dossier versions are shown.", "پرونده‌های ذخیره‌شده را کنار هم مقایسه کنید. فقط فیلدهایی نمایش داده می‌شوند که واقعاً در نسخه پرونده ثبت شده‌اند.")}</p></div>
+          <span className={sub}>{portfolioIds.length}/4</span>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((d: any) => <label key={d.id} className="flex items-start gap-2 rounded-lg border border-slate-600 p-2 text-sm">
+            <input type="checkbox" checked={portfolioIds.includes(d.id)} onChange={() => togglePortfolio(d.id)} disabled={!portfolioIds.includes(d.id) && portfolioIds.length >= 4} />
+            <span className="min-w-0"><span className="block break-words font-medium">{d.title}</span><span className={sub}>v{d.latest_version} · {String(d.updated_at || "").slice(0,10)}</span></span>
+          </label>)}
+          {!list.length && !portfolioLoading && <p className={sub}>{L("No saved dossiers yet. Save R&D briefs from Molecular Design Studio to populate this comparison.", "هنوز پرونده‌ای ذخیره نشده است. برای مقایسه، ابتدا خلاصه‌های R&D را از استودیوی طراحی مولکولی ذخیره کنید.")}</p>}
+        </div>
+      </div>
+      {portfolioError && <p role="alert" className="text-sm text-amber-200">{portfolioError}</p>}
+      {portfolioLoading && <p className={sub}>{L("Loading portfolio records…", "در حال دریافت پرونده‌های سبد…")}</p>}
+      {portfolioDetails.length > 0 && <div className="overflow-x-auto rounded-xl border border-slate-600">
+        <table className="w-full min-w-[760px] text-start text-xs">
+          <thead className="bg-[#0c182a]"><tr><th className="p-3">{L("Comparison field", "شاخص مقایسه")}</th>{portfolioDetails.map((d: any) => <th key={d.id} className="p-3 text-cyan-100">{d.title}</th>)}</tr></thead>
+          <tbody>
+            {[
+              [L("Indication", "اندیکاسیون"), (d: any) => portfolioBrief(d).tpp.indication],
+              [L("Development stage", "مرحله توسعه"), (d: any) => portfolioBrief(d).tpp.stage],
+              [L("Route", "راه تجویز"), (d: any) => portfolioBrief(d).tpp.route],
+              [L("Dosage form", "شکل دارویی"), (d: any) => portfolioBrief(d).tpp.dosageForm],
+              [L("Target population", "جمعیت هدف"), (d: any) => portfolioBrief(d).tpp.population],
+              [L("Comparator / standard of care", "درمان مقایسه‌ای / استاندارد مراقبت"), (d: any) => portfolioBrief(d).tpp.comparator],
+              [L("Differentiation hypothesis", "فرضیه تمایز محصول"), (d: any) => portfolioBrief(d).tpp.differentiation],
+              [L("Next experiment", "آزمایش بعدی"), (d: any) => portfolioBrief(d).tpp.nextExperiment],
+              [L("Reviewed workstreams", "حوزه‌های بررسی‌شده"), (d: any) => portfolioBrief(d).reviewed.length ? portfolioBrief(d).reviewed.length + "/9" : "—"],
+              [L("Evidence gaps recorded", "شکاف‌های شواهد ثبت‌شده"), (d: any) => Object.values(portfolioBrief(d).evidence).filter((v: any) => v === "evidence_gap").length || "—"],
+              [L("Clinical trial records in saved snapshot", "رکورد کارآزمایی در snapshot ذخیره‌شده"), (d: any) => portfolioBrief(d).trialCount ?? "—"],
+              [L("Publication records in saved snapshot", "رکورد مقاله در snapshot ذخیره‌شده"), (d: any) => portfolioBrief(d).publicationCount ?? "—"],
+              [L("Latest review outcome", "آخرین نتیجه بازبینی"), (d: any) => portfolioBrief(d).reviews[0]?.status || L("No review", "بدون بازبینی")],
+              [L("Version integrity", "یکپارچگی نسخه"), (d: any) => d.latest?.integrity_ok ? "SHA-256 OK" : d.latest ? "CHECK REQUIRED" : "—"],
+            ].map(([label, getter]: any, i) => <tr key={i} className="border-t border-slate-700 align-top"><th className="w-48 p-3 text-slate-300">{label}</th>{portfolioDetails.map((d: any) => <td key={d.id} className="max-w-64 whitespace-pre-wrap break-words p-3 text-slate-100">{String(getter(d) || "—")}</td>)}</tr>)}
+          </tbody>
+        </table>
+      </div>}
+      <p className="text-[11px] leading-5 text-amber-200">{L("Portfolio comparison is a structured review aid, not a ranking, scientific risk score, efficacy or safety assessment, FTO opinion, clinical-readiness determination or investment recommendation. Evidence counts refer only to the saved snapshot and may be stale; refresh or re-save the dossier after new research.", "این مقایسه ابزار ساختاریافته بازبینی است، نه رتبه‌بندی، امتیاز ریسک علمی، ارزیابی اثربخشی یا ایمنی، نظر حقوقی FTO، تعیین آمادگی بالینی یا توصیه سرمایه‌گذاری. تعداد شواهد فقط به snapshot ذخیره‌شده مربوط است و ممکن است قدیمی باشد؛ پس از پژوهش جدید پرونده را به‌روزرسانی و دوباره ذخیره کنید.")}</p>
     </div>}
 
     {tab === 4 && !noOrg && <div className="space-y-3">
