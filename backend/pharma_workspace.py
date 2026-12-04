@@ -6,14 +6,18 @@ All routes are attached to the access-gated Pharma router and are organization-s
   * every dossier action is written to an audit table.
 Research and teaching use only. This is a documentation workflow, not a regulatory system.
 """
+import hashlib
 import json
 import logging
+import mimetypes
+import os
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
 import sqlalchemy
-from fastapi import Depends, HTTPException
+from fastapi import Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -56,7 +60,18 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
                     S.Column("assignee_id", S.Integer, nullable=False, index=True), S.Column("created_by", S.Integer, nullable=False),
                     S.Column("priority", S.String(12), nullable=False), S.Column("status", S.String(20), nullable=False),
                     S.Column("due_date", S.Date), S.Column("completed_at", S.DateTime(timezone=True)), ts())
-    metadata.create_all(bind=engine, tables=[dossiers, versions, reviews, audit_t, challenges, submissions, actions])
+    vault_files = table("ws_dataroom_files", S.Column("id", S.String(36), primary_key=True),
+                        S.Column("organization_id", S.String(36), nullable=False, index=True),
+                        S.Column("dossier_id", S.String(36), nullable=False, index=True),
+                        S.Column("object_key", S.String(500), nullable=False, unique=True),
+                        S.Column("filename", S.String(240), nullable=False),
+                        S.Column("content_type", S.String(120), nullable=False),
+                        S.Column("size_bytes", S.Integer, nullable=False),
+                        S.Column("sha256", S.String(64), nullable=False),
+                        S.Column("confidentiality", S.String(24), nullable=False),
+                        S.Column("uploaded_by", S.Integer, nullable=False),
+                        S.Column("is_deleted", S.Boolean, nullable=False, server_default=S.false()), ts())
+    metadata.create_all(bind=engine, tables=[dossiers, versions, reviews, audit_t, challenges, submissions, actions, vault_files])
 
     # ------------------------------------------------------------- models
     class DossierCreate(BaseModel):
@@ -138,6 +153,137 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         await database.execute(versions.insert().values(id=str(uuid.uuid4()), dossier_id=did, version=n, content=canonical_json(content), sha256=sha, note=note.strip(), created_by=_uid(user)))
         await database.execute(dossiers.update().where(dossiers.c.id == did).values(updated_at=datetime.now(timezone.utc)))
         return sha
+
+
+    # ------------------------------------------------------- private document vault
+    VAULT_MAX_BYTES = 25 * 1024 * 1024
+    VAULT_ALLOWED = {
+        ".pdf": {"application/pdf"}, ".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+        ".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+        ".csv": {"text/csv", "application/csv", "text/plain"},
+        ".txt": {"text/plain"},
+    }
+
+    def storage_client():
+        endpoint = os.getenv("PHARMA_STORAGE_ENDPOINT_URL", "").strip() or None
+        bucket = os.getenv("PHARMA_STORAGE_BUCKET", "").strip()
+        access = os.getenv("PHARMA_STORAGE_ACCESS_KEY_ID", "").strip()
+        secret = os.getenv("PHARMA_STORAGE_SECRET_ACCESS_KEY", "").strip()
+        region = os.getenv("PHARMA_STORAGE_REGION", "us-east-1").strip()
+        if not (bucket and access and secret):
+            raise HTTPException(503, "Private document storage is not configured")
+        if endpoint and not endpoint.startswith("https://") and os.getenv("ENV", "").lower() == "production":
+            raise HTTPException(503, "Private document storage endpoint must use HTTPS")
+        try:
+            import boto3
+            from botocore.config import Config
+            return boto3.client("s3", endpoint_url=endpoint, aws_access_key_id=access,
+                                aws_secret_access_key=secret, region_name=region,
+                                config=Config(signature_version="s3v4", s3={"addressing_style": "path"})), bucket
+        except ImportError as exc:
+            log.exception("boto3 is unavailable for private document storage")
+            raise HTTPException(503, "Private document storage dependency is unavailable") from exc
+
+    def vault_file_out(row):
+        d = _row(row)
+        return {"id": d["id"], "dossier_id": d["dossier_id"], "filename": d["filename"],
+                "content_type": d["content_type"], "size_bytes": d["size_bytes"], "sha256": d["sha256"],
+                "confidentiality": d["confidentiality"], "uploaded_by": d["uploaded_by"],
+                "created_at": _iso(d["created_at"])}
+
+    @router.get("/organizations/{organization_id}/dossiers/{dossier_id}/vault/files")
+    async def list_vault_files(organization_id: str, dossier_id: str, user=Depends(get_current_user)):
+        await require(organization_id, user)
+        await get_dossier(organization_id, dossier_id)
+        rows = await database.fetch_all(S.select(vault_files).where(
+            vault_files.c.organization_id == organization_id, vault_files.c.dossier_id == dossier_id,
+            vault_files.c.is_deleted.is_(False)).order_by(vault_files.c.created_at.desc()).limit(200))
+        return {"items": [vault_file_out(r) for r in rows], "storage_configured": bool(
+            os.getenv("PHARMA_STORAGE_BUCKET") and os.getenv("PHARMA_STORAGE_ACCESS_KEY_ID") and os.getenv("PHARMA_STORAGE_SECRET_ACCESS_KEY"))}
+
+    @router.post("/organizations/{organization_id}/dossiers/{dossier_id}/vault/files", status_code=201)
+    async def upload_vault_file(organization_id: str, dossier_id: str, file: UploadFile = File(...),
+                                confidentiality: str = Form("internal"), user=Depends(get_current_user)):
+        await require(organization_id, user, *WRITERS)
+        await get_dossier(organization_id, dossier_id)
+        if confidentiality not in {"internal", "confidential"}:
+            raise HTTPException(422, "Confidentiality must be internal or confidential")
+        filename = os.path.basename((file.filename or "document").replace("\\", "/")).strip()
+        ext = os.path.splitext(filename)[1].lower()
+        if ext not in VAULT_ALLOWED:
+            raise HTTPException(415, "Unsupported document type; allowed: PDF, DOCX, XLSX, CSV and TXT")
+        content_type = (file.content_type or mimetypes.guess_type(filename)[0] or "application/octet-stream").split(";")[0].strip().lower()
+        if content_type not in VAULT_ALLOWED[ext]:
+            raise HTTPException(415, "File extension and content type do not match")
+        raw = await file.read(VAULT_MAX_BYTES + 1)
+        if not raw or len(raw) > VAULT_MAX_BYTES:
+            raise HTTPException(413, "File must be between 1 byte and 25 MB")
+        if ext == ".pdf" and not raw.startswith(b"%PDF-"):
+            raise HTTPException(415, "PDF signature is invalid")
+        if ext in {".docx", ".xlsx"} and not raw.startswith(b"PK\\x03\\x04"):
+            raise HTTPException(415, "Office document signature is invalid")
+        if ext in {".csv", ".txt"} and b"\\x00" in raw[:8192]:
+            raise HTTPException(415, "Binary content is not accepted for text files")
+        client, bucket = storage_client()
+        file_id = str(uuid.uuid4())
+        object_key = f"pharma-vault/{organization_id}/{dossier_id}/{file_id}"
+        digest = hashlib.sha256(raw).hexdigest()
+        try:
+            await run_in_threadpool(client.put_object, Bucket=bucket, Key=object_key, Body=raw,
+                                    ContentType=content_type, Metadata={"sha256": digest, "file-id": file_id})
+        except Exception as exc:
+            log.exception("Private vault upload failed")
+            raise HTTPException(502, "Private document storage upload failed") from exc
+        await database.execute(vault_files.insert().values(
+            id=file_id, organization_id=organization_id, dossier_id=dossier_id, object_key=object_key,
+            filename=filename[:240], content_type=content_type, size_bytes=len(raw), sha256=digest,
+            confidentiality=confidentiality, uploaded_by=_uid(user), is_deleted=False))
+        await audit(organization_id, dossier_id, user, "vault_uploaded", f"{file_id} {digest[:12]} {len(raw)} bytes")
+        return {"file": {"id": file_id, "filename": filename[:240], "size_bytes": len(raw), "sha256": digest,
+                         "confidentiality": confidentiality}, "storage": "private_object_storage"}
+
+    @router.get("/organizations/{organization_id}/dossiers/{dossier_id}/vault/files/{file_id}/download")
+    async def download_vault_file(organization_id: str, dossier_id: str, file_id: str, user=Depends(get_current_user)):
+        role = await require(organization_id, user)
+        await get_dossier(organization_id, dossier_id)
+        row = await database.fetch_one(S.select(vault_files).where(
+            vault_files.c.id == file_id, vault_files.c.organization_id == organization_id,
+            vault_files.c.dossier_id == dossier_id, vault_files.c.is_deleted.is_(False)))
+        if not row:
+            raise HTTPException(404, "Document not found")
+        item = _row(row)
+        if item["confidentiality"] == "confidential" and role not in WRITERS:
+            raise HTTPException(403, "Writer role is required for confidential documents")
+        client, bucket = storage_client()
+        try:
+            url = await run_in_threadpool(client.generate_presigned_url, "get_object",
+                                          Params={"Bucket": bucket, "Key": item["object_key"]}, ExpiresIn=120)
+        except Exception as exc:
+            log.exception("Private vault download URL generation failed")
+            raise HTTPException(502, "Could not create a temporary download link") from exc
+        await audit(organization_id, dossier_id, user, "vault_download_link", f"{file_id} expires in 120 seconds")
+        return {"url": url, "expires_in": 120, "filename": item["filename"], "sha256": item["sha256"]}
+
+    @router.delete("/organizations/{organization_id}/dossiers/{dossier_id}/vault/files/{file_id}")
+    async def delete_vault_file(organization_id: str, dossier_id: str, file_id: str, user=Depends(get_current_user)):
+        await require(organization_id, user, *WRITERS)
+        await get_dossier(organization_id, dossier_id)
+        row = await database.fetch_one(S.select(vault_files).where(
+            vault_files.c.id == file_id, vault_files.c.organization_id == organization_id,
+            vault_files.c.dossier_id == dossier_id, vault_files.c.is_deleted.is_(False)))
+        if not row:
+            raise HTTPException(404, "Document not found")
+        item = _row(row)
+        client, bucket = storage_client()
+        try:
+            await run_in_threadpool(client.delete_object, Bucket=bucket, Key=item["object_key"])
+        except Exception as exc:
+            log.exception("Private vault object deletion failed")
+            raise HTTPException(502, "Could not delete the private document") from exc
+        await database.execute(vault_files.update().where(vault_files.c.id == file_id).values(is_deleted=True))
+        await audit(organization_id, dossier_id, user, "vault_deleted", file_id)
+        return {"deleted": True, "id": file_id}
+
 
     def review_out(r, uid):
         d = _row(r)
