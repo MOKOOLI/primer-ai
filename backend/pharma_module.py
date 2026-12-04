@@ -83,6 +83,7 @@ from pharma_db import define_pharma_tables
 from pharma_access import build_access_layer
 from pharma_runtime import build_runtime
 from pharma_routes_org import register_org_routes
+from pharma_partner_access import register_partner_access_routes
 from pharma_routes_research import register_research_routes
 from pharma_alerts import register_safety_alert_routes
 try:  # optional modules: never block the core Pharma API
@@ -101,7 +102,7 @@ from pharma_docking import (docking_status, run_docking, DockingDisabled, Dockin
 
 log = logging.getLogger("primerai.pharma")
 
-def create_pharma_router(database, metadata, engine, users_table, get_current_user, egress=None):
+def create_pharma_router(database, metadata, engine, users_table, get_current_user, egress=None, send_email=None, app_base_url="https://www.bioaiflow.ir"):
     tables = define_pharma_tables(metadata)
     organizations = tables["organizations"]
     members = tables["members"]
@@ -188,6 +189,16 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
             )
         except Exception:  # pragma: no cover
             log.exception("Workspace routes could not be registered; continuing without them")
+
+    if register_workspace_routes is not None and egress is not None:
+        try:
+            register_partner_access_routes(
+                root, database=database, metadata=metadata, engine=engine, users_table=users_table,
+                get_current_user=get_current_user, require=require, MANAGERS=MANAGERS,
+                send_email=send_email, app_base_url=app_base_url,
+            )
+        except Exception:  # pragma: no cover
+            log.exception("Partner access routes could not be registered; continuing without them")
 
     root.include_router(router)
     root.include_router(scheduler_router)

@@ -7,6 +7,7 @@ import ClinicalStudyDetail from "./ClinicalStudyDetail";
 import TargetStructureSearch from "./TargetStructureSearch";
 import PharmaResearchNote from "./PharmaResearchNote";
 import KnowledgeGraphPanel from "./KnowledgeGraphPanel";
+import PharmaPartnerPortal from "./PharmaPartnerPortal";
 
 const PharmaDashboard = dynamic(() => import("./PharmaDashboard"), { ssr: false });
 const PharmaStructureViewer = dynamic(() => import("./PharmaStructureViewer"), { ssr: false });
@@ -577,6 +578,7 @@ export default function PharmaResearchTab(props: Props) {
     finally { setWorking(false); }
   };
   return <div className="space-y-4">
+    {status !== "login" && status !== "loading" && <PharmaPartnerPortal call={call} lang={props.lang} />}
     {status !== "approved" && <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
       <div>
         <h2 className="text-xl font-bold text-[#16233f]">{fa ? "دسترسی به بانک داده پژوهشی" : "Research Data Bank access"}</h2>

@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { addToQueue, clearQueue, readQueue, removeFromQueue, type QueueItem } from "./dossierBridge";
+import PharmaPartnerAdminPanel from "./PharmaPartnerAdminPanel";
 
 type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string; orgId?: string };
 
@@ -27,7 +28,7 @@ function Bars({ data }: { data: Record<string, number> }) {
 export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   const fa = lang === "fa";
   const L = (en: string, f: string) => (fa ? f : en);
-  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات"), L("Management dashboard", "داشبورد مدیریتی"), L("Portfolio intelligence", "هوشمندی سبد کاندیدها"), L("Cost & resource planner", "برنامه‌ریز هزینه و منابع"), L("Licensing & partnerships", "لایسنسینگ و مشارکت‌ها"), L("Due diligence data room", "اتاق داده ارزیابی موشکافانه")];
+  const TABS = [L("Dossiers", "پرونده‌ها"), L("Trial landscape", "چشم‌انداز کارآزمایی‌ها"), L("Challenges", "چالش‌ها"), L("Privacy & ledger", "حریم خصوصی و دفتر خروج داده"), L("Action tracker", "پیگیری اقدامات"), L("Management dashboard", "داشبورد مدیریتی"), L("Portfolio intelligence", "هوشمندی سبد کاندیدها"), L("Cost & resource planner", "برنامه‌ریز هزینه و منابع"), L("Licensing & partnerships", "لایسنسینگ و مشارکت‌ها"), L("Due diligence data room", "اتاق داده ارزیابی موشکافانه"), L("Partner access", "دسترسی شرکا")];
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -880,7 +881,7 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
             <div className="min-w-0"><p className="break-all font-semibold">{file.filename}</p><p className={sub}>{(file.size_bytes / 1024 / 1024).toFixed(2)} MB · {file.confidentiality} · SHA-256 {file.sha256.slice(0,12)}…</p></div>
             <div className="flex gap-2"><button type="button" className={btnG} disabled={!!busy} onClick={() => downloadVaultFile(file.id)}>{L("Temporary download", "دانلود موقت")}</button><button type="button" className={btnG} disabled={!!busy} onClick={() => deleteVaultFile(file.id)}>{L("Delete", "حذف")}</button></div>
           </div>)}</div>}
-        <p className="mt-3 text-[11px] text-amber-200">{L("The bucket must be configured as private in the storage provider. Confidential files require a writer role; other files require organization membership. External partner accounts and sharing are not enabled.", "باکت باید در ارائه‌دهنده ذخیره‌سازی خصوصی تنظیم شود. فایل محرمانه به نقش نویسنده و سایر فایل‌ها به عضویت سازمان نیاز دارند. حساب شریک خارجی و اشتراک‌گذاری بیرونی فعال نیست.")}</p>
+        <p className="mt-3 text-[11px] text-amber-200">{L("The bucket must be configured as private in the storage provider. Confidential files require a writer role; other files require organization membership. External partner access is managed in the Partner access tab; only individually granted files are available to invited partners.", "باکت باید در ارائه‌دهنده ذخیره‌سازی خصوصی تنظیم شود. فایل محرمانه به نقش نویسنده و سایر فایل‌ها به عضویت سازمان نیاز دارند. دسترسی شریک خارجی از زبانه «دسترسی شرکا» مدیریت می‌شود؛ شریک فقط فایل‌هایی را می‌بیند که جداگانه برای او مجاز شده‌اند.")}</p>
       </div>
 
       {roomMessage && <p role="status" className="text-sm text-emerald-300">{roomMessage}</p>}
@@ -905,6 +906,15 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
           <ul className="mt-3 space-y-2">{roomQuestions.map((q: any,i: number) => <li key={i} className="rounded-lg border border-slate-600 p-3 text-sm"><p className="font-semibold">{q.data.question}</p><p className="mt-1 whitespace-pre-wrap text-slate-300">{q.data.answer || L("No answer recorded.", "پاسخی ثبت نشده است.")}</p><p className={sub}>{q.data.owner || "—"} · {q.data.status} · {String(q.data.recorded_at || "").slice(0,10)}</p></li>)}</ul>}
         <p className="mt-2 text-[11px] text-amber-200">{L("This is an internal log only. It does not send questions or answers to partners and does not provide external portal access.", "این فقط دفتر ثبت داخلی است؛ پرسش یا پاسخی برای شرکا ارسال نمی‌کند و دسترسی پورتال خارجی فراهم نمی‌کند.")}</p>
       </div>
+    </div>}
+
+    {tab === 10 && !noOrg && <div className="space-y-3">
+      <div className={card}>
+        <h4 className="font-bold text-emerald-200">{L("External partner access control", "کنترل دسترسی شرکای بیرونی")}</h4>
+        <p className={sub}>{L("Invite a collaborator to one dossier, then grant only approved individual vault files. External partners never become organization members and do not receive access to internal dashboards or other dossiers.", "همکار بیرونی را به یک پرونده دعوت کنید و سپس فقط فایل‌های تأییدشده را جداگانه مجاز کنید. شریک بیرونی عضو سازمان نمی‌شود و به داشبوردهای داخلی یا پرونده‌های دیگر دسترسی نمی‌گیرد.")}</p>
+      </div>
+      <PharmaPartnerAdminPanel call={call} orgId={orgId || ""} lang={lang} />
+      <p className="text-[11px] leading-5 text-amber-200">{L("Operational prerequisites: configure verified transactional email and a private S3-compatible bucket in the backend environment. Previously issued signed download links remain usable until their 120-second expiry, even after revocation.", "پیش‌نیاز عملیاتی: ایمیل تراکنشی تأییدشده و باکت خصوصی سازگار با S3 را در محیط بک‌اند پیکربندی کنید. لینک‌های دانلود صادرشده قبلی حتی پس از لغو مجوز تا پایان اعتبار ۱۲۰ ثانیه‌ای قابل استفاده می‌مانند.")}</p>
     </div>}
 
   </section>;
