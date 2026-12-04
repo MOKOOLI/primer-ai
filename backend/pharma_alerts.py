@@ -927,15 +927,16 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 )
                 current_health = _scheduler_health_snapshot(latest_rows)
                 incident_id = await record_scheduler_incident(current_health)
-                if (
-                    current_health.get("status") == "critical"
-                    and previous_health.get("status") != "critical"
-                ):
-                    delivered = await _send_scheduler_admin_alert(current_health)
-                    if delivered and incident_id is not None:
-                        await database.execute(scheduler_incidents.update().where(
-                            scheduler_incidents.c.id == incident_id
-                        ).values(notification_sent_at=datetime.now(timezone.utc).isoformat()))
+                if current_health.get("status") == "critical" and incident_id is not None:
+                    incident = await database.fetch_one(scheduler_incidents.select().where(
+                        scheduler_incidents.c.id == incident_id
+                    ))
+                    if incident and not incident["notification_sent_at"]:
+                        delivered = await _send_scheduler_admin_alert(current_health)
+                        if delivered:
+                            await database.execute(scheduler_incidents.update().where(
+                                scheduler_incidents.c.id == incident_id
+                            ).values(notification_sent_at=datetime.now(timezone.utc).isoformat()))
                 return {"run_id": scheduler_run_id, "status": status,
                         "users_checked": checked, "errors": errors[:50],
                         "finished_at": finished_dt.isoformat()}
@@ -955,14 +956,15 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 )
                 failed_health = _scheduler_health_snapshot(incident_rows)
                 incident_id = await record_scheduler_incident(failed_health)
-                if (
-                    failed_health.get("status") == "critical"
-                    and previous_health.get("status") != "critical"
-                ):
-                    delivered = await _send_scheduler_admin_alert(failed_health)
-                    if delivered and incident_id is not None:
-                        await database.execute(scheduler_incidents.update().where(
-                            scheduler_incidents.c.id == incident_id
-                        ).values(notification_sent_at=datetime.now(timezone.utc).isoformat()))
+                if failed_health.get("status") == "critical" and incident_id is not None:
+                    incident = await database.fetch_one(scheduler_incidents.select().where(
+                        scheduler_incidents.c.id == incident_id
+                    ))
+                    if incident and not incident["notification_sent_at"]:
+                        delivered = await _send_scheduler_admin_alert(failed_health)
+                        if delivered:
+                            await database.execute(scheduler_incidents.update().where(
+                                scheduler_incidents.c.id == incident_id
+                            ).values(notification_sent_at=datetime.now(timezone.utc).isoformat()))
                 raise HTTPException(502, "Scheduled monitoring cycle failed; the attempt was audited") from None
 
