@@ -2,7 +2,7 @@
 import unittest
 
 from pharma_alerts import (
-    _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables,
+    _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables, _scheduler_retry_at,
 )
 import sqlalchemy
 
@@ -106,6 +106,22 @@ class PharmaAlertTests(unittest.TestCase):
         ):
             with self.subTest(url=unsafe):
                 self.assertEqual(_safe_url(unsafe, "EMA"), fallback)
+
+    def test_failed_scheduler_refresh_retries_after_one_hour(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+        self.assertEqual(
+            _scheduler_retry_at(now),
+            "2026-12-04T13:00:00+00:00",
+        )
+
+    def test_scheduler_retry_normalizes_naive_datetime_to_utc(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 4, 12, 0)
+        self.assertEqual(
+            _scheduler_retry_at(now),
+            "2026-12-04T13:00:00+00:00",
+        )
 
     def test_scheduler_health_reports_unknown_when_no_runs_exist(self):
         from datetime import datetime, timezone
