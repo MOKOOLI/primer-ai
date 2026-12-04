@@ -1,5 +1,6 @@
 """Unit tests for the user-scoped pharmaceutical safety alert primitives."""
 import unittest
+from datetime import datetime, timezone
 
 from pharma_alerts import (
     _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables,
