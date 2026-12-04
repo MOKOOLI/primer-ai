@@ -169,8 +169,9 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         bucket = os.getenv("PHARMA_STORAGE_BUCKET", "").strip()
         access = os.getenv("PHARMA_STORAGE_ACCESS_KEY_ID", "").strip()
         secret = os.getenv("PHARMA_STORAGE_SECRET_ACCESS_KEY", "").strip()
+        private_ack = os.getenv("PHARMA_STORAGE_PRIVATE_BUCKET_ACK", "").strip().lower() == "true"
         region = os.getenv("PHARMA_STORAGE_REGION", "us-east-1").strip()
-        if not (bucket and access and secret):
+        if not (bucket and access and secret and private_ack):
             raise HTTPException(503, "Private document storage is not configured")
         if endpoint and not endpoint.startswith("https://") and os.getenv("ENV", "").lower() == "production":
             raise HTTPException(503, "Private document storage endpoint must use HTTPS")
@@ -199,7 +200,8 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             vault_files.c.organization_id == organization_id, vault_files.c.dossier_id == dossier_id,
             vault_files.c.is_deleted.is_(False)).order_by(vault_files.c.created_at.desc()).limit(200))
         return {"items": [vault_file_out(r) for r in rows], "storage_configured": bool(
-            os.getenv("PHARMA_STORAGE_BUCKET") and os.getenv("PHARMA_STORAGE_ACCESS_KEY_ID") and os.getenv("PHARMA_STORAGE_SECRET_ACCESS_KEY"))}
+            os.getenv("PHARMA_STORAGE_BUCKET") and os.getenv("PHARMA_STORAGE_ACCESS_KEY_ID") and
+            os.getenv("PHARMA_STORAGE_SECRET_ACCESS_KEY") and os.getenv("PHARMA_STORAGE_PRIVATE_BUCKET_ACK", "").lower() == "true")}
 
     @router.post("/organizations/{organization_id}/dossiers/{dossier_id}/vault/files", status_code=201)
     async def upload_vault_file(organization_id: str, dossier_id: str, file: UploadFile = File(...),
