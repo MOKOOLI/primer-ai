@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from pharma_partner_access import (
     InvitationCreate,
+    _dedupe_partner_files,
     _token_digest,
     _utc,
     _valid_email,
@@ -39,6 +40,17 @@ class PartnerAccessValidationTests(unittest.TestCase):
     def test_utc_preserves_aware_datetime(self):
         aware = datetime(2026, 12, 4, 12, 0, 0, tzinfo=timezone.utc)
         self.assertIs(_utc(aware), aware)
+
+
+    def test_partner_file_listing_deduplicates_multiple_grants(self):
+        rows = [
+            {"id": "file-1", "filename": "protocol.pdf", "organization_id": "org-a", "dossier_id": "dossier-a"},
+            {"id": "file-1", "filename": "protocol.pdf", "organization_id": "org-a", "dossier_id": "dossier-a"},
+            {"id": "file-2", "filename": "report.pdf", "organization_id": "org-b", "dossier_id": "dossier-b"},
+        ]
+        result = _dedupe_partner_files(rows)
+        self.assertEqual([item["id"] for item in result], ["file-1", "file-2"])
+        self.assertEqual(len(result), 2)
 
 
 if __name__ == "__main__":
