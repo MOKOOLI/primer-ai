@@ -113,6 +113,49 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
   /* ---------------- organization R&D dashboard ---------------- */
   const [dashboard, setDashboard] = useState<any>(null);
   const loadDashboard = async () => { if (orgId) setDashboard(await api(`/organizations/${orgId}/dashboard`)); };
+  const printManagementReport = () => {
+    if (!dashboard) return;
+    const rows = (items: any[], cols: string[]) => items.map((item) =>
+      `<tr>${cols.map((key) => `<td>${esc(String(item?.[key] ?? "—"))}</td>`).join("")}</tr>`
+    ).join("");
+    const statusRows = Object.entries(dashboard.actions?.by_status || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`).join("");
+    const priorityRows = Object.entries(dashboard.actions?.by_priority || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`).join("");
+    const w = window.open("", "_blank");
+    if (!w) { setErr(L("The browser blocked the report window.", "مرورگر پنجره گزارش را مسدود کرد.")); return; }
+    const title = L("Pharmaceutical R&D — Management Report", "گزارش مدیریتی تحقیق و توسعه دارویی");
+    const generated = esc(String(dashboard.generated_at || "—"));
+    w.document.write(`<!doctype html><html lang="${fa ? "fa" : "en"}" dir="${fa ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(title)}</title>
+      <style>
+      *{box-sizing:border-box}body{font:13px/1.7 system-ui,-apple-system,Segoe UI,sans-serif;color:#142033;margin:28px auto;max-width:980px;padding:0 24px}
+      h1{font-size:23px;margin:0 0 4px;color:#0f766e}h2{font-size:16px;margin:24px 0 8px;border-bottom:1px solid #cbd5e1;padding-bottom:5px}
+      .muted{color:#64748b;font-size:11px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+      .metric{border:1px solid #cbd5e1;border-radius:8px;padding:12px}.metric b{display:block;font-size:24px;color:#0f766e}
+      table{width:100%;border-collapse:collapse;margin:8px 0 16px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:start;font-size:11px}th{background:#f1f5f9}
+      .notice{background:#f8fafc;border-inline-start:4px solid #0d9488;padding:12px;margin:16px 0;font-size:11px}
+      @media print{body{margin:0 auto;padding:10mm}.no-print{display:none}.metrics{break-inside:avoid}h2{break-after:avoid}tr{break-inside:avoid}}
+      </style></head><body>
+      <h1>${esc(title)}</h1><div class="muted">${L("Organization-scoped operational snapshot", "نمای لحظه‌ای عملیات در محدوده سازمان")} · ${L("Generated (UTC)", "زمان تولید (UTC)")}: ${generated}</div>
+      <div class="metrics">
+        <div class="metric">${L("Dossiers", "پرونده‌ها")}<b>${Number(dashboard.dossiers?.total || 0)}</b></div>
+        <div class="metric">${L("Action items", "اقدامات")}<b>${Number(dashboard.actions?.total || 0)}</b></div>
+        <div class="metric">${L("Overdue actions", "اقدامات معوق")}<b>${Number(dashboard.actions?.overdue || 0)}</b></div>
+        <div class="metric">${L("Pending reviews", "بازبینی‌های در انتظار")}<b>${Number(dashboard.reviews?.pending || 0)}</b></div>
+      </div>
+      <h2>${L("Action status", "وضعیت اقدامات")}</h2><table><thead><tr><th>${L("Status", "وضعیت")}</th><th>${L("Count", "تعداد")}</th></tr></thead><tbody>${statusRows}</tbody></table>
+      <h2>${L("Action priority", "اولویت اقدامات")}</h2><table><thead><tr><th>${L("Priority", "اولویت")}</th><th>${L("Count", "تعداد")}</th></tr></thead><tbody>${priorityRows}</tbody></table>
+      <h2>${L("Review outcomes", "نتایج بازبینی")}</h2><table><thead><tr><th>${L("Outcome", "نتیجه")}</th><th>${L("Count", "تعداد")}</th></tr></thead><tbody>
+      <tr><td>${L("Pending", "در انتظار")}</td><td>${Number(dashboard.reviews?.pending || 0)}</td></tr>
+      <tr><td>${L("Approved", "تأییدشده")}</td><td>${Number(dashboard.reviews?.approved || 0)}</td></tr>
+      <tr><td>${L("Changes requested", "نیازمند اصلاح")}</td><td>${Number(dashboard.reviews?.changes_requested || 0)}</td></tr></tbody></table>
+      <h2>${L("Recent dossiers (up to 8 returned)", "پرونده‌های اخیر (حداکثر ۸ مورد بازگردانده‌شده)")}</h2>
+      <table><thead><tr><th>${L("Title", "عنوان")}</th><th>${L("Last updated", "آخرین به‌روزرسانی")}</th></tr></thead><tbody>${rows(dashboard.dossiers?.recent || [], ["title","updated_at"]) || `<tr><td colspan="2">—</td></tr>`}</tbody></table>
+      <h2>${L("Recent action items (up to 8 returned)", "اقدامات اخیر (حداکثر ۸ مورد بازگردانده‌شده)")}</h2>
+      <table><thead><tr><th>${L("Action", "اقدام")}</th><th>${L("Status", "وضعیت")}</th><th>${L("Priority", "اولویت")}</th><th>${L("Due date", "مهلت")}</th></tr></thead><tbody>${rows(dashboard.actions?.recent || [], ["title","status","priority","due_date"]) || `<tr><td colspan="4">—</td></tr>`}</tbody></table>
+      <div class="notice">${esc(String(dashboard.interpretation || ""))}<br>${L("This report reflects only records returned by the workspace query (up to 500 dossiers and 1,000 actions/reviews). It is not a scientific risk score, efficacy/safety assessment, regulatory-readiness determination or go/no-go recommendation.", "این گزارش فقط سوابق بازگردانده‌شده توسط فضای کار را منعکس می‌کند (حداکثر ۵۰۰ پرونده و ۱۰۰۰ اقدام/بازبینی). این گزارش امتیاز ریسک علمی، ارزیابی اثربخشی/ایمنی، تعیین آمادگی مقرراتی یا توصیه تصمیم نهایی نیست.")}</div>
+      <button class="no-print" onclick="window.print()">${L("Print / Save as PDF", "چاپ / ذخیره به‌صورت PDF")}</button>
+      </body></html>`);
+    w.document.close(); w.focus();
+  };
   useEffect(() => { if (orgId && tab === 5) void run("dashboard", loadDashboard); }, [orgId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
@@ -269,7 +312,7 @@ export default function PharmaWorkspacePanel({ call, lang, orgId }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h4 className="font-bold text-emerald-200">{L("R&D operations overview", "نمای کلی عملیات تحقیق و توسعه")}</h4>
           <p className={sub}>{L("Live counts from organization dossiers, action items and review records.", "آمار زنده از پرونده‌ها، اقدامات و سوابق بازبینی سازمان.")}</p></div>
-        <button type="button" className={btnG} disabled={!!busy} onClick={() => void run("dashboard-refresh", loadDashboard)}>{L("Refresh", "به‌روزرسانی")}</button>
+        <button type="button" className={btnG} disabled={!!busy} onClick={() => void run("dashboard-refresh", loadDashboard)}>{L("Refresh", "به‌روزرسانی")}</button>\n        <button type="button" className={btnP} disabled={!dashboard || !!busy} onClick={printManagementReport}>{L("Export management report · PDF", "خروجی گزارش مدیریتی · PDF")}</button>
       </div>
       {!dashboard && <p className={sub}>{busy === "dashboard" ? L("Loading organization metrics…", "در حال دریافت آمار سازمان…") : L("No dashboard data loaded yet.", "هنوز داده‌ای برای داشبورد دریافت نشده است.")}</p>}
       {dashboard && <>
