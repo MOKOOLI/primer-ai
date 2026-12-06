@@ -19,6 +19,14 @@ type Snapshot = {
   latest_run: LatestRun | null;
 };
 type HistoryItem = LatestRun;
+type WorkflowRun = {
+  run_id: string;
+  run_attempt: number;
+  status: "running" | "completed" | string;
+  conclusion: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+};
 
 const metric = "rounded-xl border border-slate-700 bg-[#172743] p-3";
 const muted = "text-xs text-slate-400";
@@ -27,6 +35,7 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
   const fa = lang === "fa";
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [workflowRun, setWorkflowRun] = useState<WorkflowRun | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -46,6 +55,14 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
         setHistory(Array.isArray(historyResult?.items) ? historyResult.items as HistoryItem[] : []);
       } catch {
         setHistory([]);
+      }
+      // Separate GitHub Actions telemetry is additive; older API deployments
+      // can continue serving the scheduler database status without it.
+      try {
+        const workflowResult = await call("/pharma/alerts/internal/scheduler/workflow-status");
+        setWorkflowRun((workflowResult?.latest_workflow || null) as WorkflowRun | null);
+      } catch {
+        setWorkflowRun(null);
       }
       setError("");
       setHidden(false);
@@ -121,7 +138,7 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
       {error && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">{error}</p>}
 
       {snapshot && <>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <div className={metric}>
             <p className={muted}>{fa ? "پیکربندی امنیتی" : "Scheduler secret"}</p>
             <p className="mt-2 text-lg font-bold">{snapshot.scheduler_configured ? (fa ? "تنظیم شده" : "Configured") : (fa ? "تنظیم نشده" : "Not configured")}</p>
@@ -149,6 +166,21 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
               {latestAgeMs === null
                 ? (fa ? "هنوز اجرای موفق/ناموفق ثبت نشده" : "No recorded execution yet")
                 : (fa ? `آخرین اجرا ${Math.floor(latestAgeMs / 60000)} دقیقه قبل` : `Last run ${Math.floor(latestAgeMs / 60000)} min ago`)}
+            </p>
+          </div>
+          <div className={metric}>
+            <p className={muted}>{fa ? "وضعیت GitHub Actions" : "GitHub Actions workflow"}</p>
+            <p className="mt-2 text-lg font-bold">
+              {workflowRun
+                ? workflowRun.status === "running"
+                  ? (fa ? "در حال اجرا" : "Running")
+                  : (workflowRun.conclusion || workflowRun.status)
+                : (fa ? "در انتظار گزارش" : "Awaiting telemetry")}
+            </p>
+            <p className="mt-2 text-[11px] text-slate-400">
+              {workflowRun
+                ? `#${workflowRun.run_id} · ${fa ? "تلاش" : "attempt"} ${workflowRun.run_attempt} · ${date(workflowRun.started_at)}`
+                : (fa ? "هنوز ضربان Workflow دریافت نشده" : "No workflow heartbeat received yet")}
             </p>
           </div>
         </div>
