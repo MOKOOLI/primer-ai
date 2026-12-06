@@ -50,8 +50,8 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
             engine=self.engine, require_admin=require_admin,
         )
         self.routes = {route.path: route.endpoint for route in self.router.routes}
-        self.record = self.routes["/pharma/alerts/internal/scheduler/workflow-heartbeat"]
-        self.status = self.routes["/pharma/alerts/internal/scheduler/workflow-status"]
+        self.record = self.routes["/alerts/internal/scheduler/workflow-heartbeat"]
+        self.status = self.routes["/alerts/internal/scheduler/workflow-status"]
         self.secret_patch = patch.dict(os.environ, {"PHARMA_SCHEDULER_SECRET": "test-secret"})
         self.secret_patch.start()
 
