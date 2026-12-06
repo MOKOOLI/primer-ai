@@ -208,6 +208,32 @@ class PharmaSchedulerEndToEndTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("errors", result["latest_run"])
         self.assertNotIn("user_id", result["latest_run"])
 
+    async def test_admin_scheduler_history_returns_aggregate_runs_only(self):
+        now = datetime.now(timezone.utc).isoformat()
+        await self.database.execute(
+            self.scheduler_runs.insert().values(
+                status="partial",
+                users_due=4,
+                users_checked=3,
+                errors='[{"user_id":71001,"error":"refresh_failed"}]',
+                started_at=now,
+                finished_at=now,
+                duration_ms=2400,
+            )
+        )
+
+        history_endpoint = self.routes["/alerts/internal/scheduler/history"]
+        result = await history_endpoint(limit=12, admin={"id": 71001})
+
+        self.assertEqual(len(result["items"]), 1)
+        item = result["items"][0]
+        self.assertEqual(item["status"], "partial")
+        self.assertEqual(item["users_due"], 4)
+        self.assertEqual(item["users_checked"], 3)
+        self.assertEqual(item["error_count"], 1)
+        self.assertNotIn("errors", item)
+        self.assertNotIn("user_id", item)
+
     async def test_invalid_scheduler_token_does_not_create_a_run(self):
         with self.assertRaises(HTTPException) as raised:
             await self.scheduler_endpoint(scheduler_token="wrong-token")
