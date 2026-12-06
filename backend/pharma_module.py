@@ -160,6 +160,7 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
     register_safety_alert_routes(
         router, database=database, metadata=metadata, engine=engine,
         get_current_user=get_current_user, egress=egress, scheduler_router=scheduler_router,
+        require_admin=access_layer["require_admin"],
     )
 
     if register_vaccine_routes is not None:
