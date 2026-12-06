@@ -1,0 +1,40 @@
+name: Pharma scheduled safety monitoring
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pharma-scheduled-monitoring
+  cancel-in-progress: false
+
+jobs:
+  run-scheduler:
+    name: Trigger due pharma alert refreshes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger authenticated scheduler
+        env:
+          PHARMA_SCHEDULER_SECRET: ${{ secrets.PHARMA_SCHEDULER_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${PHARMA_SCHEDULER_SECRET}" ]]; then
+            echo "::notice::Scheduler skipped: configure the PHARMA_SCHEDULER_SECRET Actions secret."
+            exit 0
+          fi
+
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --max-time 240 \
+            --retry 2 \
+            --retry-delay 5 \
+            --header "X-Pharma-Scheduler-Token: ${PHARMA_SCHEDULER_SECRET}" \
+            --header "Accept: application/json" \
+            "https://primer-ai.onrender.com/pharma/alerts/internal/scheduler/run"
