@@ -36,6 +36,7 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [workflowRun, setWorkflowRun] = useState<WorkflowRun | null>(null);
+  const [workflowHistory, setWorkflowHistory] = useState<WorkflowRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -63,6 +64,12 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
         setWorkflowRun((workflowResult?.latest_workflow || null) as WorkflowRun | null);
       } catch {
         setWorkflowRun(null);
+      }
+      try {
+        const workflowHistoryResult = await call("/pharma/alerts/internal/scheduler/workflow-history?limit=8");
+        setWorkflowHistory(Array.isArray(workflowHistoryResult?.items) ? workflowHistoryResult.items as WorkflowRun[] : []);
+      } catch {
+        setWorkflowHistory([]);
       }
       setError("");
       setHidden(false);
@@ -212,6 +219,34 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
               {fa ? `از شروع ${Math.floor(workflowAgeMs / 60000)} دقیقه گذشته` : `${Math.floor(workflowAgeMs / 60000)} min since start`}
             </p>}
           </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-700 bg-[#111f36] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-semibold">{fa ? "تاریخچه اجرای GitHub Actions" : "GitHub Actions run history"}</h4>
+            <span className={muted}>{fa ? "۸ اجرای اخیر" : "Last 8 runs"}</span>
+          </div>
+          {workflowHistory.length ? <div className="mt-3 space-y-2">
+            {workflowHistory.map((run) => {
+              const succeeded = run.status === "completed" && run.conclusion === "success";
+              const running = run.status === "running";
+              const runClass = running
+                ? "border-cyan-400/30 bg-cyan-400/10 text-cyan-200"
+                : succeeded
+                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+                  : "border-rose-400/30 bg-rose-400/10 text-rose-200";
+              const runLabel = running
+                ? (fa ? "در حال اجرا" : "Running")
+                : succeeded
+                  ? (fa ? "موفق" : "Success")
+                  : (run.conclusion || run.status);
+              return <div key={`${run.run_id}-${run.run_attempt}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700/70 px-3 py-2 text-xs">
+                <span className="font-mono text-slate-300">#{run.run_id} · {fa ? "تلاش" : "attempt"} {run.run_attempt}</span>
+                <span className="text-slate-400">{date(run.started_at)}</span>
+                <span className={`rounded-full border px-2 py-1 font-semibold ${runClass}`}>{runLabel}</span>
+              </div>;
+            })}
+          </div> : <p className="mt-3 text-sm text-slate-400">{fa ? "هنوز سابقه‌ای از اجرای GitHub Actions دریافت نشده است." : "No GitHub Actions run history received yet."}</p>}
         </div>
 
         {snapshot.latest_run ? <div className="rounded-xl border border-slate-700 bg-[#111f36] p-3">
