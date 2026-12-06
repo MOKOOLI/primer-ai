@@ -1,0 +1,147 @@
+"use client";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useCallback, useEffect, useState } from "react";
+
+type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
+type LatestRun = {
+  run_id: number;
+  status: "running" | "completed" | "partial" | "failed" | string;
+  users_due: number;
+  users_checked: number;
+  error_count: number;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+};
+type Snapshot = {
+  scheduler_configured: boolean;
+  enabled_schedules: number;
+  latest_run: LatestRun | null;
+};
+
+const metric = "rounded-xl border border-slate-700 bg-[#172743] p-3";
+const muted = "text-xs text-slate-400";
+
+export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
+  const fa = lang === "fa";
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [error, setError] = useState("");
+  const [updatedAt, setUpdatedAt] = useState("");
+
+  const load = useCallback(async (quiet = false) => {
+    if (quiet) setRefreshing(true);
+    else setLoading(true);
+    try {
+      const result = await call("/pharma/alerts/internal/scheduler/status");
+      setSnapshot(result as Snapshot);
+      setError("");
+      setHidden(false);
+      setUpdatedAt(new Date().toISOString());
+    } catch (err: any) {
+      const message = String(err?.message || err || "");
+      if (/401|403|unauthori[sz]ed|forbidden|admin required/i.test(message)) {
+        setHidden(true);
+      } else {
+        setError(message || (fa ? "وضعیت زمان‌بند دریافت نشد." : "Scheduler status could not be loaded."));
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [call, fa]);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => { void load(true); }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  if (hidden) return null;
+
+  const status = snapshot?.latest_run?.status || "no_runs";
+  const statusClass = status === "completed"
+    ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200"
+    : status === "partial"
+      ? "border-amber-400/40 bg-amber-400/10 text-amber-200"
+      : status === "failed"
+        ? "border-rose-400/40 bg-rose-400/10 text-rose-200"
+        : "border-slate-500 bg-slate-500/10 text-slate-200";
+  const date = (value?: string | null) => value
+    ? new Date(value).toLocaleString(fa ? "fa-IR" : "en-US", { dateStyle: "medium", timeStyle: "short" })
+    : "—";
+
+  return (
+    <section className="space-y-4 rounded-2xl border border-cyan-500/30 bg-[#0d192d] p-4 text-slate-100" aria-labelledby="scheduler-admin-title">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300">Primer AI · Operations</p>
+          <h3 id="scheduler-admin-title" className="mt-1 text-lg font-bold">
+            {fa ? "نظارت مدیریتی زمان‌بند پایش دارویی" : "Pharma scheduler operations"}
+          </h3>
+          <p className="mt-1 text-sm text-slate-400">
+            {fa ? "نمای تجمیعی و فقط‌خواندنی؛ بدون نمایش اطلاعات کاربران یا جزئیات محرمانه خطاها." : "Read-only aggregate view. User identities and sensitive error details are never shown."}
+          </p>
+        </div>
+        <button type="button" onClick={() => void load(true)} disabled={loading || refreshing}
+          className="rounded-lg border border-cyan-400/40 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-400/10 disabled:opacity-50">
+          {refreshing ? (fa ? "در حال بروزرسانی…" : "Refreshing…") : (fa ? "بروزرسانی" : "Refresh")}
+        </button>
+      </header>
+
+      {loading && !snapshot && <p className="text-sm text-slate-400">{fa ? "در حال دریافت وضعیت…" : "Loading scheduler status…"}</p>}
+      {error && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">{error}</p>}
+
+      {snapshot && <>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className={metric}>
+            <p className={muted}>{fa ? "پیکربندی امنیتی" : "Scheduler secret"}</p>
+            <p className="mt-2 text-lg font-bold">{snapshot.scheduler_configured ? (fa ? "تنظیم شده" : "Configured") : (fa ? "تنظیم نشده" : "Not configured")}</p>
+          </div>
+          <div className={metric}>
+            <p className={muted}>{fa ? "برنامه‌های فعال" : "Enabled schedules"}</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{snapshot.enabled_schedules}</p>
+          </div>
+          <div className={metric}>
+            <p className={muted}>{fa ? "وضعیت آخرین اجرا" : "Latest run status"}</p>
+            <p className="mt-2">
+              <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass}`}>
+                {status === "no_runs" ? (fa ? "بدون اجرا" : "No runs yet") : status}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {snapshot.latest_run ? <div className="rounded-xl border border-slate-700 bg-[#111f36] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-semibold">{fa ? "جزئیات آخرین اجرا" : "Latest run details"}</h4>
+            <span className="font-mono text-xs text-slate-400">RUN #{snapshot.latest_run.run_id}</span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              [fa ? "کاربران در صف" : "Users due", snapshot.latest_run.users_due],
+              [fa ? "بررسی‌شده" : "Users checked", snapshot.latest_run.users_checked],
+              [fa ? "تعداد خطاها" : "Error count", snapshot.latest_run.error_count],
+              [fa ? "مدت اجرا" : "Duration", snapshot.latest_run.duration_ms == null ? "—" : `${snapshot.latest_run.duration_ms.toLocaleString()} ms`],
+            ].map(([label, value]) => <div key={String(label)}>
+              <p className={muted}>{label}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums">{value}</p>
+            </div>)}
+          </div>
+          <div className="mt-4 grid gap-2 border-t border-slate-700 pt-3 text-xs text-slate-400 sm:grid-cols-2">
+            <p>{fa ? "شروع: " : "Started: "}{date(snapshot.latest_run.started_at)}</p>
+            <p>{fa ? "پایان: " : "Finished: "}{date(snapshot.latest_run.finished_at)}</p>
+          </div>
+        </div> : <p className="rounded-xl border border-dashed border-slate-600 p-4 text-sm text-slate-400">
+          {fa ? "هنوز اجرای زمان‌بندی‌شده‌ای ثبت نشده است." : "No scheduler run has been recorded yet."}
+        </p>}
+        <p className="text-end text-[11px] text-slate-500">
+          {fa ? "آخرین بروزرسانی: " : "Last updated: "}{date(updatedAt)}
+          {" · "}{fa ? "بروزرسانی خودکار هر ۶۰ ثانیه" : "Auto-refresh every 60 seconds"}
+        </p>
+      </>}
+    </section>
+  );
+}
