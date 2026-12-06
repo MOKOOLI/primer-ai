@@ -18,6 +18,7 @@ type Snapshot = {
   enabled_schedules: number;
   latest_run: LatestRun | null;
 };
+type HistoryItem = LatestRun;
 
 const metric = "rounded-xl border border-slate-700 bg-[#172743] p-3";
 const muted = "text-xs text-slate-400";
@@ -25,6 +26,7 @@ const muted = "text-xs text-slate-400";
 export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
   const fa = lang === "fa";
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -35,8 +37,12 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
     if (quiet) setRefreshing(true);
     else setLoading(true);
     try {
-      const result = await call("/pharma/alerts/internal/scheduler/status");
+      const [result, historyResult] = await Promise.all([
+        call("/pharma/alerts/internal/scheduler/status"),
+        call("/pharma/alerts/internal/scheduler/history?limit=12"),
+      ]);
       setSnapshot(result as Snapshot);
+      setHistory(Array.isArray(historyResult?.items) ? historyResult.items as HistoryItem[] : []);
       setError("");
       setHidden(false);
       setUpdatedAt(new Date().toISOString());
@@ -137,6 +143,32 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
         </div> : <p className="rounded-xl border border-dashed border-slate-600 p-4 text-sm text-slate-400">
           {fa ? "هنوز اجرای زمان‌بندی‌شده‌ای ثبت نشده است." : "No scheduler run has been recorded yet."}
         </p>}
+        <div className="rounded-xl border border-slate-700 bg-[#111f36] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-semibold">{fa ? "روند اجراهای اخیر" : "Recent execution trend"}</h4>
+            <span className={muted}>{fa ? "۱۲ اجرای اخیر" : "Last 12 runs"}</span>
+          </div>
+          {history.length ? <>
+            <div className="mt-4 flex h-28 items-end gap-2" role="img"
+              aria-label={fa ? "نمودار تعداد کاربران بررسی‌شده در اجراهای اخیر" : "Users checked across recent scheduler runs"}>
+              {history.slice().reverse().map((run) => {
+                const max = Math.max(1, ...history.map((entry) => entry.users_checked));
+                const height = Math.max(5, Math.round((run.users_checked / max) * 100));
+                const barClass = run.status === "completed" ? "bg-emerald-400" : run.status === "partial" ? "bg-amber-400" : "bg-rose-400";
+                return <div key={run.run_id} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                  <span className="text-[10px] tabular-nums text-slate-400">{run.users_checked}</span>
+                  <div className={`w-full max-w-8 rounded-t-md ${barClass}`} style={{ height: `${height}%` }} title={`Run #${run.run_id}: ${run.users_checked} checked, ${run.error_count} errors`} />
+                </div>;
+              })}
+            </div>
+            <div className="mt-3 space-y-2 border-t border-slate-700 pt-3">
+              {history.slice(0, 5).map((run) => <div key={run.run_id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-mono text-slate-400">#{run.run_id} · {date(run.started_at)}</span>
+                <span className="text-slate-300">{run.users_checked}/{run.users_due} {fa ? "بررسی‌شده" : "checked"} · <span className={run.error_count ? "text-amber-300" : "text-emerald-300"}>{run.error_count} {fa ? "خطا" : "errors"}</span></span>
+              </div>)}
+            </div>
+          </> : <p className="mt-3 text-sm text-slate-400">{fa ? "هنوز سابقه‌ای برای نمایش وجود ندارد." : "No execution history is available yet."}</p>}
+        </div>
         <p className="text-end text-[11px] text-slate-500">
           {fa ? "آخرین بروزرسانی: " : "Last updated: "}{date(updatedAt)}
           {" · "}{fa ? "بروزرسانی خودکار هر ۶۰ ثانیه" : "Auto-refresh every 60 seconds"}
