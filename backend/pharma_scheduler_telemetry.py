@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timezone
 
 import sqlalchemy
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
 
