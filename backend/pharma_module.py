@@ -86,6 +86,7 @@ from pharma_routes_org import register_org_routes
 from pharma_partner_access import register_partner_access_routes
 from pharma_routes_research import register_research_routes
 from pharma_alerts import register_safety_alert_routes
+from pharma_scheduler_telemetry import register_pharma_workflow_heartbeat
 try:  # optional modules: never block the core Pharma API
     from pharma_vaccine import register_vaccine_routes
     from pharma_workspace import register_workspace_routes
@@ -160,6 +161,10 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
     register_safety_alert_routes(
         router, database=database, metadata=metadata, engine=engine,
         get_current_user=get_current_user, egress=egress, scheduler_router=scheduler_router,
+        require_admin=access_layer["require_admin"],
+    )
+    register_pharma_workflow_heartbeat(
+        scheduler_router, database=database, metadata=metadata, engine=engine,
         require_admin=access_layer["require_admin"],
     )
 
