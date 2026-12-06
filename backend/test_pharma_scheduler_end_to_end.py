@@ -62,12 +62,17 @@ class PharmaSchedulerEndToEndTests(unittest.IsolatedAsyncioTestCase):
         self.metadata = sqlalchemy.MetaData()
         self.database = SQLiteAsyncAdapter(self.engine)
         self.router = APIRouter()
+
+        async def require_admin():
+            return {"id": 71001}
+
         register_safety_alert_routes(
             self.router,
             database=self.database,
             metadata=self.metadata,
             engine=self.engine,
             get_current_user=lambda: {"id": 71001},
+            require_admin=require_admin,
         )
         self.routes = {
             route.path: route.endpoint
@@ -75,6 +80,7 @@ class PharmaSchedulerEndToEndTests(unittest.IsolatedAsyncioTestCase):
             if hasattr(route, "endpoint")
         }
         self.scheduler_endpoint = self.routes["/alerts/internal/scheduler/run"]
+        self.scheduler_status_endpoint = self.routes["/alerts/internal/scheduler/status"]
         (
             self.watchlist,
             self.alerts,
@@ -165,6 +171,42 @@ class PharmaSchedulerEndToEndTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(refresh_run["status"], "completed")
         self.assertEqual(refresh_run["checked_drugs"], 1)
+
+    async def test_admin_scheduler_status_exposes_aggregates_only(self):
+        now = datetime.now(timezone.utc).isoformat()
+        await self.database.execute(
+            self.schedules.insert().values(
+                user_id=71001,
+                enabled=True,
+                interval_hours=6,
+                next_run_at=now,
+                last_run_at="",
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        await self.database.execute(
+            self.scheduler_runs.insert().values(
+                status="partial",
+                users_due=3,
+                users_checked=2,
+                errors='[{"user_id":71001,"error":"refresh_failed"}]',
+                started_at=now,
+                finished_at=now,
+                duration_ms=1250,
+            )
+        )
+
+        result = await self.scheduler_status_endpoint(admin={"id": 71001})
+
+        self.assertTrue(result["scheduler_configured"])
+        self.assertEqual(result["enabled_schedules"], 1)
+        self.assertEqual(result["latest_run"]["status"], "partial")
+        self.assertEqual(result["latest_run"]["users_due"], 3)
+        self.assertEqual(result["latest_run"]["users_checked"], 2)
+        self.assertEqual(result["latest_run"]["error_count"], 1)
+        self.assertNotIn("errors", result["latest_run"])
+        self.assertNotIn("user_id", result["latest_run"])
 
     async def test_invalid_scheduler_token_does_not_create_a_run(self):
         with self.assertRaises(HTTPException) as raised:
