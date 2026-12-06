@@ -32,7 +32,7 @@ def register_pharma_workflow_heartbeat(scheduler_router: APIRouter, *, database,
     )
     metadata.create_all(bind=engine, tables=[table])
 
-    @scheduler_router.post("/pharma/alerts/internal/scheduler/workflow-heartbeat")
+    @scheduler_router.post("/alerts/internal/scheduler/workflow-heartbeat")
     async def record_workflow_heartbeat(
         body: WorkflowHeartbeat,
         scheduler_token: str | None = Header(default=None, alias="X-Pharma-Scheduler-Token"),
@@ -70,7 +70,7 @@ def register_pharma_workflow_heartbeat(scheduler_router: APIRouter, *, database,
                 ))
         return {"recorded": True}
 
-    @scheduler_router.get("/pharma/alerts/internal/scheduler/workflow-status")
+    @scheduler_router.get("/alerts/internal/scheduler/workflow-status")
     async def workflow_status(admin=Depends(require_admin)):
         latest = await database.fetch_one(
             table.select().order_by(table.c.started_at.desc(), table.c.id.desc()).limit(1)
