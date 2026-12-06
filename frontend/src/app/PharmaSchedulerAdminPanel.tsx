@@ -272,6 +272,7 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
               return <div key={`${run.run_id}-${run.run_attempt}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700/70 px-3 py-2 text-xs">
                 <span className="font-mono text-slate-300">#{run.run_id} · {fa ? "تلاش" : "attempt"} {run.run_attempt}</span>
                 <span className="text-slate-400">{date(run.started_at)}</span>
+                <a href={`https://github.com/MOKOOLI/primer-ai/actions/runs/${encodeURIComponent(run.run_id)}`} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline-offset-2 hover:underline">{fa ? "مشاهده اجرا ↗" : "View run ↗"}</a>
                 <span className={`rounded-full border px-2 py-1 font-semibold ${runClass}`}>{runLabel}</span>
               </div>;
             })}
