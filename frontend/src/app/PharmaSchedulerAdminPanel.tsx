@@ -37,12 +37,16 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
     if (quiet) setRefreshing(true);
     else setLoading(true);
     try {
-      const [result, historyResult] = await Promise.all([
-        call("/pharma/alerts/internal/scheduler/status"),
-        call("/pharma/alerts/internal/scheduler/history?limit=12"),
-      ]);
+      const result = await call("/pharma/alerts/internal/scheduler/status");
       setSnapshot(result as Snapshot);
-      setHistory(Array.isArray(historyResult?.items) ? historyResult.items as HistoryItem[] : []);
+      // History is an additive feature: keep the core status panel usable while
+      // the backend rollout is in progress or if the history endpoint is unavailable.
+      try {
+        const historyResult = await call("/pharma/alerts/internal/scheduler/history?limit=12");
+        setHistory(Array.isArray(historyResult?.items) ? historyResult.items as HistoryItem[] : []);
+      } catch {
+        setHistory([]);
+      }
       setError("");
       setHidden(false);
       setUpdatedAt(new Date().toISOString());
