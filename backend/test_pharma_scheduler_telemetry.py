@@ -7,7 +7,7 @@ import sqlalchemy
 from fastapi import APIRouter, HTTPException
 from sqlalchemy.pool import StaticPool
 
-from pharma_scheduler_telemetry import register_pharma_workflow_heartbeat
+from pharma_scheduler_telemetry import WorkflowHeartbeat, register_pharma_workflow_heartbeat
 
 
 class _Record(dict):
@@ -61,7 +61,7 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_start_and_completion_are_recorded_separately(self):
         await self.record(
-            body={"run_id": "987654", "run_attempt": 1, "event": "started"},
+            body=WorkflowHeartbeat(run_id="987654", run_attempt=1, event="started"),
             scheduler_token="test-secret",
         )
         running = await self.status(admin={"id": 1})
@@ -69,7 +69,7 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(running["latest_workflow"]["run_id"], "987654")
 
         await self.record(
-            body={"run_id": "987654", "run_attempt": 1, "event": "completed", "conclusion": "success"},
+            body=WorkflowHeartbeat(run_id="987654", run_attempt=1, event="completed", conclusion="success"),
             scheduler_token="test-secret",
         )
         complete = await self.status(admin={"id": 1})
@@ -80,14 +80,14 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
     async def test_invalid_token_is_rejected(self):
         with self.assertRaises(HTTPException) as raised:
             await self.record(
-                body={"run_id": "987654", "run_attempt": 1, "event": "started"},
+                body=WorkflowHeartbeat(run_id="987654", run_attempt=1, event="started"),
                 scheduler_token="wrong",
             )
         self.assertEqual(raised.exception.status_code, 401)
 
     async def test_status_is_aggregate_only(self):
         await self.record(
-            body={"run_id": "987654", "run_attempt": 2, "event": "completed", "conclusion": "failure"},
+            body=WorkflowHeartbeat(run_id="987654", run_attempt=2, event="completed", conclusion="failure"),
             scheduler_token="test-secret",
         )
         result = await self.status(admin={"id": 1})
