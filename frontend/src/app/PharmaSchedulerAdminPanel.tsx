@@ -72,6 +72,22 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
   if (hidden) return null;
 
   const status = snapshot?.latest_run?.status || "no_runs";
+  // The canonical worker is scheduled every 15 minutes. A 35-minute
+  // threshold allows normal GitHub Actions scheduling jitter while surfacing
+  // a missed/paused workflow without treating an empty queue as an error.
+  const latestStartedAt = snapshot?.latest_run?.started_at;
+  const latestAgeMs = latestStartedAt ? Math.max(0, Date.now() - new Date(latestStartedAt).getTime()) : null;
+  const freshness = latestAgeMs === null ? "waiting" : latestAgeMs > 35 * 60 * 1000 ? "delayed" : "fresh";
+  const freshnessClass = freshness === "fresh"
+    ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200"
+    : freshness === "delayed"
+      ? "border-amber-400/40 bg-amber-400/10 text-amber-200"
+      : "border-slate-500 bg-slate-500/10 text-slate-200";
+  const freshnessLabel = freshness === "fresh"
+    ? (fa ? "به‌موقع" : "On schedule")
+    : freshness === "delayed"
+      ? (fa ? "با تأخیر" : "Delayed")
+      : (fa ? "در انتظار اولین اجرا" : "Awaiting first run");
   const statusClass = status === "completed"
     ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200"
     : status === "partial"
@@ -105,7 +121,7 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
       {error && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">{error}</p>}
 
       {snapshot && <>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className={metric}>
             <p className={muted}>{fa ? "پیکربندی امنیتی" : "Scheduler secret"}</p>
             <p className="mt-2 text-lg font-bold">{snapshot.scheduler_configured ? (fa ? "تنظیم شده" : "Configured") : (fa ? "تنظیم نشده" : "Not configured")}</p>
@@ -120,6 +136,19 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
               <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass}`}>
                 {status === "no_runs" ? (fa ? "بدون اجرا" : "No runs yet") : status}
               </span>
+            </p>
+          </div>
+          <div className={metric}>
+            <p className={muted}>{fa ? "ضربان زمان‌بند" : "Scheduler heartbeat"}</p>
+            <p className="mt-2">
+              <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${freshnessClass}`}>
+                {freshnessLabel}
+              </span>
+            </p>
+            <p className="mt-2 text-[11px] text-slate-400">
+              {latestAgeMs === null
+                ? (fa ? "هنوز اجرای موفق/ناموفق ثبت نشده" : "No recorded execution yet")
+                : (fa ? `آخرین اجرا ${Math.floor(latestAgeMs / 60000)} دقیقه قبل` : `Last run ${Math.floor(latestAgeMs / 60000)} min ago`)}
             </p>
           </div>
         </div>
