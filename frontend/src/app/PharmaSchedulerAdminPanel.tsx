@@ -115,6 +115,34 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
   const date = (value?: string | null) => value
     ? new Date(value).toLocaleString(fa ? "fa-IR" : "en-US", { dateStyle: "medium", timeStyle: "short" })
     : "—";
+  // GitHub Actions has its own 15-minute cadence. Keep this independent from
+  // the database worker heartbeat so a successful old run cannot look healthy.
+  const workflowAgeMs = workflowRun?.started_at
+    ? Math.max(0, Date.now() - new Date(workflowRun.started_at).getTime())
+    : null;
+  const workflowIsRunning = workflowRun?.status === "running";
+  const workflowFailed = Boolean(workflowRun && workflowRun.status === "completed" && workflowRun.conclusion !== "success");
+  const workflowFresh = workflowAgeMs !== null && workflowAgeMs <= 35 * 60 * 1000;
+  const workflowStuck = Boolean(workflowIsRunning && workflowAgeMs !== null && workflowAgeMs > 25 * 60 * 1000);
+  const workflowHealth = !workflowRun ? "waiting" : workflowFailed ? "failed" : workflowStuck ? "delayed" : workflowIsRunning ? "running" : workflowFresh ? "fresh" : "delayed";
+  const workflowHealthClass = workflowHealth === "fresh"
+    ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200"
+    : workflowHealth === "running"
+      ? "border-cyan-400/40 bg-cyan-400/10 text-cyan-200"
+      : workflowHealth === "failed"
+        ? "border-rose-400/40 bg-rose-400/10 text-rose-200"
+        : workflowHealth === "delayed"
+          ? "border-amber-400/40 bg-amber-400/10 text-amber-200"
+          : "border-slate-500 bg-slate-500/10 text-slate-200";
+  const workflowHealthLabel = workflowHealth === "fresh"
+    ? (fa ? "به‌روز" : "Fresh")
+    : workflowHealth === "running"
+      ? (fa ? "در حال اجرا" : "Running")
+      : workflowHealth === "failed"
+        ? (fa ? "ناموفق" : "Failed")
+        : workflowHealth === "delayed"
+          ? (fa ? "با تأخیر" : "Delayed")
+          : (fa ? "در انتظار اولین گزارش" : "Awaiting first heartbeat");
 
   return (
     <section className="space-y-4 rounded-2xl border border-cyan-500/30 bg-[#0d192d] p-4 text-slate-100" aria-labelledby="scheduler-admin-title">
@@ -169,19 +197,20 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
             </p>
           </div>
           <div className={metric}>
-            <p className={muted}>{fa ? "وضعیت GitHub Actions" : "GitHub Actions workflow"}</p>
-            <p className="mt-2 text-lg font-bold">
-              {workflowRun
-                ? workflowRun.status === "running"
-                  ? (fa ? "در حال اجرا" : "Running")
-                  : (workflowRun.conclusion || workflowRun.status)
-                : (fa ? "در انتظار گزارش" : "Awaiting telemetry")}
+            <p className={muted}>{fa ? "سلامت GitHub Actions" : "GitHub Actions health"}</p>
+            <p className="mt-2">
+              <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${workflowHealthClass}`}>
+                {workflowHealthLabel}
+              </span>
             </p>
             <p className="mt-2 text-[11px] text-slate-400">
               {workflowRun
                 ? `#${workflowRun.run_id} · ${fa ? "تلاش" : "attempt"} ${workflowRun.run_attempt} · ${date(workflowRun.started_at)}`
                 : (fa ? "هنوز ضربان Workflow دریافت نشده" : "No workflow heartbeat received yet")}
             </p>
+            {workflowAgeMs !== null && <p className="mt-1 text-[11px] text-slate-400">
+              {fa ? `از شروع ${Math.floor(workflowAgeMs / 60000)} دقیقه گذشته` : `${Math.floor(workflowAgeMs / 60000)} min since start`}
+            </p>}
           </div>
         </div>
 
