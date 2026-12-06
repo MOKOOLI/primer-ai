@@ -41,7 +41,9 @@ class SQLiteAsyncAdapter:
             return [_Record(row) for row in rows]
 
     async def fetch_one(self, statement):
-        with self.engine.connect() as connection:
+        # The scheduler uses fetch_one(update.returning(...)) to claim a due
+        # schedule. Commit that DML statement just like the production adapter.
+        with self.engine.begin() as connection:
             row = connection.execute(statement).mappings().first()
             return _Record(row) if row is not None else None
 
