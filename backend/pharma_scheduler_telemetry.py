@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timezone
 
 import sqlalchemy
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
 
@@ -86,3 +86,23 @@ def register_pharma_workflow_heartbeat(scheduler_router: APIRouter, *, database,
             "started_at": item["started_at"],
             "completed_at": item["completed_at"],
         }}
+
+    @scheduler_router.get("/alerts/internal/scheduler/workflow-history")
+    async def workflow_history(
+        limit: int = Query(default=8, ge=1, le=20),
+        admin=Depends(require_admin),
+    ):
+        rows = await database.fetch_all(
+            table.select().order_by(table.c.started_at.desc(), table.c.id.desc()).limit(limit)
+        )
+        return {"items": [
+            {
+                "run_id": row["workflow_run_id"],
+                "run_attempt": row["run_attempt"],
+                "status": row["status"],
+                "conclusion": row["conclusion"],
+                "started_at": row["started_at"],
+                "completed_at": row["completed_at"],
+            }
+            for row in rows
+        ]}
