@@ -23,6 +23,7 @@ const PharmaSafetyPanel = dynamic(() => import("./PharmaSafetyPanel"), { ssr: fa
 const PharmaRegulatoryPanel = dynamic(() => import("./PharmaRegulatoryPanel"), { ssr: false });
 const PharmaEmaPanel = dynamic(() => import("./PharmaEmaPanel"), { ssr: false });
 const PharmaSafetyAlertCenter = dynamic(() => import("./PharmaSafetyAlertCenter"), { ssr: false });
+const PharmaSchedulerAdminPanel = dynamic(() => import("./PharmaSchedulerAdminPanel"), { ssr: false });
 
 import type {
   PharmaDrug as Drug,
@@ -316,6 +317,7 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
       <PharmaRegulatoryPanel call={call} lang={lang} />
       <PharmaEmaPanel call={call} lang={lang} />
       <PharmaSafetyAlertCenter call={call} lang={lang} />
+      <PharmaSchedulerAdminPanel call={call} lang={lang} />
 
       <PharmaStructureViewer call={call} lang={lang} suggestedPdb={suggestedPdb} />
       <PharmaDockingPanel call={call} lang={lang} />
