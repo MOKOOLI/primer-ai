@@ -150,6 +150,16 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
         : workflowHealth === "delayed"
           ? (fa ? "با تأخیر" : "Delayed")
           : (fa ? "در انتظار اولین گزارش" : "Awaiting first heartbeat");
+  // Summarize completed executions only; an in-flight run must not distort reliability.
+  const completedWorkflowRuns = workflowHistory.filter((run) => run.status === "completed");
+  const successfulWorkflowRuns = completedWorkflowRuns.filter((run) => run.conclusion === "success");
+  const failedWorkflowRuns = completedWorkflowRuns.filter((run) => run.conclusion !== "success");
+  const workflowSuccessRate = completedWorkflowRuns.length
+    ? Math.round((successfulWorkflowRuns.length / completedWorkflowRuns.length) * 100)
+    : null;
+  const latestSuccessfulWorkflow = workflowHistory.find(
+    (run) => run.status === "completed" && run.conclusion === "success",
+  );
 
   return (
     <section className="space-y-4 rounded-2xl border border-cyan-500/30 bg-[#0d192d] p-4 text-slate-100" aria-labelledby="scheduler-admin-title">
@@ -225,6 +235,25 @@ export default function PharmaSchedulerAdminPanel({ call, lang }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-semibold">{fa ? "تاریخچه اجرای GitHub Actions" : "GitHub Actions run history"}</h4>
             <span className={muted}>{fa ? "۸ اجرای اخیر" : "Last 8 runs"}</span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className={metric}>
+              <p className={muted}>{fa ? "نرخ موفقیت" : "Success rate"}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums">{workflowSuccessRate === null ? "—" : `${workflowSuccessRate}%`}</p>
+              <p className="mt-1 text-[10px] text-slate-400">{fa ? "از اجراهای تکمیل‌شده" : "Completed runs only"}</p>
+            </div>
+            <div className={metric}>
+              <p className={muted}>{fa ? "موفق" : "Successful"}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-emerald-300">{successfulWorkflowRuns.length}</p>
+            </div>
+            <div className={metric}>
+              <p className={muted}>{fa ? "ناموفق" : "Unsuccessful"}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-rose-300">{failedWorkflowRuns.length}</p>
+            </div>
+            <div className={metric}>
+              <p className={muted}>{fa ? "آخرین اجرای موفق" : "Last success"}</p>
+              <p className="mt-2 text-xs font-semibold text-slate-200">{latestSuccessfulWorkflow ? date(latestSuccessfulWorkflow.completed_at || latestSuccessfulWorkflow.started_at) : "—"}</p>
+            </div>
           </div>
           {workflowHistory.length ? <div className="mt-3 space-y-2">
             {workflowHistory.map((run) => {
