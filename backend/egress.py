@@ -100,9 +100,14 @@ class Egress:
         if uid is not None:
             try:
                 private = await self.is_private(uid)
-            except Exception:
-                log.exception("could not read private-mode setting; treating as off")
-                private = False
+            except Exception as exc:
+                # Fail closed: if the privacy preference cannot be verified, do not
+                # send user-supplied research data to an external provider.
+                log.exception("could not read private-mode setting; blocking external call")
+                raise HTTPException(
+                    503,
+                    "Privacy settings are temporarily unavailable; external service calls are blocked. Please retry later.",
+                ) from exc
             if private:
                 raise HTTPException(403, "Private mode is on: calls to external services are disabled for your account")
         try:

@@ -2776,6 +2776,8 @@ async def delete_account(request: Request, current_user: dict = Depends(get_curr
             if table is not None and "user_id" in table.c:
                 await database.execute(table.delete().where(table.c.user_id == uid))
         await database.execute(auth_tokens.delete().where(auth_tokens.c.user_id == uid))
+        # Remove the provider-side identity link in the same transaction as the account.
+        await database.execute(google_identities.delete().where(google_identities.c.user_id == uid))
         await database.execute(consent_events_table.delete().where(consent_events_table.c.user_id == uid))
         await database.execute(background_jobs_table.delete().where(background_jobs_table.c.user_id == uid))
         await database.execute(saved_primers_v2.delete().where(saved_primers_v2.c.user_id == uid))
