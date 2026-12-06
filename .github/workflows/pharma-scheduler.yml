@@ -1,0 +1,44 @@
+name: Pharma scheduled safety monitoring
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pharma-scheduled-monitoring
+  cancel-in-progress: false
+
+jobs:
+  run-scheduler:
+    name: Run the canonical Pharma safety worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install --upgrade pip && pip install -r backend/requirements.txt
+
+      - name: Run validated scheduler worker
+        env:
+          BIOAIFLOW_API_URL: https://primer-ai.onrender.com
+          PHARMA_SCHEDULER_SECRET: ${{ secrets.PHARMA_SCHEDULER_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PHARMA_SCHEDULER_SECRET}" ]]; then
+            echo "::error::Missing repository Actions secret PHARMA_SCHEDULER_SECRET."
+            exit 1
+          fi
+          python backend/pharma_safety_scheduler.py
