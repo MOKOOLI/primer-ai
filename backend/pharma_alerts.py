@@ -239,7 +239,7 @@ def _load_ema(kind: str) -> dict:
     return dataset
 
 
-def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None, scheduler_router: APIRouter | None = None):
+def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None, scheduler_router: APIRouter | None = None, require_admin=None):
     watchlist, alerts, runs, versions, schedules, scheduler_runs = define_alert_tables(metadata)
     # Additive tables preserve existing user alerts and audit history.
     metadata.create_all(bind=engine, tables=[watchlist, alerts, runs, versions, schedules, scheduler_runs])
@@ -616,6 +616,43 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 status_code=502,
                 detail="Safety-source refresh failed; the attempt was recorded in audit history",
             ) from None
+
+    if require_admin is not None:
+        @router.get("/alerts/internal/scheduler/status")
+        async def scheduler_status(admin=Depends(require_admin)):
+            latest = await database.fetch_one(
+                scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(1)
+            )
+            enabled_schedules = await database.fetch_val(
+                sqlalchemy.select(sqlalchemy.func.count()).select_from(schedules).where(
+                    schedules.c.enabled.is_(True)
+                )
+            )
+            latest_run = None
+            if latest:
+                item = dict(latest._mapping)
+                try:
+                    recorded_errors = json.loads(item.get("errors") or "[]")
+                    error_count = len(recorded_errors) if isinstance(recorded_errors, list) else 0
+                except (TypeError, ValueError):
+                    error_count = 0
+                # Aggregate operational metadata only. Never expose user IDs,
+                # raw error objects, drug names, or source payloads.
+                latest_run = {
+                    "run_id": item["id"],
+                    "status": item["status"],
+                    "users_due": item["users_due"],
+                    "users_checked": item["users_checked"],
+                    "error_count": error_count,
+                    "started_at": item["started_at"],
+                    "finished_at": item["finished_at"],
+                    "duration_ms": item["duration_ms"],
+                }
+            return {
+                "scheduler_configured": bool(os.getenv("PHARMA_SCHEDULER_SECRET")),
+                "enabled_schedules": int(enabled_schedules or 0),
+                "latest_run": latest_run,
+            }
 
     @scheduler_target.post("/alerts/internal/scheduler/run")
     async def run_scheduled_monitoring(
