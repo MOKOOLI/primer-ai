@@ -32,6 +32,10 @@ class SQLiteAdapter:
             row = connection.execute(statement).mappings().first()
             return _Record(row) if row is not None else None
 
+    async def fetch_all(self, statement):
+        with self.engine.connect() as connection:
+            return [_Record(row) for row in connection.execute(statement).mappings().all()]
+
 
 class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -52,6 +56,7 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
         self.routes = {route.path: route.endpoint for route in self.router.routes}
         self.record = self.routes["/alerts/internal/scheduler/workflow-heartbeat"]
         self.status = self.routes["/alerts/internal/scheduler/workflow-status"]
+        self.history = self.routes["/alerts/internal/scheduler/workflow-history"]
         self.secret_patch = patch.dict(os.environ, {"PHARMA_SCHEDULER_SECRET": "test-secret"})
         self.secret_patch.start()
 
@@ -84,6 +89,18 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
                 scheduler_token="wrong",
             )
         self.assertEqual(raised.exception.status_code, 401)
+
+    async def test_workflow_history_is_limited_and_aggregate_only(self):
+        for run_id in ("100", "101", "102"):
+            await self.record(
+                body=WorkflowHeartbeat(run_id=run_id, run_attempt=1, event="completed", conclusion="success"),
+                scheduler_token="test-secret",
+            )
+        result = await self.history(limit=2, admin={"id": 1})
+        self.assertEqual(len(result["items"]), 2)
+        self.assertEqual(result["items"][0]["run_id"], "102")
+        self.assertNotIn("user_id", result["items"][0])
+        self.assertNotIn("secret", result["items"][0])
 
     async def test_status_is_aggregate_only(self):
         await self.record(
