@@ -654,6 +654,33 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 "latest_run": latest_run,
             }
 
+        @router.get("/alerts/internal/scheduler/history")
+        async def scheduler_history(limit: int = Query(12, ge=1, le=50), admin=Depends(require_admin)):
+            rows = await database.fetch_all(
+                scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(limit)
+            )
+            items = []
+            for row in rows:
+                item = dict(row._mapping)
+                try:
+                    recorded_errors = json.loads(item.get("errors") or "[]")
+                    error_count = len(recorded_errors) if isinstance(recorded_errors, list) else 0
+                except (TypeError, ValueError):
+                    error_count = 0
+                # History is aggregate-only: no user IDs, raw errors, drug names,
+                # or source payloads leave the database.
+                items.append({
+                    "run_id": item["id"],
+                    "status": item["status"],
+                    "users_due": item["users_due"],
+                    "users_checked": item["users_checked"],
+                    "error_count": error_count,
+                    "started_at": item["started_at"],
+                    "finished_at": item["finished_at"],
+                    "duration_ms": item["duration_ms"],
+                })
+            return {"items": items}
+
     @scheduler_target.post("/alerts/internal/scheduler/run")
     async def run_scheduled_monitoring(
         scheduler_token: str | None = Header(default=None, alias="X-Pharma-Scheduler-Token"),
