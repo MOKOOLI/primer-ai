@@ -16,6 +16,12 @@ from sqlalchemy.pool import StaticPool
 from pharma_alerts import register_safety_alert_routes
 
 
+class _Record(dict):
+    @property
+    def _mapping(self):
+        return self
+
+
 class SQLiteAsyncAdapter:
     """Small async-shaped adapter over a synchronous in-memory SQLite engine."""
 
@@ -31,11 +37,13 @@ class SQLiteAsyncAdapter:
 
     async def fetch_all(self, statement):
         with self.engine.connect() as connection:
-            return connection.execute(statement).mappings().all()
+            rows = connection.execute(statement).mappings().all()
+            return [_Record(row) for row in rows]
 
     async def fetch_one(self, statement):
         with self.engine.connect() as connection:
-            return connection.execute(statement).mappings().first()
+            row = connection.execute(statement).mappings().first()
+            return _Record(row) if row is not None else None
 
     async def fetch_val(self, statement):
         with self.engine.connect() as connection:
@@ -114,8 +122,8 @@ class PharmaSchedulerEndToEndTests(unittest.IsolatedAsyncioTestCase):
     async def test_due_user_is_refreshed_and_next_run_is_claimed(self):
         await self._seed_due_user()
 
-        # Keep this a deterministic integration test: exercise the real refresh
-        # orchestration, but do not call EMA/FDA or create fabricated alerts.
+        # Exercise the real refresh orchestration without calling EMA/FDA or
+        # creating fabricated alerts.
         with (
             patch("pharma_alerts._load_ema", return_value={}),
             patch("pharma_alerts.search_ema_records", return_value=[]),
