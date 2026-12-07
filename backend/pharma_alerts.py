@@ -815,45 +815,31 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
             status="open", first_seen_at=now, resolved_at="", notification_sent_at="", **values
         ))
 
-    @router.get("/alerts/admin/scheduler-incidents")
-    async def get_scheduler_incidents(user=Depends(get_current_user), limit: int = Query(default=30, ge=1, le=100)):
-        allowed_admins = {
-            email.strip().casefold()
-            for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()
-        }
-        user_email = str(user.get("email") or "").strip().casefold()
-        if not allowed_admins or user_email not in allowed_admins:
-            raise HTTPException(404, "Not found")
-        rows = await database.fetch_all(
-            scheduler_incidents.select().order_by(
-                scheduler_incidents.c.first_seen_at.desc()
-            ).limit(limit)
-        )
-        return {"incidents": [{
-            "id": row["id"], "status": row["status"], "severity": row["severity"],
-            "reason": row["reason"], "consecutive_failures": row["consecutive_failures"],
-            "first_seen_at": row["first_seen_at"], "last_seen_at": row["last_seen_at"],
-            "resolved_at": row["resolved_at"],
-            "notification_sent_at": row["notification_sent_at"] or None,
-        } for row in rows]}
+    if require_admin is not None:
+        @router.get("/alerts/admin/scheduler-incidents")
+        async def get_scheduler_incidents(admin=Depends(require_admin), limit: int = Query(default=30, ge=1, le=100)):
+            rows = await database.fetch_all(
+                scheduler_incidents.select().order_by(
+                    scheduler_incidents.c.first_seen_at.desc()
+                ).limit(limit)
+            )
+            return {"incidents": [{
+                "id": row["id"], "status": row["status"], "severity": row["severity"],
+                "reason": row["reason"], "consecutive_failures": row["consecutive_failures"],
+                "first_seen_at": row["first_seen_at"], "last_seen_at": row["last_seen_at"],
+                "resolved_at": row["resolved_at"],
+            } for row in rows]}
 
-    @router.get("/alerts/admin/scheduler-health")
-    async def get_scheduler_health(user=Depends(get_current_user)):
-        allowed_admins = {
-            email.strip().casefold()
-            for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()
-        }
-        user_email = str(user.get("email") or "").strip().casefold()
-        if not allowed_admins or user_email not in allowed_admins:
-            raise HTTPException(404, "Not found")
-        rows = await database.fetch_all(
-            scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
-        )
-        return {
-            **_scheduler_health_snapshot(rows),
-            "scheduler_configured": bool(os.getenv("PHARMA_SCHEDULER_SECRET")),
-            "checked_at": datetime.now(timezone.utc).isoformat(),
-        }
+        @router.get("/alerts/admin/scheduler-health")
+        async def get_scheduler_health(admin=Depends(require_admin)):
+            rows = await database.fetch_all(
+                scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
+            )
+            return {
+                **_scheduler_health_snapshot(rows),
+                "scheduler_configured": bool(os.getenv("PHARMA_SCHEDULER_SECRET")),
+                "checked_at": datetime.now(timezone.utc).isoformat(),
+            }
 
     @scheduler_target.post("/alerts/internal/scheduler/run")
     async def run_scheduled_monitoring(
