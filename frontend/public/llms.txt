@@ -34,6 +34,7 @@ BioAIFlow brings together browser-based molecular biology tools, research learni
 
 - [Molecular Biology Learning Hub](https://www.bioaiflow.ir/learn)
 - [PCR Primer Design Guide](https://www.bioaiflow.ir/learn/pcr-primer-design-guide)
+- [qPCR Primer Design Guide](https://www.bioaiflow.ir/learn/qpcr-primer-design-guide): qPCR assay design criteria, amplicon specificity, controls and validation.
 - [RT-qPCR Delta-Delta Ct Guide](https://www.bioaiflow.ir/learn/qpcr-delta-delta-ct-guide)
 - [Multiplex PCR Guide](https://www.bioaiflow.ir/learn/multiplex-pcr-guide)
 - [Gibson Assembly Guide](https://www.bioaiflow.ir/learn/gibson-assembly-guide)

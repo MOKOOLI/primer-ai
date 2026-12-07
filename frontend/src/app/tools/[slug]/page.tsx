@@ -24,8 +24,8 @@ const tools: Record<string, ToolPage> = {
     interpretation: ["Treat Tm and GC values as screening metrics, not universal pass/fail guarantees; salt, magnesium, primer concentration and polymerase chemistry affect observed behavior.", "Check both primer sequences against the intended organism and transcriptome/genome, including relevant isoforms and pseudogenes.", "For RT-qPCR, consider exon-junction placement or intron-spanning amplicons where biologically appropriate."],
     validation: ["Run an independent specificity check such as NCBI Primer-BLAST and inspect predicted off-target products.", "Confirm a single product of the expected size by an appropriate method and evaluate amplification efficiency.", "Record the reference transcript or genome build, primer sequences, reaction conditions and analysis settings."],
     title: "Online Primer Design for PCR and qPCR",
-    metaTitle: "Online Primer Design Tool for PCR | BioAIFlow",
-    description: "Design PCR and qPCR primers in your browser with Primer3-based candidate generation, sequence annotation, Tm and GC checks, and optional specificity review.",
+    metaTitle: "Online PCR & qPCR Primer Design Tool | BioAIFlow",
+    description: "Use an online PCR and qPCR primer design tool with Primer3-based candidate generation, transcript context, melting-temperature and GC checks, and optional specificity review. Validate every assay independently.",
     intro: "BioAIFlow brings sequence input, transcript retrieval and primer design into one browser-based workflow. Start with a DNA sequence or retrieve a RefSeq transcript by gene symbol, then review candidate primer pairs and their key properties.",
     benefits: [
       "Design from a pasted DNA sequence or a gene/transcript lookup.",
