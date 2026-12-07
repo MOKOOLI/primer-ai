@@ -735,10 +735,13 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                         await refresh_alerts(user={"id": user_id})
                         checked += 1
                     except HTTPException as exc:
-                        retry_at = _scheduler_retry_at()
-                        await database.execute(schedules.update().where(
-                            (schedules.c.id == item["id"]) & schedules.c.enabled.is_(True)
-                        ).values(next_run_at=retry_at, updated_at=datetime.now(timezone.utc).isoformat()))
+                        # Retry only transient upstream/server failures. A permanent
+                        # client/configuration error should not create a retry loop.
+                        if exc.status_code == 429 or exc.status_code >= 500:
+                            retry_at = _scheduler_retry_at()
+                            await database.execute(schedules.update().where(
+                                (schedules.c.id == item["id"]) & schedules.c.enabled.is_(True)
+                            ).values(next_run_at=retry_at, updated_at=datetime.now(timezone.utc).isoformat()))
                         errors.append({"user_id": user_id, "status_code": exc.status_code})
                     except Exception:
                         retry_at = _scheduler_retry_at()
