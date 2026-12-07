@@ -46,7 +46,6 @@ const sections = [
     title: "6. Validate experimentally and report enough detail",
     body: "In-silico design is a candidate-generation step, not proof of assay performance. Confirm the expected product, inspect nonspecific amplification, and evaluate amplification efficiency using an appropriate dilution series when relevant. For dye-based qPCR, review melt-curve behavior; for probe assays, verify probe-specific controls. Record primer sequences, reference accession and version, software and parameter settings, reaction chemistry, controls, replicate structure and validation results so another researcher can reproduce the assay.",
   },
-  },
   {
     title: "7. A reproducible online primer-design workflow",
     body: "A browser-based primer design workflow should make its inputs and assumptions visible. Begin with a verified target sequence or gene/transcript record, select the organism and application, and set a product-size range that matches the experiment. Generate several candidate pairs rather than treating the first result as the answer. Compare Tm compatibility, GC content, primer length, product coordinates and available secondary-structure warnings. Save the selected sequences together with the target accession, reference version and design settings. If a tool retrieves a transcript automatically, verify the accession and isoform before relying on its coordinates.",
@@ -63,7 +62,8 @@ const sections = [
     title: "10. What to document for transparent primer reporting",
     body: "A useful primer record includes forward and reverse sequences written 5′ to 3′, target gene and organism, transcript or genome accession and version, expected product size, design software and version, parameter settings, specificity database and date checked. For qPCR, also document assay chemistry, reference genes, controls, biological and technical replicate structure, efficiency assessment and analysis method. Follow relevant reporting expectations, including the MIQE guidelines for quantitative real-time PCR. Clear records make it possible to review, reproduce and compare assays.",
   },
-]
+];
+
 const faqs = [
   { question: "Can I design PCR primers online?", answer: "Yes. Browser-based tools can generate candidate primer pairs from a supplied sequence or supported gene/transcript lookup. Verify the accession and organism, review design settings, and independently assess specificity before ordering primers." },
   { question: "Does Primer3 confirm that a primer pair is genome-specific?", answer: "No. Primer3 generates candidates; it is not a substitute for an independent genome-wide specificity check. Use NCBI Primer-BLAST with the appropriate organism and reference database, then inspect predicted products." },
@@ -77,8 +77,8 @@ const jsonLd = {
   "@graph": [
     {
       "@type": "Article",
-      headline: "PCR Primer Design: A Practical Guide",
-      description: "A practical guide to PCR primer selection, specificity assessment and experimental validation.",
+      headline: "Online PCR Primer Design: A Practical Guide",
+      description: "A practical guide to online PCR primer selection, specificity assessment and experimental validation.",
       mainEntityOfPage: { "@type": "WebPage", "@id": PAGE_URL },
       author: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL },
       publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL },
