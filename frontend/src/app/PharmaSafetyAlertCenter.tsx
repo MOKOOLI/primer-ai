@@ -17,7 +17,7 @@ type SchedulerHealth = {
 type SchedulerIncident = {
   id: number; status: "open" | "resolved"; severity: "warning" | "critical"; reason: string;
   consecutive_failures: number; first_seen_at: string; last_seen_at: string;
-  resolved_at: string | null; notification_sent_at: string | null;
+  resolved_at: string | null;
 };
 type WatchItem = { id: number; drug_name: string; created_at: string };
 type SchedulePreference = { enabled: boolean; interval_hours: number; next_run_at: string | null; last_run_at: string | null; scheduler_available: boolean };
