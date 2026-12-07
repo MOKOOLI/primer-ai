@@ -14,6 +14,7 @@ BioAIFlow is a browser-based molecular biology and bioinformatics research workb
 - [Gene and protein explorer](https://www.bioaiflow.ir/tools/gene-protein-explorer)
 - [Pharmaceutical research data bank](https://www.bioaiflow.ir/research/pharma-data-bank)
 - [Molecular biology learning hub](https://www.bioaiflow.ir/learn)
+- [qPCR primer design guide](https://www.bioaiflow.ir/learn/qpcr-primer-design-guide)
 - [Bioinformatics analysis services](https://www.bioaiflow.ir/services/bioinformatics-analysis)
 - [Scientific methodology and limitations](https://www.bioaiflow.ir/methodology)
 
