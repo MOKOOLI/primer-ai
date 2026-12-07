@@ -77,9 +77,15 @@ const tools: Record<string, ToolPage> = {
       "Review assumptions and report the method alongside the results.",
     ],
     faqs: [
+      { question: "What is the ΔΔCt method in RT-qPCR?", answer: "The comparative Ct method first normalizes the target Ct to a reference gene (ΔCt), then compares that normalized value with a calibrator group (ΔΔCt). Relative expression is commonly reported as 2^-ΔΔCt when its assumptions are appropriate." },
+      { question: "When is the 2^-ΔΔCt method appropriate?", answer: "The standard comparative-Ct approach assumes sufficiently similar amplification efficiencies for target and reference assays over the relevant range. If efficiencies differ materially, use an efficiency-aware method and report how efficiency was estimated." },
+      { question: "How do I choose a reference gene for RT-qPCR?", answer: "Do not assume a traditional housekeeping gene is stable in every tissue or treatment. Evaluate candidate reference genes under the actual experimental conditions and justify the normalization strategy; multiple validated reference genes may be appropriate." },
+      { question: "What is the difference between biological and technical replicates?", answer: "Biological replicates represent independent biological samples or experimental units. Technical replicates are repeated measurements of the same sample and help assess measurement precision; they do not increase the number of independent biological observations." },
+      { question: "What does qPCR amplification efficiency mean?", answer: "Efficiency describes how effectively template is amplified per cycle. A standard curve across serial dilutions can help estimate efficiency and linearity, but interpretation should consider the assay range, curve quality and experimental controls." },
+      { question: "Does a fold-change result prove statistical significance?", answer: "No. Fold change is an effect estimate, not a significance test. Statistical analysis should use an approach suited to the experimental design and biological replicate structure, with uncertainty reported." },
+      { question: "Which controls should I review in an RT-qPCR experiment?", answer: "Review no-template controls for contamination or nonspecific signal and minus-RT controls when genomic DNA contamination is a concern. Also inspect amplification and melt curves, assay specificity and sample quality where applicable." },
       { question: "Does the tool replace biological replicates or controls?", answer: "No. Appropriate biological replicates, no-template controls and minus-RT controls remain essential to a reliable experiment." },
       { question: "Can I inspect standard-curve performance?", answer: "Yes. When standard-curve data are provided, the workspace reports efficiency and R² with quality flags." },
-      { question: "Should fold-change outputs be interpreted automatically as significant?", answer: "No. Fold change is an effect estimate, not a statistical significance test. Use a suitable statistical model for your experimental design." },
     ],
     appTab: "qpcr",
   },
@@ -194,8 +200,12 @@ const tools: Record<string, ToolPage> = {
       "Explore linked literature and verify primary sources before citation.",
     ],
     faqs: [
-      { question: "Are AlphaFold structures experimental structures?", answer: "No. AlphaFold database structures are computational predictions and should be interpreted with their confidence information." },
-      { question: "Where does literature discovery come from?", answer: "The current application includes literature search through Europe PMC." },
+      { question: "How do I connect a gene to its protein product?", answer: "Start by confirming the organism and gene identifier, then follow the transcript-to-protein accession mapping. A gene can have multiple transcript isoforms and protein products, so verify accession versions and sequence correspondence before interpreting results." },
+      { question: "Why do transcript and protein isoforms matter?", answer: "Alternative splicing and alternative transcript usage can produce proteins with different sequences or domains. Make sure the transcript or isoform in the analysis matches the biological question and the accession used for structural or functional interpretation." },
+      { question: "Are AlphaFold structures experimental structures?", answer: "No. AlphaFold database structures are computational predictions, not experimentally determined structures. Review confidence information such as pLDDT and predicted aligned error where available, and distinguish low-confidence regions from well-supported structural predictions." },
+      { question: "What is the difference between UniProt and AlphaFold?", answer: "UniProt provides protein sequence and functional annotation records, while the AlphaFold Protein Structure Database provides predicted three-dimensional structures for many proteins. Cross-check that the protein accession and isoform match across resources." },
+      { question: "Can a protein structure prove a biological interaction?", answer: "No. A predicted or observed structure can support a hypothesis, but it does not by itself establish an interaction in a specific biological context. Review experimental evidence, construct boundaries, confidence and primary literature." },
+      { question: "Where does literature discovery come from?", answer: "The current application includes literature search through Europe PMC. Check the original publication and its methods before using an association as evidence." },
     ],
     appTab: "explorer",
   },
@@ -322,6 +332,29 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
             <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
               <Link href="/learn/multiplex-pcr-guide" className="text-emerald-800 underline">Read the multiplex PCR guide</Link>
               <Link href="/learn/pcr-primer-design-guide" className="text-emerald-800 underline">Review PCR primer design fundamentals</Link>
+            </div>
+          </section>
+        )}
+        {slug === "qpcr-analysis" && (
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
+            <h2 className="text-2xl font-bold text-[#101a30]">RT-qPCR analysis and reporting resources</h2>
+            <p className="mt-3 leading-7 text-slate-700">Review comparative-Ct assumptions, reference-gene validation, assay efficiency and experimental controls before interpreting relative expression.</p>
+            <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
+              <Link href="/learn/qpcr-primer-design-guide" className="text-emerald-800 underline">Read the qPCR primer design guide</Link>
+              <a href="https://doi.org/10.1373/clinchem.2008.112797" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">MIQE guidelines</a>
+              <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2955025/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">Reference-gene validation guidance</a>
+            </div>
+          </section>
+        )}
+        {slug === "gene-protein-explorer" && (
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
+            <h2 className="text-2xl font-bold text-[#101a30]">Gene, protein and structure reference databases</h2>
+            <p className="mt-3 leading-7 text-slate-700">Cross-check gene identifiers, protein accessions, isoform sequences and structure confidence before using an annotation or model in downstream research.</p>
+            <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
+              <a href="https://www.ncbi.nlm.nih.gov/gene/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">NCBI Gene</a>
+              <a href="https://www.uniprot.org/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">UniProt</a>
+              <a href="https://alphafold.ebi.ac.uk/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">AlphaFold Protein Structure Database</a>
+              <a href="https://europepmc.org/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">Europe PMC</a>
             </div>
           </section>
         )}
