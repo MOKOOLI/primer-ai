@@ -5,19 +5,19 @@ const SITE_URL = "https://www.bioaiflow.ir";
 const PAGE_URL = SITE_URL + "/learn/pcr-primer-design-guide";
 
 export const metadata: Metadata = {
-  title: "PCR Primer Design: Tm, GC%, Specificity & Validation",
-  description: "A practical PCR primer design guide covering primer length, Tm, GC content, amplicon size, specificity, secondary structures and validation.",
+  title: "Online PCR Primer Design: Tm, GC%, Specificity & Validation",
+  description: "Learn online PCR primer design, from target selection and Tm/GC balance to Primer-BLAST specificity checks, qPCR considerations and assay validation.",
   alternates: { canonical: "/learn/pcr-primer-design-guide" },
   twitter: {
     card: "summary_large_image",
-    title: "PCR Primer Design: A Practical Guide | BioAIFlow",
+    title: "Online PCR Primer Design: A Practical Guide | BioAIFlow",
     description: "A practical PCR primer design guide covering primer length, Tm, GC content, amplicon size, specificity, secondary structures and validation.",
   },
   openGraph: {
     type: "article",
     url: PAGE_URL,
-    title: "PCR Primer Design: A Practical Guide | BioAIFlow",
-    description: "Understand primer design criteria, in-silico specificity checks and experimental validation.",
+    title: "Online PCR Primer Design: A Practical Guide | BioAIFlow",
+    description: "A practical, source-led guide to PCR primer design, specificity and assay validation.",
   },
 };
 
@@ -46,6 +46,30 @@ const sections = [
     title: "6. Validate experimentally and report enough detail",
     body: "In-silico design is a candidate-generation step, not proof of assay performance. Confirm the expected product, inspect nonspecific amplification, and evaluate amplification efficiency using an appropriate dilution series when relevant. For dye-based qPCR, review melt-curve behavior; for probe assays, verify probe-specific controls. Record primer sequences, reference accession and version, software and parameter settings, reaction chemistry, controls, replicate structure and validation results so another researcher can reproduce the assay.",
   },
+  {
+    title: "7. A reproducible online primer-design workflow",
+    body: "A browser-based primer design workflow should make its inputs and assumptions visible. Begin with a verified target sequence or gene/transcript record, select the organism and application, and set a product-size range that matches the experiment. Generate several candidate pairs rather than treating the first result as the answer. Compare Tm compatibility, GC content, primer length, product coordinates and available secondary-structure warnings. Save the selected sequences together with the target accession, reference version and design settings. If a tool retrieves a transcript automatically, verify the accession and isoform before relying on its coordinates.",
+  },
+  {
+    title: "8. Conventional PCR and qPCR need different design decisions",
+    body: "The same basic principles apply to endpoint PCR and qPCR, but the assay objectives differ. Endpoint PCR may prioritize a product that can be resolved by the downstream method. qPCR generally benefits from a short, specific amplicon and requires attention to amplification efficiency, reference-gene stability and controls. For SYBR Green assays, nonspecific products and primer-dimers can contribute to fluorescence, so melt-curve analysis is useful. Probe-based assays add probe sequence and placement to the design problem. Do not assume a pair validated for one chemistry or platform is automatically suitable for another.",
+  },
+  {
+    title: "9. Troubleshoot results using evidence, not one score",
+    body: "If no product is detected, verify the target sequence, primer orientation, reference accession and expected product coordinates. Then review template quality, assay controls and whether reaction conditions are compatible with the primer pair. Multiple products can indicate non-unique binding, unsuitable conditions or contamination; inspect predicted off-target sites and confirm product identity. A primer-dimer signal calls for review of self- and cross-complementarity, especially at the 3′ ends. Weak or inconsistent qPCR efficiency should prompt review of dilution-series behavior, inhibition, reference-gene suitability and replicate quality. These observations guide troubleshooting but do not identify a single cause on their own.",
+  },
+  {
+    title: "10. What to document for transparent primer reporting",
+    body: "A useful primer record includes forward and reverse sequences written 5′ to 3′, target gene and organism, transcript or genome accession and version, expected product size, design software and version, parameter settings, specificity database and date checked. For qPCR, also document assay chemistry, reference genes, controls, biological and technical replicate structure, efficiency assessment and analysis method. Follow relevant reporting expectations, including the MIQE guidelines for quantitative real-time PCR. Clear records make it possible to review, reproduce and compare assays.",
+  },
+];
+
+const faqs = [
+  { question: "Can I design PCR primers online?", answer: "Yes. Browser-based tools can generate candidate primer pairs from a supplied sequence or supported gene/transcript lookup. Verify the accession and organism, review design settings, and independently assess specificity before ordering primers." },
+  { question: "Does Primer3 confirm that a primer pair is genome-specific?", answer: "No. Primer3 generates candidates; it is not a substitute for an independent genome-wide specificity check. Use NCBI Primer-BLAST with the appropriate organism and reference database, then inspect predicted products." },
+  { question: "Why should I check primer dimers and hairpins?", answer: "Self-structures and interactions between primers can reduce useful amplification or create unwanted products. Pay particular attention to complementary 3′ ends. Computational predictions are screening aids, not experimental proof." },
+  { question: "Can the same primer pair be used for conventional PCR and qPCR?", answer: "Not automatically. Amplicon size, detection chemistry, specificity requirements and validation criteria may differ. Confirm that the pair suits the exact assay." },
+  { question: "Does an in-silico primer design guarantee a successful experiment?", answer: "No. Candidate generation and computational screening cannot guarantee amplification, specificity or efficiency. Appropriate controls and experimental validation remain necessary." },
 ];
 
 const jsonLd = {
@@ -53,8 +77,8 @@ const jsonLd = {
   "@graph": [
     {
       "@type": "Article",
-      headline: "PCR Primer Design: A Practical Guide",
-      description: "A practical guide to PCR primer selection, specificity assessment and experimental validation.",
+      headline: "Online PCR Primer Design: A Practical Guide",
+      description: "A practical guide to online PCR primer selection, specificity assessment and experimental validation.",
       mainEntityOfPage: { "@type": "WebPage", "@id": PAGE_URL },
       author: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL },
       publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL },
@@ -67,6 +91,14 @@ const jsonLd = {
         { "@type": "ListItem", position: 2, name: "Learning Hub", item: SITE_URL + "/learn" },
         { "@type": "ListItem", position: 3, name: "PCR Primer Design Guide", item: PAGE_URL },
       ],
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.question,
+        acceptedAnswer: { "@type": "Answer", text: faq.answer },
+      })),
     },
   ],
 };
@@ -81,12 +113,18 @@ export default function Page() {
         </nav>
         <header>
           <p className="font-bold uppercase tracking-widest text-emerald-700">Practical molecular biology guide</p>
-          <h1 className="mt-3 text-3xl font-extrabold text-slate-950 md:text-5xl">PCR primer design: a practical guide</h1>
-          <p className="mt-5 text-lg leading-8 text-slate-600">A structured approach to choosing primer candidates, checking sequence context and preparing an assay for independent validation.</p>
+          <h1 className="mt-3 text-3xl font-extrabold text-slate-950 md:text-5xl">Online PCR primer design: a practical guide</h1>
+          <p className="mt-5 text-lg leading-8 text-slate-600">A structured, source-led approach to selecting primer candidates, checking sequence context, using online design workflows and preparing an assay for independent validation.</p>
         </header>
         <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6">
           Important: design thresholds are starting points, not universal rules. Confirm recommendations against the assay chemistry, organism, target sequence and laboratory protocol.
         </div>
+
+        <section className="space-y-3">
+          <h2 className="text-2xl font-bold text-slate-950">At a glance</h2>
+          <p className="leading-8 text-slate-700">Reliable primer design is a sequence of checks, not a single score: define the correct target, choose assay-appropriate constraints, compare primer pairs, check specificity against the right reference, and validate the assay experimentally.</p>
+          <Link href="/tools/primer-design" className="inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Open the online primer design tool</Link>
+        </section>
         {sections.map((section) => (
           <section key={section.title} className="space-y-3">
             <h2 className="text-2xl font-bold text-slate-950">{section.title}</h2>
@@ -104,6 +142,16 @@ export default function Page() {
             <li>Document parameters and independently validate the expected product.</li>
           </ul>
         </section>
+
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="text-2xl font-bold text-slate-950">Frequently asked questions</h2>
+          {faqs.map((faq) => (
+            <details key={faq.question} className="border-b border-slate-100 py-3 last:border-0">
+              <summary className="cursor-pointer font-semibold text-slate-900">{faq.question}</summary>
+              <p className="mt-3 leading-7 text-slate-700">{faq.answer}</p>
+            </details>
+          ))}
+        </section>
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-bold text-slate-950">Primary tools and reporting resources</h2>
           <ul className="list-disc space-y-2 ps-6 leading-7">
@@ -115,9 +163,11 @@ export default function Page() {
           <div className="flex flex-wrap gap-4 text-sm font-semibold">
             <Link href="/methodology" className="text-emerald-800 underline">Read BioAIFlow methodology</Link>
             <Link href="/learn/qpcr-primer-design-guide" className="text-emerald-800 underline">qPCR primer design guide</Link>
+            <Link href="/learn/multiplex-pcr-guide" className="text-emerald-800 underline">Multiplex PCR design guide</Link>
+            <Link href="/learn/gibson-assembly-guide" className="text-emerald-800 underline">Gibson assembly guide</Link>
           </div>
         </section>
-        <Link href="/tools/primer-design" className="inline-flex rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white">Open the primer design workflow →</Link>
+        <Link href="/tools/primer-design" className="inline-flex rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white">Open the BioAIFlow primer design workflow →</Link>
       </article>
     </main>
   );
