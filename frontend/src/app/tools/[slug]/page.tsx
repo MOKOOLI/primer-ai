@@ -44,6 +44,9 @@ const tools: Record<string, ToolPage> = {
       { question: "Can I design primers from a gene symbol?", answer: "Yes. The workflow can retrieve a RefSeq transcript using a gene symbol and organism before designing primers." },
       { question: "Does a predicted primer pair guarantee experimental success?", answer: "No. In-silico results are starting candidates. Specificity, reaction conditions and laboratory performance should be validated experimentally." },
       { question: "Can I use custom primer criteria?", answer: "The advanced criteria interface supports custom ranges for parameters such as Tm, primer length, GC content and product size." },
+      { question: "Can I check primer specificity before ordering primers?", answer: "Use the available specificity-review option when it is supported for your selected target, then independently verify candidate pairs against the correct organism and reference database. NCBI Primer-BLAST is a useful independent check; inspect predicted off-target products rather than relying on a single score." },
+      { question: "Can an online primer checker guarantee that primers will not form dimers?", answer: "No. Computational checks can help flag potential hairpins and primer interactions, including 3′ complementarity, but actual behavior depends on reaction chemistry and conditions. Review available pair-level warnings and validate the assay experimentally." },
+      { question: "Can I use the workflow for qPCR primer design?", answer: "Yes. The workflow includes a qPCR-aware design mode. Choose an amplicon range appropriate to your assay, review transcript context and specificity, and validate amplification efficiency and controls in the laboratory." },
     ],
     appTab: "design",
   },
@@ -296,6 +299,16 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
             </details>
           ))}
         </section>
+        {slug === "primer-design" && (
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
+            <h2 className="text-2xl font-bold text-[#101a30]">Primer design learning resources</h2>
+            <p className="mt-3 leading-7 text-slate-700">Review the design criteria and validation steps before using candidate primers in an experiment.</p>
+            <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
+              <Link href="/learn/pcr-primer-design-guide" className="text-emerald-800 underline">PCR primer design guide</Link>
+              <Link href="/learn/qpcr-primer-design-guide" className="text-emerald-800 underline">qPCR primer design guide</Link>
+            </div>
+          </section>
+        )}
         <aside className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6">
           <h2 className="text-xl font-bold text-[#101a30]">Explore more BioAIFlow tools</h2>
           <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold">
