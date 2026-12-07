@@ -101,6 +101,9 @@ const tools: Record<string, ToolPage> = {
     faqs: [
       { question: "How many targets can I submit?", answer: "The current interface is designed for panels of two to eight target sequences." },
       { question: "Does a compatible in-silico set guarantee a successful multiplex assay?", answer: "No. Primer compatibility screening is a design aid; reaction optimization and experimental validation are still required." },
+      { question: "Should I screen cross-dimers between different primer pairs?", answer: "Yes. Review potential heterodimers across the complete oligonucleotide panel, with particular attention to complementary 3′ ends. Pairwise computational warnings are screening signals, not proof that a reaction will or will not work." },
+      { question: "Why can a multiplex panel fail when every primer pair works in singleplex?", answer: "Primer competition, unequal target abundance, reaction chemistry and shared cycling conditions can change amplification after assays are combined. Validate singleplex assays first where practical, then optimize the combined panel with representative samples and controls." },
+      { question: "How should I choose amplicon-size spacing?", answer: "Choose product-size differences based on the resolution of the downstream detection method, such as gel or capillary electrophoresis. There is no universal spacing that fits every platform." },
     ],
     appTab: "multiplex",
   },
@@ -299,6 +302,16 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
             </details>
           ))}
         </section>
+        {slug === "multiplex-pcr" && (
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
+            <h2 className="text-2xl font-bold text-[#101a30]">Multiplex PCR design and validation guide</h2>
+            <p className="mt-3 leading-7 text-slate-700">Learn how to assess panel-wide primer interactions, amplicon spacing, amplification balance and experimental quality controls.</p>
+            <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
+              <Link href="/learn/multiplex-pcr-guide" className="text-emerald-800 underline">Read the multiplex PCR guide</Link>
+              <Link href="/learn/pcr-primer-design-guide" className="text-emerald-800 underline">Review PCR primer design fundamentals</Link>
+            </div>
+          </section>
+        )}
         {slug === "primer-design" && (
           <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
             <h2 className="text-2xl font-bold text-[#101a30]">Primer design learning resources</h2>
