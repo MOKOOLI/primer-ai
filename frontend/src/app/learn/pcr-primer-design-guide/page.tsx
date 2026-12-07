@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "article",
     url: PAGE_URL,
-    title: "PCR Primer Design: A Practical Guide | BioAIFlow",
+    title: "Online PCR Primer Design: A Practical Guide | BioAIFlow",
     description: "A practical, source-led guide to PCR primer design, specificity and assay validation.",
   },
 };
@@ -167,7 +167,7 @@ export default function Page() {
             <Link href="/learn/gibson-assembly-guide" className="text-emerald-800 underline">Gibson assembly guide</Link>
           </div>
         </section>
-        <Link href="/tools/primer-design" className="inline-flex rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white">Open the primer design workflow →</Link>
+        <Link href="/tools/primer-design" className="inline-flex rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white">Open the BioAIFlow primer design workflow →</Link>
       </article>
     </main>
   );
