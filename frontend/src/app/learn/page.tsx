@@ -10,6 +10,7 @@ export const metadata: Metadata = {
 };
 const guides = [
   { href: "/learn/pcr-primer-design-guide", tag: "PCR · Primer design", title: "A practical guide to PCR primer design", desc: "Understand primer length, melting temperature, GC content, amplicon size, specificity and secondary-structure checks.", tool: "/tools/primer-design" },
+  { href: "/learn/qpcr-primer-design-guide", tag: "RT-qPCR · Primer design", title: "qPCR primer design: assay criteria and validation", desc: "Plan qPCR primer pairs, assess amplicon specificity, review exon context and understand efficiency and control requirements.", tool: "/tools/primer-design" },
   { href: "/learn/qpcr-delta-delta-ct-guide", tag: "RT-qPCR · Data analysis", title: "How to analyze RT-qPCR data with the ΔΔCt method", desc: "Work through reference-gene normalization, calibrators, amplification-efficiency assumptions and quality controls.", tool: "/tools/qpcr-analysis" },
   { href: "/learn/multiplex-pcr-guide", tag: "Multiplex PCR", title: "Multiplex PCR primer design and optimization", desc: "Plan primer panels by considering cross-dimers, amplicon spacing, assay balance and experimental validation.", tool: "/tools/multiplex-pcr" },
   { href: "/learn/gibson-assembly-guide", tag: "Cloning · Gibson assembly", title: "Gibson assembly primer and overlap design", desc: "Review fragment order, overlap orientation, junction sequence and construct verification.", tool: "/tools/gibson-assembly" },
