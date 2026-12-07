@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   title: "qPCR Primer Design: Guidelines, Specificity & Validation",
   description: "A practical qPCR primer design guide covering amplicon size, primer Tm, GC content, exon context, specificity, efficiency and assay validation.",
   alternates: { canonical: "/learn/qpcr-primer-design-guide" },
+  twitter: {
+    card: "summary_large_image",
+    title: "qPCR Primer Design: Practical Guidelines | BioAIFlow",
+    description: "A practical qPCR primer design guide covering amplicon size, primer Tm, GC content, exon context, specificity, efficiency and assay validation.",
+  },
   openGraph: {
     type: "article",
     url: URL,
