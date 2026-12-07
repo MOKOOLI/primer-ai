@@ -922,7 +922,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 )
                 current_health = _scheduler_health_snapshot(latest_rows)
                 incident_id = await record_scheduler_incident(current_health)
-                return {"run_id": scheduler_run_id, "status": status,
+                return {"run_id": scheduler_run_id, "status": status, "users_due": len(due),
                         "users_checked": checked, "errors": errors[:50],
                         "finished_at": finished_dt.isoformat()}
             except Exception:
