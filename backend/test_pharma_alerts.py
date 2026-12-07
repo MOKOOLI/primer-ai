@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from pharma_alerts import (
     _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables,
-    _scheduler_retry_at, _scheduler_admin_recipients, _scheduler_alert_message,
+    _scheduler_retry_at,
     define_scheduler_incident_table, _scheduler_incident_fields,
 )
 import sqlalchemy
