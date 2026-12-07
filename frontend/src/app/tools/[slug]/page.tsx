@@ -128,7 +128,11 @@ const tools: Record<string, ToolPage> = {
       "Review sequence orientation and validate the final construct design.",
     ],
     faqs: [
-      { question: "Can I specify the insertion position?", answer: "Yes. The interface supports an insertion position for circular vectors and a zero position for an already linearized vector." },
+      { question: "What is the difference between the overlap and annealing regions of a Gibson primer?", answer: "The 5′ tail provides homology to an adjacent DNA fragment, while the 3′ region anneals to the template during PCR. Check each segment against the correct template and intended neighboring fragment." },
+      { question: "How do I check the orientation of Gibson assembly overlaps?", answer: "Reconstruct the intended final sequence in the 5′ to 3′ direction and verify that each overlap matches the correct adjacent fragment end. Do not rely on a junction label alone; inspect the sequence and fragment order." },
+      { question: "Does a suitable overlap melting temperature guarantee successful assembly?", answer: "No. Melting-temperature estimates are only one design consideration. Sequence composition, repeated regions, fragment quality, protocol conditions and correct junction architecture also matter." },
+      { question: "How should I verify a Gibson assembly construct?", answer: "Review the complete expected construct in silico before ordering primers. After assembly, screen clones and sequence the junctions; verify the full insert or plasmid when required by the construct and downstream application." },
+      { question: "Can Gibson assembly primers introduce extra bases at a junction?", answer: "Yes. Primer 5′ tails become part of the assembled product, so inspect the complete predicted sequence for intended tags, linkers, reading frame, start and stop codons, and any unintended bases." },
       { question: "Does the design confirm the final construct?", answer: "No. The output is a primer-design aid. Confirm the sequence, orientation and assembled construct independently." },
     ],
     appTab: "gibson",
@@ -308,6 +312,16 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
             <p className="mt-3 leading-7 text-slate-700">Learn how to assess panel-wide primer interactions, amplicon spacing, amplification balance and experimental quality controls.</p>
             <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
               <Link href="/learn/multiplex-pcr-guide" className="text-emerald-800 underline">Read the multiplex PCR guide</Link>
+              <Link href="/learn/pcr-primer-design-guide" className="text-emerald-800 underline">Review PCR primer design fundamentals</Link>
+            </div>
+          </section>
+        )}
+        {slug === "gibson-assembly" && (
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
+            <h2 className="text-2xl font-bold text-[#101a30]">Gibson assembly design and verification guide</h2>
+            <p className="mt-3 leading-7 text-slate-700">Review primer overlap architecture, fragment orientation, junction sequence and post-assembly verification before ordering primers.</p>
+            <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
+              <Link href="/learn/gibson-assembly-guide" className="text-emerald-800 underline">Read the Gibson assembly guide</Link>
               <Link href="/learn/pcr-primer-design-guide" className="text-emerald-800 underline">Review PCR primer design fundamentals</Link>
             </div>
           </section>
