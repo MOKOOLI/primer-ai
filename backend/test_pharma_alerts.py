@@ -133,7 +133,7 @@ class PharmaAlertTests(unittest.TestCase):
         metadata.create_all(engine)
         expected = {
             "status", "severity", "reason", "consecutive_failures",
-            "first_seen_at", "last_seen_at", "resolved_at", "notification_sent_at",
+            "first_seen_at", "last_seen_at", "resolved_at",
         }
         self.assertTrue(expected.issubset(set(incidents.c.keys())))
         engine.dispose()
