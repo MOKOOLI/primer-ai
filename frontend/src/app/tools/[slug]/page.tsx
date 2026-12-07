@@ -158,8 +158,12 @@ const tools: Record<string, ToolPage> = {
       "Use independent off-target analysis and experimental validation before selecting a guide.",
     ],
     faqs: [
-      { question: "Does a high heuristic score prove guide efficacy?", answer: "No. Scores are computational prioritization aids and do not guarantee editing efficiency, specificity or biological effect." },
-      { question: "Can I change the PAM pattern?", answer: "The interface includes a PAM override field using IUPAC notation for supported workflows." },
+      { question: "What is a PAM and why does it matter for CRISPR guide design?", answer: "A protospacer-adjacent motif (PAM) is a short DNA sequence recognized by a CRISPR nuclease. PAM requirements differ between nucleases, so confirm the enzyme-specific motif and strand convention before treating a sequence as a valid target." },
+      { question: "Does a high heuristic score prove guide efficacy?", answer: "No. Scores are computational prioritization aids and do not guarantee editing efficiency, specificity or biological effect. Their meaning depends on the scoring model, nuclease, cell context and intended edit." },
+      { question: "Can I change the PAM pattern?", answer: "The interface includes a PAM override field using IUPAC notation for supported workflows. Use only a motif compatible with the selected nuclease and the notation supported by the tool." },
+      { question: "Why must I select the correct organism and reference genome?", answer: "Guide coordinates and off-target matches depend on the organism and genome assembly. A mismatch can hide relevant sites or report misleading locations; record the assembly and version used for analysis." },
+      { question: "What should an off-target review include?", answer: "Review genome-wide similar sites against the correct reference, including mismatch patterns and, where supported, DNA or RNA bulges, common variants, repetitive regions and relevant transcript context. Inspect candidate loci rather than relying only on a summary score." },
+      { question: "Does the guide finder replace independent off-target analysis?", answer: "No. Treat candidate generation as an initial screen. Use an independent resource such as CRISPOR or CHOPCHOP where it supports your nuclease and organism, inspect the underlying sites, and validate the edit experimentally." },
     ],
     appTab: "crispr",
   },
@@ -313,6 +317,17 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
             <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
               <Link href="/learn/multiplex-pcr-guide" className="text-emerald-800 underline">Read the multiplex PCR guide</Link>
               <Link href="/learn/pcr-primer-design-guide" className="text-emerald-800 underline">Review PCR primer design fundamentals</Link>
+            </div>
+          </section>
+        )}
+        {slug === "crispr-guide-design" && (
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
+            <h2 className="text-2xl font-bold text-[#101a30]">CRISPR guide selection and validation resources</h2>
+            <p className="mt-3 leading-7 text-slate-700">Review nuclease-specific PAM requirements, transcript context, guide-scoring limitations and independent off-target assessment before selecting a candidate.</p>
+            <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
+              <Link href="/learn/crispr-guide-selection" className="text-emerald-800 underline">Read the CRISPR guide selection guide</Link>
+              <a href="https://crispor.tefor.net/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">CRISPOR independent resource</a>
+              <a href="https://chopchop.cbu.uib.no/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">CHOPCHOP independent resource</a>
             </div>
           </section>
         )}
