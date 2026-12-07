@@ -1,8 +1,11 @@
 """Unit tests for the user-scoped pharmaceutical safety alert primitives."""
 import unittest
+from datetime import datetime, timezone
 
 from pharma_alerts import (
     _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables,
+    _scheduler_retry_at, _scheduler_admin_recipients, _scheduler_alert_message,
+    define_scheduler_incident_table, _scheduler_incident_fields,
 )
 import sqlalchemy
 
@@ -106,6 +109,95 @@ class PharmaAlertTests(unittest.TestCase):
         ):
             with self.subTest(url=unsafe):
                 self.assertEqual(_safe_url(unsafe, "EMA"), fallback)
+
+    def test_failed_scheduler_refresh_retries_after_one_hour(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+        self.assertEqual(
+            _scheduler_retry_at(now),
+            "2026-12-04T13:00:00+00:00",
+        )
+
+    def test_scheduler_retry_normalizes_naive_datetime_to_utc(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 4, 12, 0)
+        self.assertEqual(
+            _scheduler_retry_at(now),
+            "2026-12-04T13:00:00+00:00",
+        )
+
+    def test_scheduler_incident_table_has_recovery_and_notification_audit_fields(self):
+        metadata = sqlalchemy.MetaData()
+        incidents = define_scheduler_incident_table(metadata)
+        engine = sqlalchemy.create_engine("sqlite:///:memory:")
+        metadata.create_all(engine)
+        expected = {
+            "status", "severity", "reason", "consecutive_failures",
+            "first_seen_at", "last_seen_at", "resolved_at", "notification_sent_at",
+        }
+        self.assertTrue(expected.issubset(set(incidents.c.keys())))
+        engine.dispose()
+
+    def test_scheduler_incident_fields_classify_critical_and_warning(self):
+        now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+        critical = _scheduler_incident_fields({
+            "status": "critical", "reason": "repeated_failures", "consecutive_failures": 3,
+        }, now)
+        warning = _scheduler_incident_fields({
+            "status": "degraded", "reason": "execution_stale", "consecutive_failures": 0,
+        }, now)
+        self.assertEqual(critical["severity"], "critical")
+        self.assertEqual(critical["consecutive_failures"], 3)
+        self.assertEqual(warning["severity"], "warning")
+        self.assertEqual(warning["reason"], "execution_stale")
+
+    def test_scheduler_health_reports_unknown_when_no_runs_exist(self):
+        from datetime import datetime, timezone
+        from pharma_alerts import _scheduler_health_snapshot
+        snapshot = _scheduler_health_snapshot([], datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc))
+        self.assertEqual(snapshot["status"], "unknown")
+        self.assertEqual(snapshot["reason"], "no_runs")
+        self.assertIsNone(snapshot["last_attempt_at"])
+
+    def test_scheduler_health_detects_repeated_failures_without_exposing_error_payloads(self):
+        from datetime import datetime, timezone
+        from pharma_alerts import _scheduler_health_snapshot
+        now = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+        rows = [
+            {"id": 3, "status": "failed", "started_at": "2026-12-03T11:55:00+00:00",
+             "finished_at": "2026-12-03T11:55:02+00:00", "users_due": 0, "users_checked": 0,
+             "duration_ms": 2000, "errors": '[{"secret":"must-not-leak"}]'},
+            {"id": 2, "status": "partial", "started_at": "2026-12-03T11:40:00+00:00",
+             "finished_at": "2026-12-03T11:40:02+00:00", "users_due": 2, "users_checked": 1,
+             "duration_ms": 2000, "errors": "[]"},
+            {"id": 1, "status": "failed", "started_at": "2026-12-03T11:25:00+00:00",
+             "finished_at": "2026-12-03T11:25:02+00:00", "users_due": 1, "users_checked": 0,
+             "duration_ms": 2000, "errors": "[]"},
+        ]
+        snapshot = _scheduler_health_snapshot(rows, now)
+        self.assertEqual(snapshot["status"], "critical")
+        self.assertEqual(snapshot["reason"], "repeated_failures")
+        self.assertEqual(snapshot["consecutive_failures"], 3)
+        self.assertNotIn("errors", str(snapshot))
+        self.assertNotIn("must-not-leak", str(snapshot))
+
+    def test_scheduler_health_detects_stale_execution_and_preserves_last_success(self):
+        from datetime import datetime, timezone
+        from pharma_alerts import _scheduler_health_snapshot
+        now = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+        rows = [
+            {"id": 2, "status": "failed", "started_at": "2026-12-03T10:00:00+00:00",
+             "finished_at": "2026-12-03T10:00:02+00:00", "users_due": 1, "users_checked": 0,
+             "duration_ms": 2000},
+            {"id": 1, "status": "completed", "started_at": "2026-12-03T09:45:00+00:00",
+             "finished_at": "2026-12-03T09:45:02+00:00", "users_due": 1, "users_checked": 1,
+             "duration_ms": 2000},
+        ]
+        snapshot = _scheduler_health_snapshot(rows, now)
+        self.assertEqual(snapshot["status"], "degraded")
+        self.assertEqual(snapshot["reason"], "execution_stale")
+        self.assertEqual(snapshot["last_success_at"], "2026-12-03T09:45:02+00:00")
+        self.assertEqual(snapshot["minutes_since_last_attempt"], 120)
 
     def test_tables_enforce_user_scoped_watchlist_and_alert_deduplication(self):
         metadata = sqlalchemy.MetaData()
