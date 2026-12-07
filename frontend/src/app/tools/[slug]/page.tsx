@@ -25,7 +25,7 @@ const tools: Record<string, ToolPage> = {
     validation: ["Run an independent specificity check such as NCBI Primer-BLAST and inspect predicted off-target products.", "Confirm a single product of the expected size by an appropriate method and evaluate amplification efficiency.", "Record the reference transcript or genome build, primer sequences, reaction conditions and analysis settings."],
     title: "Online Primer Design for PCR and qPCR",
     metaTitle: "Online PCR & qPCR Primer Design Tool | BioAIFlow",
-    description: "Use an online PCR and qPCR primer design tool with Primer3-based candidate generation, transcript context, melting-temperature and GC checks, and optional specificity review. Validate every assay independently.",
+    description: "Design PCR and qPCR primers online from a DNA sequence or RefSeq gene transcript. Review Primer3-based candidates, melting temperature, GC content, product size and specificity checks before experimental validation.",
     intro: "BioAIFlow brings sequence input, transcript retrieval and primer design into one browser-based workflow. Start with a DNA sequence or retrieve a RefSeq transcript by gene symbol, then review candidate primer pairs and their key properties.",
     benefits: [
       "Design from a pasted DNA sequence or a gene/transcript lookup.",
@@ -41,11 +41,14 @@ const tools: Record<string, ToolPage> = {
       "Save or export the results, then perform appropriate experimental validation.",
     ],
     faqs: [
-      { question: "Can I design primers from a gene symbol?", answer: "Yes. The workflow can retrieve a RefSeq transcript using a gene symbol and organism before designing primers." },
-      { question: "Does a predicted primer pair guarantee experimental success?", answer: "No. In-silico results are starting candidates. Specificity, reaction conditions and laboratory performance should be validated experimentally." },
-      { question: "Can I use custom primer criteria?", answer: "The advanced criteria interface supports custom ranges for parameters such as Tm, primer length, GC content and product size." },
-      { question: "Can I check primer specificity before ordering primers?", answer: "Use the available specificity-review option when it is supported for your selected target, then independently verify candidate pairs against the correct organism and reference database. NCBI Primer-BLAST is a useful independent check; inspect predicted off-target products rather than relying on a single score." },
-      { question: "Can an online primer checker guarantee that primers will not form dimers?", answer: "No. Computational checks can help flag potential hairpins and primer interactions, including 3′ complementarity, but actual behavior depends on reaction chemistry and conditions. Review available pair-level warnings and validate the assay experimentally." },
+      { question: "Can I design PCR primers online from a gene symbol?", answer: "Yes. The workflow can retrieve a RefSeq transcript using a gene symbol and organism before designing candidate primers. Confirm the accession and transcript isoform match your experiment." },
+      { question: "What makes a good PCR primer pair?", answer: "A useful primer pair combines suitable melting temperatures, balanced GC content, an appropriate product size, low risk of hairpins or primer-dimers, and unique binding to the intended target. Evaluate the pair together rather than judging each oligonucleotide in isolation." },
+      { question: "What primer length, Tm and GC content should I choose?", answer: "Common starting ranges are approximately 18–25 nucleotides, a melting temperature around 58–62 °C, and 40–60% GC. These are guidelines, not universal rules: adjust for the assay, polymerase, salt conditions, target sequence and the design settings used." },
+      { question: "How do I choose the PCR amplicon size?", answer: "Choose a product-size range that fits the application, template quality and downstream detection method. qPCR assays often use shorter amplicons than conventional endpoint PCR, but the appropriate range depends on the assay and its validation." },
+      { question: "Does a predicted primer pair guarantee experimental success?", answer: "No. In-silico results are starting candidates. Specificity, reaction conditions, amplification efficiency and laboratory performance should be validated experimentally." },
+      { question: "Can I use custom primer criteria?", answer: "The advanced criteria interface supports custom ranges for parameters such as Tm, primer length, GC content and product size. Avoid narrowing several criteria without checking whether the target sequence can satisfy them together." },
+      { question: "Does Primer3 verify primer specificity against the genome?", answer: "Primer3 is used for candidate generation and design constraints; it should not be treated as a genome-wide specificity guarantee. Independently check candidate pairs against the correct organism and reference database, for example with NCBI Primer-BLAST, and inspect predicted off-target products." },
+      { question: "Can an online primer checker guarantee that primers will not form dimers?", answer: "No. Computational checks can flag potential hairpins and primer interactions, including 3′ complementarity, but actual behavior depends on reaction chemistry and conditions. Review available pair-level warnings and validate the assay experimentally." },
       { question: "Can I use the workflow for qPCR primer design?", answer: "Yes. The workflow includes a qPCR-aware design mode. Choose an amplicon range appropriate to your assay, review transcript context and specificity, and validate amplification efficiency and controls in the laboratory." },
     ],
     appTab: "design",
@@ -348,6 +351,8 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
             <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
               <Link href="/learn/pcr-primer-design-guide" className="text-emerald-800 underline">PCR primer design guide</Link>
               <Link href="/learn/qpcr-primer-design-guide" className="text-emerald-800 underline">qPCR primer design guide</Link>
+              <a href="https://primer3.ut.ee/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">Primer3 documentation</a>
+              <a href="https://www.ncbi.nlm.nih.gov/tools/primer-blast/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">NCBI Primer-BLAST specificity check</a>
             </div>
           </section>
         )}
