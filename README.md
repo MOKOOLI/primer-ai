@@ -75,7 +75,7 @@ Backend health endpoints:
 - GET /health/live — process liveness.
 - GET /health — readiness; returns HTTP 503 when the database is unavailable.
 
-Configure the Render web service health-check path as /health. Keep the service to one worker unless in-memory job state and caches are moved to shared infrastructure.
+Configure the Render web service health-check path as `/health` in the Render Dashboard. The connected service configuration currently has an empty health-check path, so this dashboard setting is still required. Keep the service to one worker unless in-memory job state and caches are moved to shared infrastructure.
 
 ## Database migrations
 The application retains legacy SQLAlchemy metadata bootstrap for existing installations. The migration ledger in backend/schema_migrations.py records ordered, idempotent additive compatibility changes. Existing columns are detected before alteration, and migrations must preserve existing user data.
@@ -108,8 +108,26 @@ npm run build
 ```
 The GitHub Actions workflow runs backend unit tests, schema migration tests, backend byte-compilation and the frontend build for pull requests and pushes to main.
 
+## Pharmaceutical scheduler operations
+
+The canonical production scheduler is the GitHub Actions workflow at `.github/workflows/pharma-scheduler.yml`, not a separately provisioned Render Cron service. It runs every 15 minutes (UTC) and can also be started manually from the Actions tab. It records start/completion heartbeat events and calls the authenticated backend scheduler endpoint.
+
+Required configuration:
+- Render web service: `PHARMA_SCHEDULER_SECRET`.
+- GitHub repository Actions secret: `PHARMA_SCHEDULER_SECRET`, exactly matching the backend value.
+- GitHub workflow endpoint: `BIOAIFLOW_API_URL=https://primer-ai.onrender.com` is pinned in the workflow.
+
+The scheduler only processes accounts that explicitly opted in and whose next-run time is due. A successful workflow run means the worker completed its API call; it does not mean every medicine source returned complete data or that every account received an alert. Check the in-app scheduler audit and source-level errors for completeness. These are research signals, not clinical advice or real-time pharmacovigilance.
+
+Operational verification:
+1. Check the latest `Pharma scheduled safety monitoring` workflow run and its `Run the canonical Pharma safety worker` job.
+2. Check the backend workflow heartbeat and scheduler-cycle audit records.
+3. Check per-account refresh audit records for partial/failed source retrieval.
+4. Keep GitHub Actions and backend secret values synchronized without exposing either value.
+5. The 15-minute cadence is an invocation cadence, not a guarantee of data-source freshness.
+
 ## Operational follow-ups
-- Keep the Render health-check path set to /health.
+- Set the Render health-check path to `/health` in the service dashboard and verify readiness returns HTTP 200.
 - Measure API-to-database round-trip latency before considering a regional move; moving Neon requires a planned backup/restore or supported migration, not a code-only change.
 - Add PostgreSQL integration tests for authentication, organization authorization, account deletion and external-provider Private Mode behavior.
 - Establish an audited Alembic baseline before relying on multi-step production schema changes.

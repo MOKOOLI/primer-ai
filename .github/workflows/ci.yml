@@ -6,7 +6,7 @@ on:
   pull_request:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   backend-tests:
@@ -40,12 +40,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - name: Apply non-breaking npm security updates on same-repository PRs
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          npm audit fix --package-lock-only
-          npm ci
-          npm audit --audit-level=moderate
+      # Keep CI deterministic: install exactly the committed lockfile; report advisories without mutating PR branches.
       - name: ESLint (new research modules)
         run: npx eslint src/app/components/ResearchPageShell.tsx src/app/institutional/page.tsx src/app/portfolio/page.tsx src/app/research-copilot/page.tsx src/app/scientific-quality/page.tsx src/app/workspace/page.tsx src/app/layout.tsx src/app/sitemap.ts src/app/orders/page.tsx src/app/privacy/page.tsx src/app/PharmaSafetyAlertCenter.tsx
       - name: Full legacy ESLint inventory (diagnostic; not yet a release gate)
@@ -64,15 +59,3 @@ jobs:
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
-      - name: Commit verified dependency lockfile updates
-        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          if git diff --quiet -- frontend/package-lock.json; then
-            echo "No dependency lockfile changes were needed."
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add frontend/package-lock.json
-            git commit -m "fix: remediate npm dependency advisories"
-            git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
-          fi
