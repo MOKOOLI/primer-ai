@@ -38,6 +38,17 @@ class SchedulePreference(BaseModel):
     interval_hours: int = Field(default=24, ge=6, le=24)
 
 
+SCHEDULER_RETRY_DELAY = timedelta(hours=1)
+
+
+def _scheduler_retry_at(now: datetime | None = None) -> str:
+    """Return a bounded retry timestamp after an unsuccessful scheduled refresh."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    return (current + SCHEDULER_RETRY_DELAY).isoformat()
+
+
 def define_alert_tables(metadata):
     watchlist = sqlalchemy.Table(
         "pharma_safety_watchlist", metadata,
@@ -724,8 +735,16 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                         await refresh_alerts(user={"id": user_id})
                         checked += 1
                     except HTTPException as exc:
+                        retry_at = _scheduler_retry_at()
+                        await database.execute(schedules.update().where(
+                            (schedules.c.id == item["id"]) & schedules.c.enabled.is_(True)
+                        ).values(next_run_at=retry_at, updated_at=datetime.now(timezone.utc).isoformat()))
                         errors.append({"user_id": user_id, "status_code": exc.status_code})
                     except Exception:
+                        retry_at = _scheduler_retry_at()
+                        await database.execute(schedules.update().where(
+                            (schedules.c.id == item["id"]) & schedules.c.enabled.is_(True)
+                        ).values(next_run_at=retry_at, updated_at=datetime.now(timezone.utc).isoformat()))
                         log.exception("Scheduled safety refresh failed for user_id=%s", user_id)
                         errors.append({"user_id": user_id, "error": "refresh_failed"})
                 finished_dt = datetime.now(timezone.utc)
