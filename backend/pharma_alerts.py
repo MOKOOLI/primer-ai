@@ -38,6 +38,111 @@ class SchedulePreference(BaseModel):
     interval_hours: int = Field(default=24, ge=6, le=24)
 
 
+SCHEDULER_STALE_AFTER = timedelta(minutes=45)
+SCHEDULER_FAILURE_ALERT_THRESHOLD = 3
+SCHEDULER_RETRY_DELAY = timedelta(hours=1)
+
+
+def _scheduler_retry_at(now: datetime | None = None) -> str:
+    """Return a bounded retry time for an unsuccessful scheduled refresh."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    return (current + SCHEDULER_RETRY_DELAY).isoformat()
+
+
+def _scheduler_health_snapshot(rows, now: datetime | None = None) -> dict[str, Any]:
+    """Summarize scheduler execution health without returning raw errors or user IDs."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    normalized = []
+    for row in rows:
+        item = dict(row._mapping) if hasattr(row, "_mapping") else dict(row)
+        try:
+            started = datetime.fromisoformat(str(item.get("started_at") or "").replace("Z", "+00:00"))
+            if started.tzinfo is None:
+                started = started.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            continue
+        normalized.append((started, item))
+    normalized.sort(key=lambda pair: pair[0], reverse=True)
+    if not normalized:
+        return {
+            "status": "unknown", "reason": "no_runs", "last_attempt_at": None,
+            "last_success_at": None, "minutes_since_last_attempt": None,
+            "consecutive_failures": 0,
+            "failure_alert_threshold": SCHEDULER_FAILURE_ALERT_THRESHOLD,
+            "stale_after_minutes": 45, "recent_runs": [],
+        }
+    latest_started, latest = normalized[0]
+    age_minutes = max(0, int((current - latest_started).total_seconds() // 60))
+    last_success = next(
+        (str(item.get("finished_at") or item.get("started_at") or "")
+         for _, item in normalized if item.get("status") == "completed"), None
+    )
+    consecutive_failures = 0
+    for _, item in normalized:
+        if item.get("status") in ("failed", "partial"):
+            consecutive_failures += 1
+        else:
+            break
+    if consecutive_failures >= SCHEDULER_FAILURE_ALERT_THRESHOLD:
+        status, reason = "critical", "repeated_failures"
+    elif age_minutes >= 45:
+        status, reason = "degraded", "execution_stale"
+    elif latest.get("status") in ("failed", "partial"):
+        status, reason = "degraded", "latest_run_not_clean"
+    elif latest.get("status") != "completed":
+        status, reason = "degraded", "latest_run_incomplete"
+    else:
+        status, reason = "healthy", "recent_success"
+    recent_runs = [{
+        "run_id": item.get("id"), "status": item.get("status"),
+        "users_due": int(item.get("users_due") or 0),
+        "users_checked": int(item.get("users_checked") or 0),
+        "started_at": item.get("started_at"), "finished_at": item.get("finished_at"),
+        "duration_ms": int(item.get("duration_ms") or 0),
+    } for _, item in normalized[:10]]
+    return {
+        "status": status, "reason": reason,
+        "last_attempt_at": latest.get("started_at"), "last_success_at": last_success,
+        "minutes_since_last_attempt": age_minutes,
+        "consecutive_failures": consecutive_failures,
+        "failure_alert_threshold": SCHEDULER_FAILURE_ALERT_THRESHOLD,
+        "stale_after_minutes": 45, "recent_runs": recent_runs,
+    }
+
+
+def define_scheduler_incident_table(metadata):
+    """Create the operational incident and recovery audit table."""
+    return sqlalchemy.Table(
+        "pharma_safety_scheduler_incidents", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("status", sqlalchemy.String(20), nullable=False),
+        sqlalchemy.Column("severity", sqlalchemy.String(20), nullable=False),
+        sqlalchemy.Column("reason", sqlalchemy.String(80), nullable=False),
+        sqlalchemy.Column("consecutive_failures", sqlalchemy.Integer, nullable=False, default=0),
+        sqlalchemy.Column("first_seen_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("last_seen_at", sqlalchemy.String(40), nullable=False),
+        sqlalchemy.Column("resolved_at", sqlalchemy.String(40), nullable=False, default=""),
+        sqlalchemy.Column("notification_sent_at", sqlalchemy.String(40), nullable=False, default=""),
+    )
+
+
+def _scheduler_incident_fields(snapshot: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    status = snapshot.get("status", "unknown")
+    return {
+        "severity": "critical" if status == "critical" else "warning",
+        "reason": str(snapshot.get("reason") or "scheduler_degraded")[:80],
+        "consecutive_failures": int(snapshot.get("consecutive_failures") or 0),
+        "last_seen_at": current.isoformat(),
+    }
+
+
 def define_alert_tables(metadata):
     watchlist = sqlalchemy.Table(
         "pharma_safety_watchlist", metadata,
@@ -241,8 +346,11 @@ def _load_ema(kind: str) -> dict:
 
 def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None, scheduler_router: APIRouter | None = None, require_admin=None):
     watchlist, alerts, runs, versions, schedules, scheduler_runs = define_alert_tables(metadata)
+    scheduler_incidents = define_scheduler_incident_table(metadata)
     # Additive tables preserve existing user alerts and audit history.
-    metadata.create_all(bind=engine, tables=[watchlist, alerts, runs, versions, schedules, scheduler_runs])
+    metadata.create_all(bind=engine, tables=[
+        watchlist, alerts, runs, versions, schedules, scheduler_runs, scheduler_incidents
+    ])
     scheduler_lock = asyncio.Lock()
     scheduler_target = scheduler_router or router
 
@@ -681,6 +789,72 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                 })
             return {"items": items}
 
+    async def record_scheduler_incident(snapshot: dict[str, Any]):
+        now = datetime.now(timezone.utc).isoformat()
+        active = await database.fetch_one(
+            scheduler_incidents.select().where(
+                scheduler_incidents.c.status == "open"
+            ).order_by(scheduler_incidents.c.first_seen_at.desc()).limit(1)
+        )
+        status = snapshot.get("status", "unknown")
+        if status == "healthy":
+            if active:
+                await database.execute(scheduler_incidents.update().where(
+                    scheduler_incidents.c.id == active["id"]
+                ).values(status="resolved", resolved_at=now, last_seen_at=now))
+            return None
+        if status not in ("degraded", "critical"):
+            return active["id"] if active else None
+        values = _scheduler_incident_fields(snapshot)
+        if active:
+            await database.execute(scheduler_incidents.update().where(
+                scheduler_incidents.c.id == active["id"]
+            ).values(**values))
+            return active["id"]
+        return await database.execute(scheduler_incidents.insert().values(
+            status="open", first_seen_at=now, resolved_at="", notification_sent_at="", **values
+        ))
+
+    @router.get("/alerts/admin/scheduler-incidents")
+    async def get_scheduler_incidents(user=Depends(get_current_user), limit: int = Query(default=30, ge=1, le=100)):
+        allowed_admins = {
+            email.strip().casefold()
+            for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()
+        }
+        user_email = str(user.get("email") or "").strip().casefold()
+        if not allowed_admins or user_email not in allowed_admins:
+            raise HTTPException(404, "Not found")
+        rows = await database.fetch_all(
+            scheduler_incidents.select().order_by(
+                scheduler_incidents.c.first_seen_at.desc()
+            ).limit(limit)
+        )
+        return {"incidents": [{
+            "id": row["id"], "status": row["status"], "severity": row["severity"],
+            "reason": row["reason"], "consecutive_failures": row["consecutive_failures"],
+            "first_seen_at": row["first_seen_at"], "last_seen_at": row["last_seen_at"],
+            "resolved_at": row["resolved_at"],
+            "notification_sent_at": row["notification_sent_at"] or None,
+        } for row in rows]}
+
+    @router.get("/alerts/admin/scheduler-health")
+    async def get_scheduler_health(user=Depends(get_current_user)):
+        allowed_admins = {
+            email.strip().casefold()
+            for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()
+        }
+        user_email = str(user.get("email") or "").strip().casefold()
+        if not allowed_admins or user_email not in allowed_admins:
+            raise HTTPException(404, "Not found")
+        rows = await database.fetch_all(
+            scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
+        )
+        return {
+            **_scheduler_health_snapshot(rows),
+            "scheduler_configured": bool(os.getenv("PHARMA_SCHEDULER_SECRET")),
+            "checked_at": datetime.now(timezone.utc).isoformat(),
+        }
+
     @scheduler_target.post("/alerts/internal/scheduler/run")
     async def run_scheduled_monitoring(
         scheduler_token: str | None = Header(default=None, alias="X-Pharma-Scheduler-Token"),
@@ -724,8 +898,14 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                         await refresh_alerts(user={"id": user_id})
                         checked += 1
                     except HTTPException as exc:
+                        await database.execute(schedules.update().where(
+                            (schedules.c.id == item["id"]) & schedules.c.enabled.is_(True)
+                        ).values(next_run_at=_scheduler_retry_at(), updated_at=datetime.now(timezone.utc).isoformat()))
                         errors.append({"user_id": user_id, "status_code": exc.status_code})
                     except Exception:
+                        await database.execute(schedules.update().where(
+                            (schedules.c.id == item["id"]) & schedules.c.enabled.is_(True)
+                        ).values(next_run_at=_scheduler_retry_at(), updated_at=datetime.now(timezone.utc).isoformat()))
                         log.exception("Scheduled safety refresh failed for user_id=%s", user_id)
                         errors.append({"user_id": user_id, "error": "refresh_failed"})
                 finished_dt = datetime.now(timezone.utc)
@@ -737,7 +917,12 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                     errors=json.dumps(errors[:50]), finished_at=finished_dt.isoformat(),
                     duration_ms=max(0, int((finished_dt - started_dt).total_seconds() * 1000)),
                 ))
-                return {"run_id": scheduler_run_id, "status": status, "users_due": len(due),
+                latest_rows = await database.fetch_all(
+                    scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
+                )
+                current_health = _scheduler_health_snapshot(latest_rows)
+                incident_id = await record_scheduler_incident(current_health)
+                return {"run_id": scheduler_run_id, "status": status,
                         "users_checked": checked, "errors": errors[:50],
                         "finished_at": finished_dt.isoformat()}
             except Exception:
@@ -751,5 +936,10 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
                     duration_ms=max(0, int((finished_dt - started_dt).total_seconds() * 1000)),
                 ))
                 log.exception("Scheduled pharmaceutical monitoring cycle failed")
+                incident_rows = await database.fetch_all(
+                    scheduler_runs.select().order_by(scheduler_runs.c.started_at.desc()).limit(50)
+                )
+                failed_health = _scheduler_health_snapshot(incident_rows)
+                incident_id = await record_scheduler_incident(failed_health)
                 raise HTTPException(502, "Scheduled monitoring cycle failed; the attempt was audited") from None
 
