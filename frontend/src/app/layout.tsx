@@ -49,6 +49,10 @@ const jsonLd = {
       logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png` },
       description:
         "A browser-based molecular biology, bioinformatics and pharmaceutical research workbench.",
+      sameAs: [
+        "https://github.com/MOKOOLI/primer-ai",
+        "https://t.me/Bioaiflow",
+      ],
     },
     {
       "@type": "WebSite",
@@ -80,6 +84,13 @@ const jsonLd = {
       description:
         "Tools for primer design, RT-qPCR analysis, multiplex PCR, Gibson assembly, CRISPR guide exploration, protein research and pharmaceutical evidence discovery.",
       publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": `${SITE_URL}/#source-code`,
+      name: "BioAIFlow public source repository",
+      codeRepository: "https://github.com/MOKOOLI/primer-ai",
+      isPartOf: { "@id": `${SITE_URL}/#software` },
     },
   ],
 };
