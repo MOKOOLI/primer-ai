@@ -49,6 +49,10 @@ const jsonLd = {
       logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png` },
       description:
         "A browser-based molecular biology, bioinformatics and pharmaceutical research workbench.",
+      sameAs: [
+        "https://github.com/MOKOOLI/primer-ai",
+        "https://t.me/Bioaiflow",
+      ],
     },
     {
       "@type": "WebSite",
@@ -65,6 +69,7 @@ const jsonLd = {
       name: "BioAIFlow",
       alternateName: "Primer AI",
       applicationSuite: "BioAIFlow Research Workbench",
+      codeRepository: "https://github.com/MOKOOLI/primer-ai",
       applicationCategory: "ScienceApplication",
       featureList: [
         "PCR primer design",
