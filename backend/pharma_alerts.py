@@ -126,7 +126,6 @@ def define_scheduler_incident_table(metadata):
         sqlalchemy.Column("first_seen_at", sqlalchemy.String(40), nullable=False),
         sqlalchemy.Column("last_seen_at", sqlalchemy.String(40), nullable=False),
         sqlalchemy.Column("resolved_at", sqlalchemy.String(40), nullable=False, default=""),
-        sqlalchemy.Column("notification_sent_at", sqlalchemy.String(40), nullable=False, default=""),
     )
 
 
@@ -812,7 +811,7 @@ def register_safety_alert_routes(router: APIRouter, *, database, metadata, engin
             ).values(**values))
             return active["id"]
         return await database.execute(scheduler_incidents.insert().values(
-            status="open", first_seen_at=now, resolved_at="", notification_sent_at="", **values
+            status="open", first_seen_at=now, resolved_at="", **values
         ))
 
     if require_admin is not None:
