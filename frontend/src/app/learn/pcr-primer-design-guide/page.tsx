@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   title: "PCR Primer Design: Tm, GC%, Specificity & Validation",
   description: "A practical PCR primer design guide covering primer length, Tm, GC content, amplicon size, specificity, secondary structures and validation.",
   alternates: { canonical: "/learn/pcr-primer-design-guide" },
+  twitter: {
+    card: "summary_large_image",
+    title: "PCR Primer Design: A Practical Guide | BioAIFlow",
+    description: "A practical PCR primer design guide covering primer length, Tm, GC content, amplicon size, specificity, secondary structures and validation.",
+  },
   openGraph: {
     type: "article",
     url: PAGE_URL,
@@ -107,7 +112,10 @@ export default function Page() {
             <li><a className="underline" href="https://pubmed.ncbi.nlm.nih.gov/19246619/" target="_blank" rel="noopener noreferrer">MIQE guidelines</a> for transparent reporting of quantitative PCR experiments.</li>
           </ul>
           <p className="text-sm leading-6 text-slate-600">Use these resources alongside organism-specific reference databases and the protocol appropriate to your assay.</p>
-          <Link href="/methodology" className="inline-block font-semibold text-emerald-800 underline">Read BioAIFlow methodology</Link>
+          <div className="flex flex-wrap gap-4 text-sm font-semibold">
+            <Link href="/methodology" className="text-emerald-800 underline">Read BioAIFlow methodology</Link>
+            <Link href="/learn/qpcr-primer-design-guide" className="text-emerald-800 underline">qPCR primer design guide</Link>
+          </div>
         </section>
         <Link href="/tools/primer-design" className="inline-flex rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white">Open the primer design workflow →</Link>
       </article>
