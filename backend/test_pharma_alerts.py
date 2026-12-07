@@ -2,12 +2,22 @@
 import unittest
 
 from pharma_alerts import (
-    _event_key, _safe_url, _stable_event_identity, _event_content_hash, define_alert_tables,
+    _event_key, _safe_url, _stable_event_identity, _event_content_hash, _scheduler_retry_at, define_alert_tables,
 )
 import sqlalchemy
 
 
 class PharmaAlertTests(unittest.TestCase):
+    def test_scheduler_retry_is_bounded_and_timezone_aware(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+        self.assertEqual(_scheduler_retry_at(now), "2026-12-07T13:00:00+00:00")
+
+    def test_scheduler_retry_treats_naive_datetime_as_utc(self):
+        from datetime import datetime
+        now = datetime(2026, 12, 7, 12, 0)
+        self.assertEqual(_scheduler_retry_at(now), "2026-12-07T13:00:00+00:00")
+
     def test_event_keys_are_stable_and_provider_scoped(self):
         self.assertEqual(_event_key("FDA", "123"), _event_key("FDA", "123"))
         self.assertNotEqual(_event_key("FDA", "123"), _event_key("EMA", "123"))
