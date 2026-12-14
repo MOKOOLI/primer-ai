@@ -111,8 +111,6 @@ class RnaSeqWorker:
                        last_heartbeat: list[float]) -> str | None:
         """Return None, 'cancel', or 'lease_lost'; renew only the current live lease."""
         now = time.monotonic()
-        if now - last_heartbeat[0] < self.config.heartbeat_seconds:
-            return None
         token_hash = hashlib.sha256(token.encode()).hexdigest()
         with self.engine.connect() as conn:
             row = conn.execute(sa.select(
@@ -131,6 +129,8 @@ class RnaSeqWorker:
             return "cancel"
         if row["status"] not in {"claimed", "running"}:
             return "lease_lost"
+        if now - last_heartbeat[0] < self.config.heartbeat_seconds:
+            return None
         if not renew_lease(self.engine, job_id, token, self.config.lease_seconds):
             return "lease_lost"
         last_heartbeat[0] = now
