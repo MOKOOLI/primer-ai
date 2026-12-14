@@ -20,7 +20,8 @@ class RnaSeqManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reused"):
             validate_rnaseq_samplesheet(self.csv.replace("data/t2_R2.fastq.gz", "data/t1_R1.fastq.gz"), "control", "treatment")
     def test_requires_biological_replicates(self):
-        reduced = self.csv.replace("t2,data/t2_R1.fastq.gz,data/t2_R2.fastq.gz,treatment\n", "")
+        # Keep four rows so this specifically exercises the per-condition replicate guard.
+        reduced = self.csv.replace("t2,data/t2_R1.fastq.gz,data/t2_R2.fastq.gz,treatment\n", "c3,data/c3_R1.fastq.gz,data/c3_R2.fastq.gz,control\n")
         with self.assertRaisesRegex(ValueError, "at least two"):
             validate_rnaseq_samplesheet(reduced, "control", "treatment")
     def test_rejects_invalid_condition_and_bad_header(self):
