@@ -134,11 +134,11 @@ def stage_verified_inputs(storage_config, job_id: str, manifest: dict,
     if input_dir.exists() or input_dir.is_symlink():
         raise ValueError("Worker input directory already exists.")
     input_dir.mkdir(mode=0o700)
-    mapping = verified_input_map(job_id, manifest, uploads)
-    records = {row["original_filename"]: row for row in uploads}
     staged = []
     sample_sheet = root / "samplesheet.csv"
     try:
+        mapping = verified_input_map(job_id, manifest, uploads)
+        records = {row["original_filename"]: row for row in uploads}
         for filename in sorted(mapping):
             record = records[filename]
             destination = worker_local_path(input_dir, filename)
@@ -158,7 +158,7 @@ def stage_verified_inputs(storage_config, job_id: str, manifest: dict,
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
             handle.write(rendered)
             handle.flush()
-            __import__("os").fsync(handle.fileno())
+            os.fsync(handle.fileno())
         return {
             "input_dir": str(input_dir),
             "samplesheet_path": str(sample_sheet),
