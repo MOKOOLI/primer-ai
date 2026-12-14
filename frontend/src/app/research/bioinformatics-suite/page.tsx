@@ -39,10 +39,28 @@ export default function BioinformaticsSuitePage() {
   const [end, setEnd] = useState("");
   const [strand, setStrand] = useState("+");
   const [score, setScore] = useState(700);
+  const [omicsText, setOmicsText] = useState("gene\\tcontrol_1\\tcontrol_2\\tcontrol_3\\ttreatment_1\\ttreatment_2\\ttreatment_3\\nTP53\\t4.1\\t4.0\\t4.2\\t7.8\\t7.9\\t8.0\\nBRCA1\\t6.1\\t6.0\\t6.2\\t5.9\\t6.1\\t6.0");
+  const [controlSamplesText, setControlSamplesText] = useState("control_1, control_2, control_3");
+  const [treatmentSamplesText, setTreatmentSamplesText] = useState("treatment_1, treatment_2, treatment_3");
   const [results, setResults] = useState<Record<string, Result>>({});
   const [state, setState] = useState<RunState>("idle");
   const [active, setActive] = useState("");
   const genes = useMemo(() => Array.from(new Set(genesText.split(/[\\s,;]+/).map(x => x.trim()).filter(Boolean))), [genesText]);
+  const omicsInput = useMemo(() => {
+    const lines = omicsText.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+    if (lines.length < 2) return null;
+    const headers = lines[0].split(/[\\t,]/).map(x => x.trim());
+    if (headers.length < 5 || headers[0].toLowerCase() !== "gene" || new Set(headers).size !== headers.length) return null;
+    const rows = lines.slice(1).map(line => {
+      const cells = line.split(/[\\t,]/).map(x => x.trim());
+      if (cells.length !== headers.length) return null;
+      const values: Record<string, number> = {};
+      headers.slice(1).forEach((sample, index) => { values[sample] = Number(cells[index + 1]); });
+      return { gene: cells[0], values };
+    });
+    if (rows.some(row => !row || Object.values(row.values).some(value => !Number.isFinite(value)))) return null;
+    return { samples: headers.slice(1), matrix: rows };
+  }, [omicsText]);
 
   async function request(key: string, path: string, body: Record<string, unknown>) {
     setActive(key);
@@ -62,6 +80,11 @@ export default function BioinformaticsSuitePage() {
   async function runAll() {
     setState("running");
     const tasks: Array<Promise<unknown>> = [];
+    const controlSamples = controlSamplesText.split(/[,;\\s]+/).map(x => x.trim()).filter(Boolean);
+    const treatmentSamples = treatmentSamplesText.split(/[,;\\s]+/).map(x => x.trim()).filter(Boolean);
+    if (omicsInput && controlSamples.length >= 2 && treatmentSamples.length >= 2 && [...controlSamples, ...treatmentSamples].every(sample => omicsInput.samples.includes(sample))) {
+      tasks.push(request("omics", "/bio/omics/differential-expression", { matrix: omicsInput.matrix, control_samples: controlSamples, treatment_samples: treatmentSamples, alpha: 0.05 }));
+    }
     if (genes.length >= 2) {
       tasks.push(request("enrichment", "/bio/enrichment", { genes, organism, threshold: 0.05 }));
       tasks.push(request("network", "/bio/string", { genes, organism, min_score: score }));
@@ -101,7 +124,7 @@ export default function BioinformaticsSuitePage() {
   const enrichment = results.enrichment?.data;
   const geo = results.geo?.data;
   const variant = results.variant?.data;
-  const primerRisk = results.primerRisk?.data;
+  const primerRisk = results.primerRisk?.data;\n  const omics = results.omics?.data;
   const totalEdges = network?.edges?.length || 0;
 
   return <ResearchPageShell eyebrow="Integrated bioinformatics command center" title="From experiment design to biological evidence." description="Run connected analyses across gene sets, pathways, interaction networks, public omics studies and variant context. Capture source metadata and limitations in one exportable research dossier." action={{ label: "Open main research workbench", href: "/?tool=design" }}>
@@ -109,7 +132,7 @@ export default function BioinformaticsSuitePage() {
       <Metric value="5" label="Connected analysis modules" note="Enrichment · STRING · GEO · VEP · primer variant overlap"/>
       <Metric value={genes.length} label="Unique gene identifiers" note="From the current project input"/>
       <Metric value={totalEdges} label="Retrieved network edges" note="STRING associations in this session"/>
-      <Metric value={Object.keys(results).length} label="Captured result sets" note="Included in the dossier export"/>
+      <Metric value={omics?.n_significant ?? Object.keys(results).length} label={omics ? "FDR-significant genes" : "Captured result sets"} note={omics ? "Exploratory Welch + BH analysis" : "Included in the dossier export"}/>
     </section>
 
     <section className="grid gap-6 xl:grid-cols-[.85fr_1.15fr]">
@@ -121,6 +144,16 @@ export default function BioinformaticsSuitePage() {
           <label className="block text-xs font-bold text-slate-400">Gene symbols / identifiers<textarea value={genesText} onChange={e => setGenesText(e.target.value)} rows={5} dir="ltr" className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] p-3 font-mono text-sm text-white" placeholder="One gene per line"/></label>
           <p className="text-[11px] text-slate-500">{genes.length} unique identifiers detected · pathway analysis requires at least 2; STRING accepts up to 100.</p>
           <label className="block text-xs font-bold text-slate-400">GEO / omics dataset query<input value={geoTerm} onChange={e => setGeoTerm(e.target.value)} maxLength={200} className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-4 py-3 text-sm text-white"/></label>
+          <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/[.04] p-4">
+            <p className="text-sm font-bold text-white">Omics Insight Studio · normalized expression matrix</p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-400">Paste tab-separated or comma-separated log2-normalized expression values. First column must be gene; remaining columns are biological samples.</p>
+            <textarea value={omicsText} onChange={e=>setOmicsText(e.target.value)} rows={7} spellCheck={false} className="mt-3 w-full rounded-lg border border-white/10 bg-[#06111d] p-3 font-mono text-[11px] leading-5 text-slate-200"/>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <label className="text-[11px] font-semibold text-slate-400">Control sample columns<input value={controlSamplesText} onChange={e=>setControlSamplesText(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#06111d] px-3 py-2 text-xs text-white"/></label>
+              <label className="text-[11px] font-semibold text-slate-400">Treatment sample columns<input value={treatmentSamplesText} onChange={e=>setTreatmentSamplesText(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#06111d] px-3 py-2 text-xs text-white"/></label>
+            </div>
+            <p className={omicsInput ? "mt-2 text-[10px] text-emerald-300" : "mt-2 text-[10px] text-amber-300"}>{omicsInput ? `${omicsInput.matrix.length} genes · ${omicsInput.samples.length} sample columns parsed` : "Matrix format needs a gene column, unique sample headers and numeric values on every row."}</p>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-bold text-slate-400">HGVS variant (optional)<input value={hgvs} onChange={e => setHgvs(e.target.value)} placeholder="ENST...:c.803C>T" dir="ltr" className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-3 py-3 font-mono text-xs text-white"/></label>
             <label className="block text-xs font-bold text-slate-400">STRING minimum score<input type="number" min={150} max={999} value={score} onChange={e => setScore(Math.max(150, Math.min(999, Number(e.target.value)||700)))} className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-3 py-3 text-sm text-white"/></label>
@@ -147,6 +180,7 @@ export default function BioinformaticsSuitePage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Pathway intelligence</p><p className="mt-2 text-3xl font-black text-white">{enrichment?.n_terms ?? "—"}</p><p className="text-xs text-slate-400">Enriched terms from g:Profiler</p><p className="mt-3 text-xs leading-5 text-slate-500">GO, KEGG and Reactome categories. Corrected significance and background assumptions should be reviewed.</p></GlassCard>
           <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">Biological interaction graph</p><p className="mt-2 text-3xl font-black text-white">{network?.n_nodes ?? "—"} <span className="text-sm font-semibold text-slate-400">nodes</span></p><p className="text-xs text-slate-400">{network?.n_edges ?? 0} STRING edges · score ≥ {score}</p>{network?.hubs?.length>0 && <p className="mt-3 text-xs leading-5 text-slate-300">Top hubs: {network.hubs.slice(0,5).map((x:any)=>x.gene).join(", ")}</p>}</GlassCard>
+          <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Omics differential analysis</p><p className="mt-2 text-3xl font-black text-white">{omics?.n_significant ?? "—"}</p><p className="text-xs text-slate-400">FDR-significant genes</p><p className="mt-3 text-xs leading-5 text-slate-500">{omics ? omics.method : "Welch test + Benjamini–Hochberg on normalized expression."}</p></GlassCard>
           <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-violet-300">Public omics discovery</p><p className="mt-2 text-3xl font-black text-white">{geo?.total ?? "—"}</p><p className="text-xs text-slate-400">NCBI GEO series found</p><p className="mt-3 text-xs leading-5 text-slate-500">{geo?.items?.slice(0,2).map((x:any)=>x.accession).join(" · ") || "Search datasets by organism, disease, tissue or assay."}</p></GlassCard>
           <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">Variant interpretation context</p><p className="mt-2 text-xl font-black text-white">{variant?.most_severe_consequence || "—"}</p><p className="text-xs text-slate-400">{variant?.assembly || "Ensembl VEP annotation"}</p><p className="mt-3 text-xs leading-5 text-slate-500">{primerRisk ? `${primerRisk.primers?.[0]?.n_variants ?? 0} known variants overlapping primer interval` : "Optional HGVS and primer-interval checks."}</p></GlassCard>
         </div>
@@ -157,7 +191,7 @@ export default function BioinformaticsSuitePage() {
     <section className="space-y-5">
       <SectionHeading kicker="03 / Detailed outputs" title="Review before interpreting or publishing" description="Inspect raw returned records, then export the complete session bundle with source and limitation metadata."/>
       <div className="grid gap-4 lg:grid-cols-2">
-        <ResultCard title="Pathway enrichment · g:Profiler" result={results.enrichment}/>
+        <ResultCard title="Differential expression · Welch + BH" result={results.omics}/><ResultCard title="Pathway enrichment · g:Profiler" result={results.enrichment}/>
         <ResultCard title="Protein association network · STRING" result={results.network}/>
         <ResultCard title="Omics study discovery · NCBI GEO" result={results.geo}/>
         <ResultCard title="Variant effect annotation · Ensembl VEP" result={results.variant}/>
