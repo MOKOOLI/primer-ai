@@ -49,7 +49,7 @@ export default function BioinformaticsSuitePage() {
   const [omicsText, setOmicsText] = useState("gene\tcontrol_1\tcontrol_2\tcontrol_3\ttreatment_1\ttreatment_2\ttreatment_3\nTP53\t4.1\t4.0\t4.2\t7.8\t7.9\t8.0\nBRCA1\t6.1\t6.0\t6.2\t5.9\t6.1\t6.0");
   const [rnaControl, setRnaControl] = useState("control");
   const [rnaTreatment, setRnaTreatment] = useState("treatment");
-  const [rnaSamplesheet, setRnaSamplesheet] = useState("sample,fastq_1,fastq_2,condition\\nc1,data/c1_R1.fastq.gz,data/c1_R2.fastq.gz,control\\nc2,data/c2_R1.fastq.gz,data/c2_R2.fastq.gz,control\\nt1,data/t1_R1.fastq.gz,data/t1_R2.fastq.gz,treatment\\nt2,data/t2_R1.fastq.gz,data/t2_R2.fastq.gz,treatment");
+  const [rnaSamplesheet, setRnaSamplesheet] = useState(["sample,fastq_1,fastq_2,condition", "c1,data/c1_R1.fastq.gz,data/c1_R2.fastq.gz,control", "c2,data/c2_R1.fastq.gz,data/c2_R2.fastq.gz,control", "t1,data/t1_R1.fastq.gz,data/t1_R2.fastq.gz,treatment", "t2,data/t2_R1.fastq.gz,data/t2_R2.fastq.gz,treatment"].join("\\n"));
 
   const [controlSamplesText, setControlSamplesText] = useState("control_1, control_2, control_3");
   const [treatmentSamplesText, setTreatmentSamplesText] = useState("treatment_1, treatment_2, treatment_3");
