@@ -1,0 +1,107 @@
+# RNA-seq Execution Worker Architecture
+
+## Status
+
+Design specification only. This document does not claim that a remote worker, queue, object storage, or FASTQ execution is deployed. The current Nextflow workflow remains repository code until the deployment and runtime acceptance checks below pass.
+
+## Deployment boundary
+
+Keep the public FastAPI service responsive and treat workflow execution as a separate trust boundary:
+
+1. FastAPI authenticates the user, validates the manifest, enforces per-account quotas, and creates a job record.
+2. The API writes an immutable job specification and an outbox event in one database transaction.
+3. A dedicated worker claims queued jobs using a lease/claim token and compare-and-set update.
+4. The worker downloads only the job's authorized input objects into a fresh isolated workspace, runs Nextflow in a non-root container, and uploads outputs to a job-scoped object prefix.
+5. The worker records state transitions, bounded logs, resource usage, checksums, and workflow provenance.
+6. The API exposes only owner-scoped job metadata and short-lived authorized download links.
+
+Do not run Nextflow inside a FastAPI request, background thread, or the same process/container as the public API.
+
+## Job state machine
+
+Allowed states:
+
+- `queued` -> `claimed` -> `running` -> `succeeded`
+- `queued` -> `cancelled`
+- `claimed` or `running` -> `cancelling` -> `cancelled`
+- `claimed` or `running` -> `failed`
+- `claimed` -> `queued` only after an expired lease is safely reclaimed
+
+Every transition must be conditional on the current state and claim token. Terminal states are immutable. Retrying creates a new attempt record; it must not overwrite the previous attempt's provenance or outputs.
+
+## Minimal relational model
+
+### rnaseq_jobs
+
+- `id`: random UUID, never a sequential public identifier
+- `owner_user_id`: authenticated account owner
+- `status`: constrained state-machine value
+- `created_at`, `updated_at`, `started_at`, `finished_at`
+- `workflow_version`: immutable Git commit or release identifier
+- `manifest_sha256`: checksum of the validated, normalized manifest
+- `input_prefix`, `output_prefix`: opaque object-storage keys, not user-controlled paths
+- `claim_token_hash`, `lease_expires_at`
+- `cancel_requested_at`
+- `error_code`: allowlisted machine-readable code; no raw secrets or untrusted stack traces
+- `resource_profile`: server-selected profile, never arbitrary user-supplied container flags
+
+### rnaseq_job_attempts
+
+- `id`, `job_id`, `attempt_number`, `worker_version`
+- `started_at`, `finished_at`, `exit_code`
+- `cpu_seconds`, `peak_memory_bytes`, `input_bytes`, `output_bytes`
+- `nextflow_run_name`, `container_digest`
+- `log_object_key`, `provenance_object_key`
+
+### rnaseq_job_events
+
+Append-only, owner-scoped audit events with state, timestamp, actor type, and sanitized details. Do not store FASTQ contents, access tokens, signed URLs, or secrets in event rows.
+
+## API contract proposal
+
+- `POST /bio/rnaseq/jobs`: accept a validated manifest reference and server-approved workflow profile; return `202 Accepted` and a job UUID.
+- `GET /bio/rnaseq/jobs`: list only the authenticated user's jobs, cursor-paginated.
+- `GET /bio/rnaseq/jobs/{job_id}`: return state, timestamps, attempt count, and safe progress summary.
+- `POST /bio/rnaseq/jobs/{job_id}/cancel`: idempotently request cancellation; never claim cancellation until the worker confirms process termination.
+- `GET /bio/rnaseq/jobs/{job_id}/artifacts`: return an allowlisted artifact inventory with short-lived download URLs generated after owner authorization.
+
+Every lookup and mutation must include the authenticated owner predicate in the database query. UUIDs are not authorization.
+
+## Storage and upload controls
+
+- Use private object storage with encryption at rest and TLS in transit.
+- Use short-lived, single-purpose upload/download URLs; never make buckets public.
+- Generate object keys on the server. Reject path traversal, arbitrary URLs, and user-selected storage prefixes.
+- Enforce per-file, per-job, per-account, and total-storage quotas before accepting uploads.
+- Verify object size and checksum after upload; retain a manifest-to-object mapping.
+- Apply a documented retention period and owner-initiated deletion workflow.
+- Keep raw FASTQ, intermediate files, and derived results separated by job and access policy.
+
+## Worker isolation
+
+- Dedicated worker image pinned by digest; non-root UID; read-only root filesystem where practical.
+- No Docker socket, host mounts, privileged mode, or arbitrary shell commands.
+- Per-job ephemeral workspace, CPU/memory/PID/disk limits, wall-clock timeout, and bounded process count.
+- Network egress deny-by-default; allow only required package/image registries during controlled image build, not arbitrary workflow runtime egress.
+- Use fixed Nextflow profiles and fixed pipeline revision; never accept arbitrary Nextflow config, container image, script, or command-line options from the browser.
+- Kill the complete process group/container on cancellation or timeout, then record the confirmed terminal state.
+- Scrub temporary workspaces and credentials after every attempt.
+
+## Scientific provenance and outputs
+
+Record the sample-sheet checksum, pipeline commit, container image digests, Nextflow version, tool versions, reference/transcriptome release, parameters, timestamps, exit status, and output checksums. Publish QC, MultiQC report, Salmon quantification, DESeq2 tables/plots, and a machine-readable run manifest.
+
+The workflow must clearly label its current scope: paired-end, two conditions, one contrast. It does not establish biological independence, clinical validity, or a diagnosis. Raw-count inference is performed by the DESeq2 stage in the Nextflow pipeline, not by the exploratory Welch endpoint.
+
+## Acceptance gates before enabling user submissions
+
+1. Database migrations and owner-isolation tests pass on PostgreSQL.
+2. Queue claim, lease expiry, duplicate delivery, retry, and cancellation race tests pass.
+3. Object-storage authorization, quota, checksum, retention, and deletion tests pass.
+4. Worker image is pinned, non-root, resource-limited, and tested against malicious manifests and path traversal.
+5. A small public test dataset completes end-to-end in a real Docker/Nextflow environment.
+6. Outputs and provenance are checked against expected test results; MultiQC report is readable.
+7. Logs and errors are sanitized; no secrets or signed URLs leak.
+8. Staging soak test and operator runbook are complete.
+
+Until all gates pass, keep the current sample-sheet validator as metadata-only and do not expose a submit/run button that implies remote execution is available.
