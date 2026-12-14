@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import re
 import uuid
 from pathlib import Path, PurePosixPath
@@ -152,9 +153,9 @@ def stage_verified_inputs(storage_config, job_id: str, manifest: dict,
             if result.get("path") != str(destination):
                 raise ValueError("Storage adapter returned an unexpected staged path.")
         rendered = build_worker_samplesheet(job_id, manifest, uploads, input_dir)
-        flags = __import__("os").O_WRONLY | __import__("os").O_CREAT | __import__("os").O_EXCL
-        fd = __import__("os").open(str(sample_sheet), flags, 0o600)
-        with __import__("os").fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        fd = os.open(str(sample_sheet), flags, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
             handle.write(rendered)
             handle.flush()
             __import__("os").fsync(handle.fileno())
