@@ -17,6 +17,7 @@ BioAIFlow is a browser-based molecular biology and bioinformatics research workb
 - [qPCR primer design guide](https://www.bioaiflow.ir/learn/qpcr-primer-design-guide)
 - [Bioinformatics analysis services](https://www.bioaiflow.ir/services/bioinformatics-analysis)
 - [Integrated Bioinformatics Command Center](https://www.bioaiflow.ir/research/bioinformatics-suite)
+- [Reproducible paired-end RNA-seq pipeline (Nextflow + DESeq2)](docs/RNASEQ_NEXTFLOW_PIPELINE.md)
 - [Scientific methodology and limitations](https://www.bioaiflow.ir/methodology)
 
 Computational outputs are research aids, not clinical diagnoses or guarantees of experimental success. Methods, data sources, assumptions and limitations should be independently reviewed; experimental validation is required where appropriate.
