@@ -6,6 +6,8 @@ a strict filename-to-object-key mapping for a future isolated worker.
 """
 from __future__ import annotations
 
+import csv
+import io
 import re
 import uuid
 from pathlib import Path, PurePosixPath
@@ -80,7 +82,36 @@ def worker_local_path(input_dir: str | Path, filename: str) -> Path:
     """Resolve a safe filename beneath the worker's dedicated input directory."""
     safe_name = validate_fastq_name(filename)
     root = Path(input_dir).resolve()
-    candidate = (root / safe_name).resolve()
-    if candidate.parent != root:
+    unresolved = root / safe_name
+    if unresolved.is_symlink():
+        raise ValueError("Worker FASTQ inputs must not be symbolic links.")
+    candidate = unresolved.resolve()
+    if candidate.parent != root or candidate.name != safe_name:
         raise ValueError("FASTQ path escapes the isolated worker input directory.")
     return candidate
+
+
+def build_worker_samplesheet(manifest: dict, uploads: list[dict],
+                             input_dir: str | Path) -> str:
+    """Render a Nextflow CSV using only downloaded, verified worker-local files."""
+    mapping = verified_input_map(str(manifest.get("job_id") or ""), manifest, uploads)
+    root = Path(input_dir).resolve()
+    rows = []
+    for sample in manifest["samples"]:
+        sample_id = str(sample.get("sample") or "")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", sample_id):
+            raise ValueError("Invalid sample identifier in worker manifest.")
+        row = {"sample": sample_id, "condition": str(sample.get("condition") or "")}
+        for field in ("fastq_1", "fastq_2"):
+            original = str(sample.get(field) or "").replace("\\\\", "/")
+            filename = PurePosixPath(original).name
+            path = worker_local_path(root, filename)
+            if not path.is_file():
+                raise ValueError("A verified FASTQ input is not present in the worker workspace.")
+            row[field] = str(path)
+        rows.append(row)
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=("sample", "fastq_1", "fastq_2", "condition"))
+    writer.writeheader()
+    writer.writerows(rows)
+    return buffer.getvalue()
