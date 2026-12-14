@@ -45,6 +45,7 @@ class WorkerConfig:
     worker_version: str
     workspace_root: str
     pipeline_dir: str
+    workflow_revision: str
     lease_seconds: int = 300
     heartbeat_seconds: int = 30
     max_runtime_seconds: int = 6 * 60 * 60
@@ -54,6 +55,8 @@ class WorkerConfig:
     def validate(self) -> None:
         if not self.worker_version or len(self.worker_version) > 80:
             raise ValueError("A bounded worker version is required.")
+        if not self.workflow_revision or len(self.workflow_revision) > 80:
+            raise ValueError("A pinned workflow revision is required.")
         if not 30 <= self.lease_seconds <= 3600:
             raise ValueError("Lease must be between 30 and 3600 seconds.")
         if not 5 <= self.heartbeat_seconds < self.lease_seconds:
@@ -163,11 +166,20 @@ class RnaSeqWorker:
                 self._uploads_for_job(job_id), workspace,
             )
             input_bytes = int(staged["input_bytes"])
+            if str(job["workflow_revision"]) != self.config.workflow_revision:
+                raise RuntimeError("workflow_revision_not_allowlisted")
+            initial_control = self._control_check(job_id, token, [0.0])
+            if initial_control == "cancel":
+                finish_attempt(self.engine, job_id, token, exit_code=130, input_bytes=input_bytes)
+                transition_job(self.engine, job_id, token, "cancelled")
+                return {"claimed": True, "job_id": job_id, "status": "cancelled"}
+            if initial_control == "lease_lost":
+                return {"claimed": True, "job_id": job_id, "status": "lease_lost"}
             if not transition_job(self.engine, job_id, token, "running"):
                 return {"claimed": True, "job_id": job_id, "status": "lease_lost"}
             spec = WorkerRunSpec(
                 job_id=job_id, attempt_number=attempt,
-                workflow_revision=str(job["workflow_revision"]),
+                workflow_revision=self.config.workflow_revision,
                 workspace=str(workspace),
                 samplesheet_path=staged["samplesheet_path"],
                 output_dir=str(workspace / "results"),
