@@ -11,7 +11,7 @@ This is the first reproducible raw-read pipeline implementation. It is an **isol
 6. Result bundle: differential-expression CSV, normalized gene counts, sample metadata, MA plot, PCA plot, R session information and a Methods summary.
 
 ## Input contracts
-Sample sheet CSV columns: sample, fastq_1, fastq_2, condition.
+Sample sheet CSV columns: sample, fastq_1, fastq_2, condition. A ready-to-edit example is available at `pipelines/rnaseq/samplesheet.example.csv`. The BioAIFlow API also exposes `POST /bio/rnaseq/validate-samplesheet` for preflight metadata validation.
 Each sample must have unique R1/R2 files. This first release is paired-end only and supports one two-group contrast. Each condition requires at least two independent biological replicates. Labels must match --control and --treatment.
 
 The Salmon index must be built from a documented transcriptome FASTA release. tx2gene.tsv must have a header and at least two columns: transcript ID and gene ID. Use the same transcriptome release for the index and mapping table. Record genome build, annotation release, transcriptome source, index command and checksums with the project.
@@ -29,7 +29,7 @@ nextflow run pipelines/rnaseq/main.nf \\
   --outdir results
 \`\`\`
 
-The samplesheet FASTQ paths are resolved on the worker host. Do not upload untrusted file paths to a shared web server. The isolated runner must mount only approved project input/output directories, run as non-root, enforce CPU/RAM/disk/time quotas, and block unnecessary outbound network access.
+The samplesheet FASTQ paths are resolved on the worker host. Use paths visible to the Nextflow worker (relative to the launch directory or absolute paths), not paths from the browser user's computer. Do not upload untrusted file paths to a shared web server. The isolated runner must mount only approved project input/output directories, run as non-root, enforce CPU/RAM/disk/time quotas, and block unnecessary outbound network access.
 
 ## Statistical and scientific scope
 - Paired-end only; Salmon automatic library-type detection is enabled.
