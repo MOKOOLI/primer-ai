@@ -31,7 +31,9 @@ class FakeRunner:
 
 
 class FakePublisher:
-    def publish(self, job, workspace):
+    def publish(self, job, workspace, control_check):
+        if control_check():
+            return {"output_bytes": 0}
         return {"output_bytes": 4096, "log_object_key": "private/logs/test.log",
                 "provenance_object_key": "private/provenance/test.json"}
 
