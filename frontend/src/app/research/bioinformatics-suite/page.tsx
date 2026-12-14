@@ -127,7 +127,7 @@ export default function BioinformaticsSuitePage() {
 
   return <ResearchPageShell eyebrow="Integrated bioinformatics command center" title="From experiment design to biological evidence." description="Run connected analyses across gene sets, pathways, interaction networks, public omics studies and variant context. Capture source metadata and limitations in one exportable research dossier." action={{ label: "Open main research workbench", href: "/?tool=design" }}>
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric value="5" label="Connected analysis modules" note="Enrichment · STRING · GEO · VEP · primer variant overlap"/>
+      <Metric value="6" label="Connected analysis modules" note="Omics · enrichment · STRING · GEO · VEP · primer variant overlap"/>
       <Metric value={genes.length} label="Unique gene identifiers" note="From the current project input"/>
       <Metric value={totalEdges} label="Retrieved network edges" note="STRING associations in this session"/>
       <Metric value={omics?.n_significant ?? Object.keys(results).length} label={omics ? "FDR-significant genes" : "Captured result sets"} note={omics ? "Exploratory Welch + BH analysis" : "Included in the dossier export"}/>
