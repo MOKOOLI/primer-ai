@@ -201,6 +201,19 @@ experimental_feedback_v2 = sqlalchemy.Table(
     sqlalchemy.Column("created_at", sqlalchemy.DateTime, server_default=_now),
 )
 
+# Account-scoped BioAIFlow research projects. JSON is stored as a versioned dossier.
+bio_projects_table = sqlalchemy.Table(
+    "bioinformatics_projects_v1", metadata,
+    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+    sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+    sqlalchemy.Column("title", sqlalchemy.String(120), nullable=False),
+    sqlalchemy.Column("organism", sqlalchemy.String(80), nullable=False, default=""),
+    sqlalchemy.Column("dossier_json", sqlalchemy.Text, nullable=False),
+    sqlalchemy.Column("content_hash", sqlalchemy.String(64), nullable=False),
+    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
+    sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
+)
+
 auth_tokens = sqlalchemy.Table(
     "auth_tokens", metadata,
     sqlalchemy.Column("token_hash", sqlalchemy.String(64), primary_key=True),
@@ -2684,6 +2697,85 @@ async def review_submission(request: Request, classroom_id: int, submission_id: 
     return {"message": "Feedback saved."}
 
 
+@app.post("/bio/projects")
+@limiter.limit("20/minute")
+async def create_bio_project(request: Request, payload: dict, current_user: dict = Depends(get_current_user)):
+    title = str(payload.get("title") or "").strip()
+    organism = str(payload.get("organism") or "").strip()
+    dossier = payload.get("dossier")
+    if not title or len(title) > 120:
+        raise HTTPException(400, "Project title must contain 1 to 120 characters.")
+    if len(organism) > 80:
+        raise HTTPException(400, "Organism label is too long.")
+    if not isinstance(dossier, dict):
+        raise HTTPException(400, "A dossier object is required.")
+    encoded = json.dumps(dossier, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    if len(encoded.encode("utf-8")) > 1_500_000:
+        raise HTTPException(413, "Research dossier exceeds the 1.5 MB storage limit.")
+    digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc)
+    project_id = await database.execute(bio_projects_table.insert().values(
+        user_id=current_user["id"], title=title, organism=organism,
+        dossier_json=encoded, content_hash=digest, created_at=now, updated_at=now))
+    return {"id": project_id, "title": title, "organism": organism, "content_hash": digest,
+            "created_at": now.isoformat(), "updated_at": now.isoformat()}
+
+
+@app.get("/bio/projects")
+async def list_bio_projects(current_user: dict = Depends(get_current_user)):
+    rows = await database.fetch_all(bio_projects_table.select().where(
+        bio_projects_table.c.user_id == current_user["id"]
+    ).order_by(bio_projects_table.c.updated_at.desc()).limit(100))
+    return {"projects": [{k: str(v) if k in ("created_at", "updated_at") and v is not None else v
+                          for k, v in row_to_dict(row).items() if k != "dossier_json"}
+                         for row in rows]}
+
+
+@app.get("/bio/projects/{project_id}")
+async def get_bio_project(project_id: int, current_user: dict = Depends(get_current_user)):
+    row = await database.fetch_one(bio_projects_table.select().where(
+        (bio_projects_table.c.id == project_id) & (bio_projects_table.c.user_id == current_user["id"])))
+    if not row:
+        raise HTTPException(404, "Research project not found.")
+    item = row_to_dict(row)
+    item["dossier"] = json.loads(item.pop("dossier_json"))
+    for key in ("created_at", "updated_at"):
+        item[key] = str(item.get(key) or "")
+    return item
+
+
+@app.put("/bio/projects/{project_id}")
+@limiter.limit("20/minute")
+async def update_bio_project(request: Request, project_id: int, payload: dict,
+                             current_user: dict = Depends(get_current_user)):
+    title = str(payload.get("title") or "").strip()
+    organism = str(payload.get("organism") or "").strip()
+    dossier = payload.get("dossier")
+    if not title or len(title) > 120 or len(organism) > 80 or not isinstance(dossier, dict):
+        raise HTTPException(400, "Provide a valid title, organism and dossier.")
+    encoded = json.dumps(dossier, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    if len(encoded.encode("utf-8")) > 1_500_000:
+        raise HTTPException(413, "Research dossier exceeds the 1.5 MB storage limit.")
+    digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc)
+    result = await database.execute(bio_projects_table.update().where(
+        (bio_projects_table.c.id == project_id) & (bio_projects_table.c.user_id == current_user["id"])
+    ).values(title=title, organism=organism, dossier_json=encoded, content_hash=digest, updated_at=now))
+    if not result:
+        raise HTTPException(404, "Research project not found.")
+    return {"id": project_id, "content_hash": digest, "updated_at": now.isoformat()}
+
+
+@app.delete("/bio/projects/{project_id}")
+@limiter.limit("20/minute")
+async def delete_bio_project(request: Request, project_id: int, current_user: dict = Depends(get_current_user)):
+    result = await database.execute(bio_projects_table.delete().where(
+        (bio_projects_table.c.id == project_id) & (bio_projects_table.c.user_id == current_user["id"])))
+    if not result:
+        raise HTTPException(404, "Research project not found.")
+    return {"deleted": True, "id": project_id}
+
+
 @app.get("/privacy/export")
 async def export_personal_data(current_user: dict = Depends(get_current_user)):
     uid = current_user["id"]
@@ -2696,6 +2788,7 @@ async def export_personal_data(current_user: dict = Depends(get_current_user)):
     created_assignments = await database.fetch_all(assignments_table.select().where(assignments_table.c.created_by == uid))
     consents = await database.fetch_all(consent_events_table.select().where(consent_events_table.c.user_id == uid))
     jobs = await database.fetch_all(background_jobs_table.select().where(background_jobs_table.c.user_id == uid))
+    bio_projects = await database.fetch_all(bio_projects_table.select().where(bio_projects_table.c.user_id == uid))
     return {"exported_at": datetime.now(timezone.utc).isoformat(), "account": {"email": current_user["email"], "created_at": str(current_user.get("created_at") or "")},
             "saved_primers": [row_to_dict(r) for r in primers], "legacy_saved_primers": [row_to_dict(r) for r in legacy_primers],
             "experimental_feedback": [row_to_dict(r) for r in feedback],
@@ -2782,6 +2875,7 @@ async def delete_account(request: Request, current_user: dict = Depends(get_curr
         await database.execute(background_jobs_table.delete().where(background_jobs_table.c.user_id == uid))
         await database.execute(saved_primers_v2.delete().where(saved_primers_v2.c.user_id == uid))
         await database.execute(experimental_feedback_v2.delete().where(experimental_feedback_v2.c.user_id == uid))
+        await database.execute(bio_projects_table.delete().where(bio_projects_table.c.user_id == uid))
         await database.execute(saved_primers_table.delete().where(saved_primers_table.c.user_email == email))
         await database.execute(users_table.delete().where(users_table.c.id == uid))
     return {"message": "Account and associated personal data deleted; shared organizations were transferred when other members remained."}
