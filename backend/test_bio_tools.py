@@ -284,3 +284,44 @@ class DifferentialExpression(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScientificQualityRegression(unittest.TestCase):
+    """Boundary and reproducibility checks for calculations shown in the Quality Center."""
+
+    def test_standard_curve_replicates_are_summarized_and_regression_is_reproducible(self):
+        points = []
+        for quantity, mean_ct in ((1, 40.0), (10, 36.678), (100, 33.356), (1000, 30.034), (10000, 26.712)):
+            points.append({"quantity": quantity, "ct": [mean_ct - 0.1, mean_ct + 0.1]})
+        result = b.standard_curve(points)
+        self.assertAlmostEqual(result["slope"], -3.322, places=3)
+        self.assertAlmostEqual(result["efficiency_percent"], 100.0, delta=0.2)
+        self.assertAlmostEqual(result["r_squared"], 1.0, places=4)
+        self.assertEqual(result["points"][0]["n"], 2)
+        self.assertAlmostEqual(result["points"][0]["sd_ct"], 0.141, places=3)
+        self.assertEqual(result["flags"], [])
+
+    def test_standard_curve_rejects_boolean_and_invalid_ct_values(self):
+        for points in (
+            [{"quantity": True, "ct": 20}, {"quantity": 10, "ct": 17}, {"quantity": 100, "ct": 14}],
+            [{"quantity": 1, "ct": True}, {"quantity": 10, "ct": 17}, {"quantity": 100, "ct": 14}],
+            [{"quantity": 1, "ct": 20}, {"quantity": 10, "ct": 0}, {"quantity": 100, "ct": 14}],
+            [{"quantity": 1, "ct": 20}, {"quantity": 10, "ct": 17}, {"quantity": 100, "ct": 60}],
+        ):
+            with self.subTest(points=points), self.assertRaises(ValueError):
+                b.standard_curve(points)
+
+    def test_standard_curve_requires_three_distinct_quantities(self):
+        points = [
+            {"quantity": 1, "ct": 30},
+            {"quantity": 1, "ct": 31},
+            {"quantity": 10, "ct": 27},
+        ]
+        with self.assertRaisesRegex(ValueError, "3 different quantities"):
+            b.standard_curve(points)
+
+    def test_genorm_rejects_inconsistent_replicates_and_invalid_ct(self):
+        with self.assertRaisesRegex(ValueError, "same number of samples"):
+            b.genorm({"A": [20, 21, 22], "B": [20, 21], "C": [19, 20, 21]})
+        with self.assertRaisesRegex(ValueError, "Invalid Ct"):
+            b.genorm({"A": [20, 21, 22], "B": [20, 21, 22], "C": [19, 20, 60]})
