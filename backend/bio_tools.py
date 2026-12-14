@@ -2,7 +2,7 @@
 
 Computed locally: sequence analysis (ORFs, 6-frame translation, restriction map), approximate
 multiple alignment + conservation for closely related sequences, exact/near-exact epitope conservancy,
-qPCR standard curves and geNorm reference-gene stability.
+qPCR standard curves, geNorm reference-gene stability and exploratory differential expression for pre-normalized log2 data.
 Forwarded to public services (never invented locally): g:Profiler enrichment, STRING network, NCBI GEO
 search, Ensembl VEP and Ensembl variation overlap.
 
