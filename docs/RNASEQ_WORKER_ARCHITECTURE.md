@@ -61,6 +61,12 @@ Every transition must be conditional on the current state and claim token. Termi
 
 Append-only, owner-scoped audit events with state, timestamp, actor type, and sanitized details. Do not store FASTQ contents, access tokens, signed URLs, or secrets in event rows.
 
+## Authenticated API wiring (metadata-only)
+
+The FastAPI bioinformatics router now receives the SQLAlchemy engine and initializes the additive `rnaseq_jobs_v1`, `rnaseq_job_attempts_v1`, and `rnaseq_job_events_v1` tables during backend startup. Authenticated endpoints are available at `POST /bio/rnaseq/jobs`, `GET /bio/rnaseq/jobs`, `GET /bio/rnaseq/jobs/{job_id}`, and `POST /bio/rnaseq/jobs/{job_id}/cancel`. Creation validates the paired-end sample sheet before persisting a canonical manifest; workflow revision is server-owned. List/detail/cancel operations enforce owner-scoped database predicates and return 404 rather than disclose another account's job.
+
+These endpoints create metadata records only. A successful create response explicitly reports `execution_status=queued_for_worker_not_yet_deployed`; no upload endpoint or artifact download endpoint is exposed. There is no worker consumer, so queued records will remain queued until the isolated worker deployment is completed. This API wiring must not be presented as an operational RNA-seq processing service.
+
 ## Repository implementation status
 
 The repository now contains `backend/rnaseq_job_store.py` with explicit schema initialization, manifest size/canonicalization and SHA-256, owner-scoped job reads/listing, transactional creation plus audit event, atomic conditional worker claim with a hashed one-time claim token and lease, token-guarded state transitions, and owner-checked cancellation. `backend/test_rnaseq_job_store.py` exercises these contracts on SQLite, and CI runs the tests and byte-compiles both modules.
