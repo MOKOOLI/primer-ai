@@ -216,6 +216,18 @@ export default function BioinformaticsSuitePage() {
       <strong className="text-amber-200">Scientific scope and current boundaries.</strong> This release integrates local exploratory differential-expression analysis for pre-normalized log2 values plus live enrichment, STRING, GEO discovery, Ensembl VEP and primer-coordinate variant-overlap services. It does not yet execute raw FASTQ alignment, transcript quantification, count-based DESeq2/edgeR modelling or cloud project persistence. GEO search alone is not RNA-seq analysis. All outputs are research aids and need independent review and, where appropriate, experimental validation.
     </section>
 
+    <section className="space-y-5">
+      <SectionHeading kicker="05 / Molecular biology workbench" title="Continue into the existing wet-lab design tools" description="The command center complements the established BioAIFlow modules; it does not replace primer design, qPCR or construct-design workflows."/>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/?tool=design" className="rounded-xl border border-cyan-300/25 bg-cyan-300/[.06] px-4 py-3 text-sm font-bold text-cyan-100">PCR primer design ↗</Link>
+        <Link href="/?tool=qpcr" className="rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-slate-200">RT-qPCR analysis ↗</Link>
+        <Link href="/?tool=bio" className="rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-slate-200">Sequence & bioinformatics toolbox ↗</Link>
+        <Link href="/?tool=multiplex" className="rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-slate-200">Multiplex PCR ↗</Link>
+        <Link href="/?tool=gibson" className="rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-slate-200">Gibson assembly ↗</Link>
+        <Link href="/?tool=crispr" className="rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-slate-200">CRISPR guide exploration ↗</Link>
+      </div>
+    </section>
+
     <div className="flex flex-wrap gap-3"><Link href="/research-copilot" className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold text-slate-300">Interpret with Research Copilot ↗</Link><Link href="/workspace" className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold text-slate-300">Open Research Workspace ↗</Link><Link href="/scientific-quality" className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold text-slate-300">Scientific quality & methods ↗</Link></div>
   </ResearchPageShell>;
 }
