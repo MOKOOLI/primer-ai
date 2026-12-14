@@ -2738,7 +2738,9 @@ async def get_bio_project(project_id: int, current_user: dict = Depends(get_curr
     if not row:
         raise HTTPException(404, "Research project not found.")
     item = row_to_dict(row)
-    item["dossier"] = json.loads(item.pop("dossier_json"))
+    encoded = item.pop("dossier_json")
+    item["dossier"] = json.loads(encoded)
+    item["integrity_verified"] = hashlib.sha256(encoded.encode("utf-8")).hexdigest() == item["content_hash"]
     for key in ("created_at", "updated_at"):
         item[key] = str(item.get(key) or "")
     return item
@@ -2792,6 +2794,7 @@ async def export_personal_data(current_user: dict = Depends(get_current_user)):
     return {"exported_at": datetime.now(timezone.utc).isoformat(), "account": {"email": current_user["email"], "created_at": str(current_user.get("created_at") or "")},
             "saved_primers": [row_to_dict(r) for r in primers], "legacy_saved_primers": [row_to_dict(r) for r in legacy_primers],
             "experimental_feedback": [row_to_dict(r) for r in feedback],
+            "bioinformatics_projects": [{**row_to_dict(r), "dossier": json.loads(row_to_dict(r)["dossier_json"])} for r in bio_projects],
             "classroom_memberships": [row_to_dict(r) for r in memberships],
             "owned_classrooms": [{"id": row_to_dict(r)["id"], "name": row_to_dict(r)["name"], "created_at": str(row_to_dict(r).get("created_at") or "")} for r in owned_rooms],
             "created_assignments": [row_to_dict(r) for r in created_assignments],
