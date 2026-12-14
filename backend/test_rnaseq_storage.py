@@ -52,7 +52,7 @@ class RnaSeqStorageContractTests(unittest.TestCase):
 
     def test_download_rechecks_size_checksum_and_gzip_before_atomic_publish(self):
         config = StorageConfig("private-bucket", "eu-central-1")
-        payload = b"\\x1f\\x8b" + b"compressed-test-data"
+        payload = b"\x1f\x8b" + b"compressed-test-data"
         digest = hashlib.sha256(payload).hexdigest()
         key = make_object_key(str(uuid.uuid4()))
         class FakeBody(io.BytesIO):
@@ -72,7 +72,7 @@ class RnaSeqStorageContractTests(unittest.TestCase):
 
     def test_download_rejects_checksum_mismatch_without_publishing(self):
         config = StorageConfig("private-bucket", "eu-central-1")
-        payload = b"\\x1f\\x8b" + b"compressed-test-data"
+        payload = b"\x1f\x8b" + b"compressed-test-data"
         key = make_object_key(str(uuid.uuid4()))
         class FakeBody(io.BytesIO):
             pass
