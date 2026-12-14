@@ -6,7 +6,8 @@ from pathlib import Path
 import sqlalchemy as sa
 
 from rnaseq_job_store import (
-    attempts, claim_next_job, create_job, create_upload_record, get_upload_record,\n    mark_upload_verified, get_job, initialize_job_store,
+    attempts, claim_next_job, create_job, create_upload_record, get_upload_record,
+    mark_upload_verified, get_job, initialize_job_store,
     list_jobs, reclaim_expired_jobs, renew_lease, request_cancel,
     transition_job, finish_attempt,
 )
