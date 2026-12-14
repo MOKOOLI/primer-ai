@@ -61,6 +61,12 @@ Every transition must be conditional on the current state and claim token. Termi
 
 Append-only, owner-scoped audit events with state, timestamp, actor type, and sanitized details. Do not store FASTQ contents, access tokens, signed URLs, or secrets in event rows.
 
+## Repository implementation status
+
+The repository now contains `backend/rnaseq_job_store.py` with explicit schema initialization, manifest size/canonicalization and SHA-256, owner-scoped job reads/listing, transactional creation plus audit event, atomic conditional worker claim with a hashed one-time claim token and lease, token-guarded state transitions, and owner-checked cancellation. `backend/test_rnaseq_job_store.py` exercises these contracts on SQLite, and CI runs the tests and byte-compiles both modules.
+
+This store is currently a persistence primitive, not an enabled product feature: it is not wired into FastAPI routes or application startup, and no remote worker process, object storage, FASTQ upload, lease renewal/recovery loop, or Nextflow execution has been deployed. Do not expose a run-job UI until the remaining controls and deployment gates are complete. Production rollout must initialize these additive tables on a disposable PostgreSQL branch first and validate concurrent claims under PostgreSQL, not infer production readiness from SQLite tests.
+
 ## API contract proposal
 
 - `POST /bio/rnaseq/jobs`: accept a validated manifest reference and server-approved workflow profile; return `202 Accepted` and a job UUID.
