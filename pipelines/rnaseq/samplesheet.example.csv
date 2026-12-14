@@ -1,0 +1,5 @@
+sample,fastq_1,fastq_2,condition
+control_1,data/control_1_R1.fastq.gz,data/control_1_R2.fastq.gz,control
+control_2,data/control_2_R1.fastq.gz,data/control_2_R2.fastq.gz,control
+treatment_1,data/treatment_1_R1.fastq.gz,data/treatment_1_R2.fastq.gz,treatment
+treatment_2,data/treatment_2_R1.fastq.gz,data/treatment_2_R2.fastq.gz,treatment
