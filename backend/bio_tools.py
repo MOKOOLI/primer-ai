@@ -19,6 +19,7 @@ from urllib.parse import quote
 import requests
 
 from pharma_vaccine import CODON_TO_AA, revcomp, translate_dna
+from rnaseq_manifest import validate_rnaseq_samplesheet
 
 log = logging.getLogger("primerai.bio")
 UA = {"User-Agent": "Primer-AI bioinformatics toolbox (info@bioaiflow.ir)"}
@@ -951,6 +952,11 @@ def create_bio_router(limiter, get_optional_user, egress=None):
         treatment_samples: list[str] = Field(min_length=2, max_length=50)
         alpha: float = 0.05
 
+    class RnaSeqManifestReq(BaseModel):
+        samplesheet_csv: str = Field(min_length=20, max_length=250_000)
+        control: str = Field(min_length=1, max_length=80)
+        treatment: str = Field(min_length=1, max_length=80)
+
     class SnpReq(BaseModel):
         primers: list[dict]
 
@@ -1032,6 +1038,11 @@ def create_bio_router(limiter, get_optional_user, egress=None):
     @limiter.limit("12/minute")
     async def r_differential_expression(request: Request, req: DifferentialExpressionReq, user=Depends(current_user)):
         return await guarded(differential_expression, "local", req.matrix, req.control_samples, req.treatment_samples, req.alpha)
+
+    @router.post("/rnaseq/validate-samplesheet")
+    @limiter.limit("20/minute")
+    async def r_rnaseq_validate_samplesheet(request: Request, req: RnaSeqManifestReq, user=Depends(current_user)):
+        return await guarded(validate_rnaseq_samplesheet, "local", req.samplesheet_csv, req.control, req.treatment)
 
     @router.post("/variant")
     @limiter.limit("12/minute")
