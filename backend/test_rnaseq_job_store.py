@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlalchemy as sa
 
 from rnaseq_job_store import (
-    attempts, claim_next_job, create_job, get_job, initialize_job_store,
+    attempts, claim_next_job, create_job, create_upload_record, get_upload_record,\n    mark_upload_verified, get_job, initialize_job_store,
     list_jobs, reclaim_expired_jobs, renew_lease, request_cancel,
     transition_job, finish_attempt,
 )
@@ -67,6 +67,24 @@ class RnaSeqJobStoreTests(unittest.TestCase):
         second = claim_next_job(self.engine, "worker-test-2")
         self.assertEqual(second["attempt_count"], 2)
         self.assertFalse(renew_lease(self.engine, created["id"], claim["claim_token"], 60))
+
+    def test_upload_records_are_owner_scoped_and_verifiable_once(self):
+        created = create_job(self.engine, 17, {"samples": ["S1"]}, "release-1")
+        upload_id = str(__import__("uuid").uuid4())
+        record = {
+            "upload_id": upload_id,
+            "object_key": f"rnaseq/v1/jobs/{created['id']}/inputs/{upload_id}.fastq.gz",
+            "original_filename": "sample_R1.fastq.gz",
+            "declared_size_bytes": 2048,
+            "declared_sha256": "a" * 64,
+        }
+        created_upload = create_upload_record(self.engine, 17, created["id"], record)
+        self.assertEqual(created_upload["status"], "pending")
+        self.assertIsNone(get_upload_record(self.engine, 18, created["id"], upload_id))
+        self.assertEqual(get_upload_record(self.engine, 17, created["id"], upload_id)["status"], "pending")
+        self.assertTrue(mark_upload_verified(self.engine, 17, created["id"], upload_id))
+        self.assertFalse(mark_upload_verified(self.engine, 17, created["id"], upload_id))
+        self.assertEqual(get_upload_record(self.engine, 17, created["id"], upload_id)["status"], "verified")
 
     def test_owner_can_cancel_queued_job_but_not_another_users_job(self):
         created = create_job(self.engine, 17, {"samples": ["S1"]}, "release-1")
