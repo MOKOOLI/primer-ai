@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ResearchPageShell, SectionHeading, GlassCard, Metric } from "../../components/ResearchPageShell";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
@@ -16,6 +16,7 @@ type ApiPayload = {
 };
 type Result = { data: ApiPayload | null; error?: string; retrievedAt: string };
 type RunState = "idle" | "running" | "done" | "error";
+type SavedProject = { id: number; title: string; organism: string; content_hash: string; created_at: string; updated_at: string };
 
 function downloadJson(name: string, value: unknown) {
   const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
@@ -49,9 +50,22 @@ export default function BioinformaticsSuitePage() {
   const [controlSamplesText, setControlSamplesText] = useState("control_1, control_2, control_3");
   const [treatmentSamplesText, setTreatmentSamplesText] = useState("treatment_1, treatment_2, treatment_3");
   const [results, setResults] = useState<Record<string, Result>>({});
+  const [savedProjects, setSavedProjects] = useState<SavedProject[]>([]);
+  const [savedProjectId, setSavedProjectId] = useState<number | null>(null);
+  const [savingProject, setSavingProject] = useState(false);
+  const [workspaceMessage, setWorkspaceMessage] = useState("");
   const [state, setState] = useState<RunState>("idle");
   const [active, setActive] = useState("");
   const genes = useMemo(() => Array.from(new Set(genesText.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean))), [genesText]);
+  useEffect(() => {
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    if (!token) return;
+    fetch(API + "/bio/projects", { headers: { Authorization: `Bearer ${token}` } })
+      .then(async response => response.ok ? response.json() : null)
+      .then(payload => { if (payload?.projects) setSavedProjects(payload.projects); })
+      .catch(() => {});
+  }, []);
+
   const omicsInput = useMemo(() => {
     const lines = omicsText.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     if (lines.length < 2) return null;
@@ -122,9 +136,50 @@ export default function BioinformaticsSuitePage() {
       "GEO search results require independent review of study design, platform and sample metadata.",
       "Variant annotations are not clinical classifications.",
       "Primer overlap checks require correctly mapped GRCh38 coordinates and do not replace in-silico PCR or wet-lab validation.",
-      "This dossier contains only the analyses run in this browser session; it is not yet a cloud-saved project record.",
+      "This dossier includes only the analyses run and captured in the current project version.",
     ],
   };
+
+  async function saveToWorkspace() {
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    if (!token) { setWorkspaceMessage("Sign in to save research projects to your private workspace."); return; }
+    setSavingProject(true); setWorkspaceMessage("");
+    try {
+      const response = await fetch(API + (savedProjectId ? `/bio/projects/${savedProjectId}` : "/bio/projects"), {
+        method: savedProjectId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title: project, organism, dossier }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : `Save failed (HTTP ${response.status})`);
+      if (payload.id) setSavedProjectId(payload.id);
+      const refreshed = await fetch(API + "/bio/projects", { headers: { Authorization: `Bearer ${token}` } });
+      if (refreshed.ok) { const data = await refreshed.json(); setSavedProjects(data.projects || []); }
+      setWorkspaceMessage("Research project saved securely to your BioAIFlow account.");
+    } catch (error) {
+      setWorkspaceMessage(error instanceof Error ? error.message : "Could not save this project.");
+    } finally { setSavingProject(false); }
+  }
+
+  async function openSavedProject(id: number) {
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    if (!token) return;
+    setWorkspaceMessage("");
+    try {
+      const response = await fetch(API + `/bio/projects/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "Could not load project.");
+      const saved = payload.dossier;
+      setProject(payload.title || "Untitled research project");
+      setOrganism(payload.organism || "hsapiens");
+      setGenesText((saved?.project?.genes || []).join("\\n"));
+      setResults(saved?.results || {});
+      setSavedProjectId(id);
+      setWorkspaceMessage("Saved research project loaded.");
+    } catch (error) {
+      setWorkspaceMessage(error instanceof Error ? error.message : "Could not load project.");
+    }
+  }
 
   const network = results.network?.data;
   const enrichment = results.enrichment?.data;
@@ -208,12 +263,17 @@ export default function BioinformaticsSuitePage() {
     </section>
 
     <section className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
-      <GlassCard><p className="text-[10px] font-bold uppercase tracking-[.2em] text-emerald-300">04 / Reproducibility</p><h2 className="mt-2 text-xl font-black text-white">Export an evidence-linked research dossier</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">The JSON bundle captures project inputs, returned analysis payloads, retrieval timestamps, provider labels and known limitations. It is an export from this browser session, not a cloud-saved or independently audited record.</p></GlassCard>
-      <button type="button" onClick={()=>downloadJson("bioaiflow-research-dossier.json",dossier)} disabled={!Object.keys(results).length} className="rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-6 py-4 text-sm font-black text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40">Export research dossier ↓</button>
+      <GlassCard><p className="text-[10px] font-bold uppercase tracking-[.2em] text-emerald-300">04 / Reproducibility</p><h2 className="mt-2 text-xl font-black text-white">Export an evidence-linked research dossier</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">The JSON bundle captures project inputs, returned analysis payloads, retrieval timestamps, provider labels and known limitations. Signed-in users can save project versions to their private BioAIFlow workspace; each stored version is content-hashed but is not an independently audited or regulatory record.</p></GlassCard>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" onClick={()=>void saveToWorkspace()} disabled={savingProject || !Object.keys(results).length} className="rounded-xl bg-gradient-to-r from-cyan-300 to-emerald-300 px-6 py-4 text-sm font-black text-[#04111b] disabled:opacity-40">{savingProject ? "Saving…" : savedProjectId ? "Update saved project ↻" : "Save to private workspace ↗"}</button>
+        <button type="button" onClick={()=>downloadJson("bioaiflow-research-dossier.json",dossier)} disabled={!Object.keys(results).length} className="rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-6 py-4 text-sm font-black text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40">Export research dossier ↓</button>
+      </div>
+      {workspaceMessage && <p role="status" className="mt-3 text-xs text-cyan-200">{workspaceMessage}</p>}
+      {savedProjects.length > 0 && <div className="mt-5 w-full rounded-xl border border-white/10 bg-black/15 p-4"><p className="text-xs font-bold text-slate-200">Your saved research projects</p><div className="mt-3 flex flex-wrap gap-2">{savedProjects.map(item=><button key={item.id} type="button" onClick={()=>void openSavedProject(item.id)} className={savedProjectId===item.id ? "rounded-lg border border-cyan-300/40 bg-cyan-300/10 px-3 py-2 text-xs text-cyan-100" : "rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300"}>{item.title} · {new Date(item.updated_at).toLocaleDateString()}</button>)}</div></div>}
     </section>
 
     <section className="rounded-2xl border border-amber-300/20 bg-amber-300/[.05] p-5 text-sm leading-7 text-amber-100/80">
-      <strong className="text-amber-200">Scientific scope and current boundaries.</strong> This release integrates local exploratory differential-expression analysis for pre-normalized log2 values plus live enrichment, STRING, GEO discovery, Ensembl VEP and primer-coordinate variant-overlap services. It does not yet execute raw FASTQ alignment, transcript quantification, count-based DESeq2/edgeR modelling or cloud project persistence. GEO search alone is not RNA-seq analysis. All outputs are research aids and need independent review and, where appropriate, experimental validation.
+      <strong className="text-amber-200">Scientific scope and current boundaries.</strong> This release integrates local exploratory differential-expression analysis for pre-normalized log2 values plus live enrichment, STRING, GEO discovery, Ensembl VEP and primer-coordinate variant-overlap services. Signed-in users can persist project dossiers in their account workspace. It does not yet execute raw FASTQ alignment, transcript quantification or count-based DESeq2/edgeR modelling. GEO search alone is not RNA-seq analysis. All outputs are research aids and need independent review and, where appropriate, experimental validation.
     </section>
 
     <section className="space-y-5">
