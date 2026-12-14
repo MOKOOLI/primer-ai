@@ -64,7 +64,7 @@ class RnaSeqWorkerContractTests(unittest.TestCase):
             for name in ("S1_R1.fastq.gz", "S1_R2.fastq.gz"):
                 (Path(folder) / name).write_bytes(b"gzip-placeholder")
             rendered = build_worker_samplesheet(
-                self.manifest, self.uploads(), folder
+                self.job_id, self.manifest, self.uploads(), folder
             )
             rows = list(csv.DictReader(io.StringIO(rendered)))
             self.assertEqual(len(rows), 1)
@@ -72,7 +72,7 @@ class RnaSeqWorkerContractTests(unittest.TestCase):
             self.assertEqual(Path(rows[0]["fastq_1"]).parent, Path(folder).resolve())
             (Path(folder) / "S1_R2.fastq.gz").unlink()
             with self.assertRaises(ValueError):
-                build_worker_samplesheet(self.manifest, self.uploads(), folder)
+                build_worker_samplesheet(self.job_id, self.manifest, self.uploads(), folder)
 
 
 if __name__ == "__main__":
