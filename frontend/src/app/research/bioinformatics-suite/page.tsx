@@ -15,9 +15,6 @@ function downloadJson(name: string, value: unknown) {
   a.href = url; a.download = name; a.click();
   URL.revokeObjectURL(url);
 }
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return <div className="rounded-xl border border-white/10 bg-[#071522] p-3"><p className="text-xl font-black text-white">{value}</p><p className="mt-1 text-[11px] text-slate-400">{label}</p></div>;
-}
 function ResultCard({ title, result }: { title: string; result?: Result }) {
   if (!result) return null;
   return <GlassCard className="space-y-3">
@@ -39,20 +36,20 @@ export default function BioinformaticsSuitePage() {
   const [end, setEnd] = useState("");
   const [strand, setStrand] = useState("+");
   const [score, setScore] = useState(700);
-  const [omicsText, setOmicsText] = useState("gene\\tcontrol_1\\tcontrol_2\\tcontrol_3\\ttreatment_1\\ttreatment_2\\ttreatment_3\\nTP53\\t4.1\\t4.0\\t4.2\\t7.8\\t7.9\\t8.0\\nBRCA1\\t6.1\\t6.0\\t6.2\\t5.9\\t6.1\\t6.0");
+  const [omicsText, setOmicsText] = useState("gene\tcontrol_1\tcontrol_2\tcontrol_3\ttreatment_1\ttreatment_2\ttreatment_3\nTP53\t4.1\t4.0\t4.2\t7.8\t7.9\t8.0\nBRCA1\t6.1\t6.0\t6.2\t5.9\t6.1\t6.0");
   const [controlSamplesText, setControlSamplesText] = useState("control_1, control_2, control_3");
   const [treatmentSamplesText, setTreatmentSamplesText] = useState("treatment_1, treatment_2, treatment_3");
   const [results, setResults] = useState<Record<string, Result>>({});
   const [state, setState] = useState<RunState>("idle");
   const [active, setActive] = useState("");
-  const genes = useMemo(() => Array.from(new Set(genesText.split(/[\\s,;]+/).map(x => x.trim()).filter(Boolean))), [genesText]);
+  const genes = useMemo(() => Array.from(new Set(genesText.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean))), [genesText]);
   const omicsInput = useMemo(() => {
-    const lines = omicsText.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+    const lines = omicsText.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     if (lines.length < 2) return null;
-    const headers = lines[0].split(/[\\t,]/).map(x => x.trim());
+    const headers = lines[0].split(/[\t,]/).map(x => x.trim());
     if (headers.length < 5 || headers[0].toLowerCase() !== "gene" || new Set(headers).size !== headers.length) return null;
     const rows = lines.slice(1).map(line => {
-      const cells = line.split(/[\\t,]/).map(x => x.trim());
+      const cells = line.split(/[\t,]/).map(x => x.trim());
       if (cells.length !== headers.length) return null;
       const values: Record<string, number> = {};
       headers.slice(1).forEach((sample, index) => { values[sample] = Number(cells[index + 1]); });
@@ -80,8 +77,8 @@ export default function BioinformaticsSuitePage() {
   async function runAll() {
     setState("running");
     const tasks: Array<Promise<unknown>> = [];
-    const controlSamples = controlSamplesText.split(/[,;\\s]+/).map(x => x.trim()).filter(Boolean);
-    const treatmentSamples = treatmentSamplesText.split(/[,;\\s]+/).map(x => x.trim()).filter(Boolean);
+    const controlSamples = controlSamplesText.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+    const treatmentSamples = treatmentSamplesText.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
     if (omicsInput && controlSamples.length >= 2 && treatmentSamples.length >= 2 && [...controlSamples, ...treatmentSamples].every(sample => omicsInput.samples.includes(sample))) {
       tasks.push(request("omics", "/bio/omics/differential-expression", { matrix: omicsInput.matrix, control_samples: controlSamples, treatment_samples: treatmentSamples, alpha: 0.05 }));
     }
@@ -124,7 +121,8 @@ export default function BioinformaticsSuitePage() {
   const enrichment = results.enrichment?.data;
   const geo = results.geo?.data;
   const variant = results.variant?.data;
-  const primerRisk = results.primerRisk?.data;\n  const omics = results.omics?.data;
+  const primerRisk = results.primerRisk?.data;
+  const omics = results.omics?.data;
   const totalEdges = network?.edges?.length || 0;
 
   return <ResearchPageShell eyebrow="Integrated bioinformatics command center" title="From experiment design to biological evidence." description="Run connected analyses across gene sets, pathways, interaction networks, public omics studies and variant context. Capture source metadata and limitations in one exportable research dossier." action={{ label: "Open main research workbench", href: "/?tool=design" }}>
@@ -206,7 +204,7 @@ export default function BioinformaticsSuitePage() {
     </section>
 
     <section className="rounded-2xl border border-amber-300/20 bg-amber-300/[.05] p-5 text-sm leading-7 text-amber-100/80">
-      <strong className="text-amber-200">Scientific scope and current boundaries.</strong> This release integrates the live BioAIFlow services for enrichment, STRING, GEO discovery, Ensembl VEP and primer-coordinate variant overlap. It does not yet execute raw FASTQ alignment, count generation, DESeq2/edgeR differential expression, or cloud project persistence. Those require a validated analysis runner and durable project storage; GEO search alone is not RNA-seq analysis. All outputs are research aids and need independent review and, where appropriate, experimental validation.
+      <strong className="text-amber-200">Scientific scope and current boundaries.</strong> This release integrates local exploratory differential-expression analysis for pre-normalized log2 values plus live enrichment, STRING, GEO discovery, Ensembl VEP and primer-coordinate variant-overlap services. It does not yet execute raw FASTQ alignment, transcript quantification, count-based DESeq2/edgeR modelling or cloud project persistence. GEO search alone is not RNA-seq analysis. All outputs are research aids and need independent review and, where appropriate, experimental validation.
     </section>
 
     <div className="flex flex-wrap gap-3"><Link href="/research-copilot" className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold text-slate-300">Interpret with Research Copilot ↗</Link><Link href="/workspace" className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold text-slate-300">Open Research Workspace ↗</Link><Link href="/scientific-quality" className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold text-slate-300">Scientific quality & methods ↗</Link></div>
