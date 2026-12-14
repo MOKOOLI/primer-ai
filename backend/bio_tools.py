@@ -900,7 +900,7 @@ def differential_expression(matrix: list[dict], control_samples: list[str], trea
             "limits": "Exploratory analysis only. Requires independent biological replicates and appropriately normalized log2-scale values. For raw RNA-seq counts use a validated count model such as DESeq2 or edgeR with library-size normalization, dispersion estimation and design covariates."}
 
 
-def create_bio_router(limiter, get_optional_user, egress=None):
+def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
     from fastapi import APIRouter, Depends, HTTPException, Request
     from pydantic import BaseModel, Field
     from starlette.concurrency import run_in_threadpool
@@ -953,6 +953,11 @@ def create_bio_router(limiter, get_optional_user, egress=None):
         alpha: float = 0.05
 
     class RnaSeqManifestReq(BaseModel):
+        samplesheet_csv: str = Field(min_length=20, max_length=250_000)
+        control: str = Field(min_length=1, max_length=80)
+        treatment: str = Field(min_length=1, max_length=80)
+
+    class RnaSeqJobCreateReq(BaseModel):
         samplesheet_csv: str = Field(min_length=20, max_length=250_000)
         control: str = Field(min_length=1, max_length=80)
         treatment: str = Field(min_length=1, max_length=80)
@@ -1043,6 +1048,73 @@ def create_bio_router(limiter, get_optional_user, egress=None):
     @limiter.limit("20/minute")
     async def r_rnaseq_validate_samplesheet(request: Request, req: RnaSeqManifestReq, user=Depends(current_user)):
         return await guarded(validate_rnaseq_samplesheet, "local", req.samplesheet_csv, req.control, req.treatment)
+
+    # RNA-seq job metadata API. FASTQ upload and execution remain disabled until
+    # a separately isolated worker and private object storage are deployed.
+    def _rnaseq_owner_id(user):
+        if user is None:
+            raise HTTPException(401, "Sign in to create or access RNA-seq jobs.")
+        try:
+            return int(user["id"] if isinstance(user, dict) else user.id)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            raise HTTPException(401, "A valid authenticated account is required.")
+
+    def _rnaseq_store():
+        if engine is None:
+            raise HTTPException(503, "RNA-seq job storage is not configured.")
+        from rnaseq_job_store import (
+            create_job, get_job, list_jobs, request_cancel,
+        )
+        return create_job, get_job, list_jobs, request_cancel
+
+    @router.post("/rnaseq/jobs", status_code=201)
+    @limiter.limit("5/minute")
+    async def r_rnaseq_create_job(request: Request, req: RnaSeqJobCreateReq,
+                                  user=Depends(current_user)):
+        owner_id = _rnaseq_owner_id(user)
+        create_job, _, _, _ = _rnaseq_store()
+        try:
+            manifest = await run_in_threadpool(
+                validate_rnaseq_samplesheet, req.samplesheet_csv, req.control, req.treatment
+            )
+            # The workflow revision is server-owned; clients cannot choose executable code.
+            job = await run_in_threadpool(
+                create_job, engine, owner_id, manifest, "rnaseq-nextflow-v1"
+            )
+            return {
+                **job,
+                "workflow": manifest["workflow"],
+                "validation_scope": manifest["validation_scope"],
+                "execution_status": "queued_for_worker_not_yet_deployed",
+            }
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.get("/rnaseq/jobs")
+    async def r_rnaseq_list_jobs(user=Depends(current_user)):
+        owner_id = _rnaseq_owner_id(user)
+        _, _, list_jobs, _ = _rnaseq_store()
+        rows = await run_in_threadpool(list_jobs, engine, owner_id)
+        return {"items": rows, "count": len(rows)}
+
+    @router.get("/rnaseq/jobs/{job_id}")
+    async def r_rnaseq_get_job(job_id: str, user=Depends(current_user)):
+        owner_id = _rnaseq_owner_id(user)
+        _, get_job, _, _ = _rnaseq_store()
+        row = await run_in_threadpool(get_job, engine, owner_id, job_id)
+        if row is None:
+            raise HTTPException(404, "RNA-seq job not found.")
+        return row
+
+    @router.post("/rnaseq/jobs/{job_id}/cancel")
+    async def r_rnaseq_cancel_job(job_id: str, user=Depends(current_user)):
+        owner_id = _rnaseq_owner_id(user)
+        _, _, _, request_cancel = _rnaseq_store()
+        changed = await run_in_threadpool(request_cancel, engine, owner_id, job_id)
+        if not changed:
+            # Do not reveal whether a job owned by another account exists.
+            raise HTTPException(404, "RNA-seq job not found or no longer cancellable.")
+        return {"id": job_id, "cancellation_requested": True}
 
     @router.post("/variant")
     @limiter.limit("12/minute")
