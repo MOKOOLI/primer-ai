@@ -35,7 +35,7 @@ Computational outputs are research aids, not clinical diagnoses or guarantees of
 - backend/main.py — FastAPI application, authentication, core endpoints and startup lifecycle.
 - backend/pharma_*.py — Pharma research module.
 - backend/bio_tools.py — sequence, alignment and qPCR utilities.
-- backend/rnaseq_job_store.py — persistence primitives for isolated RNA-seq worker jobs (not yet enabled in API).
+- backend/rnaseq_job_store.py — persistence and authenticated metadata API primitives for RNA-seq jobs; execution worker is not deployed.
 - backend/egress.py — external-data egress ledger and per-user private mode.
 - backend/workspace_tools.py — workspace validation and analysis helpers.
 - backend/schema_migrations.py — ordered, idempotent additive compatibility migrations.
