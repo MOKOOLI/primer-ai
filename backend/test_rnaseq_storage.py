@@ -30,7 +30,7 @@ class RnaSeqStorageContractTests(unittest.TestCase):
     def test_object_key_is_opaque_and_server_generated(self):
         job_id = str(uuid.uuid4())
         key = make_object_key(job_id)
-        self.assertRegex(key, r"^rnaseq/v1/jobs/[0-9a-f-]{36}/inputs/[0-9a-f-]{36}\\.fastq\\.gz$")
+        self.assertRegex(key, r"^rnaseq/v1/jobs/[0-9a-f-]{36}/inputs/[0-9a-f-]{36}\.fastq\.gz$")
         self.assertNotIn("sample", key)
         with self.assertRaises(ValueError):
             make_object_key("../outside")
