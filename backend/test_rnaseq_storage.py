@@ -1,9 +1,14 @@
 """Unit tests for safe RNA-seq private-storage contracts."""
+import hashlib
+import io
+import tempfile
 import unittest
 import uuid
+from pathlib import Path
+from unittest.mock import patch
 
 from rnaseq_storage import (
-    MAX_FASTQ_BYTES, StorageConfig, make_object_key,
+    MAX_FASTQ_BYTES, StorageConfig, make_object_key, download_verified_object,
     validate_fastq_name, validate_upload_declaration,
 )
 
@@ -44,6 +49,46 @@ class RnaSeqStorageContractTests(unittest.TestCase):
         })
         self.assertEqual(config.bucket, "private-bucket")
         self.assertEqual(config.address_style, "path")
+
+    def test_download_rechecks_size_checksum_and_gzip_before_atomic_publish(self):
+        config = StorageConfig("private-bucket", "eu-central-1")
+        payload = b"\\x1f\\x8b" + b"compressed-test-data"
+        digest = hashlib.sha256(payload).hexdigest()
+        key = make_object_key(str(uuid.uuid4()))
+        class FakeBody(io.BytesIO):
+            pass
+        class FakeClient:
+            def get_object(self, **kwargs):
+                return {"Body": FakeBody(payload)}
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "sample_R1.fastq.gz"
+            with patch("rnaseq_storage._client", return_value=FakeClient()):
+                result = download_verified_object(
+                    config, object_key=key, destination=target,
+                    expected_size=len(payload), expected_sha256=digest,
+                )
+            self.assertEqual(Path(result["path"]).read_bytes(), payload)
+            self.assertEqual(result["sha256"], digest)
+
+    def test_download_rejects_checksum_mismatch_without_publishing(self):
+        config = StorageConfig("private-bucket", "eu-central-1")
+        payload = b"\\x1f\\x8b" + b"compressed-test-data"
+        key = make_object_key(str(uuid.uuid4()))
+        class FakeBody(io.BytesIO):
+            pass
+        class FakeClient:
+            def get_object(self, **kwargs):
+                return {"Body": FakeBody(payload)}
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "sample_R1.fastq.gz"
+            with patch("rnaseq_storage._client", return_value=FakeClient()):
+                with self.assertRaises(ValueError):
+                    download_verified_object(
+                        config, object_key=key, destination=target,
+                        expected_size=len(payload), expected_sha256="0" * 64,
+                    )
+            self.assertFalse(target.exists())
+            self.assertEqual(list(Path(folder).glob("*.part")), [])
 
 
 if __name__ == "__main__":
