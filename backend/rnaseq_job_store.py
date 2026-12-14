@@ -153,6 +153,10 @@ def claim_next_job(engine: sa.Engine, worker_version: str,
         row = dict(claimed)
         _event(conn, row["id"], "worker", "job_claimed", "queued", "claimed",
                {"attempt": row["attempt_count"], "worker_version": str(worker_version)[:80]})
+        conn.execute(attempts.insert().values(
+            id=str(uuid.uuid4()), job_id=row["id"], attempt_number=row["attempt_count"],
+            worker_version=str(worker_version)[:80], started_at=now,
+        ))
     row["manifest"] = json.loads(row.pop("manifest_json"))
     row["status"] = "claimed"
     row["claim_token"] = token
