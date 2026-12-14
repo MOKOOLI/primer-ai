@@ -777,6 +777,128 @@ def export_genbank(name: str, sequence: str, features: list, definition: str = "
 
 
 # ------------------------------------------------------------------- routes
+def _betacf(a: float, b: float, x: float) -> float:
+    """Continued fraction for the regularized incomplete beta function."""
+    qab, qap, qam = a + b, a + 1.0, a - 1.0
+    c, d = 1.0, 1.0 - qab * x / qap
+    if abs(d) < 1e-30:
+        d = 1e-30
+    d = 1.0 / d
+    h = d
+    for m in range(1, 201):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < 1e-30: d = 1e-30
+        c = 1.0 + aa / c
+        if abs(c) < 1e-30: c = 1e-30
+        d = 1.0 / d
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        if abs(d) < 1e-30: d = 1e-30
+        c = 1.0 + aa / c
+        if abs(c) < 1e-30: c = 1e-30
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < 3e-14:
+            break
+    return h
+
+
+def _ibeta(x: float, a: float, b: float) -> float:
+    if x <= 0.0: return 0.0
+    if x >= 1.0: return 1.0
+    bt = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log1p(-x))
+    if x < (a + 1.0) / (a + b + 2.0):
+        return bt * _betacf(a, b, x) / a
+    return 1.0 - bt * _betacf(b, a, 1.0 - x) / b
+
+
+def _student_t_two_sided_p(t_value: float, df: float) -> float:
+    if not math.isfinite(t_value):
+        return 0.0
+    if df <= 0:
+        return 1.0
+    x = df / (df + t_value * t_value)
+    return min(1.0, max(0.0, _ibeta(x, df / 2.0, 0.5)))
+
+
+def _mean_variance(values: list[float]) -> tuple[float, float]:
+    mean = statistics.mean(values)
+    return mean, statistics.variance(values)
+
+
+def _welch_test_values(control: list[float], treatment: list[float]) -> tuple[float, float, float, float]:
+    cm, cv = _mean_variance(control)
+    tm, tv = _mean_variance(treatment)
+    a, b = cv / len(control), tv / len(treatment)
+    se2 = a + b
+    if se2 <= 0:
+        return tm - cm, 0.0, 1.0 if tm == cm else 0.0, 1.0
+    t_value = (tm - cm) / math.sqrt(se2)
+    denom = (a * a / (len(control) - 1)) + (b * b / (len(treatment) - 1))
+    df = (se2 * se2 / denom) if denom > 0 else 1.0
+    return tm - cm, t_value, _student_t_two_sided_p(t_value, df), df
+
+
+def differential_expression(matrix: list[dict], control_samples: list[str], treatment_samples: list[str], alpha: float = 0.05) -> dict:
+    """Exploratory DE for user-supplied log2-normalized expression values (not raw counts)."""
+    if not isinstance(matrix, list) or not 1 <= len(matrix) <= 5000:
+        raise ValueError("Provide 1 to 5000 gene rows")
+    groups = [str(x).strip() for x in (control_samples or [])] + [str(x).strip() for x in (treatment_samples or [])]
+    if len(control_samples or []) < 2 or len(treatment_samples or []) < 2 or len(groups) > 100:
+        raise ValueError("Provide 2 to 50 biological samples per group (maximum 100 total)")
+    if any(not x or len(x) > 80 for x in groups) or len(set(groups)) != len(groups):
+        raise ValueError("Sample names must be non-empty and unique across both groups")
+    if not 0 < float(alpha) <= 0.2:
+        raise ValueError("FDR threshold must be between 0 and 0.2")
+    results, seen = [], set()
+    for row in matrix:
+        if not isinstance(row, dict):
+            raise ValueError("Each expression row must be an object")
+        gene = str(row.get("gene") or "").strip()
+        values = row.get("values")
+        if not SYMBOL.fullmatch(gene) or gene.upper() in seen:
+            raise ValueError(f"Invalid or duplicate gene identifier: {gene[:30]}")
+        if not isinstance(values, dict):
+            raise ValueError(f"{gene}: values must map sample names to log2 expression")
+        parsed = []
+        for sample in groups:
+            value = values.get(sample)
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                raise ValueError(f"{gene}: missing or non-numeric value for sample {sample}")
+            if not math.isfinite(number) or not -100 <= number <= 100:
+                raise ValueError(f"{gene}: expression values must be finite log2-scale numbers between -100 and 100")
+            parsed.append(number)
+        seen.add(gene.upper())
+        cvals = parsed[:len(control_samples)]
+        tvals = parsed[len(control_samples):]
+        log2fc, t_value, p_value, df = _welch_test_values(cvals, tvals)
+        results.append({"gene": gene, "control_mean": round(statistics.mean(cvals), 6),
+                        "treatment_mean": round(statistics.mean(tvals), 6), "log2_fold_change": round(log2fc, 6),
+                        "t_statistic": round(t_value, 6), "degrees_freedom": round(df, 4),
+                        "p_value": p_value, "n_control": len(cvals), "n_treatment": len(tvals)})
+    ordered = sorted(range(len(results)), key=lambda i: results[i]["p_value"])
+    running = 1.0
+    for rank_idx in range(len(ordered) - 1, -1, -1):
+        idx = ordered[rank_idx]
+        rank = rank_idx + 1
+        running = min(running, results[idx]["p_value"] * len(results) / rank)
+        results[idx]["fdr_bh"] = min(1.0, running)
+        results[idx]["significant"] = results[idx]["fdr_bh"] <= alpha
+    results.sort(key=lambda r: (r["fdr_bh"], r["p_value"], -abs(r["log2_fold_change"])))
+    return {"n_genes": len(results), "n_control": len(control_samples), "n_treatment": len(treatment_samples),
+            "alpha": alpha, "n_significant": sum(1 for r in results if r["significant"]),
+            "method": "Welch's two-sided t-test on user-supplied log2-normalized expression values; Benjamini-Hochberg FDR correction",
+            "input_scale": "log2-normalized expression; raw integer counts are not accepted as a DESeq2/edgeR substitute",
+            "results": results[:500], "provider": "BioAIFlow local computation", "retrieved_at": now_iso(),
+            "limits": "Exploratory analysis only. Requires independent biological replicates and appropriately normalized log2-scale values. For raw RNA-seq counts use a validated count model such as DESeq2 or edgeR with library-size normalization, dispersion estimation and design covariates."}
+
+
 def create_bio_router(limiter, get_optional_user, egress=None):
     from fastapi import APIRouter, Depends, HTTPException, Request
     from pydantic import BaseModel, Field
@@ -822,6 +944,12 @@ def create_bio_router(limiter, get_optional_user, egress=None):
 
     class VepReq(BaseModel):
         hgvs: str = Field(min_length=5, max_length=120)
+
+    class DifferentialExpressionReq(BaseModel):
+        matrix: list[dict] = Field(min_length=1, max_length=5000)
+        control_samples: list[str] = Field(min_length=2, max_length=50)
+        treatment_samples: list[str] = Field(min_length=2, max_length=50)
+        alpha: float = 0.05
 
     class SnpReq(BaseModel):
         primers: list[dict]
@@ -899,6 +1027,11 @@ def create_bio_router(limiter, get_optional_user, egress=None):
     @limiter.limit("30/minute")
     async def r_genorm(request: Request, req: GenormReq, user=Depends(current_user)):
         return await guarded(genorm, "local", req.genes)
+
+    @router.post("/omics/differential-expression")
+    @limiter.limit("12/minute")
+    async def r_differential_expression(request: Request, req: DifferentialExpressionReq, user=Depends(current_user)):
+        return await guarded(differential_expression, "local", req.matrix, req.control_samples, req.treatment_samples, req.alpha)
 
     @router.post("/variant")
     @limiter.limit("12/minute")
