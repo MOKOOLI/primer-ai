@@ -12,7 +12,7 @@ import re
 import uuid
 from pathlib import Path, PurePosixPath
 
-from rnaseq_storage import validate_fastq_name
+from rnaseq_storage import download_verified_object, validate_fastq_name
 
 _SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 _OBJECT_KEY_RE = re.compile(
@@ -115,3 +115,66 @@ def build_worker_samplesheet(job_id: str, manifest: dict, uploads: list[dict],
     writer.writeheader()
     writer.writerows(rows)
     return buffer.getvalue()
+
+
+
+def stage_verified_inputs(storage_config, job_id: str, manifest: dict,
+                          uploads: list[dict], workspace: str | Path) -> dict:
+    """Download the exact verified FASTQ set and create a private local sample sheet.
+
+    The caller must provide a newly-created per-attempt workspace. This function
+    stages inputs only; it does not launch Nextflow or alter job state.
+    """
+    root = Path(workspace)
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("A fresh, existing worker attempt directory is required.")
+    root = root.resolve()
+    input_dir = root / "inputs"
+    if input_dir.exists() or input_dir.is_symlink():
+        raise ValueError("Worker input directory already exists.")
+    input_dir.mkdir(mode=0o700)
+    mapping = verified_input_map(job_id, manifest, uploads)
+    records = {row["original_filename"]: row for row in uploads}
+    staged = []
+    sample_sheet = root / "samplesheet.csv"
+    try:
+        for filename in sorted(mapping):
+            record = records[filename]
+            destination = worker_local_path(input_dir, filename)
+            result = download_verified_object(
+                storage_config,
+                object_key=mapping[filename],
+                destination=destination,
+                expected_size=record["declared_size_bytes"],
+                expected_sha256=record["declared_sha256"],
+            )
+            staged.append(destination)
+            if result.get("path") != str(destination):
+                raise ValueError("Storage adapter returned an unexpected staged path.")
+        rendered = build_worker_samplesheet(job_id, manifest, uploads, input_dir)
+        flags = __import__("os").O_WRONLY | __import__("os").O_CREAT | __import__("os").O_EXCL
+        fd = __import__("os").open(str(sample_sheet), flags, 0o600)
+        with __import__("os").fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+            handle.write(rendered)
+            handle.flush()
+            __import__("os").fsync(handle.fileno())
+        return {
+            "input_dir": str(input_dir),
+            "samplesheet_path": str(sample_sheet),
+            "files": [
+                {"filename": name, "path": str(input_dir / name),
+                 "size_bytes": records[name]["declared_size_bytes"],
+                 "sha256": records[name]["declared_sha256"]}
+                for name in sorted(mapping)
+            ],
+            "input_bytes": sum(records[name]["declared_size_bytes"] for name in mapping),
+        }
+    except Exception:
+        for path in staged:
+            path.unlink(missing_ok=True)
+        sample_sheet.unlink(missing_ok=True)
+        try:
+            input_dir.rmdir()
+        except OSError:
+            pass
+        raise
