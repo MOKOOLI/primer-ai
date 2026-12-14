@@ -57,6 +57,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from pharma_module import create_pharma_router
 from orders_module import create_orders_router
+from bio_project_store import serialize_dossier, decode_dossier
 try:  # optional modules: a failure here must never take the existing API down
     from bio_tools import create_bio_router
     from egress import build_egress
@@ -2707,12 +2708,11 @@ async def create_bio_project(request: Request, payload: dict, current_user: dict
         raise HTTPException(400, "Project title must contain 1 to 120 characters.")
     if len(organism) > 80:
         raise HTTPException(400, "Organism label is too long.")
-    if not isinstance(dossier, dict):
-        raise HTTPException(400, "A dossier object is required.")
-    encoded = json.dumps(dossier, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
-    if len(encoded.encode("utf-8")) > 1_500_000:
-        raise HTTPException(413, "Research dossier exceeds the 1.5 MB storage limit.")
-    digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    try:
+        encoded, digest = serialize_dossier(dossier)
+    except ValueError as exc:
+        status = 413 if "1.5 MB" in str(exc) else 400
+        raise HTTPException(status, str(exc)) from exc
     now = datetime.now(timezone.utc)
     project_id = await database.execute(bio_projects_table.insert().values(
         user_id=current_user["id"], title=title, organism=organism,
@@ -2739,8 +2739,10 @@ async def get_bio_project(project_id: int, current_user: dict = Depends(get_curr
         raise HTTPException(404, "Research project not found.")
     item = row_to_dict(row)
     encoded = item.pop("dossier_json")
-    item["dossier"] = json.loads(encoded)
-    item["integrity_verified"] = hashlib.sha256(encoded.encode("utf-8")).hexdigest() == item["content_hash"]
+    try:
+        item["dossier"], item["integrity_verified"] = decode_dossier(encoded, item["content_hash"])
+    except (ValueError, json.JSONDecodeError):
+        raise HTTPException(500, "Stored research dossier could not be decoded.")
     for key in ("created_at", "updated_at"):
         item[key] = str(item.get(key) or "")
     return item
@@ -2753,12 +2755,13 @@ async def update_bio_project(request: Request, project_id: int, payload: dict,
     title = str(payload.get("title") or "").strip()
     organism = str(payload.get("organism") or "").strip()
     dossier = payload.get("dossier")
-    if not title or len(title) > 120 or len(organism) > 80 or not isinstance(dossier, dict):
-        raise HTTPException(400, "Provide a valid title, organism and dossier.")
-    encoded = json.dumps(dossier, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
-    if len(encoded.encode("utf-8")) > 1_500_000:
-        raise HTTPException(413, "Research dossier exceeds the 1.5 MB storage limit.")
-    digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    if not title or len(title) > 120 or len(organism) > 80:
+        raise HTTPException(400, "Provide a valid title and organism.")
+    try:
+        encoded, digest = serialize_dossier(dossier)
+    except ValueError as exc:
+        status = 413 if "1.5 MB" in str(exc) else 400
+        raise HTTPException(status, str(exc)) from exc
     now = datetime.now(timezone.utc)
     result = await database.execute(bio_projects_table.update().where(
         (bio_projects_table.c.id == project_id) & (bio_projects_table.c.user_id == current_user["id"])
