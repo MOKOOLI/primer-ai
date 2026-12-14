@@ -9,8 +9,8 @@ class RnaSeqWorkerContractTests(unittest.TestCase):
     def setUp(self):
         self.job_id = str(uuid.uuid4())
         self.manifest = {"samples": [
-            {"sample": "S1", "fastq_1": r"client\\S1_R1.fastq.gz",
-             "fastq_2": r"client\\S1_R2.fastq.gz", "condition": "control"},
+            {"sample": "S1", "fastq_1": r"client\S1_R1.fastq.gz",
+             "fastq_2": r"client\S1_R2.fastq.gz", "condition": "control"},
         ]}
 
     def uploads(self):
