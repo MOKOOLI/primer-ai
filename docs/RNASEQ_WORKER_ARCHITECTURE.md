@@ -61,6 +61,10 @@ Every transition must be conditional on the current state and claim token. Termi
 
 Append-only, owner-scoped audit events with state, timestamp, actor type, and sanitized details. Do not store FASTQ contents, access tokens, signed URLs, or secrets in event rows.
 
+## Lease and attempt lifecycle contracts
+
+The job store now includes `renew_lease`, `reclaim_expired_jobs`, and `finish_attempt`. A worker can extend only its unexpired lease using the secret claim token; a stale token cannot renew a lease after expiry or replacement. The recovery primitive requeues expired `claimed`/`running` work, marks expired `cancelling` work as cancelled, closes the corresponding attempt with a safe sentinel exit code, and appends an audit event. Attempt telemetry accepts bounded CPU, memory, input/output byte metrics and optional private object keys. These are persistence primitives only: no scheduler invokes recovery yet, no worker heartbeat is deployed, and object keys are not downloadable artifacts until a private storage adapter exists.
+
 ## Authenticated API wiring (metadata-only)
 
 The FastAPI bioinformatics router now receives the SQLAlchemy engine and initializes the additive `rnaseq_jobs_v1`, `rnaseq_job_attempts_v1`, and `rnaseq_job_events_v1` tables during backend startup. Authenticated endpoints are available at `POST /bio/rnaseq/jobs`, `GET /bio/rnaseq/jobs`, `GET /bio/rnaseq/jobs/{job_id}`, and `POST /bio/rnaseq/jobs/{job_id}/cancel`. Creation validates the paired-end sample sheet before persisting a canonical manifest; workflow revision is server-owned. List/detail/cancel operations enforce owner-scoped database predicates and return 404 rather than disclose another account's job.
