@@ -17,6 +17,10 @@ Keep the public FastAPI service responsive and treat workflow execution as a sep
 
 Do not run Nextflow inside a FastAPI request, background thread, or the same process/container as the public API.
 
+## Implemented contract helpers (not a deployed queue)
+
+The repository now includes `backend/rnaseq_jobs.py` and `backend/test_rnaseq_jobs.py`. These provide opaque UUID validation, positive authenticated-owner ID validation, an explicit transition allowlist, timezone-aware lease-expiry checks, and an allowlisted owner-checked public response projection. CI runs these unit tests and byte-compiles the module. These helpers are deliberately persistence-agnostic: they do not create database tables, claim jobs atomically, publish queue messages, launch Nextflow, or access object storage. Those remain separate implementation and deployment gates.
+
 ## Job state machine
 
 Allowed states:
