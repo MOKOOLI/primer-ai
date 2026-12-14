@@ -5,7 +5,16 @@ import { useMemo, useState } from "react";
 import { ResearchPageShell, SectionHeading, GlassCard, Metric } from "../../components/ResearchPageShell";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
-type Result = { data: any; error?: string; retrievedAt: string };
+type NetworkEdge = { a: string; b: string; score: number };
+type GeoItem = { accession: string; title: string; url: string; organism: string; type: string; n_samples?: number; date: string; summary: string };
+type ApiPayload = {
+  provider?: string; n_terms?: number; n_nodes?: number; n_edges?: number;
+  hubs?: Array<{ gene: string; degree: number }>; edges?: NetworkEdge[];
+  total?: number; items?: GeoItem[]; most_severe_consequence?: string; assembly?: string;
+  primers?: Array<{ n_variants?: number }>; n_significant?: number; method?: string;
+  [key: string]: unknown;
+};
+type Result = { data: ApiPayload | null; error?: string; retrievedAt: string };
 type RunState = "idle" | "running" | "done" | "error";
 
 function downloadJson(name: string, value: unknown) {
@@ -63,7 +72,7 @@ export default function BioinformaticsSuitePage() {
     setActive(key);
     try {
       const response = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const payload = await response.json().catch(() => ({}));
+      const payload = await response.json().catch(() => ({})) as ApiPayload;
       if (!response.ok) throw new Error(payload.detail || `Request failed (HTTP ${response.status})`);
       setResults(current => ({ ...current, [key]: { data: payload, retrievedAt: new Date().toISOString() } }));
       return payload;
@@ -128,9 +137,9 @@ export default function BioinformaticsSuitePage() {
   return <ResearchPageShell eyebrow="Integrated bioinformatics command center" title="From experiment design to biological evidence." description="Run connected analyses across gene sets, pathways, interaction networks, public omics studies and variant context. Capture source metadata and limitations in one exportable research dossier." action={{ label: "Open main research workbench", href: "/?tool=design" }}>
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Metric value="6" label="Connected analysis modules" note="Omics · enrichment · STRING · GEO · VEP · primer variant overlap"/>
-      <Metric value={genes.length} label="Unique gene identifiers" note="From the current project input"/>
-      <Metric value={totalEdges} label="Retrieved network edges" note="STRING associations in this session"/>
-      <Metric value={omics?.n_significant ?? Object.keys(results).length} label={omics ? "FDR-significant genes" : "Captured result sets"} note={omics ? "Exploratory Welch + BH analysis" : "Included in the dossier export"}/>
+      <Metric value={String(genes.length)} label="Unique gene identifiers" note="From the current project input"/>
+      <Metric value={String(totalEdges)} label="Retrieved network edges" note="STRING associations in this session"/>
+      <Metric value={String(omics?.n_significant ?? Object.keys(results).length)} label={omics ? "FDR-significant genes" : "Captured result sets"} note={omics ? "Exploratory Welch + BH analysis" : "Included in the dossier export"}/>
     </section>
 
     <section className="grid gap-6 xl:grid-cols-[.85fr_1.15fr]">
@@ -177,12 +186,12 @@ export default function BioinformaticsSuitePage() {
         <SectionHeading kicker="02 / Connected evidence" title="One view across biological context" description="Results are fetched from the existing BioAIFlow backend integrations. Each card retains the returned provider and retrieval timestamp."/>
         <div className="grid gap-3 sm:grid-cols-2">
           <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Pathway intelligence</p><p className="mt-2 text-3xl font-black text-white">{enrichment?.n_terms ?? "—"}</p><p className="text-xs text-slate-400">Enriched terms from g:Profiler</p><p className="mt-3 text-xs leading-5 text-slate-500">GO, KEGG and Reactome categories. Corrected significance and background assumptions should be reviewed.</p></GlassCard>
-          <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">Biological interaction graph</p><p className="mt-2 text-3xl font-black text-white">{network?.n_nodes ?? "—"} <span className="text-sm font-semibold text-slate-400">nodes</span></p><p className="text-xs text-slate-400">{network?.n_edges ?? 0} STRING edges · score ≥ {score}</p>{network?.hubs?.length>0 && <p className="mt-3 text-xs leading-5 text-slate-300">Top hubs: {network.hubs.slice(0,5).map((x:any)=>x.gene).join(", ")}</p>}</GlassCard>
+          <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">Biological interaction graph</p><p className="mt-2 text-3xl font-black text-white">{network?.n_nodes ?? "—"} <span className="text-sm font-semibold text-slate-400">nodes</span></p><p className="text-xs text-slate-400">{network?.n_edges ?? 0} STRING edges · score ≥ {score}</p>{network?.hubs?.length>0 && <p className="mt-3 text-xs leading-5 text-slate-300">Top hubs: {network.hubs.slice(0,5).map((x)=>x.gene).join(", ")}</p>}</GlassCard>
           <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Omics differential analysis</p><p className="mt-2 text-3xl font-black text-white">{omics?.n_significant ?? "—"}</p><p className="text-xs text-slate-400">FDR-significant genes</p><p className="mt-3 text-xs leading-5 text-slate-500">{omics ? omics.method : "Welch test + Benjamini–Hochberg on normalized expression."}</p></GlassCard>
-          <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-violet-300">Public omics discovery</p><p className="mt-2 text-3xl font-black text-white">{geo?.total ?? "—"}</p><p className="text-xs text-slate-400">NCBI GEO series found</p><p className="mt-3 text-xs leading-5 text-slate-500">{geo?.items?.slice(0,2).map((x:any)=>x.accession).join(" · ") || "Search datasets by organism, disease, tissue or assay."}</p></GlassCard>
+          <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-violet-300">Public omics discovery</p><p className="mt-2 text-3xl font-black text-white">{geo?.total ?? "—"}</p><p className="text-xs text-slate-400">NCBI GEO series found</p><p className="mt-3 text-xs leading-5 text-slate-500">{geo?.items?.slice(0,2).map((x)=>x.accession).join(" · ") || "Search datasets by organism, disease, tissue or assay."}</p></GlassCard>
           <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">Variant interpretation context</p><p className="mt-2 text-xl font-black text-white">{variant?.most_severe_consequence || "—"}</p><p className="text-xs text-slate-400">{variant?.assembly || "Ensembl VEP annotation"}</p><p className="mt-3 text-xs leading-5 text-slate-500">{primerRisk ? `${primerRisk.primers?.[0]?.n_variants ?? 0} known variants overlapping primer interval` : "Optional HGVS and primer-interval checks."}</p></GlassCard>
         </div>
-        {network?.edges?.length>0 && <GlassCard className="space-y-3"><h3 className="font-bold text-white">Evidence graph · highest-scoring associations</h3><div className="space-y-2">{network.edges.slice(0,12).map((edge:any,i:number)=><div key={i} className="flex items-center gap-2 text-xs"><span className="min-w-16 rounded-lg bg-cyan-300/10 px-2 py-1 text-center font-bold text-cyan-100">{edge.a}</span><div className="h-px flex-1 bg-gradient-to-r from-cyan-300/60 to-emerald-300/60"/><span className="min-w-16 rounded-lg bg-emerald-300/10 px-2 py-1 text-center font-bold text-emerald-100">{edge.b}</span><span className="w-12 text-right tabular-nums text-slate-400">{Math.round(edge.score*100)}%</span></div>)}</div><p className="text-[10px] leading-5 text-slate-500">STRING functional associations may include text mining and predicted evidence; they do not establish direct physical binding.</p></GlassCard>}
+        {network?.edges?.length>0 && <GlassCard className="space-y-3"><h3 className="font-bold text-white">Evidence graph · highest-scoring associations</h3><div className="space-y-2">{network.edges.slice(0,12).map((edge:NetworkEdge,i:number)=><div key={i} className="flex items-center gap-2 text-xs"><span className="min-w-16 rounded-lg bg-cyan-300/10 px-2 py-1 text-center font-bold text-cyan-100">{edge.a}</span><div className="h-px flex-1 bg-gradient-to-r from-cyan-300/60 to-emerald-300/60"/><span className="min-w-16 rounded-lg bg-emerald-300/10 px-2 py-1 text-center font-bold text-emerald-100">{edge.b}</span><span className="w-12 text-right tabular-nums text-slate-400">{Math.round(edge.score*100)}%</span></div>)}</div><p className="text-[10px] leading-5 text-slate-500">STRING functional associations may include text mining and predicted evidence; they do not establish direct physical binding.</p></GlassCard>}
       </div>
     </section>
 
@@ -195,7 +204,7 @@ export default function BioinformaticsSuitePage() {
         <ResultCard title="Variant effect annotation · Ensembl VEP" result={results.variant}/>
         <ResultCard title="Primer interval variant overlap · Ensembl" result={results.primerRisk}/>
       </div>
-      {geo?.items?.length>0 && <GlassCard><h3 className="font-bold text-white">GEO studies to inspect</h3><div className="mt-3 space-y-3">{geo.items.slice(0,10).map((item:any)=><div key={item.accession} className="border-b border-white/10 pb-3 last:border-0"><a href={item.url} target="_blank" rel="noreferrer" className="font-semibold text-cyan-200 underline underline-offset-4">{item.accession} · {item.title || "Untitled series"}</a><p className="mt-1 text-xs text-slate-400">{item.organism} · {item.type} · {item.n_samples ?? "—"} samples · {item.date}</p><p className="mt-1 text-xs leading-5 text-slate-500">{item.summary}</p></div>)}</div></GlassCard>}
+      {geo?.items?.length>0 && <GlassCard><h3 className="font-bold text-white">GEO studies to inspect</h3><div className="mt-3 space-y-3">{geo.items.slice(0,10).map((item:GeoItem)=><div key={item.accession} className="border-b border-white/10 pb-3 last:border-0"><a href={item.url} target="_blank" rel="noreferrer" className="font-semibold text-cyan-200 underline underline-offset-4">{item.accession} · {item.title || "Untitled series"}</a><p className="mt-1 text-xs text-slate-400">{item.organism} · {item.type} · {item.n_samples ?? "—"} samples · {item.date}</p><p className="mt-1 text-xs leading-5 text-slate-500">{item.summary}</p></div>)}</div></GlassCard>}
     </section>
 
     <section className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
