@@ -154,6 +154,7 @@ def claim_next_job(engine: sa.Engine, worker_version: str,
         _event(conn, row["id"], "worker", "job_claimed", "queued", "claimed",
                {"attempt": row["attempt_count"], "worker_version": str(worker_version)[:80]})
     row["manifest"] = json.loads(row.pop("manifest_json"))
+    row["status"] = "claimed"
     row["claim_token"] = token
     return row
 
