@@ -197,6 +197,98 @@ def transition_job(engine: sa.Engine, job_id: str, claim_token: str,
         return True
 
 
+
+def renew_lease(engine: sa.Engine, job_id: str, claim_token: str,
+                lease_seconds: int = 300) -> bool:
+    """Extend a live worker lease; expired or superseded tokens cannot revive it."""
+    if not 30 <= int(lease_seconds) <= 3600:
+        raise ValueError("Lease must be between 30 and 3600 seconds.")
+    token_hash = hashlib.sha256(str(claim_token or "").encode()).hexdigest()
+    now = datetime.now(timezone.utc)
+    with engine.begin() as conn:
+        result = conn.execute(jobs.update().where(
+            jobs.c.id == str(job_id), jobs.c.claim_token_hash == token_hash,
+            jobs.c.status.in_(("claimed", "running", "cancelling")),
+            jobs.c.lease_expires_at > now,
+        ).values(lease_expires_at=now + timedelta(seconds=lease_seconds),
+                 updated_at=now))
+        return result.rowcount == 1
+
+
+def reclaim_expired_jobs(engine: sa.Engine) -> dict:
+    """Recover abandoned leases; retries are queued, cancelled work is terminal."""
+    now = datetime.now(timezone.utc)
+    requeued = cancelled = 0
+    with engine.begin() as conn:
+        rows = conn.execute(sa.select(
+            jobs.c.id, jobs.c.status, jobs.c.attempt_count
+        ).where(
+            jobs.c.status.in_(("claimed", "running", "cancelling")),
+            jobs.c.lease_expires_at.is_not(None),
+            jobs.c.lease_expires_at <= now,
+        ).with_for_update(skip_locked=True)).mappings().all()
+        for row in rows:
+            old = row["status"]
+            target = "cancelled" if old == "cancelling" else "queued"
+            values = {
+                "status": target, "claim_token_hash": None,
+                "lease_expires_at": None, "updated_at": now,
+            }
+            if target == "cancelled":
+                values["finished_at"] = now
+                cancelled += 1
+            else:
+                requeued += 1
+            changed = conn.execute(jobs.update().where(
+                jobs.c.id == row["id"], jobs.c.status == old,
+                jobs.c.lease_expires_at <= now,
+            ).values(**values))
+            if changed.rowcount != 1:
+                continue
+            conn.execute(attempts.update().where(
+                attempts.c.job_id == row["id"],
+                attempts.c.attempt_number == row["attempt_count"],
+                attempts.c.finished_at.is_(None),
+            ).values(finished_at=now, exit_code=-1))
+            _event(conn, row["id"], "system", "lease_expired", old, target,
+                   {"attempt": row["attempt_count"]})
+    return {"requeued": requeued, "cancelled": cancelled}
+
+
+def finish_attempt(engine: sa.Engine, job_id: str, claim_token: str,
+                   *, exit_code: int, cpu_seconds: float | None = None,
+                   peak_memory_bytes: int | None = None,
+                   input_bytes: int | None = None, output_bytes: int | None = None,
+                   log_object_key: str | None = None,
+                   provenance_object_key: str | None = None) -> bool:
+    """Persist bounded execution telemetry for the active attempt."""
+    token_hash = hashlib.sha256(str(claim_token or "").encode()).hexdigest()
+    now = datetime.now(timezone.utc)
+    metrics = (cpu_seconds, peak_memory_bytes, input_bytes, output_bytes)
+    if cpu_seconds is not None and (cpu_seconds < 0 or cpu_seconds > 10**9):
+        raise ValueError("Invalid CPU usage metric.")
+    for value in metrics[1:]:
+        if value is not None and (int(value) < 0 or int(value) > 2**63 - 1):
+            raise ValueError("Invalid resource usage metric.")
+    with engine.begin() as conn:
+        row = conn.execute(sa.select(
+            jobs.c.attempt_count
+        ).where(jobs.c.id == str(job_id),
+                jobs.c.claim_token_hash == token_hash,
+                jobs.c.status.in_(("claimed", "running", "cancelling")))).scalar_one_or_none()
+        if row is None:
+            return False
+        result = conn.execute(attempts.update().where(
+            attempts.c.job_id == str(job_id),
+            attempts.c.attempt_number == row,
+            attempts.c.finished_at.is_(None),
+        ).values(finished_at=now, exit_code=int(exit_code),
+                 cpu_seconds=cpu_seconds, peak_memory_bytes=peak_memory_bytes,
+                 input_bytes=input_bytes, output_bytes=output_bytes,
+                 log_object_key=log_object_key, provenance_object_key=provenance_object_key))
+        return result.rowcount == 1
+
+
 def request_cancel(engine: sa.Engine, owner_user_id: Any, job_id: str) -> bool:
     owner = validate_owner_id(owner_user_id)
     now = datetime.now(timezone.utc)
