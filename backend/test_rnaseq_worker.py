@@ -60,7 +60,7 @@ class RnaSeqWorkerTests(unittest.TestCase):
             mark_upload_verified(self.engine, 17, self.job["id"], upload_id)
         self.config = WorkerConfig(
             worker_version="test-worker-1", workspace_root=str(self.workspace),
-            pipeline_dir=str(self.pipeline), lease_seconds=30,
+            pipeline_dir=str(self.pipeline), workflow_revision="workflow-commit-abc", lease_seconds=30,
             heartbeat_seconds=5, max_runtime_seconds=600,
             max_memory_bytes=1024**3, max_cpus=2,
         )
