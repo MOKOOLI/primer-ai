@@ -8,8 +8,12 @@ is provided by the deployment environment.
 from __future__ import annotations
 
 import base64
+import hashlib
+import os
 import re
+import tempfile
 import uuid
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Any
 
@@ -152,3 +156,69 @@ def verify_uploaded_object(config: StorageConfig, *, object_key: str,
     return {"object_key": object_key, "size_bytes": actual_size,
             "sha256": str(expected_sha256).lower(), "gzip_header_valid": True,
             "server_side_encrypted": True}
+
+
+
+def download_verified_object(config: StorageConfig, *, object_key: str,
+                             destination: str | Path, expected_size: int,
+                             expected_sha256: str) -> dict:
+    """Stream one verified object into a fresh worker directory and re-check bytes."""
+    if not re.fullmatch(
+        r"rnaseq/v1/jobs/[0-9a-f-]{36}/inputs/[0-9a-f-]{36}\.fastq\.gz",
+        str(object_key or ""),
+    ):
+        raise ValueError("Invalid private object key.")
+    if isinstance(expected_size, bool) or not 1 <= int(expected_size) <= MAX_FASTQ_BYTES:
+        raise ValueError("Invalid expected object size.")
+    digest_expected = str(expected_sha256 or "").lower()
+    if not _SHA256_RE.fullmatch(digest_expected):
+        raise ValueError("Invalid expected checksum.")
+    target = Path(destination)
+    validate_fastq_name(target.name)
+    parent = target.parent.resolve()
+    target = parent / target.name
+    if not parent.is_dir() or target.exists():
+        raise ValueError("Worker input directory must exist and destination must be new.")
+    client = _client(config)
+    response = client.get_object(Bucket=config.bucket, Key=object_key)
+    body = response.get("Body")
+    if body is None:
+        raise ValueError("Object storage returned no file body.")
+    fd, temporary_name = tempfile.mkstemp(prefix=".rnaseq-", suffix=".part", dir=str(parent))
+    os.close(fd)
+    temporary = Path(temporary_name)
+    digest = hashlib.sha256()
+    size = 0
+    prefix = b""
+    try:
+        with temporary.open("wb") as output:
+            while True:
+                chunk = body.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > int(expected_size) or size > MAX_FASTQ_BYTES:
+                    raise ValueError("Downloaded FASTQ exceeds its declared size.")
+                if len(prefix) < 2:
+                    prefix += chunk[:2 - len(prefix)]
+                digest.update(chunk)
+                output.write(chunk)
+            output.flush()
+            os.fsync(output.fileno())
+        if size != int(expected_size):
+            raise ValueError("Downloaded FASTQ size does not match its declaration.")
+        if prefix != b"\x1f\x8b":
+            raise ValueError("Downloaded object is not a gzip stream.")
+        actual_digest = digest.hexdigest()
+        if actual_digest != digest_expected:
+            raise ValueError("Downloaded FASTQ checksum does not match its declaration.")
+        os.replace(temporary, target)
+        return {"path": str(target), "size_bytes": size, "sha256": actual_digest,
+                "gzip_header_valid": True}
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+    finally:
+        close = getattr(body, "close", None)
+        if callable(close):
+            close()
