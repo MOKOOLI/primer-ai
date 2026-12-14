@@ -1,0 +1,180 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { ResearchPageShell, SectionHeading, GlassCard, Metric } from "../../components/ResearchPageShell";
+
+const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
+type Result = { data: any; error?: string; retrievedAt: string };
+type RunState = "idle" | "running" | "done" | "error";
+
+function downloadJson(name: string, value: unknown) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return <div className="rounded-xl border border-white/10 bg-[#071522] p-3"><p className="text-xl font-black text-white">{value}</p><p className="mt-1 text-[11px] text-slate-400">{label}</p></div>;
+}
+function ResultCard({ title, result }: { title: string; result?: Result }) {
+  if (!result) return null;
+  return <GlassCard className="space-y-3">
+    <div className="flex items-center justify-between gap-3"><h3 className="font-bold text-white">{title}</h3><span className={result.error ? "text-xs text-rose-300" : "text-xs text-emerald-300"}>{result.error ? "Needs attention" : "Retrieved"}</span></div>
+    {result.error ? <p className="text-sm text-rose-200">{result.error}</p> : <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-black/20 p-3 text-xs leading-6 text-slate-300">{JSON.stringify(result.data, null, 2)}</pre>}
+    <p className="text-[10px] text-slate-500">Captured {new Date(result.retrievedAt).toLocaleString()}</p>
+  </GlassCard>;
+}
+
+export default function BioinformaticsSuitePage() {
+  const [project, setProject] = useState("Untitled research project");
+  const [organism, setOrganism] = useState("hsapiens");
+  const [genesText, setGenesText] = useState("TP53\nBRCA1\nEGFR");
+  const [geoTerm, setGeoTerm] = useState("Homo sapiens RNA-seq cancer");
+  const [hgvs, setHgvs] = useState("");
+  const [primerName, setPrimerName] = useState("Primer-1");
+  const [chrom, setChrom] = useState("17");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [strand, setStrand] = useState("+");
+  const [score, setScore] = useState(700);
+  const [results, setResults] = useState<Record<string, Result>>({});
+  const [state, setState] = useState<RunState>("idle");
+  const [active, setActive] = useState("");
+  const genes = useMemo(() => Array.from(new Set(genesText.split(/[\\s,;]+/).map(x => x.trim()).filter(Boolean))), [genesText]);
+
+  async function request(key: string, path: string, body: Record<string, unknown>) {
+    setActive(key);
+    try {
+      const response = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Request failed (HTTP ${response.status})`);
+      setResults(current => ({ ...current, [key]: { data: payload, retrievedAt: new Date().toISOString() } }));
+      return payload;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unexpected service error";
+      setResults(current => ({ ...current, [key]: { data: null, error: message, retrievedAt: new Date().toISOString() } }));
+      throw error;
+    } finally { setActive(""); }
+  }
+
+  async function runAll() {
+    setState("running");
+    const tasks: Array<Promise<unknown>> = [];
+    if (genes.length >= 2) {
+      tasks.push(request("enrichment", "/bio/enrichment", { genes, organism, threshold: 0.05 }));
+      tasks.push(request("network", "/bio/string", { genes, organism, min_score: score }));
+    }
+    if (geoTerm.trim().length >= 2) tasks.push(request("geo", "/bio/geo", { term: geoTerm.trim(), retmax: 15 }));
+    if (hgvs.trim()) tasks.push(request("variant", "/bio/variant", { hgvs: hgvs.trim() }));
+    if (start.trim() && end.trim()) {
+      tasks.push(request("primerRisk", "/bio/primer-snp", { primers: [{ name: primerName, chrom, start, end, strand }] }));
+    }
+    if (!tasks.length) { setState("error"); return; }
+    const settled = await Promise.allSettled(tasks);
+    setState(settled.every(x => x.status === "rejected") ? "error" : "done");
+  }
+
+  const dossier = {
+    schema: "bioaiflow.research-dossier.v1",
+    project: { name: project, organism, genes, created_at: new Date().toISOString() },
+    workflow: "Experiment-to-Evidence research workflow",
+    results,
+    provenance: Object.fromEntries(Object.entries(results).map(([key, value]) => [key, {
+      retrieved_at: value.retrievedAt,
+      status: value.error ? "error" : "retrieved",
+      provider: value.data?.provider || (key === "enrichment" ? "g:Profiler" : key === "network" ? "STRING" : key === "geo" ? "NCBI GEO" : key === "variant" || key === "primerRisk" ? "Ensembl" : "BioAIFlow"),
+    }])),
+    limitations: [
+      "Research-use only; not a diagnostic or clinical interpretation.",
+      "STRING associations are not proof of direct physical interaction.",
+      "Enrichment depends on gene identifiers, organism and background assumptions.",
+      "GEO search results require independent review of study design, platform and sample metadata.",
+      "Variant annotations are not clinical classifications.",
+      "Primer overlap checks require correctly mapped GRCh38 coordinates and do not replace in-silico PCR or wet-lab validation.",
+      "This dossier contains only the analyses run in this browser session; it is not yet a cloud-saved project record.",
+    ],
+  };
+
+  const network = results.network?.data;
+  const enrichment = results.enrichment?.data;
+  const geo = results.geo?.data;
+  const variant = results.variant?.data;
+  const primerRisk = results.primerRisk?.data;
+  const totalEdges = network?.edges?.length || 0;
+
+  return <ResearchPageShell eyebrow="Integrated bioinformatics command center" title="From experiment design to biological evidence." description="Run connected analyses across gene sets, pathways, interaction networks, public omics studies and variant context. Capture source metadata and limitations in one exportable research dossier." action={{ label: "Open main research workbench", href: "/?tool=design" }}>
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Metric value="5" label="Connected analysis modules" note="Enrichment · STRING · GEO · VEP · primer variant overlap"/>
+      <Metric value={genes.length} label="Unique gene identifiers" note="From the current project input"/>
+      <Metric value={totalEdges} label="Retrieved network edges" note="STRING associations in this session"/>
+      <Metric value={Object.keys(results).length} label="Captured result sets" note="Included in the dossier export"/>
+    </section>
+
+    <section className="grid gap-6 xl:grid-cols-[.85fr_1.15fr]">
+      <div className="space-y-5">
+        <SectionHeading kicker="01 / Project context" title="Define one research question" description="The same project context is reused across compatible modules. External database requests run only after you start the workflow."/>
+        <GlassCard className="space-y-4">
+          <label className="block text-xs font-bold text-slate-400">Project name<input value={project} onChange={e => setProject(e.target.value)} maxLength={120} className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-4 py-3 text-sm text-white"/></label>
+          <label className="block text-xs font-bold text-slate-400">Organism<select value={organism} onChange={e => setOrganism(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-4 py-3 text-sm text-white"><option value="hsapiens">Homo sapiens</option><option value="mmusculus">Mus musculus</option><option value="rnorvegicus">Rattus norvegicus</option><option value="dmelanogaster">Drosophila melanogaster</option><option value="scerevisiae">Saccharomyces cerevisiae</option><option value="athaliana">Arabidopsis thaliana</option></select></label>
+          <label className="block text-xs font-bold text-slate-400">Gene symbols / identifiers<textarea value={genesText} onChange={e => setGenesText(e.target.value)} rows={5} dir="ltr" className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] p-3 font-mono text-sm text-white" placeholder="One gene per line"/></label>
+          <p className="text-[11px] text-slate-500">{genes.length} unique identifiers detected · pathway analysis requires at least 2; STRING accepts up to 100.</p>
+          <label className="block text-xs font-bold text-slate-400">GEO / omics dataset query<input value={geoTerm} onChange={e => setGeoTerm(e.target.value)} maxLength={200} className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-4 py-3 text-sm text-white"/></label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-bold text-slate-400">HGVS variant (optional)<input value={hgvs} onChange={e => setHgvs(e.target.value)} placeholder="ENST...:c.803C>T" dir="ltr" className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-3 py-3 font-mono text-xs text-white"/></label>
+            <label className="block text-xs font-bold text-slate-400">STRING minimum score<input type="number" min={150} max={999} value={score} onChange={e => setScore(Math.max(150, Math.min(999, Number(e.target.value)||700)))} className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-3 py-3 text-sm text-white"/></label>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-black/15 p-4">
+            <p className="text-sm font-bold text-white">Primer variant-risk check (optional)</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <input aria-label="Primer name" value={primerName} onChange={e=>setPrimerName(e.target.value)} placeholder="Primer name" className="rounded-lg border border-white/10 bg-[#06111d] px-3 py-2 text-xs text-white"/>
+              <input aria-label="Chromosome" value={chrom} onChange={e=>setChrom(e.target.value)} placeholder="Chromosome" className="rounded-lg border border-white/10 bg-[#06111d] px-3 py-2 text-xs text-white"/>
+              <input aria-label="Start coordinate" value={start} onChange={e=>setStart(e.target.value)} placeholder="GRCh38 start" className="rounded-lg border border-white/10 bg-[#06111d] px-3 py-2 text-xs text-white"/>
+              <input aria-label="End coordinate" value={end} onChange={e=>setEnd(e.target.value)} placeholder="GRCh38 end" className="rounded-lg border border-white/10 bg-[#06111d] px-3 py-2 text-xs text-white"/>
+              <select aria-label="Primer strand" value={strand} onChange={e=>setStrand(e.target.value)} className="col-span-2 rounded-lg border border-white/10 bg-[#06111d] px-3 py-2 text-xs text-white"><option value="+">Forward (+)</option><option value="-">Reverse (-)</option></select>
+            </div>
+            <p className="mt-2 text-[10px] leading-5 text-slate-500">Coordinates must be correctly mapped to GRCh38, 1-based inclusive. This checks known Ensembl variants overlapping the interval; it does not map primer sequences to the genome.</p>
+          </div>
+          <button type="button" onClick={()=>void runAll()} disabled={state==="running" || !!active} className="w-full rounded-xl bg-gradient-to-r from-cyan-300 to-emerald-300 px-5 py-3.5 text-sm font-black text-[#04111b] disabled:opacity-50">{state==="running" ? "Running connected analyses…" : "Run Experiment-to-Evidence workflow ↗"}</button>
+          {state==="error" && <p role="alert" className="text-xs text-rose-300">No analysis completed. Check inputs or retry later.</p>}
+          {state==="done" && <p role="status" className="text-xs text-emerald-300">Workflow finished. Review each result and export the dossier when ready.</p>}
+        </GlassCard>
+      </div>
+
+      <div className="space-y-5">
+        <SectionHeading kicker="02 / Connected evidence" title="One view across biological context" description="Results are fetched from the existing BioAIFlow backend integrations. Each card retains the returned provider and retrieval timestamp."/>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Pathway intelligence</p><p className="mt-2 text-3xl font-black text-white">{enrichment?.n_terms ?? "—"}</p><p className="text-xs text-slate-400">Enriched terms from g:Profiler</p><p className="mt-3 text-xs leading-5 text-slate-500">GO, KEGG and Reactome categories. Corrected significance and background assumptions should be reviewed.</p></GlassCard>
+          <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">Biological interaction graph</p><p className="mt-2 text-3xl font-black text-white">{network?.n_nodes ?? "—"} <span className="text-sm font-semibold text-slate-400">nodes</span></p><p className="text-xs text-slate-400">{network?.n_edges ?? 0} STRING edges · score ≥ {score}</p>{network?.hubs?.length>0 && <p className="mt-3 text-xs leading-5 text-slate-300">Top hubs: {network.hubs.slice(0,5).map((x:any)=>x.gene).join(", ")}</p>}</GlassCard>
+          <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-violet-300">Public omics discovery</p><p className="mt-2 text-3xl font-black text-white">{geo?.total ?? "—"}</p><p className="text-xs text-slate-400">NCBI GEO series found</p><p className="mt-3 text-xs leading-5 text-slate-500">{geo?.items?.slice(0,2).map((x:any)=>x.accession).join(" · ") || "Search datasets by organism, disease, tissue or assay."}</p></GlassCard>
+          <GlassCard><p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">Variant interpretation context</p><p className="mt-2 text-xl font-black text-white">{variant?.most_severe_consequence || "—"}</p><p className="text-xs text-slate-400">{variant?.assembly || "Ensembl VEP annotation"}</p><p className="mt-3 text-xs leading-5 text-slate-500">{primerRisk ? `${primerRisk.primers?.[0]?.n_variants ?? 0} known variants overlapping primer interval` : "Optional HGVS and primer-interval checks."}</p></GlassCard>
+        </div>
+        {network?.edges?.length>0 && <GlassCard className="space-y-3"><h3 className="font-bold text-white">Evidence graph · highest-scoring associations</h3><div className="space-y-2">{network.edges.slice(0,12).map((edge:any,i:number)=><div key={i} className="flex items-center gap-2 text-xs"><span className="min-w-16 rounded-lg bg-cyan-300/10 px-2 py-1 text-center font-bold text-cyan-100">{edge.a}</span><div className="h-px flex-1 bg-gradient-to-r from-cyan-300/60 to-emerald-300/60"/><span className="min-w-16 rounded-lg bg-emerald-300/10 px-2 py-1 text-center font-bold text-emerald-100">{edge.b}</span><span className="w-12 text-right tabular-nums text-slate-400">{Math.round(edge.score*100)}%</span></div>)}</div><p className="text-[10px] leading-5 text-slate-500">STRING functional associations may include text mining and predicted evidence; they do not establish direct physical binding.</p></GlassCard>}
+      </div>
+    </section>
+
+    <section className="space-y-5">
+      <SectionHeading kicker="03 / Detailed outputs" title="Review before interpreting or publishing" description="Inspect raw returned records, then export the complete session bundle with source and limitation metadata."/>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ResultCard title="Pathway enrichment · g:Profiler" result={results.enrichment}/>
+        <ResultCard title="Protein association network · STRING" result={results.network}/>
+        <ResultCard title="Omics study discovery · NCBI GEO" result={results.geo}/>
+        <ResultCard title="Variant effect annotation · Ensembl VEP" result={results.variant}/>
+        <ResultCard title="Primer interval variant overlap · Ensembl" result={results.primerRisk}/>
+      </div>
+      {geo?.items?.length>0 && <GlassCard><h3 className="font-bold text-white">GEO studies to inspect</h3><div className="mt-3 space-y-3">{geo.items.slice(0,10).map((item:any)=><div key={item.accession} className="border-b border-white/10 pb-3 last:border-0"><a href={item.url} target="_blank" rel="noreferrer" className="font-semibold text-cyan-200 underline underline-offset-4">{item.accession} · {item.title || "Untitled series"}</a><p className="mt-1 text-xs text-slate-400">{item.organism} · {item.type} · {item.n_samples ?? "—"} samples · {item.date}</p><p className="mt-1 text-xs leading-5 text-slate-500">{item.summary}</p></div>)}</div></GlassCard>}
+    </section>
+
+    <section className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+      <GlassCard><p className="text-[10px] font-bold uppercase tracking-[.2em] text-emerald-300">04 / Reproducibility</p><h2 className="mt-2 text-xl font-black text-white">Export an evidence-linked research dossier</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">The JSON bundle captures project inputs, returned analysis payloads, retrieval timestamps, provider labels and known limitations. It is an export from this browser session, not a cloud-saved or independently audited record.</p></GlassCard>
+      <button type="button" onClick={()=>downloadJson("bioaiflow-research-dossier.json",dossier)} disabled={!Object.keys(results).length} className="rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-6 py-4 text-sm font-black text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40">Export research dossier ↓</button>
+    </section>
+
+    <section className="rounded-2xl border border-amber-300/20 bg-amber-300/[.05] p-5 text-sm leading-7 text-amber-100/80">
+      <strong className="text-amber-200">Scientific scope and current boundaries.</strong> This release integrates the live BioAIFlow services for enrichment, STRING, GEO discovery, Ensembl VEP and primer-coordinate variant overlap. It does not yet execute raw FASTQ alignment, count generation, DESeq2/edgeR differential expression, or cloud project persistence. Those require a validated analysis runner and durable project storage; GEO search alone is not RNA-seq analysis. All outputs are research aids and need independent review and, where appropriate, experimental validation.
+    </section>
+
+    <div className="flex flex-wrap gap-3"><Link href="/research-copilot" className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold text-slate-300">Interpret with Research Copilot ↗</Link><Link href="/workspace" className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold text-slate-300">Open Research Workspace ↗</Link><Link href="/scientific-quality" className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold text-slate-300">Scientific quality & methods ↗</Link></div>
+  </ResearchPageShell>;
+}
