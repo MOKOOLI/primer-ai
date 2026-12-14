@@ -1,0 +1,149 @@
+"""Private object-storage contract for RNA-seq FASTQ inputs.
+
+This module creates short-lived S3-compatible upload URLs and verifies uploaded
+objects. It never accepts a user-supplied bucket, object key, filesystem path,
+or remote URL. Storage is disabled until explicit private-bucket configuration
+is provided by the deployment environment.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+MAX_FASTQ_BYTES = 2 * 1024 * 1024 * 1024
+MAX_URL_TTL_SECONDS = 900
+_SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+_FASTQ_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\\.fastq\\.gz$", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class StorageConfig:
+    bucket: str
+    region: str
+    endpoint_url: str | None = None
+    address_style: str = "path"
+
+    @classmethod
+    def from_env(cls, environ: dict[str, str] | None = None) -> "StorageConfig":
+        import os
+        env = environ if environ is not None else os.environ
+        bucket = env.get("RNASEQ_S3_BUCKET", "").strip()
+        region = env.get("RNASEQ_S3_REGION", "").strip()
+        if not bucket or not region:
+            raise RuntimeError("Private RNA-seq object storage is not configured.")
+        style = env.get("RNASEQ_S3_ADDRESSING_STYLE", "path").strip().lower()
+        if style not in {"path", "virtual"}:
+            raise RuntimeError("Unsupported S3 addressing style.")
+        return cls(bucket=bucket, region=region,
+                   endpoint_url=env.get("RNASEQ_S3_ENDPOINT_URL", "").strip() or None,
+                   address_style=style)
+
+
+def validate_fastq_name(filename: Any) -> str:
+    name = str(filename or "").strip()
+    if not _FASTQ_NAME_RE.fullmatch(name) or "/" in name or "\\\\" in name or ".." in name:
+        raise ValueError("Use a simple .fastq.gz filename without directories or traversal.")
+    return name
+
+
+def validate_upload_declaration(filename: Any, size_bytes: Any,
+                                sha256_hex: Any) -> tuple[str, int, str]:
+    name = validate_fastq_name(filename)
+    if isinstance(size_bytes, bool):
+        raise ValueError("Invalid FASTQ size.")
+    try:
+        size = int(size_bytes)
+    except (TypeError, ValueError):
+        raise ValueError("Invalid FASTQ size.") from None
+    if size < 1 or size > MAX_FASTQ_BYTES:
+        raise ValueError("FASTQ file must be between 1 byte and 2 GiB.")
+    digest = str(sha256_hex or "").strip().lower()
+    if not _SHA256_RE.fullmatch(digest):
+        raise ValueError("A valid SHA-256 checksum is required.")
+    return name, size, digest
+
+
+def make_object_key(job_id: str, upload_id: str | None = None) -> str:
+    """Return a server-generated opaque key; never incorporate a user filename."""
+    try:
+        job = str(uuid.UUID(str(job_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Invalid job identifier.") from None
+    opaque = str(uuid.UUID(str(upload_id))) if upload_id else str(uuid.uuid4())
+    return f"rnaseq/v1/jobs/{job}/inputs/{opaque}.fastq.gz"
+
+
+def _client(config: StorageConfig):
+    try:
+        import boto3
+        from botocore.config import Config
+    except ImportError as exc:  # pragma: no cover - deployment dependency
+        raise RuntimeError("boto3 is required for private object storage.") from exc
+    return boto3.client(
+        "s3", region_name=config.region, endpoint_url=config.endpoint_url,
+        config=Config(s3={"addressing_style": config.address_style}),
+    )
+
+
+def create_upload_url(config: StorageConfig, *, job_id: str, filename: str,
+                      size_bytes: int, sha256_hex: str,
+                      ttl_seconds: int = 600) -> dict:
+    name, size, digest = validate_upload_declaration(filename, size_bytes, sha256_hex)
+    if not 60 <= int(ttl_seconds) <= MAX_URL_TTL_SECONDS:
+        raise ValueError("Upload URL lifetime must be between 60 and 900 seconds.")
+    key = make_object_key(job_id)
+    client = _client(config)
+    params = {
+        "Bucket": config.bucket, "Key": key, "ContentType": "application/gzip",
+        "ContentLength": size, "Metadata": {"sha256": digest},
+        "ServerSideEncryption": "AES256",
+    }
+    url = client.generate_presigned_url(
+        "put_object", Params=params, ExpiresIn=int(ttl_seconds), HttpMethod="PUT"
+    )
+    return {
+        "upload_id": key.rsplit("/", 1)[-1].removesuffix(".fastq.gz"),
+        "object_key": key, "upload_url": url, "method": "PUT",
+        "required_headers": {
+            "Content-Type": "application/gzip",
+            "x-amz-meta-sha256": digest,
+            "x-amz-server-side-encryption": "AES256",
+        },
+        "declared_size_bytes": size, "declared_sha256": digest,
+        "original_filename": name,
+        "expires_in_seconds": int(ttl_seconds),
+    }
+
+
+def verify_uploaded_object(config: StorageConfig, *, object_key: str,
+                           expected_size: int, expected_sha256: str) -> dict:
+    """Verify ownership-independent key shape, size, metadata and gzip magic."""
+    if not re.fullmatch(
+        r"rnaseq/v1/jobs/[0-9a-f-]{36}/inputs/[0-9a-f-]{36}\\.fastq\\.gz",
+        str(object_key or ""),
+    ):
+        raise ValueError("Invalid private object key.")
+    if not _SHA256_RE.fullmatch(str(expected_sha256 or "").lower()):
+        raise ValueError("Invalid expected checksum.")
+    if isinstance(expected_size, bool) or not 1 <= int(expected_size) <= MAX_FASTQ_BYTES:
+        raise ValueError("Invalid expected object size.")
+    client = _client(config)
+    head = client.head_object(Bucket=config.bucket, Key=object_key)
+    actual_size = int(head.get("ContentLength", -1))
+    metadata = head.get("Metadata") or {}
+    if actual_size != int(expected_size):
+        raise ValueError("Uploaded object size does not match the declaration.")
+    if str(metadata.get("sha256", "")).lower() != str(expected_sha256).lower():
+        raise ValueError("Uploaded object checksum metadata does not match.")
+    if head.get("ServerSideEncryption") not in {"AES256", "aws:kms"}:
+        raise ValueError("Uploaded object is not encrypted at rest.")
+    sample = client.get_object(Bucket=config.bucket, Key=object_key, Range="bytes=0-1")
+    magic = sample["Body"].read(2)
+    if magic != b"\\x1f\\x8b":
+        raise ValueError("Uploaded object is not a gzip stream.")
+    return {"object_key": object_key, "size_bytes": actual_size,
+            "sha256": str(expected_sha256).lower(), "gzip_header_valid": True,
+            "server_side_encrypted": True}
