@@ -15,7 +15,7 @@ from typing import Any
 MAX_FASTQ_BYTES = 2 * 1024 * 1024 * 1024
 MAX_URL_TTL_SECONDS = 900
 _SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
-_FASTQ_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\\.fastq\\.gz$", re.IGNORECASE)
+_FASTQ_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\.fastq\.gz$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -121,7 +121,7 @@ def verify_uploaded_object(config: StorageConfig, *, object_key: str,
                            expected_size: int, expected_sha256: str) -> dict:
     """Verify ownership-independent key shape, size, metadata and gzip magic."""
     if not re.fullmatch(
-        r"rnaseq/v1/jobs/[0-9a-f-]{36}/inputs/[0-9a-f-]{36}\\.fastq\\.gz",
+        r"rnaseq/v1/jobs/[0-9a-f-]{36}/inputs/[0-9a-f-]{36}\.fastq\.gz",
         str(object_key or ""),
     ):
         raise ValueError("Invalid private object key.")
