@@ -353,7 +353,7 @@ def create_upload_record(engine: sa.Engine, owner_user_id: Any, job_id: str,
     digest = str(upload.get("declared_sha256") or "")
     expected_key = f"rnaseq/v1/jobs/{job_id}/inputs/{upload_id}.fastq.gz"
     if (key != expected_key or not re.fullmatch(
-            r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}\\.fastq\\.gz", filename, re.IGNORECASE
+            r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}\.fastq\.gz", filename, re.IGNORECASE
         ) or ".." in filename or not 1 <= size <= 2 * 1024**3):
         raise ValueError("Invalid upload record.")
     if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
