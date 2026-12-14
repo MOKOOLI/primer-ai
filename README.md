@@ -16,6 +16,9 @@ BioAIFlow is a browser-based molecular biology and bioinformatics research workb
 - [Molecular biology learning hub](https://www.bioaiflow.ir/learn)
 - [qPCR primer design guide](https://www.bioaiflow.ir/learn/qpcr-primer-design-guide)
 - [Bioinformatics analysis services](https://www.bioaiflow.ir/services/bioinformatics-analysis)
+- [Integrated Bioinformatics Command Center](https://www.bioaiflow.ir/research/bioinformatics-suite)
+- [Reproducible paired-end RNA-seq pipeline (Nextflow + DESeq2)](docs/RNASEQ_NEXTFLOW_PIPELINE.md)
+- [RNA-seq isolated worker architecture and security gates](docs/RNASEQ_WORKER_ARCHITECTURE.md)
 - [Scientific methodology and limitations](https://www.bioaiflow.ir/methodology)
 
 Computational outputs are research aids, not clinical diagnoses or guarantees of experimental success. Methods, data sources, assumptions and limitations should be independently reviewed; experimental validation is required where appropriate.
@@ -32,6 +35,7 @@ Computational outputs are research aids, not clinical diagnoses or guarantees of
 - backend/main.py — FastAPI application, authentication, core endpoints and startup lifecycle.
 - backend/pharma_*.py — Pharma research module.
 - backend/bio_tools.py — sequence, alignment and qPCR utilities.
+- backend/rnaseq_job_store.py — persistence and authenticated metadata API primitives for RNA-seq jobs; execution worker is not deployed.
 - backend/egress.py — external-data egress ledger and per-user private mode.
 - backend/workspace_tools.py — workspace validation and analysis helpers.
 - backend/schema_migrations.py — ordered, idempotent additive compatibility migrations.
@@ -99,7 +103,7 @@ A full Alembic baseline and migration-only deployment phase remain planned follo
 ## Tests and CI
 Run backend tests from backend/:
 ```bash
-python -m unittest test_bio_tools test_vaccine_logic test_workspace_tools test_schema_migrations -v
+python -m unittest test_bio_tools test_bio_project_store test_rnaseq_manifest test_rnaseq_jobs test_vaccine_logic test_workspace_tools test_schema_migrations -v
 python -m compileall -q .
 ```
 Run the frontend production build from frontend/:

@@ -256,5 +256,31 @@ class ExternalServiceParsing(unittest.TestCase):
                 b._get("https://example.invalid/")
 
 
+class DifferentialExpression(unittest.TestCase):
+    def test_log2_normalized_matrix_and_bh(self):
+        matrix = [
+            {"gene": "GENE1", "values": {"C1": 1.0, "C2": 1.1, "C3": 0.9, "T1": 8.0, "T2": 8.1, "T3": 7.9}},
+            {"gene": "GENE2", "values": {"C1": 4.0, "C2": 4.1, "C3": 3.9, "T1": 4.0, "T2": 4.1, "T3": 3.9}},
+        ]
+        result = b.differential_expression(matrix, ["C1", "C2", "C3"], ["T1", "T2", "T3"])
+        self.assertEqual((result["n_genes"], result["n_significant"]), (2, 1))
+        by_gene = {row["gene"]: row for row in result["results"]}
+        self.assertAlmostEqual(by_gene["GENE1"]["log2_fold_change"], 7.0, places=5)
+        self.assertLess(by_gene["GENE1"]["fdr_bh"], 0.05)
+        self.assertEqual(by_gene["GENE2"]["p_value"], 1.0)
+        self.assertIn("raw integer counts are not accepted", result["input_scale"])
+
+    def test_validation_and_replicates(self):
+        good = [{"gene": "TP53", "values": {"C1": 1, "C2": 2, "T1": 3, "T2": 4}}]
+        with self.assertRaises(ValueError):
+            b.differential_expression(good, ["C1"], ["T1", "T2"])
+        with self.assertRaises(ValueError):
+            b.differential_expression(good, ["C1", "C2"], ["C2", "T2"])
+        with self.assertRaises(ValueError):
+            b.differential_expression([{"gene": "BAD SYMBOL", "values": {}}], ["C1", "C2"], ["T1", "T2"])
+        with self.assertRaises(ValueError):
+            b.differential_expression([{"gene": "TP53", "values": {"C1": 1, "C2": 2, "T1": 3}}], ["C1", "C2"], ["T1", "T2"])
+
+
 if __name__ == "__main__":
     unittest.main()
