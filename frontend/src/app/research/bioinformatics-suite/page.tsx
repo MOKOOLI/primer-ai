@@ -121,7 +121,7 @@ export default function BioinformaticsSuitePage() {
 
   const dossier = {
     schema: "bioaiflow.research-dossier.v1",
-    project: { name: project, organism, genes, created_at: new Date().toISOString() },
+    project: { name: project, organism, genes },
     workflow: "Experiment-to-Evidence research workflow",
     results,
     provenance: Object.fromEntries(Object.entries(results).map(([key, value]) => [key, {
