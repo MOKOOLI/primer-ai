@@ -91,10 +91,10 @@ def worker_local_path(input_dir: str | Path, filename: str) -> Path:
     return candidate
 
 
-def build_worker_samplesheet(manifest: dict, uploads: list[dict],
+def build_worker_samplesheet(job_id: str, manifest: dict, uploads: list[dict],
                              input_dir: str | Path) -> str:
     """Render a Nextflow CSV using only downloaded, verified worker-local files."""
-    mapping = verified_input_map(str(manifest.get("job_id") or ""), manifest, uploads)
+    verified_input_map(job_id, manifest, uploads)
     root = Path(input_dir).resolve()
     rows = []
     for sample in manifest["samples"]:
