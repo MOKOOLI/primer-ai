@@ -24,8 +24,8 @@ def validate_rnaseq_samplesheet(text: str, control: str, treatment: str) -> dict
         rows = list(reader)
     except csv.Error as exc:
         raise ValueError("The sample sheet is not valid CSV.") from exc
-    if not 4 <= len(rows) <= 200:
-        raise ValueError("Provide 4 to 200 paired-end samples.")
+    if not 2 <= len(rows) <= 200:
+        raise ValueError("Provide 2 to 200 paired-end samples; each group still requires at least two replicates.")
     seen_samples, seen_files, counts = set(), set(), Counter()
     normalized = []
     for line, row in enumerate(rows, start=2):
