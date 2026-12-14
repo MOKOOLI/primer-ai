@@ -2257,20 +2257,37 @@ export default function Home() {
           <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-[#16233f]"><span>{t.account_tools}</span><span className="text-slate-400 transition group-open:rotate-180">⌄</span></summary>
           <div className="mt-3"><AccountTools {...ctx} token={token} onLogin={setToken} onLogout={logout} /></div></details>
 
-        <nav aria-label="tabs" className="sticky top-2 z-30 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white/90 p-2 shadow-sm backdrop-blur">
-          <div className="flex min-w-max items-stretch gap-2">
-            {TAB_GROUPS.map((g, gi) => (
-              <div key={g.key} className={`flex items-center gap-1 ${gi ? "border-s border-slate-200 ps-2" : ""}`}>
-                <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{t[g.key]}</span>
-                {g.tabs.filter((id) => tabs.includes(id)).map((id) => (
-                  <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined}
-                    className={`whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition ${tab === id ? "bg-[#16233f] text-white shadow-md shadow-[#16233f]/20" : "text-slate-600 hover:bg-emerald-50 hover:text-[#16233f]"}`}>
-                    {t["tab_" + id]}</button>))}
-              </div>))}
-          </div>
-        </nav>
+        <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <aside className="lg:sticky lg:top-4">
+            <nav aria-label="Research workspace navigation" className="rounded-2xl border border-slate-200/80 bg-white/95 p-3 shadow-sm backdrop-blur">
+              <div className="mb-3 flex items-center justify-between px-2">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-700">{lang === "fa" ? "فضای کاری" : "WORKSPACE"}</p>
+                  <p className="mt-1 text-sm font-bold text-[#16233f]">{lang === "fa" ? "ناوبری پژوهش" : "Research navigation"}</p>
+                </div>
+                <span className="rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-800">{tabs.length}</span>
+              </div>
+              <div className="flex flex-col gap-3">
+                {TAB_GROUPS.map((g) => (
+                  <section key={g.key} className="border-t border-slate-100 pt-2 first:border-0 first:pt-0">
+                    <h2 className="px-2 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">{t[g.key]}</h2>
+                    <div className="flex flex-col gap-1">
+                      {g.tabs.filter((id) => tabs.includes(id)).map((id) => (
+                        <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined}
+                          className={`group flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold transition ${tab === id ? "bg-[#16233f] text-white shadow-md shadow-[#16233f]/15" : "text-slate-600 hover:bg-emerald-50 hover:text-[#16233f]"}`}>
+                          <span>{t["tab_" + id]}</span>
+                          <span aria-hidden="true" className={`text-base transition-transform group-hover:translate-x-0.5 ${tab === id ? "text-emerald-300" : "text-slate-300"}`}>{isRtl(lang) ? "‹" : "›"}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+              <p className="mt-3 border-t border-slate-100 px-2 pt-3 text-[10px] leading-5 text-slate-400">{lang === "fa" ? "ابزارها و بخش‌های پژوهشی در یک مسیر عمودی و منظم." : "Your research tools, organized in one clear vertical workspace."}</p>
+            </nav>
+          </aside>
 
-        <section key={tab} className="pa-panel rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm md:p-8">
+          <section key={tab} className="pa-panel min-w-0 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm md:p-8">
 
         {tab === "design" && <DesignTab {...ctx} seq={seq} setSeq={setSeq} gene={gene} setGene={setGene} annotation={annotation} maxLen={config.max_seq_len} onDesign={setDesign} initialGene={pendingGene} />}
         {tab === "qpcr" && <QPCRTab {...ctx} onResult={setQpcrRes} />}
@@ -2286,7 +2303,8 @@ export default function Home() {
         {tab === "classroom" && <ClassroomTab {...ctx} design={design} qpcrRes={qpcrRes} />}
         {tab === "pharma" && <PharmaResearchTab call={call} notify={notify} lang={lang} onDesignGene={(g) => { setPendingGene(g); setTab("design"); window.scrollTo({ top: 0 }); }} onOpenQpcr={() => setTab("qpcr")} />}
 
-        </section>
+          </section>
+        </div>
 
         <footer className="space-y-1.5 px-2 pb-24 text-xs leading-relaxed text-slate-500"><p>{t.privacyNotice}</p><p className="font-mono text-[11px] text-slate-400">{t.footer}</p></footer>
         <ChatBox {...ctx} llm={!!config.llm} context={aiContext} />
