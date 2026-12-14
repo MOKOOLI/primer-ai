@@ -47,6 +47,10 @@ export default function BioinformaticsSuitePage() {
   const [strand, setStrand] = useState("+");
   const [score, setScore] = useState(700);
   const [omicsText, setOmicsText] = useState("gene\tcontrol_1\tcontrol_2\tcontrol_3\ttreatment_1\ttreatment_2\ttreatment_3\nTP53\t4.1\t4.0\t4.2\t7.8\t7.9\t8.0\nBRCA1\t6.1\t6.0\t6.2\t5.9\t6.1\t6.0");
+  const [rnaControl, setRnaControl] = useState("control");
+  const [rnaTreatment, setRnaTreatment] = useState("treatment");
+  const [rnaSamplesheet, setRnaSamplesheet] = useState("sample,fastq_1,fastq_2,condition\\nc1,data/c1_R1.fastq.gz,data/c1_R2.fastq.gz,control\\nc2,data/c2_R1.fastq.gz,data/c2_R2.fastq.gz,control\\nt1,data/t1_R1.fastq.gz,data/t1_R2.fastq.gz,treatment\\nt2,data/t2_R1.fastq.gz,data/t2_R2.fastq.gz,treatment");
+
   const [controlSamplesText, setControlSamplesText] = useState("control_1, control_2, control_3");
   const [treatmentSamplesText, setTreatmentSamplesText] = useState("treatment_1, treatment_2, treatment_3");
   const [results, setResults] = useState<Record<string, Result>>({});
@@ -97,6 +101,14 @@ export default function BioinformaticsSuitePage() {
     } finally { setActive(""); }
   }
 
+  async function validateRnaManifest() {
+    try {
+      await request("rnaseqManifest", "/bio/rnaseq/validate-samplesheet", {
+        samplesheet_csv: rnaSamplesheet, control: rnaControl, treatment: rnaTreatment,
+      });
+    } catch { /* request() stores the validation error for the result panel */ }
+  }
+
   async function runAll() {
     setState("running");
     const tasks: Array<Promise<unknown>> = [];
@@ -137,6 +149,7 @@ export default function BioinformaticsSuitePage() {
       "Variant annotations are not clinical classifications.",
       "Primer overlap checks require correctly mapped GRCh38 coordinates and do not replace in-silico PCR or wet-lab validation.",
       "This dossier includes only the analyses run and captured in the current project version.",
+      "RNA-seq sample-sheet validation checks manifest structure only; it does not inspect FASTQ content or represent a completed Nextflow run.",
     ],
   };
 
@@ -216,6 +229,17 @@ export default function BioinformaticsSuitePage() {
             </div>
             <p className={omicsInput ? "mt-2 text-[10px] text-emerald-300" : "mt-2 text-[10px] text-amber-300"}>{omicsInput ? `${omicsInput.matrix.length} genes · ${omicsInput.samples.length} sample columns parsed` : "Matrix format needs a gene column, unique sample headers and numeric values on every row."}</p>
           </div>
+          <div className="rounded-xl border border-emerald-300/20 bg-emerald-300/[.035] p-4">
+            <p className="text-sm font-bold text-white">Raw RNA-seq · paired-end sample sheet</p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-400">Validate a two-group FASTQ manifest before submitting it to the isolated Nextflow worker. This check validates metadata only; it does not upload or inspect read files.</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <label className="text-[11px] font-semibold text-slate-400">Control label<input value={rnaControl} onChange={e=>setRnaControl(e.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border border-white/10 bg-[#06111d] px-3 py-2 text-xs text-white"/></label>
+              <label className="text-[11px] font-semibold text-slate-400">Treatment label<input value={rnaTreatment} onChange={e=>setRnaTreatment(e.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border border-white/10 bg-[#06111d] px-3 py-2 text-xs text-white"/></label>
+            </div>
+            <textarea aria-label="RNA-seq sample sheet CSV" value={rnaSamplesheet} onChange={e=>setRnaSamplesheet(e.target.value)} rows={5} spellCheck={false} className="mt-3 w-full rounded-lg border border-white/10 bg-[#06111d] p-3 font-mono text-[10px] leading-5 text-slate-200"/>
+            <button type="button" onClick={()=>void validateRnaManifest()} disabled={!!active} className="mt-3 rounded-lg border border-emerald-300/30 bg-emerald-300/10 px-4 py-2.5 text-xs font-bold text-emerald-100 disabled:opacity-40">{active==="rnaseqManifest" ? "Validating manifest…" : "Validate RNA-seq sample sheet"}</button>
+            {results.rnaseqManifest?.data && <p className="mt-2 text-[10px] text-emerald-300">{String(results.rnaseqManifest.data.n_samples || 0)} samples · manifest accepted · FASTQ files not inspected</p>}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-bold text-slate-400">HGVS variant (optional)<input value={hgvs} onChange={e => setHgvs(e.target.value)} placeholder="ENST...:c.803C>T" dir="ltr" className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-3 py-3 font-mono text-xs text-white"/></label>
             <label className="block text-xs font-bold text-slate-400">STRING minimum score<input type="number" min={150} max={999} value={score} onChange={e => setScore(Math.max(150, Math.min(999, Number(e.target.value)||700)))} className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-3 py-3 text-sm text-white"/></label>
@@ -253,7 +277,7 @@ export default function BioinformaticsSuitePage() {
     <section className="space-y-5">
       <SectionHeading kicker="03 / Detailed outputs" title="Review before interpreting or publishing" description="Inspect raw returned records, then export the complete session bundle with source and limitation metadata."/>
       <div className="grid gap-4 lg:grid-cols-2">
-        <ResultCard title="Differential expression · Welch + BH" result={results.omics}/><ResultCard title="Pathway enrichment · g:Profiler" result={results.enrichment}/>
+        <ResultCard title="RNA-seq manifest validation" result={results.rnaseqManifest}/><ResultCard title="Differential expression · Welch + BH" result={results.omics}/><ResultCard title="Pathway enrichment · g:Profiler" result={results.enrichment}/>
         <ResultCard title="Protein association network · STRING" result={results.network}/>
         <ResultCard title="Omics study discovery · NCBI GEO" result={results.geo}/>
         <ResultCard title="Variant effect annotation · Ensembl VEP" result={results.variant}/>
@@ -273,7 +297,7 @@ export default function BioinformaticsSuitePage() {
     </section>
 
     <section className="rounded-2xl border border-amber-300/20 bg-amber-300/[.05] p-5 text-sm leading-7 text-amber-100/80">
-      <strong className="text-amber-200">Scientific scope and current boundaries.</strong> This release integrates local exploratory differential-expression analysis for pre-normalized log2 values plus live enrichment, STRING, GEO discovery, Ensembl VEP and primer-coordinate variant-overlap services. Signed-in users can persist project dossiers in their account workspace. It does not yet execute raw FASTQ alignment, transcript quantification or count-based DESeq2/edgeR modelling. GEO search alone is not RNA-seq analysis. All outputs are research aids and need independent review and, where appropriate, experimental validation.
+      <strong className="text-amber-200">Scientific scope and current boundaries.</strong> This release integrates local exploratory differential-expression analysis for pre-normalized log2 values plus live enrichment, STRING, GEO discovery, Ensembl VEP and primer-coordinate variant-overlap services. Signed-in users can persist project dossiers in their account workspace. The repository now includes a paired-end Nextflow workflow (FastQC, fastp, Salmon, tximport, DESeq2 and MultiQC) and sample-sheet validation. Remote execution still requires a separately deployed isolated worker, queue and storage; GEO search alone is not RNA-seq analysis. All outputs are research aids and need independent review and, where appropriate, experimental validation.
     </section>
 
     <section className="space-y-5">
