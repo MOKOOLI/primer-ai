@@ -103,7 +103,7 @@ def build_worker_samplesheet(manifest: dict, uploads: list[dict],
             raise ValueError("Invalid sample identifier in worker manifest.")
         row = {"sample": sample_id, "condition": str(sample.get("condition") or "")}
         for field in ("fastq_1", "fastq_2"):
-            original = str(sample.get(field) or "").replace("\\\\", "/")
+            original = str(sample.get(field) or "").replace("\\", "/")
             filename = PurePosixPath(original).name
             path = worker_local_path(root, filename)
             if not path.is_file():
