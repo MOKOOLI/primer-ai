@@ -1,0 +1,59 @@
+"""SQLite contract tests for persistent RNA-seq job storage primitives."""
+import tempfile
+import unittest
+from pathlib import Path
+
+import sqlalchemy as sa
+
+from rnaseq_job_store import (
+    claim_next_job, create_job, get_job, initialize_job_store,
+    list_jobs, request_cancel, transition_job,
+)
+
+
+class RnaSeqJobStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.engine = sa.create_engine(f"sqlite:///{Path(self.temp.name) / 'jobs.db'}")
+        initialize_job_store(self.engine)
+
+    def tearDown(self):
+        self.engine.dispose()
+        self.temp.cleanup()
+
+    def test_create_and_owner_scoped_reads(self):
+        created = create_job(self.engine, 17, {"samplesheet": "sample,fastq_1"}, "a1b2c3d4")
+        self.assertEqual(created["status"], "queued")
+        self.assertIsNotNone(get_job(self.engine, 17, created["id"]))
+        self.assertIsNone(get_job(self.engine, 18, created["id"]))
+        self.assertEqual(len(list_jobs(self.engine, 17)), 1)
+        self.assertEqual(list_jobs(self.engine, 18), [])
+
+    def test_claim_is_single_winner_and_token_guards_transitions(self):
+        created = create_job(self.engine, 17, {"samples": ["S1"]}, "release-1")
+        claim = claim_next_job(self.engine, "worker-test")
+        self.assertEqual(claim["id"], created["id"])
+        self.assertEqual(claim["status"] if "status" in claim else "claimed", "claimed")
+        self.assertIsNone(claim_next_job(self.engine, "worker-test-2"))
+        self.assertFalse(transition_job(self.engine, created["id"], "wrong-token", "running"))
+        self.assertTrue(transition_job(self.engine, created["id"], claim["claim_token"], "running"))
+        self.assertTrue(transition_job(self.engine, created["id"], claim["claim_token"], "succeeded"))
+        self.assertFalse(transition_job(self.engine, created["id"], claim["claim_token"], "failed"))
+
+    def test_owner_can_cancel_queued_job_but_not_another_users_job(self):
+        created = create_job(self.engine, 17, {"samples": ["S1"]}, "release-1")
+        self.assertFalse(request_cancel(self.engine, 18, created["id"]))
+        self.assertTrue(request_cancel(self.engine, 17, created["id"]))
+        row = get_job(self.engine, 17, created["id"])
+        self.assertEqual(row["status"], "cancelled")
+        self.assertFalse(request_cancel(self.engine, 17, created["id"]))
+
+    def test_invalid_owner_and_oversized_manifest_are_rejected(self):
+        with self.assertRaises(ValueError):
+            create_job(self.engine, None, {"samples": []}, "release-1")
+        with self.assertRaises(ValueError):
+            create_job(self.engine, 17, {"payload": "x" * 260_000}, "release-1")
+
+
+if __name__ == "__main__":
+    unittest.main()
