@@ -7,6 +7,7 @@ is provided by the deployment environment.
 """
 from __future__ import annotations
 
+import base64
 import re
 import uuid
 from dataclasses import dataclass
@@ -98,6 +99,7 @@ def create_upload_url(config: StorageConfig, *, job_id: str, filename: str,
     params = {
         "Bucket": config.bucket, "Key": key, "ContentType": "application/gzip",
         "ContentLength": size, "Metadata": {"sha256": digest},
+        "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
         "ServerSideEncryption": "AES256",
     }
     url = client.generate_presigned_url(
@@ -109,6 +111,7 @@ def create_upload_url(config: StorageConfig, *, job_id: str, filename: str,
         "required_headers": {
             "Content-Type": "application/gzip",
             "x-amz-meta-sha256": digest,
+            "x-amz-checksum-sha256": base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
             "x-amz-server-side-encryption": "AES256",
         },
         "declared_size_bytes": size, "declared_sha256": digest,
@@ -130,13 +133,16 @@ def verify_uploaded_object(config: StorageConfig, *, object_key: str,
     if isinstance(expected_size, bool) or not 1 <= int(expected_size) <= MAX_FASTQ_BYTES:
         raise ValueError("Invalid expected object size.")
     client = _client(config)
-    head = client.head_object(Bucket=config.bucket, Key=object_key)
+    head = client.head_object(Bucket=config.bucket, Key=object_key, ChecksumMode="ENABLED")
     actual_size = int(head.get("ContentLength", -1))
     metadata = head.get("Metadata") or {}
     if actual_size != int(expected_size):
         raise ValueError("Uploaded object size does not match the declaration.")
+    expected_checksum = base64.b64encode(bytes.fromhex(str(expected_sha256).lower())).decode("ascii")
     if str(metadata.get("sha256", "")).lower() != str(expected_sha256).lower():
         raise ValueError("Uploaded object checksum metadata does not match.")
+    if head.get("ChecksumSHA256") != expected_checksum:
+        raise ValueError("Object-store SHA-256 checksum does not match the declared file checksum.")
     if head.get("ServerSideEncryption") not in {"AES256", "aws:kms"}:
         raise ValueError("Uploaded object is not encrypted at rest.")
     sample = client.get_object(Bucket=config.bucket, Key=object_key, Range="bytes=0-1")
