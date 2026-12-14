@@ -962,6 +962,12 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
         control: str = Field(min_length=1, max_length=80)
         treatment: str = Field(min_length=1, max_length=80)
 
+    class RnaSeqUploadReq(BaseModel):
+        filename: str = Field(min_length=1, max_length=140)
+        size_bytes: int = Field(ge=1, le=2 * 1024 * 1024 * 1024)
+        sha256: str = Field(min_length=64, max_length=64)
+
+
     class SnpReq(BaseModel):
         primers: list[dict]
 
@@ -1089,6 +1095,76 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
             }
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+
+    @router.post("/rnaseq/jobs/{job_id}/uploads", status_code=201)
+    @limiter.limit("10/minute")
+    async def r_rnaseq_create_upload(request: Request, job_id: str,
+                                     req: RnaSeqUploadReq,
+                                     user=Depends(current_user)):
+        owner_id = _rnaseq_owner_id(user)
+        _, get_job, _, _, create_upload_record, _, _ = _rnaseq_store()
+        job = await run_in_threadpool(get_job, engine, owner_id, job_id)
+        if job is None:
+            raise HTTPException(404, "RNA-seq job not found.")
+        try:
+            from rnaseq_storage import StorageConfig, create_upload_url
+            config = StorageConfig.from_env()
+            declaration = await run_in_threadpool(
+                create_upload_url, config, job_id=job_id, filename=req.filename,
+                size_bytes=req.size_bytes, sha256_hex=req.sha256,
+            )
+            record = await run_in_threadpool(
+                create_upload_record, engine, owner_id, job_id, declaration
+            )
+            return {**record, "method": declaration["method"],
+                    "upload_url": declaration["upload_url"],
+                    "required_headers": declaration["required_headers"],
+                    "expires_in_seconds": declaration["expires_in_seconds"],
+                    "declared_size_bytes": declaration["declared_size_bytes"],
+                    "note": "The upload URL is a short-lived secret; do not share or log it."}
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            log.warning("RNA-seq private storage unavailable: %s", exc)
+            raise HTTPException(503, "Private RNA-seq storage is not configured.") from exc
+
+    @router.post("/rnaseq/jobs/{job_id}/uploads/{upload_id}/complete")
+    @limiter.limit("20/minute")
+    async def r_rnaseq_complete_upload(request: Request, job_id: str,
+                                       upload_id: str, user=Depends(current_user)):
+        owner_id = _rnaseq_owner_id(user)
+        _, _, _, _, _, get_upload_record, mark_upload_verified = _rnaseq_store()
+        record = await run_in_threadpool(
+            get_upload_record, engine, owner_id, job_id, upload_id
+        )
+        if record is None:
+            raise HTTPException(404, "RNA-seq upload not found.")
+        if record["status"] == "verified":
+            return {"upload_id": upload_id, "status": "verified",
+                    "note": "This upload was already verified."}
+        try:
+            from rnaseq_storage import StorageConfig, verify_uploaded_object
+            config = StorageConfig.from_env()
+            verified = await run_in_threadpool(
+                verify_uploaded_object, config, object_key=record["object_key"],
+                expected_size=record["declared_size_bytes"],
+                expected_sha256=record["declared_sha256"],
+            )
+            changed = await run_in_threadpool(
+                mark_upload_verified, engine, owner_id, job_id, upload_id
+            )
+            if not changed:
+                raise HTTPException(409, "Upload state changed; refresh the job.")
+            return {"upload_id": upload_id, "status": "verified",
+                    "verification": verified}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            log.warning("RNA-seq private storage unavailable: %s", exc)
+            raise HTTPException(503, "Private RNA-seq storage is not configured.") from exc
 
     @router.get("/rnaseq/jobs")
     async def r_rnaseq_list_jobs(user=Depends(current_user)):
