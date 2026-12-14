@@ -14,12 +14,12 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import sqlalchemy as sa
 
 from rnaseq_job_store import (
-    attempts, claim_next_job, finish_attempt, jobs, renew_lease,
+    claim_next_job, finish_attempt, jobs, renew_lease,
     transition_job, uploads,
 )
 from rnaseq_storage import StorageConfig
