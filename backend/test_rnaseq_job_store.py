@@ -7,7 +7,8 @@ import sqlalchemy as sa
 
 from rnaseq_job_store import (
     attempts, claim_next_job, create_job, get_job, initialize_job_store,
-    list_jobs, request_cancel, transition_job,
+    list_jobs, reclaim_expired_jobs, renew_lease, request_cancel,
+    transition_job, finish_attempt,
 )
 
 
@@ -43,6 +44,29 @@ class RnaSeqJobStoreTests(unittest.TestCase):
         self.assertTrue(transition_job(self.engine, created["id"], claim["claim_token"], "running"))
         self.assertTrue(transition_job(self.engine, created["id"], claim["claim_token"], "succeeded"))
         self.assertFalse(transition_job(self.engine, created["id"], claim["claim_token"], "failed"))
+
+    def test_lease_renewal_expiry_recovery_and_retry_attempt(self):
+        created = create_job(self.engine, 17, {"samples": ["S1"]}, "release-1")
+        claim = claim_next_job(self.engine, "worker-test", lease_seconds=30)
+        self.assertTrue(renew_lease(self.engine, created["id"], claim["claim_token"], 60))
+        self.assertTrue(finish_attempt(
+            self.engine, created["id"], claim["claim_token"],
+            exit_code=1, cpu_seconds=12.5, peak_memory_bytes=1024,
+        ))
+        with self.engine.begin() as conn:
+            conn.execute(
+                __import__("sqlalchemy").update(__import__("rnaseq_job_store").jobs)
+                .where(__import__("rnaseq_job_store").jobs.c.id == created["id"])
+                .values(lease_expires_at=__import__("datetime").datetime.now(
+                    __import__("datetime").timezone.utc
+                ) - __import__("datetime").timedelta(seconds=1))
+            )
+        recovered = reclaim_expired_jobs(self.engine)
+        self.assertEqual(recovered["requeued"], 1)
+        self.assertEqual(get_job(self.engine, 17, created["id"])["status"], "queued")
+        second = claim_next_job(self.engine, "worker-test-2")
+        self.assertEqual(second["attempt_count"], 2)
+        self.assertFalse(renew_lease(self.engine, created["id"], claim["claim_token"], 60))
 
     def test_owner_can_cancel_queued_job_but_not_another_users_job(self):
         created = create_job(self.engine, 17, {"samples": ["S1"]}, "release-1")
