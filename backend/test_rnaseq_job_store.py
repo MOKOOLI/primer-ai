@@ -105,6 +105,29 @@ class RnaSeqJobStoreTests(unittest.TestCase):
         self.assertFalse(mark_upload_verified(self.engine, 17, created["id"], upload_id))
         self.assertEqual(get_upload_record(self.engine, 17, created["id"], upload_id)["status"], "verified")
 
+    def test_worker_cannot_claim_until_every_sample_fastq_is_verified(self):
+        manifest = {"samples": [{"sample": "S1", "fastq_1": "S1_R1.fastq.gz",
+                                 "fastq_2": "S1_R2.fastq.gz", "condition": "control"}]}
+        created = create_job(self.engine, 17, manifest, "release-1")
+        upload_ids = {}
+        for filename in ("S1_R1.fastq.gz", "S1_R2.fastq.gz"):
+            upload_id = str(uuid.uuid4())
+            upload_ids[filename] = upload_id
+            record = {
+                "upload_id": upload_id,
+                "object_key": "rnaseq/v1/jobs/" + created["id"] + "/inputs/" + upload_id + ".fastq.gz",
+                "original_filename": filename,
+                "declared_size_bytes": 2048,
+                "declared_sha256": "a" * 64,
+            }
+            create_upload_record(self.engine, 17, created["id"], record)
+            if filename.endswith("R2.fastq.gz"):
+                mark_upload_verified(self.engine, 17, created["id"], upload_id)
+        self.assertIsNone(claim_next_job(self.engine, "worker-test"))
+        mark_upload_verified(self.engine, 17, created["id"], upload_ids["S1_R1.fastq.gz"])
+        claim = claim_next_job(self.engine, "worker-test")
+        self.assertEqual(claim["id"], created["id"])
+
     def test_owner_can_cancel_queued_job_but_not_another_users_job(self):
         created = create_job(self.engine, 17, {"samples": ["S1"]}, "release-1")
         self.assertFalse(request_cancel(self.engine, 18, created["id"]))
