@@ -155,7 +155,7 @@ export default function BioinformaticsSuitePage() {
       if (payload.id) setSavedProjectId(payload.id);
       const refreshed = await fetch(API + "/bio/projects", { headers: { Authorization: `Bearer ${token}` } });
       if (refreshed.ok) { const data = await refreshed.json(); setSavedProjects(data.projects || []); }
-      setWorkspaceMessage("Research project saved securely to your BioAIFlow account.");
+      setWorkspaceMessage("Research project saved to your BioAIFlow account workspace.");
     } catch (error) {
       setWorkspaceMessage(error instanceof Error ? error.message : "Could not save this project.");
     } finally { setSavingProject(false); }
