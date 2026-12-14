@@ -7,7 +7,6 @@ is provided by the deployment environment.
 """
 from __future__ import annotations
 
-import hashlib
 import re
 import uuid
 from dataclasses import dataclass
@@ -44,7 +43,7 @@ class StorageConfig:
 
 def validate_fastq_name(filename: Any) -> str:
     name = str(filename or "").strip()
-    if not _FASTQ_NAME_RE.fullmatch(name) or "/" in name or "\\\\" in name or ".." in name:
+    if not _FASTQ_NAME_RE.fullmatch(name) or "/" in name or "\\" in name or ".." in name:
         raise ValueError("Use a simple .fastq.gz filename without directories or traversal.")
     return name
 
