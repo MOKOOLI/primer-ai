@@ -193,9 +193,11 @@ class RnaSeqWorker:
             result = self.runner.run(
                 spec, lambda: self._control_check(job_id, token, heartbeat)
             )
-            if not isinstance(result, dict) or isinstance(result.get("exit_code"), bool):
+            if (not isinstance(result, dict)
+                    or not isinstance(result.get("exit_code"), int)
+                    or isinstance(result.get("exit_code"), bool)):
                 raise RuntimeError("sandbox_runner_invalid_result")
-            exit_code = int(result["exit_code"])
+            exit_code = result["exit_code"]
             control_reason = result.get("control_reason")
             if control_reason not in (None, "cancel", "lease_lost"):
                 raise RuntimeError("sandbox_runner_invalid_control_state")
@@ -222,7 +224,10 @@ class RnaSeqWorker:
                 return {"claimed": True, "job_id": job_id, "status": "cancelled"}
             if not isinstance(published, dict):
                 raise RuntimeError("output_publisher_invalid_result")
-            output_bytes = int(published.get("output_bytes", 0))
+            raw_output_bytes = published.get("output_bytes", 0)
+            if isinstance(raw_output_bytes, bool) or not isinstance(raw_output_bytes, int):
+                raise RuntimeError("output_publisher_invalid_size")
+            output_bytes = raw_output_bytes
             if output_bytes < 0 or output_bytes > 2**63 - 1:
                 raise RuntimeError("output_publisher_invalid_size")
             if not finish_attempt(
@@ -237,7 +242,12 @@ class RnaSeqWorker:
             return {"claimed": True, "job_id": job_id, "status": "succeeded",
                     "output_bytes": output_bytes}
         except Exception as exc:
-            safe_code = str(exc) if str(exc).replace("_", "").isalnum() else "worker_failed"
+            allowed_errors = {
+                "workflow_revision_not_allowlisted", "sandbox_runner_invalid_result",
+                "sandbox_runner_invalid_control_state", "nextflow_execution_failed",
+                "output_publisher_invalid_result", "output_publisher_invalid_size",
+            }
+            safe_code = str(exc) if str(exc) in allowed_errors else "worker_failed"
             finish_attempt(self.engine, job_id, token, exit_code=exit_code,
                            input_bytes=input_bytes, output_bytes=output_bytes)
             transition_job(self.engine, job_id, token, "failed", safe_code[:80])
