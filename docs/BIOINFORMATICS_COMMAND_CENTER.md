@@ -43,7 +43,7 @@ The page can export a browser-session JSON dossier containing project inputs, re
 - Research outputs require independent review and experimental validation where appropriate.
 
 ## Follow-up engineering
-1. Add durable, account-scoped project and dossier persistence using an additive database migration.
+1. Add immutable, append-only project version history and signed provenance manifests; current storage updates the project record in place and hashes the current dossier.
 2. Add a validated, isolated Nextflow/DESeq2 or edgeR execution runner for raw RNA-seq inputs.
 3. Add sample-sheet validation, QC metrics, batch/covariate design, multi-contrast support and immutable analysis manifests.
 4. Add formal contract tests for the HTTP endpoint and frontend upload/parser tests.
