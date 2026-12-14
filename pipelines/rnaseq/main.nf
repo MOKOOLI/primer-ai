@@ -10,6 +10,7 @@ process FASTQC {
     tag "$sample"
     cpus 2
     container "quay.io/biocontainers/fastqc:0.12.1--hdfd78af_0"
+    publishDir "${params.outdir}/qc/fastqc", mode: "copy"
     input:
     tuple val(sample), path(read1), path(read2)
     output:
@@ -25,6 +26,7 @@ process FASTP {
     tag "$sample"
     cpus 2
     container "quay.io/biocontainers/fastp:0.23.4--h5f740d0_0"
+    publishDir "${params.outdir}/qc/fastp", mode: "copy"
     input:
     tuple val(sample), val(condition), path(read1), path(read2)
     output:
@@ -45,6 +47,7 @@ process SALMON_QUANT {
     cpus 4
     memory "8 GB"
     container "quay.io/biocontainers/salmon:1.10.3--h7e5ed60_0"
+    publishDir "${params.outdir}/quant", mode: "copy"
     input:
     tuple val(sample), val(condition), path(read1), path(read2)
     path index
@@ -65,6 +68,7 @@ process DESEQ2 {
     cpus 4
     memory "12 GB"
     container "bioconductor/bioconductor_docker:RELEASE_3_20"
+    publishDir "${params.outdir}/differential-expression", mode: "copy"
     input:
     path quant_files
     path samplesheet
@@ -87,6 +91,7 @@ process MULTIQC {
     tag "MultiQC"
     cpus 2
     container "quay.io/biocontainers/multiqc:1.21--pyhdfd78af_0"
+    publishDir "${params.outdir}/qc/multiqc", mode: "copy"
     input:
     path reports
     output:
