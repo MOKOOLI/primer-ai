@@ -91,10 +91,10 @@ def _required_fastq_names(manifest: dict) -> set[str]:
     required = set()
     for sample in manifest.get("samples", []):
         for field in ("fastq_1", "fastq_2"):
-            raw = str(sample.get(field) or "").replace("\\\\", "/")
+            raw = str(sample.get(field) or "").replace("\\", "/")
             name = raw.rsplit("/", 1)[-1]
             if (not name.lower().endswith(".fastq.gz") or name in {"", ".", ".."}
-                    or "\\x00" in name):
+                    or "\x00" in name):
                 raise ValueError("Sample sheet FASTQ entries must resolve to .fastq.gz filenames.")
             required.add(name)
     if not required or len(required) != 2 * len(manifest.get("samples", [])):
