@@ -1,6 +1,7 @@
 """SQLite contract tests for persistent RNA-seq job storage primitives."""
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 
 import sqlalchemy as sa
@@ -19,6 +20,23 @@ class RnaSeqJobStoreTests(unittest.TestCase):
         self.engine = sa.create_engine(f"sqlite:///{Path(self.temp.name) / 'jobs.db'}")
         initialize_job_store(self.engine)
 
+    def _create_ready_job(self):
+        manifest = {"samples": [{"sample": "S1", "fastq_1": "S1_R1.fastq.gz",
+                                 "fastq_2": "S1_R2.fastq.gz", "condition": "control"}]}
+        created = create_job(self.engine, 17, manifest, "release-1")
+        for filename in ("S1_R1.fastq.gz", "S1_R2.fastq.gz"):
+            upload_id = str(uuid.uuid4())
+            record = {
+                "upload_id": upload_id,
+                "object_key": f"rnaseq/v1/jobs/{created['id']}/inputs/{upload_id}.fastq.gz",
+                "original_filename": filename,
+                "declared_size_bytes": 2048,
+                "declared_sha256": "a" * 64,
+            }
+            create_upload_record(self.engine, 17, created["id"], record)
+            mark_upload_verified(self.engine, 17, created["id"], upload_id)
+        return created
+
     def tearDown(self):
         self.engine.dispose()
         self.temp.cleanup()
@@ -32,7 +50,7 @@ class RnaSeqJobStoreTests(unittest.TestCase):
         self.assertEqual(list_jobs(self.engine, 18), [])
 
     def test_claim_is_single_winner_and_token_guards_transitions(self):
-        created = create_job(self.engine, 17, {"samples": ["S1"]}, "release-1")
+        created = self._create_ready_job()
         claim = claim_next_job(self.engine, "worker-test")
         self.assertEqual(claim["id"], created["id"])
         self.assertEqual(claim["status"] if "status" in claim else "claimed", "claimed")
@@ -47,7 +65,7 @@ class RnaSeqJobStoreTests(unittest.TestCase):
         self.assertFalse(transition_job(self.engine, created["id"], claim["claim_token"], "failed"))
 
     def test_lease_renewal_expiry_recovery_and_retry_attempt(self):
-        created = create_job(self.engine, 17, {"samples": ["S1"]}, "release-1")
+        created = self._create_ready_job()
         claim = claim_next_job(self.engine, "worker-test", lease_seconds=30)
         self.assertTrue(renew_lease(self.engine, created["id"], claim["claim_token"], 60))
         self.assertTrue(finish_attempt(
@@ -70,8 +88,8 @@ class RnaSeqJobStoreTests(unittest.TestCase):
         self.assertFalse(renew_lease(self.engine, created["id"], claim["claim_token"], 60))
 
     def test_upload_records_are_owner_scoped_and_verifiable_once(self):
-        created = create_job(self.engine, 17, {"samples": ["S1"]}, "release-1")
-        upload_id = str(__import__("uuid").uuid4())
+        created = create_job(self.engine, 17, {"samples": [{"sample": "S1", "fastq_1": "sample_R1.fastq.gz", "fastq_2": "sample_R2.fastq.gz"}]}, "release-1")
+        upload_id = str(uuid.uuid4())
         record = {
             "upload_id": upload_id,
             "object_key": f"rnaseq/v1/jobs/{created['id']}/inputs/{upload_id}.fastq.gz",
