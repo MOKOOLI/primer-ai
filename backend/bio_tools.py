@@ -1080,7 +1080,7 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
     async def r_rnaseq_create_job(request: Request, req: RnaSeqJobCreateReq,
                                   user=Depends(current_user)):
         owner_id = _rnaseq_owner_id(user)
-        create_job, _, _, _ = _rnaseq_store()
+        create_job, *_ = _rnaseq_store()
         try:
             manifest = await run_in_threadpool(
                 validate_rnaseq_samplesheet, req.samplesheet_csv, req.control, req.treatment
@@ -1171,14 +1171,14 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
     @router.get("/rnaseq/jobs")
     async def r_rnaseq_list_jobs(user=Depends(current_user)):
         owner_id = _rnaseq_owner_id(user)
-        _, _, list_jobs, _ = _rnaseq_store()
+        _, _, list_jobs, *_ = _rnaseq_store()
         rows = await run_in_threadpool(list_jobs, engine, owner_id)
         return {"items": rows, "count": len(rows)}
 
     @router.get("/rnaseq/jobs/{job_id}")
     async def r_rnaseq_get_job(job_id: str, user=Depends(current_user)):
         owner_id = _rnaseq_owner_id(user)
-        _, get_job, _, _ = _rnaseq_store()
+        _, get_job, *_ = _rnaseq_store()
         row = await run_in_threadpool(get_job, engine, owner_id, job_id)
         if row is None:
             raise HTTPException(404, "RNA-seq job not found.")
@@ -1187,7 +1187,7 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
     @router.post("/rnaseq/jobs/{job_id}/cancel")
     async def r_rnaseq_cancel_job(job_id: str, user=Depends(current_user)):
         owner_id = _rnaseq_owner_id(user)
-        _, _, _, request_cancel = _rnaseq_store()
+        _, _, _, request_cancel, *_ = _rnaseq_store()
         changed = await run_in_threadpool(request_cancel, engine, owner_id, job_id)
         if not changed:
             # Do not reveal whether a job owned by another account exists.
