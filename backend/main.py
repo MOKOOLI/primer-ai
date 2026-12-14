@@ -299,6 +299,9 @@ engine = sqlalchemy.create_engine(
 metadata.create_all(engine)
 from schema_migrations import run_schema_migrations
 run_schema_migrations(engine)
+# Additive, versioned RNA-seq job metadata tables; no FASTQ/object storage is created.
+from rnaseq_job_store import initialize_job_store
+initialize_job_store(engine)
 
 # =====================================================================
 # App, rate limiting, CORS
@@ -496,7 +499,7 @@ app.include_router(create_orders_router(database, metadata, engine, limiter, get
 # Bioinformatics toolbox (public, rate-limited; research use only)
 try:
     if create_bio_router:
-        app.include_router(create_bio_router(limiter, get_optional_user, egress=egress))
+        app.include_router(create_bio_router(limiter, get_optional_user, egress=egress, engine=engine))
 except Exception:  # pragma: no cover
     log.exception("Bioinformatics router could not be registered; continuing without it")
 
