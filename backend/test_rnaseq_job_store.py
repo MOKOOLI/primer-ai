@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlalchemy as sa
 
 from rnaseq_job_store import (
-    claim_next_job, create_job, get_job, initialize_job_store,
+    attempts, claim_next_job, create_job, get_job, initialize_job_store,
     list_jobs, request_cancel, transition_job,
 )
 
@@ -35,6 +35,10 @@ class RnaSeqJobStoreTests(unittest.TestCase):
         self.assertEqual(claim["id"], created["id"])
         self.assertEqual(claim["status"] if "status" in claim else "claimed", "claimed")
         self.assertIsNone(claim_next_job(self.engine, "worker-test-2"))
+        with self.engine.connect() as conn:
+            attempt = conn.execute(sa.select(attempts).where(attempts.c.job_id == created["id"])).mappings().one()
+            self.assertEqual(attempt["attempt_number"], 1)
+            self.assertEqual(attempt["worker_version"], "worker-test")
         self.assertFalse(transition_job(self.engine, created["id"], "wrong-token", "running"))
         self.assertTrue(transition_job(self.engine, created["id"], claim["claim_token"], "running"))
         self.assertTrue(transition_job(self.engine, created["id"], claim["claim_token"], "succeeded"))
