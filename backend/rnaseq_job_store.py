@@ -84,6 +84,23 @@ uploads = sa.Table(
 )
 
 
+
+def _required_fastq_names(manifest: dict) -> set[str]:
+    """Resolve sample-sheet entries to filenames only; never trust their paths."""
+    required = set()
+    for sample in manifest.get("samples", []):
+        for field in ("fastq_1", "fastq_2"):
+            raw = str(sample.get(field) or "").replace("\\\\", "/")
+            name = raw.rsplit("/", 1)[-1]
+            if (not name.lower().endswith(".fastq.gz") or name in {"", ".", ".."}
+                    or "\\x00" in name):
+                raise ValueError("Sample sheet FASTQ entries must resolve to .fastq.gz filenames.")
+            required.add(name)
+    if not required or len(required) != 2 * len(manifest.get("samples", [])):
+        raise ValueError("Each sample must reference two unique FASTQ filenames.")
+    return required
+
+
 def initialize_job_store(engine: sa.Engine) -> None:
     """Create only the additive, versioned RNA-seq tables."""
     metadata.create_all(engine)
@@ -150,19 +167,38 @@ def claim_next_job(engine: sa.Engine, worker_version: str,
     now = datetime.now(timezone.utc)
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode()).hexdigest()
-    candidate = sa.select(jobs.c.id).where(jobs.c.status == "queued").order_by(
-        jobs.c.created_at, jobs.c.id).limit(1).scalar_subquery()
     with engine.begin() as conn:
-        claimed = conn.execute(
-            jobs.update().where(jobs.c.id == candidate, jobs.c.status == "queued").values(
-                status="claimed", claim_token_hash=token_hash,
-                lease_expires_at=now + timedelta(seconds=lease_seconds),
-                attempt_count=jobs.c.attempt_count + 1,
-                updated_at=now, started_at=sa.func.coalesce(jobs.c.started_at, now),
-            ).returning(jobs.c.id, jobs.c.owner_user_id, jobs.c.manifest_json,
-                        jobs.c.manifest_sha256, jobs.c.workflow_revision,
-                        jobs.c.attempt_count)
-        ).mappings().first()
+        candidates = conn.execute(sa.select(
+            jobs.c.id, jobs.c.manifest_json
+        ).where(jobs.c.status == "queued").order_by(
+            jobs.c.created_at, jobs.c.id
+        ).limit(100).with_for_update(skip_locked=True)).mappings().all()
+        claimed = None
+        for candidate in candidates:
+            manifest = json.loads(candidate["manifest_json"])
+            expected_names = _required_fastq_names(manifest)
+            upload_rows = conn.execute(sa.select(
+                uploads.c.original_filename, uploads.c.status
+            ).where(uploads.c.job_id == candidate["id"])).all()
+            uploaded_names = {item.original_filename for item in upload_rows}
+            if uploaded_names != expected_names or len(upload_rows) != len(expected_names):
+                continue
+            if any(item.status != "verified" for item in upload_rows):
+                continue
+            claimed = conn.execute(
+                jobs.update().where(
+                    jobs.c.id == candidate["id"], jobs.c.status == "queued"
+                ).values(
+                    status="claimed", claim_token_hash=token_hash,
+                    lease_expires_at=now + timedelta(seconds=lease_seconds),
+                    attempt_count=jobs.c.attempt_count + 1,
+                    updated_at=now, started_at=sa.func.coalesce(jobs.c.started_at, now),
+                ).returning(jobs.c.id, jobs.c.owner_user_id, jobs.c.manifest_json,
+                            jobs.c.manifest_sha256, jobs.c.workflow_revision,
+                            jobs.c.attempt_count)
+            ).mappings().first()
+            if claimed:
+                break
         if not claimed:
             return None
         row = dict(claimed)
@@ -319,13 +355,23 @@ def create_upload_record(engine: sa.Engine, owner_user_id: Any, job_id: str,
     if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
         raise ValueError("Invalid upload checksum.")
     with engine.begin() as conn:
-        job = conn.execute(sa.select(jobs.c.status).where(
-            jobs.c.id == str(job_id), jobs.c.owner_user_id == owner
-        )).scalar_one_or_none()
+        job = conn.execute(sa.select(
+            jobs.c.status, jobs.c.manifest_json
+        ).where(jobs.c.id == str(job_id), jobs.c.owner_user_id == owner
+        )).mappings().first()
         if job is None:
             raise LookupError("RNA-seq job not found.")
-        if job != "queued":
+        if job["status"] != "queued":
             raise ValueError("Files can only be attached to a queued job.")
+        expected_names = _required_fastq_names(json.loads(job["manifest_json"]))
+        if filename not in expected_names:
+            raise ValueError("Uploaded filename is not referenced by this job's sample sheet.")
+        duplicate = conn.execute(sa.select(uploads.c.id).where(
+            uploads.c.job_id == str(job_id),
+            uploads.c.original_filename == filename,
+        )).first()
+        if duplicate:
+            raise ValueError("A file with this sample-sheet filename is already registered.")
         conn.execute(uploads.insert().values(
             id=upload_id, job_id=str(job_id), owner_user_id=owner,
             object_key=key, original_filename=filename,
