@@ -69,6 +69,21 @@ events = sa.Table(
 )
 
 
+uploads = sa.Table(
+    "rnaseq_job_uploads_v1", metadata,
+    sa.Column("id", sa.String(36), primary_key=True),
+    sa.Column("job_id", sa.String(36), nullable=False, index=True),
+    sa.Column("owner_user_id", sa.Integer, nullable=False, index=True),
+    sa.Column("object_key", sa.String(500), nullable=False, unique=True),
+    sa.Column("original_filename", sa.String(140), nullable=False),
+    sa.Column("declared_size_bytes", sa.BigInteger, nullable=False),
+    sa.Column("declared_sha256", sa.String(64), nullable=False),
+    sa.Column("status", sa.String(16), nullable=False, server_default="pending"),
+    sa.Column("verified_at", sa.DateTime(timezone=True)),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+)
+
+
 def initialize_job_store(engine: sa.Engine) -> None:
     """Create only the additive, versioned RNA-seq tables."""
     metadata.create_all(engine)
@@ -287,6 +302,68 @@ def finish_attempt(engine: sa.Engine, job_id: str, claim_token: str,
                  input_bytes=input_bytes, output_bytes=output_bytes,
                  log_object_key=log_object_key, provenance_object_key=provenance_object_key))
         return result.rowcount == 1
+
+
+
+def create_upload_record(engine: sa.Engine, owner_user_id: Any, job_id: str,
+                         upload: dict) -> dict:
+    owner = validate_owner_id(owner_user_id)
+    now = datetime.now(timezone.utc)
+    upload_id = str(uuid.UUID(str(upload.get("upload_id"))))
+    key = str(upload.get("object_key") or "")
+    filename = str(upload.get("original_filename") or "")
+    size = int(upload.get("declared_size_bytes", 0))
+    digest = str(upload.get("declared_sha256") or "")
+    if not key or len(key) > 500 or not filename or not 1 <= size <= 2 * 1024**3:
+        raise ValueError("Invalid upload record.")
+    if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+        raise ValueError("Invalid upload checksum.")
+    with engine.begin() as conn:
+        job = conn.execute(sa.select(jobs.c.status).where(
+            jobs.c.id == str(job_id), jobs.c.owner_user_id == owner
+        )).scalar_one_or_none()
+        if job is None:
+            raise LookupError("RNA-seq job not found.")
+        if job != "queued":
+            raise ValueError("Files can only be attached to a queued job.")
+        conn.execute(uploads.insert().values(
+            id=upload_id, job_id=str(job_id), owner_user_id=owner,
+            object_key=key, original_filename=filename,
+            declared_size_bytes=size, declared_sha256=digest,
+            status="pending", created_at=now,
+        ))
+    return {"upload_id": upload_id, "status": "pending"}
+
+
+def get_upload_record(engine: sa.Engine, owner_user_id: Any,
+                      job_id: str, upload_id: str) -> dict | None:
+    owner = validate_owner_id(owner_user_id)
+    with engine.connect() as conn:
+        row = conn.execute(sa.select(
+            uploads.c.id, uploads.c.object_key, uploads.c.original_filename,
+            uploads.c.declared_size_bytes, uploads.c.declared_sha256,
+            uploads.c.status, uploads.c.verified_at,
+        ).where(
+            uploads.c.id == str(upload_id), uploads.c.job_id == str(job_id),
+            uploads.c.owner_user_id == owner,
+        )).mappings().first()
+    return dict(row) if row else None
+
+
+def mark_upload_verified(engine: sa.Engine, owner_user_id: Any,
+                         job_id: str, upload_id: str) -> bool:
+    owner = validate_owner_id(owner_user_id)
+    now = datetime.now(timezone.utc)
+    with engine.begin() as conn:
+        result = conn.execute(uploads.update().where(
+            uploads.c.id == str(upload_id), uploads.c.job_id == str(job_id),
+            uploads.c.owner_user_id == owner, uploads.c.status == "pending",
+        ).values(status="verified", verified_at=now))
+        if result.rowcount != 1:
+            return False
+        _event(conn, str(job_id), "user", "input_upload_verified", None, None,
+               {"upload_id": str(upload_id)})
+        return True
 
 
 def request_cancel(engine: sa.Engine, owner_user_id: Any, job_id: str) -> bool:
