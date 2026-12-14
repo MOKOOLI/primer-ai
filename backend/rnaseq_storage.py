@@ -141,7 +141,7 @@ def verify_uploaded_object(config: StorageConfig, *, object_key: str,
         raise ValueError("Uploaded object is not encrypted at rest.")
     sample = client.get_object(Bucket=config.bucket, Key=object_key, Range="bytes=0-1")
     magic = sample["Body"].read(2)
-    if magic != b"\\x1f\\x8b":
+    if magic != b"\x1f\x8b":
         raise ValueError("Uploaded object is not a gzip stream.")
     return {"object_key": object_key, "size_bytes": actual_size,
             "sha256": str(expected_sha256).lower(), "gzip_header_valid": True,
