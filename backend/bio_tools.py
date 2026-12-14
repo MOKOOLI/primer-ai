@@ -1070,8 +1070,10 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
             raise HTTPException(503, "RNA-seq job storage is not configured.")
         from rnaseq_job_store import (
             create_job, get_job, list_jobs, request_cancel,
+            create_upload_record, get_upload_record, mark_upload_verified,
         )
-        return create_job, get_job, list_jobs, request_cancel
+        return (create_job, get_job, list_jobs, request_cancel,
+                create_upload_record, get_upload_record, mark_upload_verified)
 
     @router.post("/rnaseq/jobs", status_code=201)
     @limiter.limit("5/minute")
