@@ -78,7 +78,7 @@ class RnaSeqWorker:
 
     runner.run(spec, control_check) must return a mapping with integer exit_code.
     It must poll control_check and kill the entire sandbox/process group on
-    'cancel' or 'lease_lost'. publisher.publish(job, workspace) must persist
+    'cancel' or 'lease_lost'. publisher.publish(job, workspace, control_check) must persist
     allowlisted outputs privately and return output_bytes plus optional opaque
     log_object_key/provenance_object_key. Neither adapter may accept user commands.
     """
@@ -199,16 +199,27 @@ class RnaSeqWorker:
             control_reason = result.get("control_reason")
             if control_reason not in (None, "cancel", "lease_lost"):
                 raise RuntimeError("sandbox_runner_invalid_control_state")
-            if control_reason == "lease_lost":
+            post_run_control = self._control_check(job_id, token, heartbeat)
+            if control_reason == "lease_lost" or post_run_control == "lease_lost":
                 return {"claimed": True, "job_id": job_id, "status": "lease_lost"}
-            if control_reason == "cancel":
+            if control_reason == "cancel" or post_run_control == "cancel":
                 finish_attempt(self.engine, job_id, token, exit_code=exit_code,
                                input_bytes=input_bytes)
                 transition_job(self.engine, job_id, token, "cancelled")
                 return {"claimed": True, "job_id": job_id, "status": "cancelled"}
             if exit_code != 0:
                 raise RuntimeError("nextflow_execution_failed")
-            published = self.publisher.publish(job, workspace)
+            published = self.publisher.publish(
+                job, workspace, lambda: self._control_check(job_id, token, heartbeat)
+            )
+            post_publish_control = self._control_check(job_id, token, heartbeat)
+            if post_publish_control == "lease_lost":
+                return {"claimed": True, "job_id": job_id, "status": "lease_lost"}
+            if post_publish_control == "cancel":
+                finish_attempt(self.engine, job_id, token, exit_code=130,
+                               input_bytes=input_bytes)
+                transition_job(self.engine, job_id, token, "cancelled")
+                return {"claimed": True, "job_id": job_id, "status": "cancelled"}
             if not isinstance(published, dict):
                 raise RuntimeError("output_publisher_invalid_result")
             output_bytes = int(published.get("output_bytes", 0))
