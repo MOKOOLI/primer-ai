@@ -73,7 +73,7 @@ export default function BioinformaticsSuitePage() {
     try {
       const response = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const payload = await response.json().catch(() => ({})) as ApiPayload;
-      if (!response.ok) throw new Error(payload.detail || `Request failed (HTTP ${response.status})`);
+      if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : `Request failed (HTTP ${response.status})`);
       setResults(current => ({ ...current, [key]: { data: payload, retrievedAt: new Date().toISOString() } }));
       return payload;
     } catch (error) {
