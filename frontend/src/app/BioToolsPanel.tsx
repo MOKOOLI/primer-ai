@@ -77,6 +77,7 @@ export default function BioToolsPanel({ call, lang }: Props) {
   /* ---- 7. plate planner ---- */
   const [plSamples, setPlSamples] = useState(""); const [plGenes, setPlGenes] = useState(""); const [plRep, setPlRep] = useState(3); const [plFmt, setPlFmt] = useState(384);
   const [plNtc, setPlNtc] = useState(true); const [plStd, setPlStd] = useState(0); const [plFill, setPlFill] = useState("row"); const [plate, setPlate] = useState<any>(null);
+  const [savedProjects, setSavedProjects] = useState<any[]>([]); const [selectedProject, setSelectedProject] = useState<any>(null); const [projectBusy, setProjectBusy] = useState(false); const [projectTitle, setProjectTitle] = useState("");
   const lines = (t: string) => t.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   const geneList = genes.split(/[\s,;]+/).filter(Boolean);
   const runCurve = () => {
@@ -94,6 +95,55 @@ export default function BioToolsPanel({ call, lang }: Props) {
   const runSnp = () => {
     const pr = snpTxt.split(/\r?\n/).map((l) => l.trim().split(/[\s,;\t]+/)).filter((p) => p.length >= 5).map((p) => ({ name: p[0], chrom: p[1], start: p[2], end: p[3], strand: p[4] }));
     void post("snp", "/bio/primer-snp", { primers: pr }, setSnp);
+  };
+
+  const currentAnalysis = () => {
+    const workflows = [
+      { name: "Sequence analysis", inputs: { sequence: dna, minimum_orf_aa: minOrf, restriction_enzymes: dig }, result: seqRes },
+      { name: "Alignment & conservation", inputs: { fasta, mode }, result: { alignment: aln, conservation: cons } },
+      { name: "Enrichment & network", inputs: { genes, organism: org }, result: { enrichment: enr, network: net } },
+      { name: "GEO datasets", inputs: { query: term }, result: geo },
+      { name: "qPCR development", inputs: { standard_curve: curveTxt, reference_gene_data: gnTxt }, result: { standard_curve: curve, genorm: gn } },
+      { name: "Variants & primers", inputs: { variant: hgvs, primer_coordinates: snpTxt }, result: { variant_effect: vep, primer_overlap: snp } },
+      { name: "Plate planner", inputs: { samples: plSamples, targets: plGenes, replicates: plRep, format: plFmt, include_ntc: plNtc, standard_points: plStd, fill_order: plFill }, result: plate },
+    ];
+    return workflows[tab];
+  };
+  const loadSavedProjects = async () => {
+    setProjectBusy(true); setErr("");
+    try {
+      const data = await call("/bio/projects");
+      setSavedProjects(Array.isArray(data?.projects) ? data.projects : []);
+    } catch (e: any) { setErr(`${L("Could not load your saved analyses", "بارگذاری تحلیل‌های ذخیره‌شده ممکن نشد")}: ${String(e?.message || e)}`); }
+    finally { setProjectBusy(false); }
+  };
+  const saveCurrentAnalysis = async () => {
+    const active = currentAnalysis();
+    if (!active?.result || (typeof active.result === "object" && !Object.values(active.result).some(Boolean))) {
+      setErr(L("Run this workflow first, then save its result.", "ابتدا این مسیر را اجرا کنید و سپس نتیجه را ذخیره کنید.")); return;
+    }
+    const title = projectTitle.trim() || `${active.name} · ${new Date().toLocaleDateString()}`;
+    setProjectBusy(true); setErr("");
+    try {
+      await call("/bio/projects", { method: "POST", body: JSON.stringify({
+        title, organism: org, dossier: { schema_version: 1, source: "Bioinformatics workspace", workflow: active.name,
+          inputs: active.inputs, result: active.result, saved_at: new Date().toISOString() }
+      }) });
+      setProjectTitle("");
+      await loadSavedProjects();
+      setCopied("project-saved");
+    } catch (e: any) { setErr(`${L("Could not save this analysis", "ذخیره این تحلیل ممکن نشد")}: ${String(e?.message || e)}`); }
+    finally { setProjectBusy(false); }
+  };
+  const openSavedProject = async (id: number) => {
+    setProjectBusy(true); setErr("");
+    try { setSelectedProject(await call(`/bio/projects/${id}`)); }
+    catch (e: any) { setErr(`${L("Could not open this analysis", "بازکردن این تحلیل ممکن نشد")}: ${String(e?.message || e)}`); }
+    finally { setProjectBusy(false); }
+  };
+  const exportSavedProject = () => {
+    if (!selectedProject) return;
+    saveText(`bioaiflow-analysis-${selectedProject.id}.json`, JSON.stringify(selectedProject, null, 2), "application/json");
   };
 
   return <section id="bio-tools" dir={fa ? "rtl" : "ltr"} aria-labelledby="bio-title" className="space-y-4">
@@ -139,6 +189,28 @@ export default function BioToolsPanel({ call, lang }: Props) {
     <nav aria-label="tools" className="flex flex-wrap gap-1.5">{TABS.map((n, i) => <button key={n} type="button" aria-current={tab === i ? "page" : undefined} onClick={() => { setTab(i); setErr(""); }}
       className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${tab === i ? "border-[#16233f] bg-[#16233f] text-white" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`}>{n}</button>)}</nav>
     {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
+
+    <div className={`${card} space-y-3`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h3 className="text-sm font-bold text-[#16233f]">{L("My analysis library", "کتابخانه تحلیل‌های من")}</h3>
+          <p className={note}>{L("Save results privately to your account, reopen them later, or export a reproducible JSON record.", "نتایج را به‌صورت خصوصی در حساب خود ذخیره کنید، بعداً باز کنید یا پرونده JSON قابل بازتولید دریافت کنید.")}</p></div>
+        <button type="button" className={ghost} disabled={projectBusy} onClick={() => void loadSavedProjects()}>{projectBusy ? L("Loading…", "در حال بارگذاری…") : L("Refresh library", "به‌روزرسانی کتابخانه")}</button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input aria-label={L("Analysis title", "عنوان تحلیل")} className={inp + " min-w-[180px] flex-1"} value={projectTitle} onChange={(e) => setProjectTitle(e.target.value)} placeholder={L("Optional analysis title", "عنوان دلخواه تحلیل")} maxLength={120} />
+        <button type="button" className={btn} disabled={projectBusy || !currentAnalysis()?.result} onClick={() => void saveCurrentAnalysis()}>{projectBusy ? L("Saving…", "در حال ذخیره…") : L("Save current result", "ذخیره نتیجه فعلی")}</button>
+        {copied === "project-saved" && <span role="status" className="self-center text-xs font-semibold text-emerald-700">{L("Saved to your account ✓", "در حساب شما ذخیره شد ✓")}</span>}
+      </div>
+      {savedProjects.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">{savedProjects.map((p) => <button key={p.id} type="button" onClick={() => void openSavedProject(p.id)} className="rounded-lg border border-slate-200 p-3 text-start hover:border-emerald-400">
+        <span className="block text-sm font-semibold text-[#16233f]">{p.title}</span><span className={note}>{p.organism || L("Organism not specified", "گونه مشخص نشده")} · {String(p.updated_at || "").slice(0, 10)}</span>
+      </button>)}</div> : <p className={note}>{L("No saved analyses are shown yet. Sign in, run a workflow and save its result.", "هنوز تحلیلی در کتابخانه نیست. وارد شوید، یک مسیر را اجرا و نتیجه را ذخیره کنید.")}</p>}
+      {selectedProject && <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-bold text-[#16233f]">{selectedProject.title}</p><p className={note}>{selectedProject.dossier?.workflow || ""} · {selectedProject.integrity_verified ? L("Integrity verified", "یکپارچگی داده تأیید شد") : L("Integrity check failed", "بررسی یکپارچگی ناموفق")}</p></div>
+          <div className="flex gap-2"><button type="button" className={ghost} onClick={exportSavedProject}>{L("Export JSON", "خروجی JSON")}</button><button type="button" className={ghost} onClick={() => setSelectedProject(null)}>{L("Close", "بستن")}</button></div></div>
+        <pre dir="ltr" className="max-h-64 overflow-auto rounded bg-white p-2 text-[11px] text-slate-700">{JSON.stringify(selectedProject.dossier?.result ?? selectedProject.dossier, null, 2)}</pre>
+      </div>}
+      <p className={note}>{L("Saved projects are account-scoped. The backend verifies stored content integrity; do not store identifiable patient data or confidential clinical records.", "پروژه‌های ذخیره‌شده فقط متعلق به حساب شما هستند. بک‌اند یکپارچگی محتوا را بررسی می‌کند؛ اطلاعات هویتی بیمار یا پرونده بالینی محرمانه ذخیره نکنید.")}</p>
+    </div>
 
     {tab === 0 && <div className="space-y-3">
       <div className={`${card} space-y-3`}>
