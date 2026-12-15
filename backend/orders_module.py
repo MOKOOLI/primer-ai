@@ -239,6 +239,15 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
     quotes_table.create(engine, checkfirst=True)
     payments_table.create(engine, checkfirst=True)
 
+    tracking_tokens_table = sqlalchemy.Table(
+        "research_order_tracking_tokens", metadata,
+        sqlalchemy.Column("token_hash", sqlalchemy.String(64), primary_key=True),
+        sqlalchemy.Column("order_code", sqlalchemy.String(20), nullable=False, index=True),
+        sqlalchemy.Column("expires_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
+    tracking_tokens_table.create(engine, checkfirst=True)
+
     class OrderCreate(BaseModel):
         full_name: str = Field(min_length=2, max_length=120)
         email: str = Field(min_length=5, max_length=254)
@@ -324,6 +333,14 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "status": "received",
         })
         await database.execute(orders_table.insert().values(**values))
+        tracking_token = secrets.token_urlsafe(32)
+        tracking_now = _utcnow()
+        await database.execute(tracking_tokens_table.insert().values(
+            token_hash=_hash_token(tracking_token),
+            order_code=code,
+            expires_at=tracking_now + timedelta(days=90),
+            created_at=tracking_now,
+        ))
         notification_order = dict(values)
         notification_order["order_code"] = code
         notification_status = await _notify_telegram_new_order(notification_order)
@@ -331,8 +348,48 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "Telegram notification status=%s for order %s", notification_status, code
         )
         return {"status": "received", "order_code": code,
+                "tracking_token": tracking_token,
                 "notification_status": notification_status,
                 "message": "Your request has been recorded. No payment has been taken."}
+
+    @router.get("/orders/track/{token}")
+    async def track_order(token: str):
+        token_hash = _hash_token(token)
+        access = await database.fetch_one(tracking_tokens_table.select().where(
+            tracking_tokens_table.c.token_hash == token_hash
+        ))
+        if not access:
+            raise HTTPException(status_code=404, detail="Tracking link is invalid.")
+        expires = access["expires_at"]
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        if expires < _utcnow():
+            raise HTTPException(status_code=410, detail="This tracking link has expired.")
+        order = await database.fetch_one(orders_table.select().where(
+            orders_table.c.order_code == access["order_code"]
+        ))
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found.")
+        quote = await database.fetch_one(quotes_table.select().where(
+            quotes_table.c.order_code == access["order_code"]
+        ))
+        paid = await database.fetch_one(payments_table.select().where(
+            (payments_table.c.order_code == access["order_code"]) &
+            (payments_table.c.status == "paid")
+        ))
+        return {
+            "order_code": order["order_code"],
+            "project_title": order["project_title"],
+            "status": order["status"],
+            "created_at": order["created_at"].isoformat() if order["created_at"] else None,
+            "quote": ({
+                "amount_toman": quote["amount_toman"],
+                "note": quote["note"],
+                "expires_at": quote["expires_at"].isoformat() if quote["expires_at"] else None,
+            } if quote else None),
+            "paid": bool(paid),
+            "tracking_expires_at": expires.isoformat(),
+        }
 
     @router.get("/admin/orders")
     async def admin_list_orders(status: Optional[str] = None, discipline: Optional[str] = None,

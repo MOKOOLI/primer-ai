@@ -153,7 +153,7 @@ export default function ResearchOrdersPage() {
   const [openGroups,setOpenGroups] = useState<string[]>(["gene","docking"]);
   const isPharmaRequest = useSyncExternalStore(subscribeToLocation, getPharmaRequest, getServerPharmaRequest);
   const [loading,setLoading] = useState(false);
-  const [result,setResult] = useState<{code?:string;error?:string}|null>(null);
+  const [result,setResult] = useState<{code?:string;trackUrl?:string;error?:string}|null>(null);
 
   function field(key:keyof typeof form,value:string|boolean){setForm(old=>({...old,[key]:value}));}
   function pharmaField(key:keyof typeof initialPharmaDetails,value:string){setPharmaDetails(old=>({...old,[key]:value}));}
@@ -195,7 +195,7 @@ export default function ResearchOrdersPage() {
         }
         throw new Error(message);
       }
-      setResult({code:data.order_code||"ثبت شد"});
+      setResult({code:data.order_code||"ثبت شد",trackUrl:typeof data.tracking_token==="string"?`/orders/track?token=${encodeURIComponent(data.tracking_token)}`:undefined});
       setForm(initialForm);setPharmaDetails(initialPharmaDetails);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){setResult({error:err instanceof Error?err.message:"خطای ارتباط با سرور."});}
@@ -229,7 +229,7 @@ export default function ResearchOrdersPage() {
         </div>
       </header>
 
-      {result?.code&&<div role="status" className="mt-6 rounded-3xl border border-teal-200 bg-teal-50 p-6 text-teal-950"><b className="text-lg">درخواستت با موفقیت ثبت شد.</b><p className="mt-2 text-sm">کد پیگیری: <b dir="ltr">{result.code}</b></p><p className="mt-1 text-xs">این مرحله فقط ثبت درخواست است و هنوز پرداختی انجام نشده است.</p></div>}
+      {result?.code&&<div role="status" className="mt-6 rounded-3xl border border-teal-200 bg-teal-50 p-6 text-teal-950"><b className="text-lg">درخواستت با موفقیت ثبت شد.</b><p className="mt-2 text-sm">کد پیگیری: <b dir="ltr">{result.code}</b></p>{result.trackUrl&&<Link href={result.trackUrl} className="mt-4 inline-flex rounded-xl bg-teal-800 px-5 py-3 text-sm font-bold text-white">مشاهده وضعیت و پیگیری سفارش</Link>}<p className="mt-2 text-xs">لینک اختصاصی پیگیری را ذخیره کن؛ این مرحله فقط ثبت درخواست است و هنوز پرداختی انجام نشده است.</p></div>}
       {result?.error&&<div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{result.error}</div>}
 
       <div className="mt-8 grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
