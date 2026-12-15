@@ -17,18 +17,18 @@ export default function PharmaDashboard({ lang, organizationName, state, project
   const ready = state === "ready";
   const display = (count: number) => ready ? String(count) : "—";
   return <section className="space-y-4 rounded-2xl border border-slate-700 bg-[#111c34] p-4 text-slate-100">
-    <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="flex flex-col items-stretch gap-4">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">Primer AI · Pharma</p>
         <h2 className="mt-1 text-xl font-bold">{fa ? "داشبورد پژوهش دارویی" : "Pharma research dashboard"}</h2>
         <p className="mt-1 text-sm text-slate-300">{organizationName || (fa ? "سازمانی انتخاب نشده" : "No organization selected")}</p>
       </div>
       <button type="button" onClick={onTrials}
-        className="rounded-lg bg-emerald-300 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-200">
+        className="w-full rounded-lg bg-emerald-300 px-4 py-3 text-center text-sm font-semibold text-slate-950 hover:bg-emerald-200 sm:w-auto sm:self-start">
         {fa ? "جست‌وجوی کارآزمایی‌ها" : "Search clinical trials"}
       </button>
     </div>
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3">
       {[
         [fa ? "پروژه‌های سازمان" : "Organization projects", display(projects.length)],
         [fa ? "رکوردهای نمایش‌داده‌شده بانک" : "Bank records loaded", display(records.length)],
