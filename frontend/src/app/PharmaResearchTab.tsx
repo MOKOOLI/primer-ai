@@ -68,6 +68,7 @@ const L: Record<"en" | "fa", Record<string, string>> = {
     del: "Delete", needOrg: "Create or select an organization first.", needGene: "Select at least one gene.",
     saved: "Project saved", source: "Source", retrieved: "Retrieved", userGene: "added by user", otGene: "Open Targets",
     selected: "selected", open: "Open", refs: "References", login: "Log in to use the Research Data Bank.",
+    opsTitle: "Organization operations", dossierTitle: "New project dossier", dossierPlaceholder: "Dossier title", dossierNote: "Initial project brief or scope", createDossier: "Create dossier", dossiers: "Project dossiers", noDossiers: "No project dossiers yet.", actionTitle: "New task", actionPlaceholder: "Task title", assignee: "Assign to", dueDate: "Due date", createAction: "Add task", actions: "Team tasks", noActions: "No tasks yet.", overdue: "Overdue", workspaceUnavailable: "The operational workspace API is not enabled for this deployment yet.", statusOpen: "Open", statusProgress: "In progress", statusBlocked: "Blocked", statusCompleted: "Completed",
   },
   fa: {
     title: "بانک داده پژوهشی",
@@ -97,6 +98,7 @@ const L: Record<"en" | "fa", Record<string, string>> = {
     del: "حذف", needOrg: "اول یک سازمان بسازید یا انتخاب کنید.", needGene: "حداقل یک ژن انتخاب کنید.",
     saved: "پروژه ذخیره شد", source: "منبع", retrieved: "زمان دریافت", userGene: "افزوده‌ی کاربر", otGene: "Open Targets",
     selected: "انتخاب‌شده", open: "باز کردن", refs: "منابع", login: "برای استفاده از بانک داده پژوهشی وارد شوید.",
+    opsTitle: "مدیریت عملیاتی سازمان", dossierTitle: "پرونده جدید پروژه", dossierPlaceholder: "عنوان پرونده", dossierNote: "شرح اولیه پروژه یا محدوده کار", createDossier: "ایجاد پرونده", dossiers: "پرونده‌های پروژه", noDossiers: "هنوز پرونده‌ای برای پروژه‌ها ایجاد نشده است.", actionTitle: "وظیفه جدید", actionPlaceholder: "عنوان وظیفه", assignee: "ارجاع به", dueDate: "مهلت انجام", createAction: "افزودن وظیفه", actions: "وظایف تیم", noActions: "هنوز وظیفه‌ای ثبت نشده است.", overdue: "عقب‌افتاده", workspaceUnavailable: "رابط عملیاتی فضای کاری هنوز در این نسخه از سرور فعال نیست.", statusOpen: "باز", statusProgress: "در حال انجام", statusBlocked: "متوقف", statusCompleted: "تکمیل‌شده",
   },
 };
 
@@ -135,6 +137,14 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
   const [memberRole, setMemberRole] = useState("researcher");
   const [projects, setProjects] = useState<any[]>([]);
   const [libraryItems, setLibraryItems] = useState<any[]>([]);
+  const [dossiers, setDossiers] = useState<any[]>([]);
+  const [actionItems, setActionItems] = useState<any[]>([]);
+  const [workspaceAvailable, setWorkspaceAvailable] = useState<boolean | null>(null);
+  const [dossierTitle, setDossierTitle] = useState("");
+  const [dossierNote, setDossierNote] = useState("");
+  const [actionTitle, setActionTitle] = useState("");
+  const [actionAssignee, setActionAssignee] = useState("");
+  const [actionDueDate, setActionDueDate] = useState("");
   const [orgDataState, setOrgDataState] = useState<"no-org" | "loading" | "ready" | "error">("no-org");
   const [loadedOrgId, setLoadedOrgId] = useState("");
   const [form, setForm] = useState({ name: "", organism: "Homo sapiens", model_system: "", dose_text: "", duration_text: "", hypothesis: "" });
@@ -162,7 +172,8 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
 
   useEffect(() => {
     let active = true;
-    setProjects([]); setMemberList([]); setLibraryItems([]);
+    setProjects([]); setMemberList([]); setLibraryItems([]); setDossiers([]); setActionItems([]);
+    setWorkspaceAvailable(null);
     if (!orgId) { setOrgDataState("no-org"); return () => { active = false; }; }
     setOrgDataState("loading");
     void (async () => {
@@ -175,6 +186,16 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
         if (!active) return;
         setProjects(p.items || []); setMemberList(m.items || []); setLibraryItems(l.items || []);
         setLoadedOrgId(orgId); setOrgDataState("ready");
+        try {
+          const [d, a] = await Promise.all([
+            call(`/pharma/organizations/${encodeURIComponent(orgId)}/dossiers`) as Promise<any>,
+            call(`/pharma/organizations/${encodeURIComponent(orgId)}/actions`) as Promise<any>,
+          ]);
+          if (!active) return;
+          setDossiers(d.items || []); setActionItems(a.items || []); setWorkspaceAvailable(true);
+        } catch {
+          if (active) setWorkspaceAvailable(false);
+        }
       } catch (e: any) {
         if (!active) return;
         setOrgDataState("error");
@@ -275,6 +296,40 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
   const removeMember = (uid: number) => run(async () => {
     await call(`/pharma/organizations/${encodeURIComponent(orgId)}/members/${uid}`, { method: "DELETE" });
     setMemberList((x) => x.filter((m) => m.user_id !== uid));
+  });
+
+  const createDossier = () => run(async () => {
+    if (!orgId || dossierTitle.trim().length < 2) return;
+    const created = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/dossiers`, {
+      method: "POST",
+      body: JSON.stringify({
+        title: dossierTitle.trim(), project_id: null, note: "Initial project brief",
+        sections: [{ kind: "note", title: "Project brief", text: dossierNote.trim(), data: {} }],
+      }),
+    }) as any;
+    const list = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/dossiers`) as any;
+    setDossiers(list.items || []);
+    setDossierTitle(""); setDossierNote("");
+    notify(`Dossier v${created.version} created`, "ok");
+  });
+
+  const createAction = () => run(async () => {
+    const assignee = Number(actionAssignee || memberList[0]?.user_id);
+    if (!orgId || actionTitle.trim().length < 3 || !assignee) return;
+    const created = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/actions`, {
+      method: "POST",
+      body: JSON.stringify({ title: actionTitle.trim(), description: "", assignee_user_id: assignee, dossier_id: null, priority: "normal", due_date: actionDueDate || null }),
+    }) as any;
+    setActionItems((items) => [created, ...items]);
+    setActionTitle(""); setActionDueDate("");
+    notify("Task added", "ok");
+  });
+
+  const updateActionStatus = (id: string, status: string) => run(async () => {
+    const updated = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/actions/${encodeURIComponent(id)}`, {
+      method: "PATCH", body: JSON.stringify({ status }),
+    }) as any;
+    setActionItems((items) => items.map((item) => item.id === id ? updated : item));
   });
 
   const saveProject = () => {
