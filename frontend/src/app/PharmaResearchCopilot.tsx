@@ -410,8 +410,37 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
               <p className="text-xs font-semibold text-cyan-100">{epoFamilyData.found ? (fa ? "رکورد خانواده دریافت شد" : "Simple-family record retrieved") : (fa ? "رکورد خانواده پیدا نشد" : "No family record returned")}</p>
               <p className="text-[10px] leading-5 text-slate-300">{fa ? "اعضای یک خانواده ساده DOCDB لزوماً وضعیت حقوقی یا دامنه ادعاهای یکسان ندارند؛ هر سند باید جداگانه در رجیستر رسمی بررسی شود." : "DOCDB simple-family membership does not establish identical legal status or claim scope. Verify each document separately in its official register."}</p>
               {epoFamilyData.source_url && <a href={epoFamilyData.source_url} target="_blank" rel="noreferrer" className="text-xs text-cyan-200 underline">{fa ? "باز کردن رکورد خانواده در EPO" : "Open EPO family record"}</a>}
+              {epoFamilyData.summary && <div className="space-y-2 rounded-lg border border-white/10 bg-slate-950/30 p-3">
+                <div className="flex flex-wrap gap-3 text-[10px] text-slate-300">
+                  <span>{fa ? "پیوندهای اعضا" : "Member links"}: {epoFamilyData.summary.member_reference_count ?? 0}</span>
+                  <span>{fa ? "رکوردهای کتاب‌شناختی جاسازی‌شده" : "Embedded bibliographic records"}: {epoFamilyData.summary.embedded_member_record_count ?? 0}</span>
+                </div>
+                {(epoFamilyData.summary.members || []).length > 0 && <div className="overflow-x-auto">
+                  <table className="w-full min-w-[560px] text-left text-[11px]">
+                    <thead className="text-slate-400"><tr>
+                      <th className="px-2 py-2">{fa ? "شماره انتشار" : "Publication no."}</th>
+                      <th className="px-2 py-2">{fa ? "نوع" : "Kind"}</th>
+                      <th className="px-2 py-2">{fa ? "تاریخ" : "Date"}</th>
+                      <th className="px-2 py-2">{fa ? "عنوان" : "Title"}</th>
+                    </tr></thead>
+                    <tbody>{epoFamilyData.summary.members.map((member: any, index: number) => <tr key={index} className="border-t border-white/10 text-slate-200">
+                      <td className="px-2 py-2">{member.publication_number || member.application_number || "—"}</td>
+                      <td className="px-2 py-2">{member.publication_kind || "—"}</td>
+                      <td className="px-2 py-2">{member.publication_date || "—"}</td>
+                      <td className="max-w-[260px] px-2 py-2">{member.title || "—"}</td>
+                    </tr>)}</tbody>
+                  </table>
+                </div>}
+                {(epoFamilyData.summary.member_references || []).length > 0 && <div className="space-y-1">
+                  <p className="text-[10px] font-semibold text-slate-300">{fa ? "پیوندهای اعضای خانواده در داده EPO" : "EPO family-member references"}</p>
+                  <ul className="space-y-1">{epoFamilyData.summary.member_references.map((url: string, index: number) => <li key={index} className="break-all">
+                    <a href={url} target="_blank" rel="noreferrer" className="text-[10px] text-cyan-200 underline">{url}</a>
+                  </li>)}</ul>
+                </div>}
+                {(epoFamilyData.summary.members || []).length === 0 && (epoFamilyData.summary.member_references || []).length === 0 && <p className="text-[10px] text-slate-400">{fa ? "در پاسخ قابل‌دریافت، عضو ساختاریافته‌ای استخراج نشد؛ پاسخ خام برای بررسی باقی است." : "No structured members could be extracted from the returned payload; the raw response remains available for inspection."}</p>}
+              </div>}
               {epoFamilyData.record && <details className="rounded-lg border border-white/10 bg-black/20 p-2">
-                <summary className="cursor-pointer text-xs text-cyan-200">{fa ? "نمایش اعضا / پاسخ خام خانواده" : "Show family members / raw response"}</summary>
+                <summary className="cursor-pointer text-xs text-cyan-200">{fa ? "مشاهده پاسخ خام خانواده" : "View raw family response"}</summary>
                 <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-black/30 p-2 text-[10px] leading-5 text-slate-200">{JSON.stringify(epoFamilyData.record, null, 2)}</pre>
               </details>}
             </div>}
