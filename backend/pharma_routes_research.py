@@ -530,11 +530,30 @@ def register_research_routes(
                     "error": "Source unavailable; review other sources independently",
                 }
 
+        async def safe_external(provider, loader):
+            try:
+                payload = await external_call(loader, provider, "competitor_landscape", term)
+                return {
+                    "provider": provider,
+                    "items": payload.get("items", []) if isinstance(payload, dict) else [],
+                    "retrieved_at": _iso(datetime.now(timezone.utc)),
+                    "error": None,
+                }
+            except Exception:
+                upstream_event(provider=provider, operation="competitor_landscape",
+                               ok=False, error="lookup_failed")
+                return {
+                    "provider": provider,
+                    "items": [],
+                    "retrieved_at": None,
+                    "error": "Source unavailable; review other sources independently",
+                }
+
         results = await asyncio.gather(
             safe_source("Open Targets Platform", lambda: catalog_open_targets(term, ["drug"])),
             safe_source("ClinicalTrials.gov", lambda: catalog_trials(term)),
-            safe_source("FDA", lambda: external_call(lookup_fda, "FDA", "competitor_landscape", term)),
-            safe_source("EMA", lambda: external_call(lookup_ema, "EMA", "competitor_landscape", term)),
+            safe_external("FDA", lookup_fda),
+            safe_external("EMA", lookup_ema),
         )
         return {
             "query": term,
