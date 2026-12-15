@@ -18,6 +18,61 @@ MAX_RESPONSE_BYTES = 250_000
 HEADERS = {"Accept": "application/json", "User-Agent": "PrimerAI research workbench"}
 
 
+def _local_name(key: str) -> str:
+    """Return a JSON-LD property's local name."""
+    return str(key).rsplit("#", 1)[-1].rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+
+
+def _walk_jsonld(value):
+    """Yield (property local name, scalar value) pairs from nested JSON-LD."""
+    if isinstance(value, dict):
+        for key, child in value.items():
+            name = _local_name(key)
+            if name in {"@value", "@id"} and isinstance(child, (str, int, float)):
+                yield name, str(child)
+            elif isinstance(child, (str, int, float)):
+                yield name, str(child)
+            else:
+                yield from _walk_jsonld(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _walk_jsonld(child)
+
+
+def _normalise_publication(payload: dict | list) -> dict:
+    """Extract only fields whose predicates are explicitly present in EPO JSON-LD."""
+    pairs = list(_walk_jsonld(payload))
+    by_name: dict[str, list[str]] = {}
+    for name, value in pairs:
+        if not name.startswith("@"):
+            by_name.setdefault(name, []).append(value)
+
+    def first(*names):
+        for name in names:
+            values = by_name.get(name, [])
+            if values:
+                return values[0]
+        return None
+
+    titles = list(dict.fromkeys(by_name.get("titleOfInvention", []) + by_name.get("title", [])))
+    title = next((x for x in titles if x.strip()), None)
+    family_uri = first("familyMemberOf")
+    family_id = family_uri.rstrip("/").rsplit("/", 1)[-1] if family_uri else None
+    applicants = list(dict.fromkeys(
+        by_name.get("applicantName", []) + by_name.get("applicant", [])
+    ))
+    return {
+        "title": title,
+        "applicants": applicants,
+        "publication_date": first("publicationDate"),
+        "application_number": first("applicationNumber"),
+        "publication_number": first("publicationNumber"),
+        "publication_kind": first("publicationKindLabel", "publicationKind"),
+        "family_identifier": family_id,
+        "available_fields": sorted(by_name.keys()),
+    }
+
+
 def lookup_epo_publication(authority: str, publication_number: str, kind: str = "A1", publication_date: str = "-") -> dict:
     office = str(authority).strip().upper()
     number = re.sub(r"\s+", "", str(publication_number))
@@ -67,6 +122,7 @@ def lookup_epo_publication(authority: str, publication_number: str, kind: str = 
         "publication_kind": pub_kind,
         "publication_date_requested": None if pub_date == "-" else pub_date,
         "record": payload,
+        "summary": _normalise_publication(payload),
         "source_url": url,
         "provider": "EPO Linked Open EP Data",
         "license": EPO_LICENSE,
