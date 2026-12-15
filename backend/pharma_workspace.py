@@ -433,6 +433,7 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             await database.execute(reviews.insert().values(id=rid, dossier_id=dossier_id, organization_id=organization_id, version=req.version, sha256=v["sha256"],
                                                            requested_by=_uid(user), reviewer_id=req.reviewer_user_id, status="requested"))
             await audit(organization_id, dossier_id, user, "review_requested", f"version {req.version} -> user {req.reviewer_user_id}")
+            await notify(organization_id, req.reviewer_user_id, user, "review_requested", "Scientific review requested", f"Dossier version {req.version} is waiting for your review.", "dossier", dossier_id)
         return {"id": rid, "status": "requested", "sha256": v["sha256"]}
 
     @router.get("/organizations/{organization_id}/reviews/pending")
@@ -460,6 +461,7 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         async with database.transaction():
             await database.execute(reviews.update().where(reviews.c.id == review_id).values(status=req.status, comment=req.comment.strip(), decided_at=datetime.now(timezone.utc)))
             await audit(organization_id, r["dossier_id"], user, "review_" + req.status, f"version {r['version']}")
+            await notify(organization_id, r["requested_by"], user, "review_decision", "Scientific review updated", "Your dossier review received a decision: " + req.status.replace("_", " ") + ".", "dossier", r["dossier_id"])
         return {"status": req.status, "version": r["version"], "sha256": r["sha256"]}
 
     # --------------------------------------------------------- challenges
@@ -625,6 +627,7 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             priority=req.priority, status="open", due_date=due,
         ))
         await audit(organization_id, req.dossier_id, user, "action_created", f"{aid}: assigned to {req.assignee_user_id}")
+        await notify(organization_id, req.assignee_user_id, user, "task_assigned", "New task assigned", req.title.strip(), "action", aid)
         row = await database.fetch_one(S.select(actions).where(actions.c.id == aid))
         return action_out(row)
 
