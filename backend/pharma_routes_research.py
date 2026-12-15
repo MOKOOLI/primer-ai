@@ -502,7 +502,7 @@ def register_research_routes(
         Search hits are candidates only; no commercial competitor relationship,
         market share, approval equivalence or product identity is inferred.
         """
-        term = re.sub(r"\\s+", " ", q).strip()
+        term = re.sub(r"\s+", " ", q).strip()
         if len(term) < 2:
             raise HTTPException(422, "Search term must contain at least two characters")
         digest = hashlib.sha256(term.casefold().encode("utf-8")).hexdigest()
