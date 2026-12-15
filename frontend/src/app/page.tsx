@@ -1956,7 +1956,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
   const hubs = [
     { href: "/hubs/bioinformatics", number: "01", title: fa ? "بیوانفورماتیک" : "Bioinformatics", desc: fa ? "تحلیل داده‌های زیستی، ژنومیک و پروتئومیک" : "Biological data, genomics and proteomics" },
     { href: "/hubs/molecular-biology", number: "02", title: fa ? "زیست‌شناسی مولکولی" : "Molecular Biology", desc: fa ? "ابزارهای آزمایشگاهی، طراحی و تحلیل مولکولی" : "Molecular tools, assay design and analysis" },
-    { href: "/hubs/pharma", number: "03", title: fa ? "هوشمندی داروسازی" : "Pharma Intelligence", desc: fa ? "اهداف دارویی، مکانیسم‌ها و پژوهش توسعه دارو" : "Drug targets, mechanisms and R&D intelligence" },
+    { href: "/hubs/pharma", number: "03", title: fa ? "هوشمندی صنعت دارو" : "Pharma Intelligence", desc: fa ? "بینش رقابتی، خطوط توسعه، شواهد و فرصت‌های صنعت دارو" : "Competitive insight, pipelines, evidence and pharma opportunities" },
     { href: "/hubs/cell-gene-therapy", number: "04", title: fa ? "سلول‌درمانی و ژن‌درمانی" : "Cell & Gene Therapy", desc: fa ? "شواهد، مطالعات بالینی و نوآوری‌های درمانی" : "Evidence, clinical studies and therapeutic innovation" },
     { href: "/hubs/research-education", number: "05", title: fa ? "پژوهش و آموزش" : "Research & Education", desc: fa ? "راهنماها، روش‌ها و یادگیری مبتنی بر شواهد" : "Guides, methods and evidence-led learning" },
     { href: "/hubs/collaboration", number: "06", title: fa ? "همکاری علمی" : "Scientific Collaboration", desc: fa ? "خدمات پژوهشی و مشارکت‌های دانشگاهی و صنعتی" : "Research services and institutional partnerships" },
@@ -1982,25 +1982,25 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         <div aria-hidden="true" className="absolute -right-20 bottom-0 -z-10 h-72 w-72 rounded-full border border-slate-200" />
         <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-4 py-2 text-xs font-bold tracking-[.16em] text-emerald-800 shadow-sm">
           <i className="h-2 w-2 rounded-full bg-emerald-500" />
-          {fa ? "هوشمندی برای علوم زیستی" : "INTELLIGENCE FOR LIFE SCIENCES"}
+          {fa ? "اکوسیستم یکپارچه دانش و نوآوری زیستی" : "A CONNECTED LIFE SCIENCES ECOSYSTEM"}
         </span>
         <h1 className="mx-auto mt-7 max-w-4xl text-4xl font-extrabold leading-tight tracking-tight text-[#14233f] md:text-6xl">
-          {fa ? "BioAIFlow؛ افق تازه‌ای برای پژوهش در علوم زیستی" : "BioAIFlow — The Intelligence Layer for Life Sciences"}
+          {fa ? "دروازه‌ای هوشمند به جهان علوم زیستی" : "An Intelligent Gateway to Life Sciences"}
         </h1>
         <p className="mx-auto mt-6 max-w-3xl text-base leading-8 text-slate-600 md:text-lg">
           {fa
-            ? "یک بستر یکپارچه برای دسترسی به دانش، ابزارهای تحلیلی، هوشمندی پژوهشی و همکاری علمی؛ از زیست‌شناسی مولکولی و بیوانفورماتیک تا توسعه دارو و درمان‌های پیشرفته."
-            : "An integrated environment for scientific knowledge, analytical tools, research intelligence and collaboration — spanning molecular biology, bioinformatics, drug development and advanced therapies."}
+            ? "BioAIFlow فضایی یکپارچه برای کشف دانش، دسترسی به ابزارهای تخصصی، تحلیل شواهد، شناخت فناوری‌ها و ایجاد فرصت‌های همکاری در سراسر علوم زیستی است؛ از پژوهش‌های مولکولی و بیوانفورماتیک تا صنعت دارو و درمان‌های پیشرفته."
+            : "A connected environment to explore scientific knowledge, specialist tools, evidence, emerging technologies and collaboration opportunities across molecular biology, bioinformatics, pharma and advanced therapies."}
         </p>
         <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-500">
-          {fa ? "برای شروع، حوزه‌ای را انتخاب کنید که به هدف پژوهشی شما نزدیک‌تر است." : "Choose the specialist path that best matches your research goals."}
+          {fa ? "مسیر تخصصی متناسب با نیاز علمی یا حرفه‌ای خود را انتخاب کنید." : "Choose the specialist path that best fits your scientific or professional goals."}
         </p>
       </section>
 
       <section aria-labelledby="gateway-paths-title" className="px-5 pb-12 md:px-10 md:pb-16">
         <div className="mx-auto mb-7 max-w-3xl text-center">
-          <p className="text-xs font-extrabold tracking-[.2em] text-emerald-700">{fa ? "شش مسیر تخصصی، یک اکوسیستم علمی" : "SIX SPECIALIST PATHS · ONE SCIENTIFIC ECOSYSTEM"}</p>
-          <h2 id="gateway-paths-title" className="mt-3 text-2xl font-extrabold text-[#14233f] md:text-3xl">{fa ? "از کجا می‌خواهید شروع کنید؟" : "Where would you like to begin?"}</h2>
+          <p className="text-xs font-extrabold tracking-[.2em] text-emerald-700">{fa ? "شش حوزه تخصصی، یک جهان به‌هم‌پیوسته" : "SIX SPECIALIST HUBS · ONE CONNECTED ECOSYSTEM"}</p>
+          <h2 id="gateway-paths-title" className="mt-3 text-2xl font-extrabold text-[#14233f] md:text-3xl">{fa ? "جهان تخصصی خود را انتخاب کنید" : "Choose your specialist destination"}</h2>
         </div>
         <div className="mx-auto grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {hubs.map((hub) => (
