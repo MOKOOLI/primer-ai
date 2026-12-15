@@ -93,6 +93,9 @@ def _normalise_publication(payload: dict | list) -> dict:
     title = _preferred_title(payload)
     family_uri = first("familyMemberOf")
     family_id = family_uri.rstrip("/").rsplit("/", 1)[-1] if family_uri else None
+    kind_value = first("publicationKindLabel", "publicationKind")
+    if kind_value and kind_value.startswith(("http://", "https://")):
+        kind_value = kind_value.rstrip("/").rsplit("/", 1)[-1]
     applicants = list(dict.fromkeys(
         by_name.get("applicantName", []) + by_name.get("applicantLabel", [])
     ))
@@ -102,7 +105,7 @@ def _normalise_publication(payload: dict | list) -> dict:
         "publication_date": first("publicationDate"),
         "application_number": first("applicationNumber"),
         "publication_number": first("publicationNumber"),
-        "publication_kind": first("publicationKindLabel", "publicationKind"),
+        "publication_kind": kind_value,
         "family_identifier": family_id,
         "available_fields": sorted(by_name.keys()),
     }
