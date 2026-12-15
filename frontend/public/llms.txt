@@ -23,6 +23,7 @@ BioAIFlow brings together browser-based molecular biology tools, research learni
 - [CRISPR Guide Design](https://www.bioaiflow.ir/tools/crispr-guide-design): CRISPR guide RNA candidate exploration.
 - [Gene and Protein Explorer](https://www.bioaiflow.ir/tools/gene-protein-explorer): gene and protein research exploration.
 - [Pharmaceutical Research Data Bank](https://www.bioaiflow.ir/research/pharma-data-bank): pharmaceutical research data discovery.
+- [Research Copilot](https://www.bioaiflow.ir/research-copilot): an authenticated research-assistance interface for molecular biology and bioinformatics questions. Use requires an account session and explicit consent before questions are sent to the configured external AI provider; conversation history is held in the browser session and is not described as a persistent cloud project.
 
 ## Bioinformatics and research support
 
