@@ -23,11 +23,11 @@ export default function BioToolsPanel({ call, lang }: Props) {
     L("qPCR development", "توسعهٔ qPCR"), L("Variants & primers", "واریانت و پرایمر"), L("Plate planner", "طراح پلیت")];
   const SEARCH_TERMS = [
     "sequence DNA FASTA GenBank ORF توالی دی ان ای ژن",
-    "alignment conservation BLAST protein nucleotide هم ترازی حفاظت شدگی",
+    "alignment conservation BLAST protein nucleotide sequence similarity هم ترازی حفاظت شدگی بلاست",
     "enrichment pathway gene list STRING network GO KEGG غنی سازی مسیر ژن شبکه پروتئین",
-    "GEO datasets NCBI expression RNA sequencing data داده بیان ژن",
+    "GEO datasets NCBI expression RNA sequencing RNA-seq RNAseq transcriptomics differential expression omics data داده بیان ژن ترنسکریپتومیکس",
     "qPCR PCR standard curve efficiency geNorm MIQE Ct کنترل کیفیت",
-    "variants SNP HGVS VEP primer design پرایمر واریانت جهش",
+    "variants SNP HGVS VEP primer design CRISPR guide RNA gRNA پرایمر واریانت جهش",
     "plate planner qPCR layout 96 384 well پلیت چیدمان",
   ];
   const normalizeSearch = (value: string) => value.toLocaleLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").trim();
