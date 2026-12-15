@@ -1,0 +1,81 @@
+"""Lightweight EPO Linked Open EP Data lookup.
+
+This is a bibliographic reference lookup, not a legal-status or FTO service.
+The provider describes this API as occasional/light use and updates its dataset weekly.
+"""
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from urllib.parse import quote
+
+import requests
+
+EPO_BASE = "https://data.epo.org/linked-data/data/publication"
+EPO_LICENSE = "CC BY 4.0"
+MAX_RESPONSE_BYTES = 250_000
+HEADERS = {"Accept": "application/json", "User-Agent": "PrimerAI research workbench"}
+
+
+def lookup_epo_publication(authority: str, publication_number: str, kind: str = "A1", publication_date: str = "-") -> dict:
+    office = str(authority).strip().upper()
+    number = re.sub(r"\s+", "", str(publication_number))
+    pub_kind = str(kind).strip().upper()
+    pub_date = str(publication_date).strip()
+
+    if not re.fullmatch(r"[A-Z]{2}", office):
+        raise ValueError("Authority must be a two-letter WIPO ST.3 code")
+    if not re.fullmatch(r"[0-9]{1,15}", number):
+        raise ValueError("Publication number must contain 1–15 digits")
+    if not re.fullmatch(r"[A-Z][0-9A-Z]?", pub_kind):
+        raise ValueError("Publication kind must be a valid short code such as A1 or B2")
+    if pub_date != "-" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", pub_date):
+        raise ValueError("Publication date must be YYYY-MM-DD or '-'")
+
+    url = f"{EPO_BASE}/{quote(office, safe='')}/{quote(number, safe='')}/{quote(pub_kind, safe='')}/{quote(pub_date, safe='')}.json"
+    try:
+        with requests.get(url, headers=HEADERS, timeout=(5, 25), stream=True, allow_redirects=False) as response:
+            if response.status_code == 404:
+                return {
+                    "found": False, "authority": office, "publication_number": number,
+                    "publication_kind": pub_kind, "source_url": url,
+                    "provider": "EPO Linked Open EP Data", "license": EPO_LICENSE,
+                    "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                    "note": "No matching bibliographic record was returned. This does not establish that no patent exists.",
+                }
+            response.raise_for_status()
+            declared = response.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
+                raise RuntimeError("EPO response exceeds the size limit")
+            chunks, size = [], 0
+            for chunk in response.iter_content(16_384):
+                size += len(chunk)
+                if size > MAX_RESPONSE_BYTES:
+                    raise RuntimeError("EPO response exceeds the size limit")
+                chunks.append(chunk)
+        payload = json.loads(b"".join(chunks))
+    except (requests.RequestException, ValueError) as exc:
+        raise RuntimeError("EPO Linked Open Data is unavailable or returned invalid JSON") from exc
+
+    if not isinstance(payload, (dict, list)):
+        raise RuntimeError("EPO returned an unexpected record format")
+    return {
+        "found": True,
+        "authority": office,
+        "publication_number": number,
+        "publication_kind": pub_kind,
+        "publication_date_requested": None if pub_date == "-" else pub_date,
+        "record": payload,
+        "source_url": url,
+        "provider": "EPO Linked Open EP Data",
+        "license": EPO_LICENSE,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "legal_status_verified": False,
+        "expiry_date_verified": False,
+        "note": (
+            "Bibliographic reference data only. Linked Open EP Data is intended for occasional/light use, "
+            "is updated weekly, and is not an official publication or legal-status register. "
+            "Verify legal status, claims, expiry and freedom to operate in the relevant official register."
+        ),
+    }
