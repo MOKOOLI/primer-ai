@@ -24,6 +24,18 @@ class EpoNormalisationTests(unittest.TestCase):
         self.assertIsNone(result["application_number"])
         self.assertEqual(result["applicants"], [])
 
+    def test_prefers_english_title_when_multiple_languages_are_present(self):
+        payload = {
+            "@graph": [{
+                "http://data.epo.org/linked-data/def/patent/titleOfInvention": [
+                    {"@value": "Composition de thérapie cellulaire", "@language": "fr"},
+                    {"@value": "Cell therapy composition", "@language": "en"},
+                ]
+            }]
+        }
+        result = _normalise_publication(payload)
+        self.assertEqual(result["title"], "Cell therapy composition")
+
     def test_empty_record_returns_empty_summary(self):
         result = _normalise_publication({})
         self.assertIsNone(result["title"])
