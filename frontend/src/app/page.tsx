@@ -2023,7 +2023,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
 }
 
 export default function Home() {
-  const [lang, setLang] = useState<Lang>("en");
+  const [lang, setLang] = useState<Lang>("fa");
   const [tab, setTab] = useState<TabId>("design");
   const [token, setToken] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ msg: string; kind: "error" | "ok" } | null>(null);
