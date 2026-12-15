@@ -32,6 +32,9 @@ const jsonLd = {
       author: { "@type": "Organization", name: "BioAIFlow", url: SITE },
       publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE },
       inLanguage: "en",
+      dateModified: "2026-12-15",
+      articleSection: "RT-qPCR assay design",
+      keywords: ["qPCR primer design", "RT-qPCR", "amplicon design", "primer specificity", "amplification efficiency", "MIQE"],
     },
     {
       "@type": "BreadcrumbList",
@@ -95,6 +98,15 @@ export default function Page() {
         <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6">
           Important: numerical ranges in this guide are starting points, not universal specifications. Confirm design choices against the assay chemistry, organism, target sequence and laboratory protocol.
         </div>
+        <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="text-xl font-bold text-slate-950">qPCR primer design: the short answer</h2>
+          <p className="leading-7 text-slate-700">A reliable qPCR primer pair is selected for the intended transcript and assay—not from melting temperature or GC content alone. Start by confirming the reference sequence and isoforms, choose a practical amplicon, screen primer thermodynamics and secondary structures, check sequence specificity, then validate efficiency and product identity with appropriate controls.</p>
+          <ul className="list-disc space-y-1 ps-6 leading-7 text-slate-700">
+            <li>Common starting ranges include an approximately 70–150 bp amplicon and primers around 18–25 nucleotides.</li>
+            <li>Primer Tm near 60 °C and GC content around 40–60% are screening guides, not universal rules.</li>
+            <li>Confirm specificity, genomic-DNA risk, amplification efficiency and reference-gene stability experimentally.</li>
+          </ul>
+        </section>
         {sections.map((section) => (
           <section key={section.title} className="space-y-3">
             <h2 className="text-2xl font-bold text-slate-950">{section.title}</h2>
@@ -112,6 +124,13 @@ export default function Page() {
             <li>Plan no-template, minus-RT and reference-gene controls where relevant.</li>
             <li>Assess amplification efficiency and document validation evidence.</li>
           </ul>
+        </section>
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="text-2xl font-bold text-slate-950">qPCR primer design FAQs</h2>
+          <div><h3 className="font-semibold text-slate-900">What is a suitable qPCR amplicon length?</h3><p className="mt-1 leading-7 text-slate-700">An amplicon around 70–150 bp is a common starting range, particularly for many real-time PCR assays. The best size depends on sequence context, assay chemistry, instrument and sample quality; confirm performance experimentally.</p></div>
+          <div><h3 className="font-semibold text-slate-900">Should both qPCR primers have exactly the same Tm?</h3><p className="mt-1 leading-7 text-slate-700">The forward and reverse primers should have compatible melting temperatures under the same calculation assumptions. A small Tm difference is generally preferred, but calculated Tm is an estimate and should be checked against the reaction conditions and assay performance.</p></div>
+          <div><h3 className="font-semibold text-slate-900">Are exon-junction primers always required for gene-expression qPCR?</h3><p className="mt-1 leading-7 text-slate-700">No. An exon–exon junction or intron-spanning design can reduce genomic-DNA amplification when transcript structure permits, but it does not replace appropriate RNA treatment and minus-RT controls. The design must also cover the intended transcript isoforms.</p></div>
+          <div><h3 className="font-semibold text-slate-900">Is an in-silico specificity check enough to validate a primer pair?</h3><p className="mt-1 leading-7 text-slate-700">No. In-silico checks identify likely off-targets, but laboratory validation is still needed. Review amplification and melt curves, controls, product identity and efficiency in the intended assay system.</p></div>
         </section>
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-bold text-slate-950">Primary tools and reporting guidance</h2>
