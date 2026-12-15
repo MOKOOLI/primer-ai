@@ -111,6 +111,58 @@ def _normalise_publication(payload: dict | list) -> dict:
     }
 
 
+
+def lookup_epo_simple_family(family_identifier: str) -> dict:
+    """Retrieve one EPO DOCDB simple-family record by its numeric identifier."""
+    family_id = str(family_identifier).strip()
+    if not re.fullmatch(r"[0-9]{1,15}", family_id):
+        raise ValueError("EPO simple-family identifier must contain 1–15 digits")
+
+    url = f"https://data.epo.org/linked-data/data/simple-family/{quote(family_id, safe='')}.json"
+    try:
+        with requests.get(url, headers=HEADERS, timeout=(5, 25), stream=True, allow_redirects=False) as response:
+            if response.status_code == 404:
+                return {
+                    "found": False,
+                    "family_identifier": family_id,
+                    "source_url": url,
+                    "provider": "EPO Linked Open EP Data",
+                    "license": EPO_LICENSE,
+                    "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                    "note": "No matching simple-family record was returned; this does not establish that no related patent exists.",
+                }
+            response.raise_for_status()
+            declared = response.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
+                raise RuntimeError("EPO response exceeds the size limit")
+            chunks, size = [], 0
+            for chunk in response.iter_content(16_384):
+                size += len(chunk)
+                if size > MAX_RESPONSE_BYTES:
+                    raise RuntimeError("EPO response exceeds the size limit")
+                chunks.append(chunk)
+        payload = json.loads(b"".join(chunks))
+    except (requests.RequestException, ValueError) as exc:
+        raise RuntimeError("EPO Linked Open Data is unavailable or returned invalid JSON") from exc
+
+    if not isinstance(payload, (dict, list)):
+        raise RuntimeError("EPO returned an unexpected simple-family format")
+    return {
+        "found": True,
+        "family_identifier": family_id,
+        "record": payload,
+        "source_url": url,
+        "provider": "EPO Linked Open EP Data",
+        "license": EPO_LICENSE,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "legal_status_verified": False,
+        "note": (
+            "DOCDB simple-family reference data only. Family membership is not a legal-status, "
+            "claim-scope, expiry or freedom-to-operate conclusion. Verify each member in official registers."
+        ),
+    }
+
+
 def lookup_epo_publication(authority: str, publication_number: str, kind: str = "A1", publication_date: str = "-") -> dict:
     office = str(authority).strip().upper()
     number = re.sub(r"\s+", "", str(publication_number))
