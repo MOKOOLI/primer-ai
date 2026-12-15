@@ -509,11 +509,7 @@ def register_research_routes(
 
         async def safe_source(provider, loader):
             try:
-                payload, fetched_at = await cached(
-                    f"competitor-landscape:{provider}:{digest}",
-                    loader,
-                    CATALOG_CACHE_TTL,
-                )
+                payload, fetched_at = await loader()
                 return {
                     "provider": provider,
                     "items": payload.get("items", []) if isinstance(payload, dict) else payload,
