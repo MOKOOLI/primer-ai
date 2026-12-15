@@ -30,7 +30,7 @@ export default function BioToolsPanel({ call, lang }: Props) {
     "variants SNP HGVS VEP primer design CRISPR guide RNA gRNA پرایمر واریانت جهش",
     "plate planner qPCR layout 96 384 well پلیت چیدمان",
   ];
-  const normalizeSearch = (value: string) => value.toLocaleLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").trim();
+  const normalizeSearch = (value: string) => value.toLocaleLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
   const [toolSearch, setToolSearch] = useState("");
   const normalizedSearch = normalizeSearch(toolSearch);
   const searchMatches = TABS.map((name, i) => ({ name, i, terms: SEARCH_TERMS[i] }))
