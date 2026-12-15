@@ -366,7 +366,23 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
         {epoData && <div className="space-y-2 rounded-lg border border-white/10 bg-slate-950/50 p-3">
           <p className="text-xs font-semibold text-emerald-100">{epoData.found ? (fa ? "رکورد کتاب‌شناختی دریافت شد" : "Bibliographic record retrieved") : (fa ? "رکوردی پیدا نشد" : "No matching record returned")}</p>
           <p className="text-[11px] text-slate-300">{fa ? "منبع: EPO Linked Open EP Data · مجوز CC BY 4.0 · وضعیت حقوقی و تاریخ انقضا تأیید نشده‌اند." : "Source: EPO Linked Open EP Data · CC BY 4.0 · Legal status and expiry are not verified."}</p>
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-black/30 p-2 text-[10px] leading-5 text-slate-200">{JSON.stringify(epoData.record ?? epoData, null, 2)}</pre>
+          {epoData.summary && <dl className="grid gap-2 rounded-lg border border-emerald-300/15 bg-emerald-300/5 p-3 text-xs sm:grid-cols-2">
+            {([
+              [fa ? "عنوان اختراع" : "Invention title", epoData.summary.title],
+              [fa ? "متقاضی / دارنده (در صورت ارائه منبع)" : "Applicant (if supplied)", (epoData.summary.applicants || []).join(" · ")],
+              [fa ? "تاریخ انتشار" : "Publication date", epoData.summary.publication_date],
+              [fa ? "شماره درخواست" : "Application number", epoData.summary.application_number],
+              [fa ? "شماره انتشار" : "Publication number", epoData.summary.publication_number],
+              [fa ? "نوع انتشار" : "Publication kind", epoData.summary.publication_kind],
+              [fa ? "شناسه خانواده" : "Family identifier", epoData.summary.family_identifier],
+            ] as [string, string | null | undefined][]).filter(([, value]) => Boolean(value)).map(([name, value]) =>
+              <div key={name} className="min-w-0"><dt className="text-slate-400">{name}</dt><dd className="mt-1 break-words font-medium text-white">{value}</dd></div>
+            )}
+          </dl>}
+          <details className="rounded-lg border border-white/10 bg-black/20 p-2">
+            <summary className="cursor-pointer text-xs text-emerald-200">{fa ? "مشاهده پاسخ خام منبع" : "View raw source response"}</summary>
+            <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-black/30 p-2 text-[10px] leading-5 text-slate-200">{JSON.stringify(epoData.record ?? epoData, null, 2)}</pre>
+          </details>
           {epoData.source_url && <a href={epoData.source_url} target="_blank" rel="noreferrer" className="text-xs text-emerald-200 underline">{fa ? "باز کردن رکورد منبع" : "Open source record"}</a>}
         </div>}
       </section>
