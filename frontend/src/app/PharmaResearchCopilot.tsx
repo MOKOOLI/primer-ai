@@ -35,6 +35,7 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
   const [landscapeData, setLandscapeData] = useState<any>(null);
   const [landscapeBusy, setLandscapeBusy] = useState(false);
   const [landscapeError, setLandscapeError] = useState("");
+  const [patentQuery, setPatentQuery] = useState("");
 
   async function runLandscape() {
     const term = landscapeQuery.trim();
@@ -282,6 +283,31 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
           <p className="text-[11px] leading-5 text-amber-100/90">{fa ? "این مقایسه توصیفی است؛ اشتراک هدف یا مکانیسم، هم‌ارزی بالینی، رقابت تجاری، اثربخشی یا ایمنی را اثبات نمی‌کند." : "Descriptive comparison only: shared targets or mechanisms do not establish clinical equivalence, competitive status, efficacy or safety."}</p>
         </div>}
       </div>
+
+      <section className="space-y-3 rounded-xl border border-amber-300/20 bg-slate-900/60 p-4">
+        <div>
+          <h3 className="text-sm font-bold text-amber-100">{fa ? "جست‌وجوی پتنت و انحصار دارویی" : "Patent & pharmaceutical exclusivity search"}</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-300">{fa ? "نام ماده مؤثره، نام دارو، هدف مولکولی یا نام شرکت را وارد کنید و جست‌وجو را در پایگاه‌های عمومی پتنت باز کنید." : "Enter an active ingredient, drug, molecular target or company name and open searches in public patent databases."}</p>
+        </div>
+        <input value={patentQuery} onChange={(e) => setPatentQuery(e.target.value)}
+          aria-label={fa ? "عبارت جست‌وجوی پتنت" : "Patent search query"}
+          placeholder={fa ? "مثلاً semaglutide یا GLP-1 receptor" : "e.g. semaglutide or GLP-1 receptor"}
+          className="w-full rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-amber-300" />
+        <div className="flex flex-wrap gap-2">
+          {[
+            { label: "Google Patents", url: `https://patents.google.com/?q=${encodeURIComponent(patentQuery.trim())}` },
+            { label: "Espacenet (EPO)", url: `https://worldwide.espacenet.com/patent/search?q=${encodeURIComponent(patentQuery.trim())}` },
+            { label: "WIPO PATENTSCOPE", url: "https://patentscope.wipo.int/search/en/search.jsf" },
+            { label: "USPTO Patent Public Search", url: "https://ppubs.uspto.gov/pubwebapp/" },
+          ].map((source) => <a key={source.label} href={source.url} target="_blank" rel="noreferrer"
+            aria-disabled={patentQuery.trim().length < 2}
+            onClick={(e) => { if (patentQuery.trim().length < 2 && source.label !== "WIPO PATENTSCOPE" && source.label !== "USPTO Patent Public Search") e.preventDefault(); }}
+            className="rounded-lg border border-amber-200/20 bg-amber-100/10 px-3 py-2 text-[11px] font-medium text-amber-100 hover:bg-amber-100/20">
+            {source.label}
+          </a>)}
+        </div>
+        <p className="text-[11px] leading-5 text-amber-100/90">{fa ? "این بخش جست‌وجوی خارجی را باز می‌کند و هنوز پتنت‌ها را خودکار واکشی، تطبیق یا تحلیل حقوقی نمی‌کند. تاریخ انقضا، وضعیت اعتبار، خانواده پتنت، claims و آزادی بهره‌برداری (FTO) باید از پرونده رسمی و با بررسی متخصص مالکیت فکری تأیید شوند." : "This opens external search portals; it does not yet ingest, match or provide legal analysis of patent records. Expiry, legal status, patent family, claims and freedom to operate (FTO) must be verified against official records with qualified IP review."}</p>
+      </section>
 
       <p className="border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-400">
         {fa
