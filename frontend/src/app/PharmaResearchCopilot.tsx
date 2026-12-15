@@ -48,6 +48,32 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
   const [patentUrl, setPatentUrl] = useState("");
   const [patentNotes, setPatentNotes] = useState("");
   const [patentSaveError, setPatentSaveError] = useState("");
+  const [epoAuthority, setEpoAuthority] = useState("EP");
+  const [epoNumber, setEpoNumber] = useState("");
+  const [epoKind, setEpoKind] = useState("A1");
+  const [epoDate, setEpoDate] = useState("-");
+  const [epoData, setEpoData] = useState<any>(null);
+  const [epoBusy, setEpoBusy] = useState(false);
+  const [epoError, setEpoError] = useState("");
+
+  async function runEpoLookup() {
+    const number = epoNumber.trim();
+    if (!/^[0-9]{1,15}$/.test(number) || !/^[A-Z]{2}$/.test(epoAuthority) || epoBusy) {
+      setEpoError(fa ? "کد کشور دوحرفی و شماره انتشار عددی معتبر وارد کنید." : "Enter a two-letter authority code and a numeric publication number.");
+      return;
+    }
+    setEpoBusy(true);
+    setEpoError("");
+    try {
+      const params = new URLSearchParams({ publication_kind: epoKind, publication_date: epoDate || "-" });
+      setEpoData(await call(`/pharma/patents/epo/${encodeURIComponent(epoAuthority)}/${encodeURIComponent(number)}?${params.toString()}`));
+    } catch (e: any) {
+      setEpoData(null);
+      setEpoError(String(e?.message || (fa ? "واکشی اطلاعات EPO ناموفق بود." : "EPO lookup failed.")));
+    } finally {
+      setEpoBusy(false);
+    }
+  }
 
   async function runLandscape() {
     const term = landscapeQuery.trim();
@@ -319,6 +345,30 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
           </a>)}
         </div>
         <p className="text-[11px] leading-5 text-amber-100/90">{fa ? "این بخش جست‌وجوی خارجی را باز می‌کند و هنوز پتنت‌ها را خودکار واکشی، تطبیق یا تحلیل حقوقی نمی‌کند. تاریخ انقضا، وضعیت اعتبار، خانواده پتنت، claims و آزادی بهره‌برداری (FTO) باید از پرونده رسمی و با بررسی متخصص مالکیت فکری تأیید شوند." : "This opens external search portals; it does not yet ingest, match or provide legal analysis of patent records. Expiry, legal status, patent family, claims and freedom to operate (FTO) must be verified against official records with qualified IP review."}</p>
+      </section>
+
+      <section className="space-y-3 rounded-xl border border-emerald-300/20 bg-slate-900/60 p-4">
+        <div>
+          <h3 className="text-sm font-bold text-emerald-100">{fa ? "واکشی شناسه‌محور از EPO (رایگان)" : "EPO publication lookup (free)"}</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-300">{fa ? "با شماره انتشار، داده کتاب‌شناختی منتشرشده را از Linked Open EP Data دریافت کنید. این سرویس جست‌وجوی متنی عمومی یا تأیید وضعیت حقوقی نیست." : "Retrieve bibliographic data for a known publication number from Linked Open EP Data. This is not a general text search or a legal-status verification service."}</p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-4">
+          <label className="text-[11px] text-slate-300">{fa ? "کد مرجع" : "Authority"}<input value={epoAuthority} onChange={(e) => setEpoAuthority(e.target.value.toUpperCase())} maxLength={2} placeholder="EP" className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" /></label>
+          <label className="text-[11px] text-slate-300">{fa ? "شماره انتشار" : "Publication number"}<input value={epoNumber} onChange={(e) => setEpoNumber(e.target.value)} inputMode="numeric" placeholder="1048543" className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" /></label>
+          <label className="text-[11px] text-slate-300">{fa ? "نوع انتشار" : "Publication kind"}<input value={epoKind} onChange={(e) => setEpoKind(e.target.value.toUpperCase())} maxLength={2} placeholder="A1" className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" /></label>
+          <label className="text-[11px] text-slate-300">{fa ? "تاریخ انتشار (اختیاری)" : "Publication date (optional)"}<input value={epoDate} onChange={(e) => setEpoDate(e.target.value)} placeholder="-" className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" /></label>
+        </div>
+        <button type="button" onClick={() => void runEpoLookup()} disabled={epoBusy || !/^[0-9]{1,15}$/.test(epoNumber.trim())}
+          className="rounded-lg bg-emerald-300 px-4 py-2.5 text-xs font-bold text-slate-950 disabled:opacity-50">
+          {epoBusy ? (fa ? "در حال دریافت…" : "Retrieving…") : (fa ? "دریافت رکورد از EPO" : "Retrieve EPO record")}
+        </button>
+        {epoError && <p role="alert" className="text-xs text-rose-200">{epoError}</p>}
+        {epoData && <div className="space-y-2 rounded-lg border border-white/10 bg-slate-950/50 p-3">
+          <p className="text-xs font-semibold text-emerald-100">{epoData.found ? (fa ? "رکورد کتاب‌شناختی دریافت شد" : "Bibliographic record retrieved") : (fa ? "رکوردی پیدا نشد" : "No matching record returned")}</p>
+          <p className="text-[11px] text-slate-300">{fa ? "منبع: EPO Linked Open EP Data · مجوز CC BY 4.0 · وضعیت حقوقی و تاریخ انقضا تأیید نشده‌اند." : "Source: EPO Linked Open EP Data · CC BY 4.0 · Legal status and expiry are not verified."}</p>
+          <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-black/30 p-2 text-[10px] leading-5 text-slate-200">{JSON.stringify(epoData.record ?? epoData, null, 2)}</pre>
+          {epoData.source_url && <a href={epoData.source_url} target="_blank" rel="noreferrer" className="text-xs text-emerald-200 underline">{fa ? "باز کردن رکورد منبع" : "Open source record"}</a>}
+        </div>}
       </section>
 
       <section className="space-y-3 rounded-xl border border-cyan-300/25 bg-white/5 p-4">
