@@ -61,6 +61,7 @@ from pharma_docking import (
     DockingFailed,
 )
 from pharma_intelligence import lookup_fda, lookup_ema, lookup_pubchem
+from pharma_patents import lookup_epo_publication
 from pharma_observability import docking_event, upstream_event
 
 log = logging.getLogger("primerai.pharma")
@@ -272,6 +273,27 @@ def register_research_routes(
             "score_method": "https://platform-docs.opentargets.org/associations",
             "note": "Association scores are not probabilities, treatment recommendations, or drug efficacy.",
         }
+
+    @router.get("/patents/epo/{authority}/{publication_number}")
+    async def epo_patent_publication(
+        authority: str,
+        publication_number: str,
+        publication_kind: str = Query("A1", min_length=1, max_length=2),
+        publication_date: str = Query("-", max_length=10),
+        user=Depends(get_current_user),
+    ):
+        """Retrieve one EPO Linked Open EP bibliographic publication record."""
+        try:
+            return await external_call(
+                lookup_epo_publication, "EPO Linked Open EP Data", "patent_publication",
+                authority, publication_number, publication_kind, publication_date,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            upstream_event(provider="EPO Linked Open EP Data", operation="patent_publication",
+                           ok=False, error="lookup_failed")
+            raise HTTPException(502, "EPO patent reference data unavailable") from exc
 
     @router.get("/intelligence")
     async def research_intelligence(
