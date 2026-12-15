@@ -2018,15 +2018,6 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         </div>
       </section>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-5 text-sm text-slate-500 md:px-10">
-        <span className="font-extrabold text-[#14233f]">Bio<span className="text-emerald-600">AIFlow</span></span>
-        <nav className="flex flex-wrap gap-x-5 gap-y-2">
-          <Link href="/about" className="hover:text-emerald-800">{fa ? "درباره ما" : "About"}</Link>
-          <Link href="/scientific-quality" className="hover:text-emerald-800">{fa ? "کیفیت علمی" : "Quality"}</Link>
-          <Link href="/privacy" className="hover:text-emerald-800">{fa ? "حریم خصوصی" : "Privacy"}</Link>
-          <Link href="/contact" className="hover:text-emerald-800">{fa ? "تماس" : "Contact"}</Link>
-        </nav>
-      </footer>
     </main>
   );
 }
