@@ -36,6 +36,15 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
   const [landscapeBusy, setLandscapeBusy] = useState(false);
   const [landscapeError, setLandscapeError] = useState("");
   const [patentQuery, setPatentQuery] = useState("");
+  const [patentTitle, setPatentTitle] = useState("");
+  const [patentNumber, setPatentNumber] = useState("");
+  const [patentApplicant, setPatentApplicant] = useState("");
+  const [patentJurisdiction, setPatentJurisdiction] = useState("");
+  const [patentStatus, setPatentStatus] = useState("unverified");
+  const [patentFamily, setPatentFamily] = useState("");
+  const [patentUrl, setPatentUrl] = useState("");
+  const [patentNotes, setPatentNotes] = useState("");
+  const [patentSaveError, setPatentSaveError] = useState("");
 
   async function runLandscape() {
     const term = landscapeQuery.trim();
@@ -307,6 +316,59 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
           </a>)}
         </div>
         <p className="text-[11px] leading-5 text-amber-100/90">{fa ? "این بخش جست‌وجوی خارجی را باز می‌کند و هنوز پتنت‌ها را خودکار واکشی، تطبیق یا تحلیل حقوقی نمی‌کند. تاریخ انقضا، وضعیت اعتبار، خانواده پتنت، claims و آزادی بهره‌برداری (FTO) باید از پرونده رسمی و با بررسی متخصص مالکیت فکری تأیید شوند." : "This opens external search portals; it does not yet ingest, match or provide legal analysis of patent records. Expiry, legal status, patent family, claims and freedom to operate (FTO) must be verified against official records with qualified IP review."}</p>
+      </section>
+
+      <section className="space-y-3 rounded-xl border border-emerald-300/20 bg-slate-900/60 p-4">
+        <div>
+          <h3 className="text-sm font-bold text-emerald-100">{fa ? "ثبت شواهد پتنت در بانک سازمان" : "Capture patent evidence in organization bank"}</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-300">{fa ? "اطلاعات یک پرونده عمومی را پس از بررسی انسانی ثبت کنید. این فرم جایگزین واکشی خودکار یا نظر حقوقی نیست." : "Record a public patent document after human review. This form is not automated patent retrieval or a legal opinion."}</p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <input value={patentTitle} onChange={(e) => setPatentTitle(e.target.value)} aria-label={fa ? "عنوان پتنت" : "Patent title"} placeholder={fa ? "عنوان پتنت" : "Patent title"} className="rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" />
+          <input value={patentNumber} onChange={(e) => setPatentNumber(e.target.value)} aria-label={fa ? "شماره انتشار یا درخواست" : "Publication or application number"} placeholder={fa ? "شماره انتشار / درخواست" : "Publication / application number"} className="rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" />
+          <input value={patentApplicant} onChange={(e) => setPatentApplicant(e.target.value)} aria-label={fa ? "متقاضی / دارنده" : "Applicant / assignee"} placeholder={fa ? "متقاضی / دارنده پتنت" : "Applicant / assignee"} className="rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" />
+          <input value={patentJurisdiction} onChange={(e) => setPatentJurisdiction(e.target.value)} aria-label={fa ? "حوزه قضایی" : "Jurisdiction"} placeholder={fa ? "حوزه قضایی؛ مثلاً EP, US, WO" : "Jurisdiction, e.g. EP, US, WO"} className="rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" />
+          <input value={patentFamily} onChange={(e) => setPatentFamily(e.target.value)} aria-label={fa ? "شناسه خانواده پتنت" : "Patent family identifier"} placeholder={fa ? "شناسه خانواده (در صورت اطلاع)" : "Patent family ID (if known)"} className="rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" />
+          <select value={patentStatus} onChange={(e) => setPatentStatus(e.target.value)} aria-label={fa ? "وضعیت بررسی" : "Review status"} className="rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900">
+            <option value="unverified">{fa ? "بررسی‌نشده" : "Not verified"}</option>
+            <option value="application_published">{fa ? "درخواست منتشرشده (طبق منبع)" : "Published application (per source)"}</option>
+            <option value="granted">{fa ? "اعطاشده (طبق منبع)" : "Granted (per source)"}</option>
+            <option value="expired_or_lapsed">{fa ? "منقضی / مختومه (نیازمند تأیید)" : "Expired / lapsed (needs verification)"}</option>
+          </select>
+        </div>
+        <input value={patentUrl} onChange={(e) => setPatentUrl(e.target.value)} aria-label={fa ? "پیوند پرونده رسمی" : "Official document URL"} placeholder="https://…" className="w-full rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" />
+        <textarea value={patentNotes} onChange={(e) => setPatentNotes(e.target.value)} rows={3} aria-label={fa ? "یادداشت تحلیلگر" : "Analyst notes"} placeholder={fa ? "یادداشت، claims مرتبط، تاریخ بررسی و نکات نیازمند راستی‌آزمایی…" : "Analyst notes, relevant claims, review date and items requiring verification…"} className="w-full rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" />
+        {patentSaveError && <p role="alert" className="text-xs text-rose-200">{patentSaveError}</p>}
+        <button type="button" disabled={!onSave || patentTitle.trim().length < 3 || patentNumber.trim().length < 3 || !/^https:\/\//i.test(patentUrl.trim())}
+          onClick={() => {
+            const id = patentNumber.trim().toUpperCase().replace(/[^A-Z0-9.-]/g, "-");
+            if (!id || !/^https:\/\//i.test(patentUrl.trim())) {
+              setPatentSaveError(fa ? "عنوان، شماره پرونده و پیوند HTTPS معتبر لازم است." : "A title, document number and valid HTTPS URL are required.");
+              return;
+            }
+            setPatentSaveError("");
+            onSave?.({
+              id: `PATENT-MANUAL-${id}`,
+              type: "patent",
+              title: patentTitle.trim(),
+              summary: [
+                patentApplicant.trim() ? `Applicant/assignee: ${patentApplicant.trim()}` : "",
+                patentJurisdiction.trim() ? `Jurisdiction: ${patentJurisdiction.trim()}` : "",
+                patentFamily.trim() ? `Family: ${patentFamily.trim()}` : "",
+                `Review status: ${patentStatus}`,
+                patentNotes.trim() ? `Analyst notes: ${patentNotes.trim()}` : "",
+              ].filter(Boolean).join(" | "),
+              url: patentUrl.trim(),
+              provider: "Manual patent evidence capture",
+              license: "User-supplied public-record reference; verify source terms",
+              retrieved_at: new Date().toISOString(),
+              details: { record_type: "patent_evidence", publication_or_application_number: patentNumber.trim(), applicant: patentApplicant.trim(), jurisdiction: patentJurisdiction.trim(), family_identifier: patentFamily.trim(), review_status: patentStatus, analyst_notes: patentNotes.trim(), capture_method: "manual", legal_status_verified: false },
+            } as Result);
+          }}
+          className="rounded-lg bg-emerald-300 px-4 py-2.5 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">
+          {fa ? "ذخیره شواهد در بانک سازمان" : "Save evidence to organization bank"}
+        </button>
+        <p className="text-[11px] leading-5 text-amber-100/90">{fa ? "وضعیت انتخاب‌شده صرفاً برچسب اولیه کاربر است؛ تا زمان تطبیق با رجیستر رسمی، تاریخ اولویت، وضعیت حقوقی، خانواده، claims و انقضا تأییدشده محسوب نمی‌شوند." : "The selected status is only a user-entered label. Priority dates, legal status, family membership, claims and expiry remain unverified until checked against official registers."}</p>
       </section>
 
       <p className="border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-400">
