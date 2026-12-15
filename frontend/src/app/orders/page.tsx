@@ -139,10 +139,13 @@ const deliverables = ["فایل داده پاک‌سازی‌شده","جداول
 const inputClass = "mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10";
 const labelClass = "block text-sm font-bold text-slate-700";
 
+const initialPharmaDetails = { department:"", requester_role:"", nda_status:"not_discussed", procurement_mode:"to_be_discussed", data_classification:"public_or_non_sensitive" };
+
 const initialForm = {full_name:"",email:"",phone:"",institution:"",project_title:"",discipline:"",project_summary:"",data_type:"",sample_size:"",methods_software:"",deadline:"flexible",budget_range:"to_be_discussed",target_journal:"",file_link:"",additional_notes:"",consent:false,website:""};
 
 export default function ResearchOrdersPage() {
   const [form,setForm] = useState(initialForm);
+  const [pharmaDetails,setPharmaDetails] = useState(initialPharmaDetails);
   const [selectedGroups,setSelectedGroups] = useState<string[]>([]);
   const [services,setServices] = useState<string[]>([]);
   const [selectedDeliverables,setSelectedDeliverables] = useState<string[]>([]);
@@ -153,6 +156,7 @@ export default function ResearchOrdersPage() {
   const [result,setResult] = useState<{code?:string;error?:string}|null>(null);
 
   function field(key:keyof typeof form,value:string|boolean){setForm(old=>({...old,[key]:value}));}
+  function pharmaField(key:keyof typeof initialPharmaDetails,value:string){setPharmaDetails(old=>({...old,[key]:value}));}
   function toggleService(groupId:string,item:string){
     const next = services.includes(item) ? services.filter(x=>x!==item) : [...services,item];
     setServices(next);
@@ -169,7 +173,7 @@ export default function ResearchOrdersPage() {
     if(!form.consent){setResult({error:"تأیید اطلاعیه محرمانگی برای ثبت درخواست الزامی است."});return;}
     setLoading(true);
     try{
-      const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
+      const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,additional_notes:(isPharmaRequest?[`اطلاعات تکمیلی درخواست سازمانی:`,`واحد درخواست‌کننده: ${pharmaDetails.department||"اعلام نشده"}`,`سمت متقاضی: ${pharmaDetails.requester_role||"اعلام نشده"}`,`وضعیت NDA: ${pharmaDetails.nda_status}`,`روش خرید/تأمین: ${pharmaDetails.procurement_mode}`,`طبقه‌بندی اطلاعات: ${pharmaDetails.data_classification}`,(form.additional_notes||"").slice(0,1800)].filter(Boolean).join("\n"):form.additional_notes).slice(0,3000),service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok){
         const detail=data?.detail;
@@ -192,7 +196,7 @@ export default function ResearchOrdersPage() {
         throw new Error(message);
       }
       setResult({code:data.order_code||"ثبت شد"});
-      setForm(initialForm);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
+      setForm(initialForm);setPharmaDetails(initialPharmaDetails);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){setResult({error:err instanceof Error?err.message:"خطای ارتباط با سرور."});}
     finally{setLoading(false);}
@@ -258,7 +262,15 @@ export default function ResearchOrdersPage() {
               <label className={labelClass}>شماره تماس / پیام‌رسان<input maxLength={40} className={inputClass} value={form.phone} onChange={e=>field("phone",e.target.value)} placeholder="شماره تماس"/></label>
               <label className={labelClass}>{isPharmaRequest?"نام شرکت دارویی / سازمان *":"دانشگاه، مرکز یا سازمان"}<input required={isPharmaRequest} maxLength={180} className={inputClass} value={form.institution} onChange={e=>field("institution",e.target.value)} placeholder={isPharmaRequest?"نام شرکت و واحد سازمانی":"نام سازمان یا دانشگاه"}/></label>
               <label className={labelClass}>عنوان پروژه / مقاله *<input required minLength={3} maxLength={220} className={inputClass} value={form.project_title} onChange={e=>field("project_title",e.target.value)} placeholder="عنوان یا موضوع پژوهش"/></label>
-              <label className={labelClass}>رشته یا حوزه پژوهش<input maxLength={120} className={inputClass} value={form.discipline} onChange={e=>field("discipline",e.target.value)} placeholder="مثلاً ژنتیک، داروسازی، پزشکی"/></label>
+              <label className={labelClass}>{isPharmaRequest?"حوزه تخصصی پروژه":"رشته یا حوزه پژوهش"}<input maxLength={120} className={inputClass} value={form.discipline} onChange={e=>field("discipline",e.target.value)} placeholder={isPharmaRequest?"مثلاً فارماکولوژی، زیست‌نشانگرها، ژنومیکس":"مثلاً ژنتیک، داروسازی، پزشکی"}/></label>
+              {isPharmaRequest&&<>
+                <label className={labelClass}>واحد درخواست‌کننده *<select required className={inputClass} value={pharmaDetails.department} onChange={e=>pharmaField("department",e.target.value)}><option value="">انتخاب واحد سازمانی</option>{[["rnd","تحقیق‌وتوسعه (R&D)"],["medical","امور پزشکی (Medical Affairs)"],["regulatory","رگولاتوری"],["qa","تضمین کیفیت (QA)"],["qc","کنترل کیفیت (QC)"],["cmc","توسعه و تولید (CMC)"],["bd","توسعه کسب‌وکار و مشارکت‌ها"],["procurement","تدارکات و خرید"],["other","سایر واحدها"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+                <label className={labelClass}>سمت متقاضی<input maxLength={120} className={inputClass} value={pharmaDetails.requester_role} onChange={e=>pharmaField("requester_role",e.target.value)} placeholder="مثلاً مدیر پروژه، کارشناس R&D"/></label>
+                <label className={labelClass}>وضعیت توافق محرمانگی (NDA)<select className={inputClass} value={pharmaDetails.nda_status} onChange={e=>pharmaField("nda_status",e.target.value)}><option value="not_discussed">هنوز مطرح نشده</option><option value="required_before_details">پیش از تبادل جزئیات لازم است</option><option value="already_signed">قبلاً امضا شده است</option><option value="not_required">نیازی نیست</option></select></label>
+                <label className={labelClass}>روش خرید سازمانی<select className={inputClass} value={pharmaDetails.procurement_mode} onChange={e=>pharmaField("procurement_mode",e.target.value)}><option value="to_be_discussed">پس از بررسی مشخص می‌شود</option><option value="purchase_order">سفارش خرید (PO)</option><option value="contract">قرارداد سازمانی</option><option value="direct_invoice">فاکتور مستقیم</option></select></label>
+                <label className={labelClass+" sm:col-span-2"}>سطح اطلاعات قابل اشتراک‌گذاری<select className={inputClass} value={pharmaDetails.data_classification} onChange={e=>pharmaField("data_classification",e.target.value)}><option value="public_or_non_sensitive">اطلاعات عمومی یا غیرحساس</option><option value="internal_non_sensitive">اطلاعات داخلیِ غیرمحرمانه</option><option value="confidential_pending_nda">اطلاعات محرمانه؛ فقط پس از NDA و تأیید مسیر امن</option></select></label>
+                <p className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">تا زمان راه‌اندازی فضای امن سازمانی و توافق حقوقی، فایل محرمانه، داده بیمار یا اطلاعات اختصاصی شرکت را در فرم یا لینک عمومی ارسال نکنید. انتخاب NDA در این فرم به معنی امضای قرارداد یا ایجاد تعهد محرمانگی نیست.</p>
+              </>}
               <label className={labelClass}>نوع داده<select className={inputClass} value={form.data_type} onChange={e=>field("data_type",e.target.value)}><option value="">انتخاب نوع داده</option>{["Excel / CSV","SPSS / SAV","R / RDS","FASTQ / FASTA","Counts / TPM / FPKM","VCF / BAM / CRAM","H5AD / Seurat","PDB / SDF / MOL2","تصاویر آزمایشگاهی","هنوز داده آماده نیست","سایر"].map(x=><option key={x}>{x}</option>)}</select></label>
               <label className={labelClass}>تعداد نمونه، گروه‌ها یا حجم داده<input maxLength={100} className={inputClass} value={form.sample_size} onChange={e=>field("sample_size",e.target.value)} placeholder="مثلاً ۶۰ نمونه، ۳ گروه، ۲ زمان"/></label>
               <label className={labelClass}>مجله هدف<input maxLength={180} className={inputClass} value={form.target_journal} onChange={e=>field("target_journal",e.target.value)} placeholder="در صورت وجود"/></label>
