@@ -3,11 +3,11 @@ import type { Metadata } from "next";
 // Canonical production origin for metadata and social previews.
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const description =
-  "BioAIFlow: online PCR primer design, RT-qPCR, multiplex PCR, Gibson assembly, CRISPR guide exploration and gene/protein research tools.";
+  "BioAIFlow is an integrated life-sciences intelligence platform for bioinformatics, molecular biology, pharmaceutical research, cell and gene therapy, scientific education and collaboration.";
 
 export const primerMetadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "BioAIFlow | Online Bioinformatics & Molecular Biology Tools",
+  title: "BioAIFlow | Life Sciences Intelligence & Research",
   applicationName: "BioAIFlow",
   description,
   verification: {
@@ -22,14 +22,14 @@ export const primerMetadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    title: "BioAIFlow | Online Bioinformatics & Molecular Biology Tools",
+    title: "BioAIFlow | Life Sciences Intelligence & Research",
     description,
     siteName: "BioAIFlow",
-    images: [{ url: "/primer-og.png", width: 1200, height: 630, alt: "BioAIFlow online molecular biology and bioinformatics tools" }],
+    images: [{ url: "/primer-og.png", width: 1200, height: 630, alt: "BioAIFlow life sciences intelligence and research platform" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "BioAIFlow | Online Bioinformatics & Molecular Biology Tools",
+    title: "BioAIFlow | Life Sciences Intelligence & Research",
     description,
     images: ["/primer-og.png"],
   },
