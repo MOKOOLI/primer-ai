@@ -23,20 +23,20 @@ def _local_name(key: str) -> str:
     return str(key).rsplit("#", 1)[-1].rsplit("/", 1)[-1].rsplit(":", 1)[-1]
 
 
-def _walk_jsonld(value):
+def _walk_jsonld(value, parent_name: str | None = None):
     """Yield (property local name, scalar value) pairs from nested JSON-LD."""
     if isinstance(value, dict):
         for key, child in value.items():
             name = _local_name(key)
-            if name in {"@value", "@id"} and isinstance(child, (str, int, float)):
-                yield name, str(child)
+            if name in {"@value", "@id"} and parent_name and isinstance(child, (str, int, float)):
+                yield parent_name, str(child)
             elif isinstance(child, (str, int, float)):
                 yield name, str(child)
             else:
-                yield from _walk_jsonld(child)
+                yield from _walk_jsonld(child, name)
     elif isinstance(value, list):
         for child in value:
-            yield from _walk_jsonld(child)
+            yield from _walk_jsonld(child, parent_name)
 
 
 def _normalise_publication(payload: dict | list) -> dict:
