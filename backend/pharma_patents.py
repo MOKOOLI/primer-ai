@@ -112,6 +112,73 @@ def _normalise_publication(payload: dict | list) -> dict:
 
 
 
+
+def _normalise_simple_family(payload: dict | list) -> dict:
+    """Extract explicit DOCDB family-member links and embedded bibliographic nodes."""
+    member_refs: list[str] = []
+    members: list[dict] = []
+    seen_refs: set[str] = set()
+    seen_members: set[tuple] = set()
+
+    def scalar_values(value):
+        if isinstance(value, dict):
+            if isinstance(value.get("@id"), str):
+                return [value["@id"]]
+            if isinstance(value.get("@value"), (str, int, float)):
+                return [str(value["@value"])]
+            result = []
+            for child in value.values():
+                result.extend(scalar_values(child))
+            return result
+        if isinstance(value, list):
+            result = []
+            for child in value:
+                result.extend(scalar_values(child))
+            return result
+        if isinstance(value, (str, int, float)):
+            return [str(value)]
+        return []
+
+    def visit(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if _local_name(key) == "familyMember":
+                    for ref in scalar_values(value):
+                        if ref.startswith(("http://", "https://")) and ref not in seen_refs:
+                            seen_refs.add(ref)
+                            member_refs.append(ref)
+            local_keys = {_local_name(key) for key in node}
+            if local_keys.intersection({
+                "publicationNumber", "applicationNumber", "titleOfInvention",
+                "publicationDate", "publicationKind", "publicationKindLabel",
+            }):
+                summary = _normalise_publication(node)
+                if any(summary.get(field) for field in (
+                    "publication_number", "application_number", "title", "publication_date"
+                )):
+                    identity = (
+                        summary.get("publication_number"), summary.get("publication_kind"),
+                        summary.get("publication_date"), summary.get("application_number"),
+                        summary.get("title"),
+                    )
+                    if identity not in seen_members:
+                        seen_members.add(identity)
+                        members.append(summary)
+            for child in node.values():
+                visit(child)
+        elif isinstance(node, list):
+            for child in node:
+                visit(child)
+
+    visit(payload)
+    return {
+        "member_references": member_refs,
+        "members": members,
+        "member_reference_count": len(member_refs),
+        "embedded_member_record_count": len(members),
+    }
+
+
 def lookup_epo_simple_family(family_identifier: str) -> dict:
     """Retrieve one EPO DOCDB simple-family record by its numeric identifier."""
     family_id = str(family_identifier).strip()
@@ -151,6 +218,7 @@ def lookup_epo_simple_family(family_identifier: str) -> dict:
         "found": True,
         "family_identifier": family_id,
         "record": payload,
+        "summary": _normalise_simple_family(payload),
         "source_url": url,
         "provider": "EPO Linked Open EP Data",
         "license": EPO_LICENSE,
