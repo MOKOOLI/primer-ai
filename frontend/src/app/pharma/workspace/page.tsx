@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
@@ -58,7 +59,7 @@ export default function PharmaCompanyWorkspacePage() {
     return ()=>{active=false;};
   },[token,selectedId,headers,apiError]);
 
-  async function createOrganization(e:React.FormEvent<HTMLFormElement>){
+  async function createOrganization(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(!newName.trim()||!token)return;
     setSaving(true);setError("");setNotice("");
     try{
@@ -70,7 +71,7 @@ export default function PharmaCompanyWorkspacePage() {
     }catch(e){setError(e instanceof Error?e.message:(fa?"خطا":"Error"));}
     finally{setSaving(false);}
   }
-  const role=(r:string)=>({owner:fa?"مالک":"Owner",admin:fa?"مدیر":"Admin",researcher:fa?"پژوهشگر":"Researcher",viewer:fa?"مشاهده‌گر":"Viewer"}[r]||r);
+  const role=(r:string)=>(({owner:fa?"مالک":"Owner",admin:fa?"مدیر":"Admin",researcher:fa?"پژوهشگر":"Researcher",viewer:fa?"مشاهده‌گر":"Viewer"} as Record<string,string>)[r]||r);
 
   return <main dir={fa?"rtl":"ltr"} className="min-h-screen bg-[#f5f8f7] px-4 py-8 text-slate-800 md:px-8 md:py-12">
     <div className="mx-auto max-w-6xl space-y-7">
