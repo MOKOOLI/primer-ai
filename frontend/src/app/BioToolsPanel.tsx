@@ -84,9 +84,26 @@ export default function BioToolsPanel({ call, lang }: Props) {
 
   return <section id="bio-tools" dir={fa ? "rtl" : "ltr"} aria-labelledby="bio-title" className="space-y-4">
     <div>
-      <h2 id="bio-title" className="text-xl font-bold text-[#16233f]">{L("Bioinformatics tools", "ابزارهای بیوانفورماتیک")}</h2>
-      <p className="mt-1 text-sm text-slate-600">{L("Local calculations and public data services. Results show their source and limits. Research and teaching use only.",
-        "محاسبات محلی و سرویس‌های دادهٔ عمومی. هر نتیجه منبع و محدودیتش را نشان می‌دهد. فقط برای پژوهش و آموزش.")}</p>
+      <h2 id="bio-title" className="text-xl font-bold text-[#16233f]">{L("Bioinformatics workspace", "فضای کار بیوانفورماتیک")}</h2>
+      <p className="mt-1 text-sm text-slate-600">{L("Start with the research question. Choose a workflow below; you do not need to know the tool name. Results include methods, sources and limitations.",
+        "از سؤال پژوهشی شروع کنید. یکی از مسیرهای زیر را انتخاب کنید؛ لازم نیست نام ابزار را بدانید. روش، منبع و محدودیت نتایج نمایش داده می‌شود.")}</p>
+    </div>
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" aria-label={L("Quick-start workflows", "مسیرهای شروع سریع")}>
+      {[
+        { tab: 0, icon: "🧬", title: L("Explore a sequence", "بررسی توالی"), desc: L("GC, ORFs, restriction sites and FASTA/GenBank", "GC، چارچوب‌های خوانش، جایگاه آنزیم‌ها و فایل FASTA/GenBank") },
+        { tab: 2, icon: "🧩", title: L("Understand a gene list", "تحلیل فهرست ژن‌ها"), desc: L("Pathway enrichment and protein interaction network", "غنی‌سازی مسیرها و شبکه برهم‌کنش پروتئین‌ها") },
+        { tab: 3, icon: "🗂️", title: L("Find public datasets", "یافتن داده‌های عمومی"), desc: L("Search NCBI GEO expression studies", "جست‌وجوی مطالعات بیان ژن در NCBI GEO") },
+        { tab: 4, icon: "📈", title: L("Check qPCR quality", "ارزیابی کیفیت qPCR"), desc: L("Standard curve and reference-gene stability", "منحنی استاندارد و پایداری ژن مرجع") },
+      ].map((item) => <button key={item.tab} type="button" onClick={() => { setTab(item.tab); setErr(""); }}
+        className="rounded-xl border border-slate-200 bg-white p-3 text-start shadow-sm transition hover:border-emerald-400 hover:bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        <span className="text-xl" aria-hidden="true">{item.icon}</span>
+        <span className="mt-1 block text-sm font-bold text-[#16233f]">{item.title}</span>
+        <span className="mt-1 block text-xs leading-5 text-slate-600">{item.desc}</span>
+      </button>)}
+    </div>
+    <div className="rounded-xl border border-sky-100 bg-sky-50/70 px-3 py-2 text-xs leading-5 text-sky-950">
+      {L("Need help choosing a method or interpreting an output? Open Ask AI at the bottom of the page. AI use requires sign-in and explicit consent; sharing current analysis context is optional.",
+        "برای انتخاب روش یا تفسیر خروجی کمک می‌خواهید؟ دستیار هوشمند را از پایین صفحه باز کنید. استفاده از AI نیازمند ورود و رضایت صریح است؛ ارسال زمینه تحلیل فعلی اختیاری است.")}
     </div>
     <nav aria-label="tools" className="flex flex-wrap gap-1.5">{TABS.map((n, i) => <button key={n} type="button" aria-current={tab === i ? "page" : undefined} onClick={() => { setTab(i); setErr(""); }}
       className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${tab === i ? "border-[#16233f] bg-[#16233f] text-white" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`}>{n}</button>)}</nav>
