@@ -68,6 +68,7 @@ const L: Record<"en" | "fa", Record<string, string>> = {
     del: "Delete", needOrg: "Create or select an organization first.", needGene: "Select at least one gene.",
     saved: "Project saved", source: "Source", retrieved: "Retrieved", userGene: "added by user", otGene: "Open Targets",
     selected: "selected", open: "Open", refs: "References", login: "Log in to use the Research Data Bank.",
+    opsTitle: "Organization operations", dossierTitle: "New project dossier", dossierPlaceholder: "Dossier title", dossierNote: "Initial project brief or scope", createDossier: "Create dossier", dossiers: "Project dossiers", noDossiers: "No project dossiers yet.", actionTitle: "New task", actionPlaceholder: "Task title", assignee: "Assign to", dueDate: "Due date", createAction: "Add task", actions: "Team tasks", noActions: "No tasks yet.", overdue: "Overdue", workspaceUnavailable: "The operational workspace API is not enabled for this deployment yet.", statusOpen: "Open", statusProgress: "In progress", statusBlocked: "Blocked", statusCompleted: "Completed",
   },
   fa: {
     title: "بانک داده پژوهشی",
@@ -97,6 +98,7 @@ const L: Record<"en" | "fa", Record<string, string>> = {
     del: "حذف", needOrg: "اول یک سازمان بسازید یا انتخاب کنید.", needGene: "حداقل یک ژن انتخاب کنید.",
     saved: "پروژه ذخیره شد", source: "منبع", retrieved: "زمان دریافت", userGene: "افزوده‌ی کاربر", otGene: "Open Targets",
     selected: "انتخاب‌شده", open: "باز کردن", refs: "منابع", login: "برای استفاده از بانک داده پژوهشی وارد شوید.",
+    opsTitle: "مدیریت عملیاتی سازمان", dossierTitle: "پرونده جدید پروژه", dossierPlaceholder: "عنوان پرونده", dossierNote: "شرح اولیه پروژه یا محدوده کار", createDossier: "ایجاد پرونده", dossiers: "پرونده‌های پروژه", noDossiers: "هنوز پرونده‌ای برای پروژه‌ها ایجاد نشده است.", actionTitle: "وظیفه جدید", actionPlaceholder: "عنوان وظیفه", assignee: "ارجاع به", dueDate: "مهلت انجام", createAction: "افزودن وظیفه", actions: "وظایف تیم", noActions: "هنوز وظیفه‌ای ثبت نشده است.", overdue: "عقب‌افتاده", workspaceUnavailable: "رابط عملیاتی فضای کاری هنوز در این نسخه از سرور فعال نیست.", statusOpen: "باز", statusProgress: "در حال انجام", statusBlocked: "متوقف", statusCompleted: "تکمیل‌شده",
   },
 };
 
@@ -135,6 +137,14 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
   const [memberRole, setMemberRole] = useState("researcher");
   const [projects, setProjects] = useState<any[]>([]);
   const [libraryItems, setLibraryItems] = useState<any[]>([]);
+  const [dossiers, setDossiers] = useState<any[]>([]);
+  const [actionItems, setActionItems] = useState<any[]>([]);
+  const [workspaceAvailable, setWorkspaceAvailable] = useState<boolean | null>(null);
+  const [dossierTitle, setDossierTitle] = useState("");
+  const [dossierNote, setDossierNote] = useState("");
+  const [actionTitle, setActionTitle] = useState("");
+  const [actionAssignee, setActionAssignee] = useState("");
+  const [actionDueDate, setActionDueDate] = useState("");
   const [orgDataState, setOrgDataState] = useState<"no-org" | "loading" | "ready" | "error">("no-org");
   const [loadedOrgId, setLoadedOrgId] = useState("");
   const [form, setForm] = useState({ name: "", organism: "Homo sapiens", model_system: "", dose_text: "", duration_text: "", hypothesis: "" });
@@ -162,7 +172,8 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
 
   useEffect(() => {
     let active = true;
-    setProjects([]); setMemberList([]); setLibraryItems([]);
+    setProjects([]); setMemberList([]); setLibraryItems([]); setDossiers([]); setActionItems([]);
+    setWorkspaceAvailable(null);
     if (!orgId) { setOrgDataState("no-org"); return () => { active = false; }; }
     setOrgDataState("loading");
     void (async () => {
@@ -175,6 +186,16 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
         if (!active) return;
         setProjects(p.items || []); setMemberList(m.items || []); setLibraryItems(l.items || []);
         setLoadedOrgId(orgId); setOrgDataState("ready");
+        try {
+          const [d, a] = await Promise.all([
+            call(`/pharma/organizations/${encodeURIComponent(orgId)}/dossiers`) as Promise<any>,
+            call(`/pharma/organizations/${encodeURIComponent(orgId)}/actions`) as Promise<any>,
+          ]);
+          if (!active) return;
+          setDossiers(d.items || []); setActionItems(a.items || []); setWorkspaceAvailable(true);
+        } catch {
+          if (active) setWorkspaceAvailable(false);
+        }
       } catch (e: any) {
         if (!active) return;
         setOrgDataState("error");
@@ -275,6 +296,41 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
   const removeMember = (uid: number) => run(async () => {
     await call(`/pharma/organizations/${encodeURIComponent(orgId)}/members/${uid}`, { method: "DELETE" });
     setMemberList((x) => x.filter((m) => m.user_id !== uid));
+  });
+
+  const createDossier = () => run(async () => {
+    if (!orgId || dossierTitle.trim().length < 2) return;
+    const created = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/dossiers`, {
+      method: "POST",
+      body: JSON.stringify({
+        title: dossierTitle.trim(), project_id: null, note: "Initial project brief",
+        sections: [{ kind: "note", title: "Project brief", text: dossierNote.trim(), data: {} }],
+      }),
+    }) as any;
+    const list = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/dossiers`) as any;
+    setDossiers(list.items || []);
+    setDossierTitle(""); setDossierNote("");
+    notify(`Dossier v${created.version} created`, "ok");
+  });
+
+  const createAction = () => run(async () => {
+    const writers = memberList.filter((m) => ["owner", "admin", "researcher"].includes(m.role));
+    const assignee = Number(writers.some((m) => String(m.user_id) === actionAssignee) ? actionAssignee : writers[0]?.user_id);
+    if (!orgId || actionTitle.trim().length < 3 || !assignee) return;
+    const created = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/actions`, {
+      method: "POST",
+      body: JSON.stringify({ title: actionTitle.trim(), description: "", assignee_user_id: assignee, dossier_id: null, priority: "normal", due_date: actionDueDate || null }),
+    }) as any;
+    setActionItems((items) => [created, ...items]);
+    setActionTitle(""); setActionDueDate("");
+    notify("Task added", "ok");
+  });
+
+  const updateActionStatus = (id: string, status: string) => run(async () => {
+    const updated = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/actions/${encodeURIComponent(id)}`, {
+      method: "PATCH", body: JSON.stringify({ status }),
+    }) as any;
+    setActionItems((items) => items.map((item) => item.id === id ? updated : item));
   });
 
   const saveProject = () => {
@@ -459,6 +515,54 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
             <button type="button" className={primary} disabled={busy || !memberEmail.trim()} onClick={addMember}>{t.addMember}</button></div>}
         </details>}
       </section>
+
+      {orgId && <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="font-bold text-[#16233f]">{t.opsTitle}</h3><p className="mt-1 text-xs text-slate-500">پرونده‌های مستند، وظایف تیم و گردش کار پروژه در محدوده همین سازمان.</p></div>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">{dossiers.length} {t.dossiers} · {actionItems.length} {t.actions}</span>
+        </div>
+        {workspaceAvailable === false ? (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">{t.workspaceUnavailable}</p>
+        ) : workspaceAvailable !== true ? (
+          <p className="text-xs text-slate-500">در حال بررسی دسترسی به ابزارهای عملیاتی…</p>
+        ) : <>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <h4 className="text-sm font-bold">{t.dossierTitle}</h4>
+              <input className={input} value={dossierTitle} onChange={(e) => setDossierTitle(e.target.value)} placeholder={t.dossierPlaceholder} maxLength={200}/>
+              <textarea className={input} rows={3} value={dossierNote} onChange={(e) => setDossierNote(e.target.value)} placeholder={t.dossierNote} maxLength={6000}/>
+              <button type="button" className={primary} disabled={busy || dossierTitle.trim().length < 2} onClick={createDossier}>{t.createDossier}</button>
+              <div className="border-t border-slate-200 pt-3 space-y-2">
+                <h5 className="text-xs font-bold">{t.dossiers} ({dossiers.length})</h5>
+                {!dossiers.length ? <p className="text-xs text-slate-500">{t.noDossiers}</p> : dossiers.map((d) => <article key={d.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
+                  <b className="block text-slate-800">{d.title}</b><span className="mt-1 block text-slate-500">Version {d.latest_version || 0} · {d.updated_at ? new Date(d.updated_at).toLocaleDateString() : ""}</span>
+                </article>)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <h4 className="text-sm font-bold">{t.actionTitle}</h4>
+              <input className={input} value={actionTitle} onChange={(e) => setActionTitle(e.target.value)} placeholder={t.actionPlaceholder} maxLength={180}/>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <select className={input} value={memberList.some((m) => String(m.user_id) === actionAssignee && ["owner", "admin", "researcher"].includes(m.role)) ? actionAssignee : String(memberList.find((m) => ["owner", "admin", "researcher"].includes(m.role))?.user_id || "")} onChange={(e) => setActionAssignee(e.target.value)}>
+                  <option value="">{t.assignee}</option>
+                  {memberList.filter((m) => ["owner", "admin", "researcher"].includes(m.role)).map((m) => <option key={m.user_id} value={m.user_id}>{m.email}</option>)}
+                </select>
+                <label className="text-xs text-slate-600">{t.dueDate}<input type="date" className={input} value={actionDueDate} onChange={(e) => setActionDueDate(e.target.value)}/></label>
+              </div>
+              <button type="button" className={primary} disabled={busy || actionTitle.trim().length < 3 || !memberList.some((m) => ["owner", "admin", "researcher"].includes(m.role))} onClick={createAction}>{t.createAction}</button>
+              <div className="border-t border-slate-200 pt-3 space-y-2">
+                <h5 className="text-xs font-bold">{t.actions} ({actionItems.length})</h5>
+                {!actionItems.length ? <p className="text-xs text-slate-500">{t.noActions}</p> : actionItems.map((a) => <article key={a.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-slate-800">{a.title}</b><select className="rounded-lg border border-slate-200 bg-white px-2 py-1" value={a.status} disabled={busy || !canWrite} onChange={(e) => updateActionStatus(a.id,e.target.value)}>
+                    <option value="open">{t.statusOpen}</option><option value="in_progress">{t.statusProgress}</option><option value="blocked">{t.statusBlocked}</option><option value="completed">{t.statusCompleted}</option><option value="cancelled">Cancelled</option>
+                  </select></div>
+                  <p className="mt-1 text-slate-500">{memberList.find((m) => m.user_id === a.assignee_id)?.email || ("User " + a.assignee_id)}{a.due_date ? " · " + a.due_date : ""}</p>
+                </article>)}
+              </div>
+            </div>
+          </div>
+        </>}
+      </section>}
 
       {orgId && <section className="space-y-3">
         <div>
