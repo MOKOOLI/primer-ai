@@ -21,6 +21,9 @@ export default function PharmaCompanyWorkspacePage() {
   const [saving,setSaving] = useState(false);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
+  const [accessStatus,setAccessStatus] = useState("checking");
+  const [accessOrg,setAccessOrg] = useState("");
+  const [accessPurpose,setAccessPurpose] = useState("");
   const fa = lang === "fa";
   const apiError = fa ? "دریافت اطلاعات ناموفق بود." : "Could not load workspace data.";
   const headers = useCallback(() => ({ "Content-Type":"application/json", Authorization:`Bearer ${token}` }),[token]);
@@ -40,7 +43,9 @@ export default function PharmaCompanyWorkspacePage() {
     const current=window.sessionStorage.getItem("token")||"";
     setToken(current);
     if(!current){setLoading(false);return ()=>window.removeEventListener("bioaiflow:language-change",sync);}
-    loadOrganizations(current).catch(e=>setError(e instanceof Error?e.message:apiError)).finally(()=>setLoading(false));
+    fetch(`${API}/pharma/access/status`,{headers:{Authorization:`Bearer ${current}`},cache:"no-store"})
+      .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||apiError);setAccessStatus(data.status||"not_requested");if(data.status==="approved")await loadOrganizations(current);})
+      .catch(e=>setError(e instanceof Error?e.message:apiError)).finally(()=>setLoading(false));
     return ()=>window.removeEventListener("bioaiflow:language-change",sync);
   },[loadOrganizations,apiError]);
 
@@ -58,6 +63,19 @@ export default function PharmaCompanyWorkspacePage() {
     }).catch(e=>{if(active)setError(e instanceof Error?e.message:apiError);});
     return ()=>{active=false;};
   },[token,selectedId,headers,apiError]);
+
+  async function requestAccess(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();if(!token||!accessOrg.trim()||accessPurpose.trim().length<5)return;
+    setSaving(true);setError("");setNotice("");
+    try{
+      const response=await fetch(`${API}/pharma/access/request`,{method:"POST",headers:headers(),body:JSON.stringify({organization_name:accessOrg.trim(),purpose:accessPurpose.trim()})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.detail||apiError);
+      setAccessStatus(data.status||"pending");setNotice(fa?"درخواست دسترسی برای بررسی ارسال شد.":"Access request submitted for review.");
+      if(data.status==="approved")await loadOrganizations(token);
+    }catch(e){setError(e instanceof Error?e.message:apiError);}
+    finally{setSaving(false);}
+  }
 
   async function createOrganization(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(!newName.trim()||!token)return;
@@ -83,7 +101,15 @@ export default function PharmaCompanyWorkspacePage() {
         <div className="mt-6 flex flex-wrap gap-3"><Link href="/research/pharma-data-bank" className="rounded-xl bg-[#102b3b] px-5 py-3 text-sm font-bold text-white">{fa?"بانک داده پژوهشی":"Research data bank"}</Link><Link href="/orders?sector=pharma" className="rounded-xl border border-teal-800/20 bg-teal-50 px-5 py-3 text-sm font-bold text-teal-900">{fa?"ثبت درخواست خدمات دارویی":"Request pharma services"}</Link></div>
       </header>
       {!token ? <section className="rounded-3xl border border-amber-200 bg-amber-50 p-7"><h2 className="font-bold text-amber-950">{fa?"برای ورود به فضای کاری، ابتدا وارد حساب BioAIFlow شوید.":"Sign in to your BioAIFlow account to access the workspace."}</h2><Link href="/login" className="mt-4 inline-flex rounded-xl bg-[#102b3b] px-5 py-3 text-sm font-bold text-white">{fa?"ورود / ثبت‌نام":"Sign in / Register"}</Link></section>
-      : loading ? <p className="rounded-2xl bg-white p-6 text-sm text-slate-500">{fa?"در حال دریافت اطلاعات…":"Loading workspace…"}</p> : <>
+      : loading ? <p className="rounded-2xl bg-white p-6 text-sm text-slate-500">{fa?"در حال دریافت اطلاعات…":"Loading workspace…"}</p> : accessStatus!=="approved" ? <section className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+        <h2 className="text-xl font-black text-[#102b3b]">{fa?"درخواست دسترسی به هوشمندی صنعت دارو":"Request access to Pharma Intelligence"}</h2>
+        <p className="mt-3 text-sm leading-7 text-slate-600">{accessStatus==="pending"?(fa?"درخواست شما ثبت شده و در انتظار بررسی مدیر سامانه است.":"Your request has been submitted and is awaiting administrator review."):(fa?"برای محافظت از داده‌ها و فضای سازمانی، دسترسی به این بخش پس از بررسی درخواست فعال می‌شود.":"Access is approved by an administrator to protect organization workspaces and data.")}</p>
+        {accessStatus!=="pending"&&<form onSubmit={requestAccess} className="mt-6 grid gap-4 sm:grid-cols-2">
+          <label className="text-sm font-semibold text-slate-700">{fa?"نام شرکت / سازمان":"Company / organization"}<input required minLength={2} maxLength={160} value={accessOrg} onChange={e=>setAccessOrg(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm"/></label>
+          <label className="text-sm font-semibold text-slate-700 sm:col-span-2">{fa?"هدف استفاده و نوع فعالیت تیم":"Purpose and team activity"}<textarea required minLength={5} maxLength={1000} rows={3} value={accessPurpose} onChange={e=>setAccessPurpose(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm"/></label>
+          <button disabled={saving} className="rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">{saving?(fa?"در حال ارسال…":"Submitting…"):(fa?"ارسال درخواست دسترسی":"Submit access request")}</button>
+        </form>}
+      </section> : <>
         <section className="grid gap-6 lg:grid-cols-[.8fr_1.2fr]">
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-black text-[#102b3b]">{fa?"سازمان‌های من":"My organizations"}</h2>
