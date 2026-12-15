@@ -5,8 +5,8 @@ const SITE = "https://www.bioaiflow.ir";
 const URL = SITE + "/learn/qpcr-primer-design-guide";
 
 export const metadata: Metadata = {
-  title: "qPCR Primer Design: Guidelines, Specificity & Validation",
-  description: "A practical qPCR primer design guide covering amplicon size, primer Tm, GC content, exon context, specificity, efficiency and assay validation.",
+  title: "qPCR Primer Design: Amplicon, Specificity & Validation",
+  description: "Learn qPCR primer design, including amplicon size, Tm, GC content, exon context, specificity checks, amplification efficiency and assay controls.",
   alternates: { canonical: "/learn/qpcr-primer-design-guide" },
   twitter: {
     card: "summary_large_image",
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     type: "article",
     url: URL,
     title: "qPCR Primer Design: Practical Guidelines | BioAIFlow",
-    description: "Plan and validate qPCR primer pairs with sequence-specificity, efficiency and control checks.",
+    description: "Plan qPCR primer pairs with sequence-specificity, efficiency and experimental control checks.",
   },
 };
 
