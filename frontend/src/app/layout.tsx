@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Geist, Geist_Mono, Vazirmatn } from "next/font/google";
 import Link from "next/link";
+import GlobalSiteHeader from "./GlobalSiteHeader";
 import { primerMetadata } from "./primer-metadata";
 import "./globals.css";
 
@@ -112,6 +113,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
+        <Suspense fallback={<div className="h-[68px] border-b border-slate-200 bg-white" />}><GlobalSiteHeader /></Suspense>
         {children}
         <footer className="border-t border-slate-200 bg-white px-4 py-6 text-sm text-slate-600">
           <nav aria-label="BioAIFlow resources" className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
@@ -121,7 +123,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/orders" className="underline underline-offset-4">Research Services</Link>
             <Link href="/about" className="underline underline-offset-4">About</Link>
             <Link href="/privacy" className="underline underline-offset-4">Privacy</Link>
-            <a href="https://t.me/Bioaiflow_admin" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Telegram Support</a>
+            <a href="mailto:bioaiflow@gmail.com" className="underline underline-offset-4">Contact admin</a><a href="https://t.me/Bioaiflow_admin" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Telegram Support</a>
           </nav>
           <p className="mx-auto mt-3 max-w-6xl text-center text-xs text-slate-400">Computational research support; results require independent review and appropriate experimental validation.</p>
         </footer>

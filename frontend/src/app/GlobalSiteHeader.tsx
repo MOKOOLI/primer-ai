@@ -1,0 +1,87 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+type Lang = "fa" | "en" | "de" | "fr" | "ru" | "ar" | "zh";
+const languages: { code: Lang; label: string }[] = [
+  { code: "fa", label: "فارسی" },
+  { code: "en", label: "English" },
+  { code: "de", label: "Deutsch" },
+  { code: "fr", label: "Français" },
+  { code: "ru", label: "Русский" },
+  { code: "ar", label: "العربية" },
+  { code: "zh", label: "中文" },
+];
+const entries = [
+  { title: "زیست‌اطلاعاتی", en: "Bioinformatics", href: "/hubs/bioinformatics", terms: "ژنومیک تحلیل داده ژن پروتئین genomics data analysis gene protein" },
+  { title: "زیست‌شناسی مولکولی", en: "Molecular Biology", href: "/hubs/molecular-biology", terms: "پرایمر PCR qPCR توالی یابی آزمایشگاه primer sequencing" },
+  { title: "هوشمندی صنعت دارو", en: "Pharma Intelligence", href: "/hubs/pharma", terms: "داروسازی شرکت دارویی تحقیق و توسعه رقبا pharma drug company R&D" },
+  { title: "سلول و ژن‌درمانی", en: "Cell & Gene Therapy", href: "/hubs/cell-gene-therapy", terms: "کارآزمایی بالینی سلول درمانی ژن درمانی clinical trials cell gene therapy" },
+  { title: "پژوهش و آموزش", en: "Research & Education", href: "/hubs/research-education", terms: "مقاله آموزش پژوهش یادگیری paper education research" },
+  { title: "همکاری علمی", en: "Scientific Collaboration", href: "/hubs/collaboration", terms: "متخصص شبکه همکاری پروژه scientist network collaboration project" },
+  { title: "همه هاب‌های تخصصی", en: "All specialist hubs", href: "/hubs", terms: "هاب‌ها حوزه‌ها مسیرها hubs categories" },
+  { title: "درباره ما", en: "About BioAIFlow", href: "/about", terms: "درباره درباره ما about" },
+  { title: "خدمات پژوهشی", en: "Research services", href: "/orders", terms: "خدمات سفارش پروژه services orders" },
+];
+
+export default function GlobalSiteHeader() {
+  const pathname = usePathname();
+  const [lang, setLang] = useState<Lang>("fa");
+  const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("lang");
+      if (languages.some((item) => item.code === saved)) setLang(saved as Lang);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    const rtl = lang === "fa" || lang === "ar";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = rtl ? "rtl" : "ltr";
+    try { window.localStorage.setItem("lang", lang); } catch {}
+    window.dispatchEvent(new CustomEvent("bioaiflow:language-change", { detail: lang }));
+  }, [lang]);
+
+  useEffect(() => {
+    setSearchOpen(false);
+    setQuery("");
+  }, [pathname]);
+
+  const results = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    if (!q) return entries.slice(0, 6);
+    return entries.filter((item) => (item.title + " " + item.en + " " + item.terms).toLocaleLowerCase().includes(q)).slice(0, 7);
+  }, [query]);
+
+  return (
+    <header className="sticky top-0 z-50 border-b border-slate-200/90 bg-white/95 shadow-[0_4px_18px_-16px_rgba(15,45,55,.35)] backdrop-blur">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 md:px-8">
+        <Link href="/" className="shrink-0 text-xl font-black tracking-tight text-[#153b4a]">BioAIFlow<span className="text-emerald-600">.</span></Link>
+        <div className="order-3 flex w-full flex-1 items-center gap-2 md:order-2 md:w-auto">
+          <div className="relative min-w-0 flex-1">
+            <label htmlFor="bioaiflow-site-search" className="sr-only">جست‌وجو در سایت</label>
+            <input id="bioaiflow-site-search" value={query} onFocus={() => setSearchOpen(true)} onChange={(event) => { setQuery(event.target.value); setSearchOpen(true); }} onKeyDown={(event) => { if (event.key === "Escape") setSearchOpen(false); }} placeholder={lang === "fa" ? "جست‌وجو در BioAIFlow..." : "Search BioAIFlow..."} className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-100" />
+            <button type="button" aria-label="نمایش نتایج جست‌وجو" onClick={() => setSearchOpen((value) => !value)} className="absolute inset-y-0 end-2 px-2 text-slate-500">⌕</button>
+            {searchOpen && <div className="absolute inset-x-0 top-12 z-[60] overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+              <div className="px-3 py-2 text-[11px] font-bold text-slate-400">{lang === "fa" ? "نتایج جست‌وجو و مسیرهای پیشنهادی" : "Search results and destinations"}</div>
+              {results.length ? results.map((item) => <Link key={item.href} href={item.href} onClick={() => setSearchOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="block font-semibold">{lang === "fa" ? item.title : item.en}</span><span className="mt-0.5 block text-[11px] text-slate-400">{item.en}</span></Link>) : <p className="px-3 py-4 text-sm text-slate-500">{lang === "fa" ? "نتیجه‌ای پیدا نشد؛ عبارت دیگری را امتحان کنید." : "No results found. Try another term."}</p>}
+            </div>}
+          </div>
+          <select aria-label="انتخاب زبان" value={lang} onChange={(event) => setLang(event.target.value as Lang)} className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-400">
+            {languages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
+          </select>
+        </div>
+        <nav className="order-2 ms-auto flex shrink-0 items-center gap-3 text-xs font-semibold text-slate-600 md:order-3">
+          <Link href="/hubs" className="hidden hover:text-emerald-700 sm:inline">{lang === "fa" ? "هاب‌ها" : "Hubs"}</Link>
+          <a href="mailto:bioaiflow@gmail.com" className="hover:text-emerald-700">{lang === "fa" ? "ارتباط با ادمین" : "Contact admin"}</a>
+          <a href="https://t.me/Bioaiflow_admin" target="_blank" rel="noopener noreferrer" aria-label="Telegram support" className="rounded-lg bg-[#eaf5f3] px-3 py-2 text-emerald-800 hover:bg-emerald-100">Telegram</a>
+        </nav>
+      </div>
+    </header>
+  );
+}
