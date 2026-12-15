@@ -297,7 +297,7 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
           : "Records come from public sources and keep provider, link and retrieval time. No scores are invented."}
       </p>
       <PharmaResearchNote lang={lang} />
-      <PharmaResearchCopilot call={call} lang={lang} onSave={canWrite ? saveCatalogItem : undefined} />
+      <PharmaResearchCopilot call={call} lang={lang} onSave={canWrite ? saveCatalogItem : undefined} savedItems={libraryItems} />
       <PharmaDashboard lang={lang} organizationName={orgs.find((org) => org.id === orgId)?.name || ""}
         state={orgDataState === "ready" && loadedOrgId !== orgId ? "loading" : orgDataState} projects={projects} records={libraryItems}
         onTrials={() => {
