@@ -9,6 +9,7 @@ type Org = { id: string; name: string; role: string };
 type Member = { user_id: number; role: string; email: string };
 type Action = { id: string; title: string; description?: string; assignee_id: number; priority: string; status: string; due_date?: string | null };
 type Dossier = { id: string; title: string; latest_version: number; updated_at?: string };
+type Notification = { id: string; kind: string; title: string; body: string; is_read: boolean; created_at: string; entity_type?: string; entity_id?: string };
 type Dashboard = { dossiers?: { total: number }; actions?: { total: number; overdue: number; by_status: Record<string, number> }; reviews?: { total: number; pending: number; approved: number; changes_requested: number } };
 
 export default function PharmaOperationsPage() {
@@ -20,6 +21,8 @@ export default function PharmaOperationsPage() {
   const [actions, setActions] = useState<Action[]>([]);
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [dashboard, setDashboard] = useState<Dashboard>({});
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assignee, setAssignee] = useState("");
@@ -36,20 +39,23 @@ export default function PharmaOperationsPage() {
 
   const load = useCallback(async (id: string, auth: string) => {
     const h = { Authorization: `Bearer ${auth}` };
-    const [ar, dr, mr, br] = await Promise.all([
+    const [ar, dr, mr, br, nr] = await Promise.all([
       fetch(`${API}/pharma/organizations/${id}/actions`, { headers: h, cache: "no-store" }),
       fetch(`${API}/pharma/organizations/${id}/dossiers`, { headers: h, cache: "no-store" }),
       fetch(`${API}/pharma/organizations/${id}/members`, { headers: h, cache: "no-store" }),
       fetch(`${API}/pharma/organizations/${id}/dashboard`, { headers: h, cache: "no-store" }),
+      fetch(`${API}/pharma/organizations/${id}/notifications?limit=30`, { headers: h, cache: "no-store" }),
     ]);
-    const [a, d, m, b] = await Promise.all([ar.json(), dr.json(), mr.json(), br.json()]);
-    for (const [res, data] of [[ar,a],[dr,d],[mr,m],[br,b]] as const) {
+    const [a, d, m, b, n] = await Promise.all([ar.json(), dr.json(), mr.json(), br.json(), nr.json()]);
+    for (const [res, data] of [[ar,a],[dr,d],[mr,m],[br,b],[nr,n]] as const) {
       if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : (fa ? "دریافت اطلاعات ناموفق بود." : "Could not load operations."));
     }
     setActions(Array.isArray(a.items) ? a.items : []);
     setDossiers(Array.isArray(d.items) ? d.items : []);
     setMembers(Array.isArray(m.items) ? m.items : []);
     setDashboard(b || {});
+    setNotifications(Array.isArray(n.items) ? n.items : []);
+    setUnreadCount(Number(n.unread_count || 0));
     setAssignee(current => current || String((m.items || []).find((x: Member) => ["owner","admin","researcher"].includes(x.role))?.user_id || ""));
   }, [fa]);
 
@@ -74,6 +80,24 @@ export default function PharmaOperationsPage() {
     load(orgId, token).catch(e => { if (active) setError(e instanceof Error ? e.message : "Error"); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [token, orgId, load]);
+
+  async function markNotificationRead(item: Notification) {
+    try {
+      const res = await fetch(`${API}/pharma/organizations/${orgId}/notifications/${item.id}/read`, { method: "POST", headers: headers() });
+      if (!res.ok) throw new Error(fa ? "ثبت وضعیت اعلان ناموفق بود." : "Could not update notification.");
+      setNotifications(current => current.map(n => n.id === item.id ? { ...n, is_read: true } : n));
+      setUnreadCount(current => Math.max(0, current - (item.is_read ? 0 : 1)));
+    } catch (e) { setError(e instanceof Error ? e.message : "Error"); }
+  }
+
+  async function markAllNotificationsRead() {
+    try {
+      const res = await fetch(`${API}/pharma/organizations/${orgId}/notifications/read-all`, { method: "POST", headers: headers() });
+      if (!res.ok) throw new Error(fa ? "ثبت وضعیت اعلان‌ها ناموفق بود." : "Could not update notifications.");
+      setNotifications(current => current.map(n => ({ ...n, is_read: true })));
+      setUnreadCount(0);
+    } catch (e) { setError(e instanceof Error ? e.message : "Error"); }
+  }
 
   async function createAction(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); if (!orgId || !assignee) return;
@@ -126,6 +150,13 @@ export default function PharmaOperationsPage() {
         <Link href="/pharma/workspace" className="text-sm font-bold text-teal-800">{fa ? "بازگشت به فضای سازمانی" : "Back to organization workspace"}</Link>
       </section>
       {loading ? <p className="rounded-2xl bg-white p-6 text-slate-500">{fa ? "در حال بارگذاری…" : "Loading…"}</p> : <>
+        <section className="rounded-3xl border border-slate-200 bg-white p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-black">{fa ? "صندوق اعلان‌های سازمانی" : "Organization notifications"} <span className="ms-2 rounded-full bg-teal-50 px-2 py-1 text-xs text-teal-800">{unreadCount} {fa ? "خوانده‌نشده" : "unread"}</span></h2>
+            <button type="button" onClick={markAllNotificationsRead} disabled={unreadCount === 0} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold disabled:opacity-40">{fa ? "خواندن همه" : "Mark all read"}</button>
+          </div>
+          {notifications.length ? <div className="mt-4 divide-y divide-slate-100">{notifications.map(n=><article key={n.id} className={`flex flex-wrap items-start justify-between gap-3 py-3 ${n.is_read ? "opacity-60" : ""}`}><div className="min-w-0"><p className="font-semibold">{n.title}</p><p className="mt-1 text-sm text-slate-600">{n.body}</p><p className="mt-1 text-xs text-slate-400">{n.kind} · {n.created_at ? new Date(n.created_at).toLocaleString(fa ? "fa-IR" : "en-US") : ""}</p></div>{!n.is_read && <button type="button" onClick={()=>markNotificationRead(n)} className="shrink-0 rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-900">{fa ? "خواندم" : "Mark read"}</button>}</article>)}</div> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{fa ? "هنوز اعلانی برای این حساب ثبت نشده است." : "No notifications for this account yet."}</p>}
+        </section>
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[{label:fa?"پرونده‌های پژوهشی":"Research dossiers",value:dashboard.dossiers?.total ?? dossiers.length},{label:fa?"کل وظایف":"Total tasks",value:dashboard.actions?.total ?? actions.length},{label:fa?"وظایف عقب‌افتاده":"Overdue tasks",value:dashboard.actions?.overdue ?? 0},{label:fa?"بازبینی‌های در انتظار":"Pending reviews",value:dashboard.reviews?.pending ?? 0}].map(x=><article key={x.label} className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-xs text-slate-500">{x.label}</p><p className="mt-2 text-3xl font-black text-[#102b3b]">{x.value}</p></article>)}
         </section>
