@@ -20,6 +20,7 @@ class EpoNormalisationTests(unittest.TestCase):
         self.assertEqual(result["title"], "Example cell therapy composition")
         self.assertEqual(result["publication_date"], "2024-01-10")
         self.assertEqual(result["publication_number"], "1234567")
+        self.assertEqual(result["publication_kind"], "A1")
         self.assertEqual(result["family_identifier"], "7654321")
         self.assertIsNone(result["application_number"])
         self.assertEqual(result["applicants"], [])
