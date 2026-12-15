@@ -1637,8 +1637,8 @@ function GelHero({ rtl }: { rtl: boolean }) {
 
 const SHELL_CSS = `
 @layer base{.pa-root *,.pa-root ::before,.pa-root ::after{border-color:#e2e8f0}}
-.pa-root{font-family:var(--font-geist-sans),Tahoma,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-.pa-root[dir=rtl]{font-family:Tahoma,var(--font-geist-sans),Arial,sans-serif}
+.pa-root{font-family:var(--font-vazirmatn),var(--font-geist-sans),Tahoma,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.pa-root[dir=rtl]{font-family:var(--font-vazirmatn),Vazir,Tahoma,var(--font-geist-sans),Arial,sans-serif}
 .pa-root[lang=zh]{font-family:"Inter","PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
 .pa-root .font-mono{font-family:var(--font-geist-mono),ui-monospace,Consolas,monospace}
 .pa-root table th{font-weight:600;color:#334155}
