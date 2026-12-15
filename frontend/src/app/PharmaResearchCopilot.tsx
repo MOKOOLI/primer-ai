@@ -42,6 +42,9 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
   const [patentJurisdiction, setPatentJurisdiction] = useState("");
   const [patentStatus, setPatentStatus] = useState("unverified");
   const [patentFamily, setPatentFamily] = useState("");
+  const [patentPriorityDate, setPatentPriorityDate] = useState("");
+  const [patentExpiryDate, setPatentExpiryDate] = useState("");
+  const [patentCheckedDate, setPatentCheckedDate] = useState("");
   const [patentUrl, setPatentUrl] = useState("");
   const [patentNotes, setPatentNotes] = useState("");
   const [patentSaveError, setPatentSaveError] = useState("");
@@ -329,6 +332,9 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
           <input value={patentApplicant} onChange={(e) => setPatentApplicant(e.target.value)} aria-label={fa ? "متقاضی / دارنده" : "Applicant / assignee"} placeholder={fa ? "متقاضی / دارنده پتنت" : "Applicant / assignee"} className="rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" />
           <input value={patentJurisdiction} onChange={(e) => setPatentJurisdiction(e.target.value)} aria-label={fa ? "حوزه قضایی" : "Jurisdiction"} placeholder={fa ? "حوزه قضایی؛ مثلاً EP, US, WO" : "Jurisdiction, e.g. EP, US, WO"} className="rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" />
           <input value={patentFamily} onChange={(e) => setPatentFamily(e.target.value)} aria-label={fa ? "شناسه خانواده پتنت" : "Patent family identifier"} placeholder={fa ? "شناسه خانواده (در صورت اطلاع)" : "Patent family ID (if known)"} className="rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" />
+          <label className="text-[11px] text-slate-300">{fa ? "تاریخ اولویت (طبق پرونده)" : "Priority date (per record)"}<input type="date" value={patentPriorityDate} onChange={(e) => setPatentPriorityDate(e.target.value)} className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" /></label>
+          <label className="text-[11px] text-slate-300">{fa ? "تاریخ انقضا (تخمینی/ثبت‌شده)" : "Expiry date (recorded/estimated)"}<input type="date" value={patentExpiryDate} onChange={(e) => setPatentExpiryDate(e.target.value)} className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" /></label>
+          <label className="text-[11px] text-slate-300">{fa ? "آخرین تاریخ بررسی رجیستر" : "Last register-check date"}<input type="date" value={patentCheckedDate} onChange={(e) => setPatentCheckedDate(e.target.value)} className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900" /></label>
           <select value={patentStatus} onChange={(e) => setPatentStatus(e.target.value)} aria-label={fa ? "وضعیت بررسی" : "Review status"} className="rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900">
             <option value="unverified">{fa ? "بررسی‌نشده" : "Not verified"}</option>
             <option value="application_published">{fa ? "درخواست منتشرشده (طبق منبع)" : "Published application (per source)"}</option>
@@ -355,6 +361,9 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
                 patentApplicant.trim() ? `Applicant/assignee: ${patentApplicant.trim()}` : "",
                 patentJurisdiction.trim() ? `Jurisdiction: ${patentJurisdiction.trim()}` : "",
                 patentFamily.trim() ? `Family: ${patentFamily.trim()}` : "",
+                patentPriorityDate ? `Priority date (unverified): ${patentPriorityDate}` : "",
+                patentExpiryDate ? `Expiry date (unverified): ${patentExpiryDate}` : "",
+                patentCheckedDate ? `Register checked on (user-entered): ${patentCheckedDate}` : "",
                 `Review status: ${patentStatus}`,
                 patentNotes.trim() ? `Analyst notes: ${patentNotes.trim()}` : "",
               ].filter(Boolean).join(" | "),
@@ -362,7 +371,7 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
               provider: "Manual patent evidence capture",
               license: "User-supplied public-record reference; verify source terms",
               retrieved_at: new Date().toISOString(),
-              details: { record_type: "patent_evidence", publication_or_application_number: patentNumber.trim(), applicant: patentApplicant.trim(), jurisdiction: patentJurisdiction.trim(), family_identifier: patentFamily.trim(), review_status: patentStatus, analyst_notes: patentNotes.trim(), capture_method: "manual", legal_status_verified: false },
+              details: { record_type: "patent_evidence", publication_or_application_number: patentNumber.trim(), applicant: patentApplicant.trim(), jurisdiction: patentJurisdiction.trim(), family_identifier: patentFamily.trim(), priority_date_user_entered: patentPriorityDate || null, expiry_date_user_entered: patentExpiryDate || null, register_checked_date_user_entered: patentCheckedDate || null, review_status: patentStatus, analyst_notes: patentNotes.trim(), capture_method: "manual", legal_status_verified: false, dates_verified: false },
             } as Result);
           }}
           className="rounded-lg bg-emerald-300 px-4 py-2.5 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">
