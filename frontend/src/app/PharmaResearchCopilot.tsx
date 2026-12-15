@@ -15,9 +15,9 @@ type Result = {
   license?: string;
 };
 
-type Props = { call: ResearchCall; lang?: string; onSave?: (item: Result) => void };
+type Props = { call: ResearchCall; lang?: string; onSave?: (item: Result) => void; savedItems?: any[] };
 
-export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Props) {
+export default function PharmaResearchCopilot({ call, lang = "en", onSave, savedItems = [] }: Props) {
   const fa = lang === "fa";
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
@@ -319,6 +319,41 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
           </a>)}
         </div>
         <p className="text-[11px] leading-5 text-amber-100/90">{fa ? "این بخش جست‌وجوی خارجی را باز می‌کند و هنوز پتنت‌ها را خودکار واکشی، تطبیق یا تحلیل حقوقی نمی‌کند. تاریخ انقضا، وضعیت اعتبار، خانواده پتنت، claims و آزادی بهره‌برداری (FTO) باید از پرونده رسمی و با بررسی متخصص مالکیت فکری تأیید شوند." : "This opens external search portals; it does not yet ingest, match or provide legal analysis of patent records. Expiry, legal status, patent family, claims and freedom to operate (FTO) must be verified against official records with qualified IP review."}</p>
+      </section>
+
+      <section className="space-y-3 rounded-xl border border-cyan-300/25 bg-white/5 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-cyan-100">{fa ? "ردیاب سبد پتنت‌های ثبت‌شده" : "Saved patent portfolio tracker"}</h3>
+            <p className="mt-1 text-xs text-slate-300">{fa ? "از رکوردهای ذخیره‌شده در بانک همین شرکت استفاده می‌کند؛ تاریخ‌ها و وضعیت‌ها همچنان نیازمند تطبیق با رجیستر رسمی‌اند." : "Reads records saved in this company's research bank. Dates and statuses still require verification against official registers."}</p>
+          </div>
+          <span className="rounded-full bg-cyan-300/10 px-3 py-1 text-xs text-cyan-100">{savedItems.filter((x) => x.kind === "patent").length} {fa ? "پرونده" : "records"}</span>
+        </div>
+        {(() => {
+          const patents = savedItems.filter((x) => x.kind === "patent");
+          if (!patents.length) return <p className="rounded-lg border border-white/10 bg-slate-950/30 p-3 text-xs text-slate-300">{fa ? "هنوز پتنتی در بانک این شرکت ثبت نشده است. پس از ثبت شواهد، پرونده‌ها در این قسمت نمایش داده می‌شوند." : "No patents are saved in this company's bank yet. Captured records will appear here."}</p>;
+          return <div className="space-y-2">{patents.map((item) => {
+            const details = item.details && typeof item.details === "object" ? item.details : {};
+            const expiry = typeof details.expiry_date_user_entered === "string" ? details.expiry_date_user_entered : "";
+            const checked = typeof details.register_checked_date_user_entered === "string" ? details.register_checked_date_user_entered : "";
+            const review = typeof details.review_status === "string" ? details.review_status : "unverified";
+            const days = expiry ? Math.ceil((new Date(expiry + "T00:00:00Z").getTime() - Date.now()) / 86400000) : null;
+            const expiryLabel = !expiry ? (fa ? "تاریخ انقضا ثبت نشده" : "No expiry date entered") : days < 0 ? (fa ? "تاریخ واردشده گذشته است" : "Entered date has passed") : days <= 365 ? (fa ? "در بازه ۱۲ ماه آینده" : "Within next 12 months") : (fa ? "بیش از ۱۲ ماه" : "More than 12 months");
+            return <article key={item.id || item.source_id} className="grid gap-2 rounded-lg border border-white/10 bg-slate-950/30 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-white">{item.title || item.source_id}</p>
+                <p className="mt-1 break-all text-[11px] text-slate-400">{details.publication_or_application_number || item.source_id}</p>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-300">
+                  <span>{fa ? "خانواده:" : "Family:"} {details.family_identifier || "—"}</span>
+                  <span>{fa ? "وضعیت بررسی:" : "Review label:"} {review}</span>
+                  <span>{fa ? "بررسی رجیستر:" : "Register check:"} {checked || "—"}</span>
+                  <span>{fa ? "انقضای واردشده:" : "Entered expiry:"} {expiry || "—"}</span>
+                </div>
+              </div>
+              <div className="self-start rounded-lg bg-amber-300/10 px-3 py-2 text-[11px] text-amber-100">{expiryLabel}<p className="mt-1 text-[10px] text-amber-100/70">{fa ? "غیرحقوقی / تأییدنشده" : "Unverified · not legal status"}</p></div>
+            </article>;
+          })}</div>;
+        })()}
       </section>
 
       <section className="space-y-3 rounded-xl border border-emerald-300/20 bg-slate-900/60 p-4">
