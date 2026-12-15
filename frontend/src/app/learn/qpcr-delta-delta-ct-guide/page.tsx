@@ -3,10 +3,10 @@ import Link from "next/link";
 const SITE_URL = "https://www.bioaiflow.ir";
 const PAGE_URL = SITE_URL + "/learn/qpcr-delta-delta-ct-guide";
 export const metadata: Metadata = {
- title: "RT-qPCR ΔΔCt Analysis: Formula, Assumptions & QC",
- description: "Learn RT-qPCR ΔΔCt calculation, reference-gene normalization, efficiency assumptions, replicate handling and essential quality controls.",
+ title: "ΔΔCt Method for RT-qPCR: Formula & Worked Example",
+ description: "Understand the RT-qPCR ΔΔCt formula with a worked fold-change example, reference-gene normalization, efficiency assumptions and quality controls.",
  alternates: { canonical: "/learn/qpcr-delta-delta-ct-guide" },
- openGraph: { type: "article", url: PAGE_URL, title: "RT-qPCR ΔΔCt Analysis: A Practical Guide | BioAIFlow", description: "A practical guide to relative expression calculations, assumptions and quality checks." }
+ openGraph: { type: "article", url: PAGE_URL, title: "RT-qPCR ΔΔCt Method: Formula and Example | BioAIFlow", description: "Follow the comparative Ct calculation and review the assumptions and controls behind relative expression." }
 };
 const jsonLd = { "@context": "https://schema.org", "@graph": [
  { "@type": "Article", headline: "RT-qPCR Analysis with the ΔΔCt Method", description: "A practical guide to relative RT-qPCR analysis, normalization and quality control.", mainEntityOfPage: { "@type": "WebPage", "@id": PAGE_URL }, author: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL }, publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL }, inLanguage: "en" },
