@@ -1,6 +1,6 @@
 import unittest
 
-from pharma_patents import _normalise_publication
+from pharma_patents import _normalise_publication, lookup_epo_simple_family
 
 
 class EpoNormalisationTests(unittest.TestCase):
@@ -36,6 +36,14 @@ class EpoNormalisationTests(unittest.TestCase):
         }
         result = _normalise_publication(payload)
         self.assertEqual(result["title"], "Cell therapy composition")
+
+    def test_simple_family_lookup_rejects_non_numeric_identifier(self):
+        with self.assertRaises(ValueError):
+            lookup_epo_simple_family("../7654321")
+
+    def test_simple_family_lookup_rejects_empty_identifier(self):
+        with self.assertRaises(ValueError):
+            lookup_epo_simple_family("")
 
     def test_empty_record_returns_empty_summary(self):
         result = _normalise_publication({})
