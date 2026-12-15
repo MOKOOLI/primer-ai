@@ -1,0 +1,35 @@
+import unittest
+
+from pharma_patents import _normalise_publication
+
+
+class EpoNormalisationTests(unittest.TestCase):
+    def test_extracts_known_jsonld_fields_without_inventing_missing_values(self):
+        payload = {
+            "@graph": [{
+                "http://data.epo.org/linked-data/def/patent/titleOfInvention": [
+                    {"@value": "Example cell therapy composition", "@language": "en"}
+                ],
+                "http://data.epo.org/linked-data/def/patent/publicationDate": {"@value": "2024-01-10"},
+                "http://data.epo.org/linked-data/def/patent/publicationNumber": {"@value": "1234567"},
+                "http://data.epo.org/linked-data/def/patent/publicationKind": {"@id": "https://example.test/A1"},
+                "http://data.epo.org/def/patent/familyMemberOf": {"@id": "https://data.epo.org/linked-data/data/simple-family/7654321"},
+            }]
+        }
+        result = _normalise_publication(payload)
+        self.assertEqual(result["title"], "Example cell therapy composition")
+        self.assertEqual(result["publication_date"], "2024-01-10")
+        self.assertEqual(result["publication_number"], "1234567")
+        self.assertEqual(result["family_identifier"], "7654321")
+        self.assertIsNone(result["application_number"])
+        self.assertEqual(result["applicants"], [])
+
+    def test_empty_record_returns_empty_summary(self):
+        result = _normalise_publication({})
+        self.assertIsNone(result["title"])
+        self.assertIsNone(result["family_identifier"])
+        self.assertEqual(result["applicants"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
