@@ -31,6 +31,28 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
   const [compareData, setCompareData] = useState<any>(null);
   const [compareBusy, setCompareBusy] = useState(false);
   const [compareError, setCompareError] = useState("");
+  const [landscapeQuery, setLandscapeQuery] = useState("");
+  const [landscapeData, setLandscapeData] = useState<any>(null);
+  const [landscapeBusy, setLandscapeBusy] = useState(false);
+  const [landscapeError, setLandscapeError] = useState("");
+
+  async function runLandscape() {
+    const term = landscapeQuery.trim();
+    if (term.length < 2 || landscapeBusy) {
+      setLandscapeError(fa ? "نام دارو یا ماده مؤثره را وارد کنید." : "Enter a drug or active-ingredient name.");
+      return;
+    }
+    setLandscapeBusy(true);
+    setLandscapeError("");
+    try {
+      setLandscapeData(await call(`/pharma/competitors/landscape?q=${encodeURIComponent(term)}`));
+    } catch (e: any) {
+      setLandscapeError(String(e?.message || (fa ? "رصد بازار انجام نشد." : "Landscape lookup failed.")));
+      setLandscapeData(null);
+    } finally {
+      setLandscapeBusy(false);
+    }
+  }
 
   async function runCompare() {
     const ids = [...new Set(compareInput.toUpperCase().split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean))];
@@ -170,6 +192,60 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
           </div>
         </div>
       )}
+
+      <div className="space-y-3 rounded-xl border border-violet-300/20 bg-slate-900/60 p-4">
+        <div>
+          <h3 className="text-sm font-bold text-violet-100">{fa ? "رصد سبد دارویی و سیگنال‌های رقبا" : "Drug portfolio & competitor signals"}</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-300">{fa ? "نام دارو یا ماده مؤثره را جست‌وجو کنید تا کاندیداهای دارویی، کارآزمایی‌ها و رکوردهای نظارتی عمومی از چند منبع گردآوری شوند." : "Search a drug or active ingredient to collect public drug candidates, clinical-trial signals and regulatory records across sources."}</p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input value={landscapeQuery} onChange={(e) => setLandscapeQuery(e.target.value)}
+            aria-label={fa ? "نام دارو یا ماده مؤثره" : "Drug or active ingredient"}
+            placeholder={fa ? "مثلاً metformin یا trastuzumab" : "e.g. metformin or trastuzumab"}
+            className="min-w-0 flex-1 rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-violet-300" />
+          <button type="button" onClick={() => void runLandscape()} disabled={landscapeBusy || landscapeQuery.trim().length < 2}
+            className="rounded-lg bg-violet-300 px-4 py-2.5 text-xs font-bold text-slate-950 disabled:opacity-50">
+            {landscapeBusy ? (fa ? "در حال رصد…" : "Scanning…") : (fa ? "رصد سیگنال‌ها" : "Scan signals")}
+          </button>
+        </div>
+        {landscapeError && <p role="alert" className="text-xs text-rose-200">{landscapeError}</p>}
+        {landscapeData && <div className="space-y-3">
+          {Array.isArray(landscapeData.source_errors) && landscapeData.source_errors.length > 0 &&
+            <p role="status" className="text-xs text-amber-200">{fa ? "برخی منابع موقتاً در دسترس نبودند؛ وضعیت هر منبع را بررسی کنید." : "Some sources were unavailable; check each source status below."}</p>}
+          <div className="grid gap-3 lg:grid-cols-2">
+            {[
+              { key: "drug_candidates", title: fa ? "کاندیداهای دارویی · Open Targets" : "Drug candidates · Open Targets" },
+              { key: "clinical_trial_signals", title: fa ? "سیگنال‌های کارآزمایی · ClinicalTrials.gov" : "Clinical trial signals · ClinicalTrials.gov" },
+              { key: "FDA", title: fa ? "رکوردهای نظارتی · FDA" : "Regulatory records · FDA" },
+              { key: "EMA", title: fa ? "رکوردهای نظارتی · EMA" : "Regulatory records · EMA" },
+            ].map((section) => {
+              const rows = section.key === "FDA" || section.key === "EMA"
+                ? landscapeData.regulatory_candidates?.[section.key] || []
+                : landscapeData[section.key] || [];
+              return <section key={section.key} className="rounded-lg border border-white/10 bg-white/5 p-3">
+                <h4 className="text-xs font-bold text-violet-100">{section.title} <span className="text-slate-400">({rows.length})</span></h4>
+                {rows.length === 0 ? <p className="mt-2 text-[11px] text-slate-400">{fa ? "رکوردی برنگشت." : "No records returned."}</p> :
+                  <ul className="mt-2 space-y-2">
+                    {rows.slice(0, 8).map((row: any, i: number) => {
+                      const title = row.title || row.name || row.brand_name || row.id || row.application_number || "Public record";
+                      const subtitle = row.summary || row.active_substance || (row.ingredients || []).map((x: any) => x.name).filter(Boolean).join(", ") || row.marketing_status || "";
+                      const href = row.url || "";
+                      return <li key={row.id || row.application_number || `${section.key}-${i}`} className="text-xs">
+                        <div className="font-medium text-white">{title}</div>
+                        {subtitle && <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-slate-400">{subtitle}</p>}
+                        {href.startsWith("https://") && <a href={href} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[11px] text-cyan-200 underline">{fa ? "منبع اصلی" : "Source record"}</a>}
+                      </li>;
+                    })}
+                  </ul>}
+              </section>;
+            })}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(landscapeData.sources || []).map((source: any) => <span key={source.provider} className="rounded-full bg-white/10 px-2 py-1 text-[10px] text-slate-300">{source.provider}: {source.retrieved_at ? (fa ? "دریافت شد" : "retrieved") : (fa ? "ناموفق" : "unavailable")}</span>)}
+          </div>
+          <p className="text-[11px] leading-5 text-amber-100/90">{fa ? "این خروجی فهرست کاندیداها و سیگنال‌های عمومی برای بررسی انسانی است، نه فهرست تأییدشده رقبا. تطابق نام، ماده مؤثره، تولیدکننده، وضعیت مجوز یا سهم بازار را اثبات نمی‌کند." : "These are public candidates and signals for human review, not a verified competitor list. Name matches do not establish ingredient identity, manufacturer, approval status or market share."}</p>
+        </div>}
+      </div>
 
       <div className="space-y-3 rounded-xl border border-cyan-300/20 bg-slate-900/60 p-4">
         <div>
