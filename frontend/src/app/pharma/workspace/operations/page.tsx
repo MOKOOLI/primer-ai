@@ -114,7 +114,7 @@ export default function PharmaOperationsPage() {
 
   return <main dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#f5f8f7] px-4 py-8 text-slate-800 md:px-8">
     <div className="mx-auto max-w-6xl space-y-6">
-      <nav className="text-xs text-slate-500"><Link href="/pharma/workspace">فضای سازمانی</Link> / {fa ? "عملیات و پیگیری" : "Operations"}</nav>
+      <nav className="flex flex-wrap items-center gap-3 text-xs text-slate-500"><Link href="/pharma/workspace">فضای سازمانی</Link> / {fa ? "عملیات و پیگیری" : "Operations"} <Link className="font-bold text-teal-800" href="/pharma/workspace/reviews">{fa ? "بازبینی علمی و تاریخچه" : "Scientific review & history"}</Link></nav>
       <header className="rounded-3xl bg-[#102b3b] p-7 text-white md:p-9">
         <p className="text-xs font-bold tracking-[.2em] text-teal-300">PHARMA R&D OPERATIONS</p>
         <h1 className="mt-3 text-3xl font-black">{fa ? "مدیریت عملیات پژوهشی" : "Research operations management"}</h1>
