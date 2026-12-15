@@ -19,6 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/learn/multiplex-pcr-guide",
     "/learn/gibson-assembly-guide",
     "/learn/crispr-guide-selection",
+    "/learn/rna-seq-analysis-guide",
     "/services/bioinformatics-analysis",
     "/orders",
     "/tools/primer-design",
