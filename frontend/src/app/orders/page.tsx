@@ -1,9 +1,15 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
+const subscribeToLocation = (onChange: () => void) => {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+};
+const getPharmaRequest = () => new URLSearchParams(window.location.search).get("sector") === "pharma";
+const getServerPharmaRequest = () => false;
 
 const groups = [
   { id:"pharma", icon:"00", title:"هوشمندی و خدمات تخصصی شرکت‌های دارویی", en:"PHARMACEUTICAL R&D & INTELLIGENCE", desc:"پشتیبانی تحلیلی برای تحقیق‌وتوسعه، ارزیابی شواهد، توسعه محصول و پایش رقابتی؛ دامنه هر خدمت پیش از پذیرش بررسی می‌شود.", featured:true, items:[
@@ -142,8 +148,7 @@ export default function ResearchOrdersPage() {
   const [selectedDeliverables,setSelectedDeliverables] = useState<string[]>([]);
   const [search,setSearch] = useState("");
   const [openGroups,setOpenGroups] = useState<string[]>(["gene","docking"]);
-  const [isPharmaRequest,setIsPharmaRequest] = useState(false);
-  useEffect(()=>{const pharma=new URLSearchParams(window.location.search).get("sector")==="pharma";if(pharma){setIsPharmaRequest(true);setOpenGroups(["pharma"]);setForm(old=>({...old,discipline:"Pharmaceutical R&D"}));}},[]);
+  const isPharmaRequest = useSyncExternalStore(subscribeToLocation, getPharmaRequest, getServerPharmaRequest);
   const [loading,setLoading] = useState(false);
   const [result,setResult] = useState<{code?:string;error?:string}|null>(null);
 
@@ -232,7 +237,7 @@ export default function ResearchOrdersPage() {
             <div className="flex flex-wrap items-end justify-between gap-3"><div><span className="text-[10px] font-black tracking-[.18em] text-teal-700">01 / SELECT SERVICES</span><h2 className="mt-2 text-2xl font-black">کاتالوگ خدمات تخصصی</h2><p className="mt-2 text-xs leading-6 text-slate-500">دسته‌ها را باز کن، خدمت‌ها را انتخاب کن یا نام تحلیل را جست‌وجو کن.</p></div><span className="rounded-full bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800">{services.length} انتخاب</span></div>
             <div className="relative mt-5"><input aria-label="جست‌وجوی خدمات" value={search} onChange={e=>setSearch(e.target.value)} placeholder="جست‌وجو: مثلاً qPCR، CRISPR، docking، RNA-seq..." className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-12 py-4 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-500/10"/><span className="absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">⌕</span><span className="absolute left-4 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">{visibleGroups.reduce((n,g)=>n+g.items.length,0)} نتیجه</span></div>
             <div className="mt-5 space-y-3">
-              {visibleGroups.map((g)=>{const chosen=services.filter(x=>g.items.includes(x));const expanded=!!search||openGroups.includes(g.id);return <article key={g.id} className={"overflow-hidden rounded-2xl border transition "+(chosen.length?"border-teal-300 bg-teal-50/30":"border-slate-200 bg-white hover:border-slate-300")}>
+              {visibleGroups.map((g)=>{const chosen=services.filter(x=>g.items.includes(x));const expanded=!!search||openGroups.includes(g.id)||(isPharmaRequest&&g.id==="pharma");return <article key={g.id} className={"overflow-hidden rounded-2xl border transition "+(chosen.length?"border-teal-300 bg-teal-50/30":"border-slate-200 bg-white hover:border-slate-300")}>
                 <button type="button" onClick={()=>toggleGroup(g.id)} aria-expanded={expanded} className="flex w-full items-center gap-4 p-4 text-right sm:p-5">
                   <span className={"grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-xs font-black "+(chosen.length?"bg-teal-700 text-white":"bg-slate-100 text-slate-500")}>{g.icon}</span>
                   <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b className="text-sm sm:text-base">{g.title}</b>{g.featured&&<i className="rounded-full bg-amber-50 px-2 py-1 text-[9px] not-italic font-bold text-amber-700">پرکاربرد</i>}</span><span dir="ltr" className="mt-1 block text-right text-[9px] font-bold tracking-[.12em] text-slate-400">{g.en}</span><span className="mt-1 block text-[11px] leading-5 text-slate-500">{g.desc}</span></span>
