@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Geist, Geist_Mono, Vazirmatn } from "next/font/google";
@@ -113,7 +113,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
-        <GlobalSiteHeader />
+        <Suspense fallback={<div className="h-[68px] border-b border-slate-200 bg-white" />}><GlobalSiteHeader /></Suspense>
         {children}
         <footer className="border-t border-slate-200 bg-white px-4 py-6 text-sm text-slate-600">
           <nav aria-label="BioAIFlow resources" className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
