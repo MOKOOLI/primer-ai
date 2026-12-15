@@ -55,6 +55,9 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
   const [epoData, setEpoData] = useState<any>(null);
   const [epoBusy, setEpoBusy] = useState(false);
   const [epoError, setEpoError] = useState("");
+  const [epoFamilyData, setEpoFamilyData] = useState<any>(null);
+  const [epoFamilyBusy, setEpoFamilyBusy] = useState(false);
+  const [epoFamilyError, setEpoFamilyError] = useState("");
 
   async function runEpoLookup() {
     const number = epoNumber.trim();
@@ -72,6 +75,21 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
       setEpoError(String(e?.message || (fa ? "واکشی اطلاعات EPO ناموفق بود." : "EPO lookup failed.")));
     } finally {
       setEpoBusy(false);
+    }
+  }
+
+  async function runEpoFamilyLookup() {
+    const familyId = String(epoData?.summary?.family_identifier || "").trim();
+    if (!/^[0-9]{1,15}$/.test(familyId) || epoFamilyBusy) return;
+    setEpoFamilyBusy(true);
+    setEpoFamilyError("");
+    try {
+      setEpoFamilyData(await call(`/pharma/patents/epo/family/${encodeURIComponent(familyId)}`));
+    } catch (e: any) {
+      setEpoFamilyData(null);
+      setEpoFamilyError(String(e?.message || (fa ? "واکشی خانواده پتنت ناموفق بود." : "EPO family lookup failed.")));
+    } finally {
+      setEpoFamilyBusy(false);
     }
   }
 
@@ -379,6 +397,25 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
               <div key={name} className="min-w-0"><dt className="text-slate-400">{name}</dt><dd className="mt-1 break-words font-medium text-white">{value}</dd></div>
             )}
           </dl>}
+          {epoData.summary?.family_identifier && <>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => void runEpoFamilyLookup()} disabled={epoFamilyBusy || !/^[0-9]{1,15}$/.test(String(epoData.summary.family_identifier))}
+                className="rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-[11px] font-semibold text-cyan-100 disabled:opacity-50">
+                {epoFamilyBusy ? (fa ? "در حال دریافت خانواده…" : "Loading family…") : (fa ? "دریافت اعضای خانواده ساده EPO" : "Retrieve EPO simple-family record")}
+              </button>
+              <span className="text-[10px] text-slate-400">{fa ? "شناسه خانواده DOCDB" : "DOCDB family identifier"}: {epoData.summary.family_identifier}</span>
+            </div>
+            {epoFamilyError && <p role="alert" className="text-xs text-rose-200">{epoFamilyError}</p>}
+            {epoFamilyData && <div className="space-y-2 rounded-lg border border-cyan-300/20 bg-cyan-300/5 p-3">
+              <p className="text-xs font-semibold text-cyan-100">{epoFamilyData.found ? (fa ? "رکورد خانواده دریافت شد" : "Simple-family record retrieved") : (fa ? "رکورد خانواده پیدا نشد" : "No family record returned")}</p>
+              <p className="text-[10px] leading-5 text-slate-300">{fa ? "اعضای یک خانواده ساده DOCDB لزوماً وضعیت حقوقی یا دامنه ادعاهای یکسان ندارند؛ هر سند باید جداگانه در رجیستر رسمی بررسی شود." : "DOCDB simple-family membership does not establish identical legal status or claim scope. Verify each document separately in its official register."}</p>
+              {epoFamilyData.source_url && <a href={epoFamilyData.source_url} target="_blank" rel="noreferrer" className="text-xs text-cyan-200 underline">{fa ? "باز کردن رکورد خانواده در EPO" : "Open EPO family record"}</a>}
+              {epoFamilyData.record && <details className="rounded-lg border border-white/10 bg-black/20 p-2">
+                <summary className="cursor-pointer text-xs text-cyan-200">{fa ? "نمایش اعضا / پاسخ خام خانواده" : "Show family members / raw response"}</summary>
+                <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-black/30 p-2 text-[10px] leading-5 text-slate-200">{JSON.stringify(epoFamilyData.record, null, 2)}</pre>
+              </details>}
+            </div>}
+          </>}
           <details className="rounded-lg border border-white/10 bg-black/20 p-2">
             <summary className="cursor-pointer text-xs text-emerald-200">{fa ? "مشاهده پاسخ خام منبع" : "View raw source response"}</summary>
             <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-black/30 p-2 text-[10px] leading-5 text-slate-200">{JSON.stringify(epoData.record ?? epoData, null, 2)}</pre>
