@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch, MagicMock
 
-from pharma_patents import _normalise_publication, lookup_epo_simple_family
+from pharma_patents import _normalise_publication, _normalise_simple_family, lookup_epo_simple_family
 
 
 class EpoNormalisationTests(unittest.TestCase):
@@ -37,6 +37,34 @@ class EpoNormalisationTests(unittest.TestCase):
         }
         result = _normalise_publication(payload)
         self.assertEqual(result["title"], "Cell therapy composition")
+
+    def test_normalises_family_member_links_and_embedded_records_separately(self):
+        payload = {
+            "@graph": [{
+                "http://data.epo.org/def/patent/familyMember": [
+                    {"@id": "https://data.epo.org/linked-data/data/publication/EP/1234567/A1/2024-01-10"},
+                    {"@id": "https://data.epo.org/linked-data/data/publication/WO/7654321/A1/2024-02-11"},
+                ],
+                "http://data.epo.org/linked-data/def/patent/memberRecord": {
+                    "http://data.epo.org/linked-data/def/patent/publicationNumber": {"@value": "1234567"},
+                    "http://data.epo.org/linked-data/def/patent/publicationDate": {"@value": "2024-01-10"},
+                    "http://data.epo.org/linked-data/def/patent/titleOfInvention": [
+                        {"@value": "Cell therapy invention", "@language": "en"}
+                    ],
+                },
+            }]
+        }
+        result = _normalise_simple_family(payload)
+        self.assertEqual(result["member_reference_count"], 2)
+        self.assertEqual(result["embedded_member_record_count"], 1)
+        self.assertEqual(result["members"][0]["publication_number"], "1234567")
+        self.assertEqual(result["members"][0]["title"], "Cell therapy invention")
+
+    def test_empty_family_record_has_no_members_or_references(self):
+        result = _normalise_simple_family({"@graph": []})
+        self.assertEqual(result["member_references"], [])
+        self.assertEqual(result["members"], [])
+        self.assertEqual(result["member_reference_count"], 0)
 
     @patch("pharma_patents.requests.get")
     def test_simple_family_lookup_returns_source_record(self, mocked_get):
