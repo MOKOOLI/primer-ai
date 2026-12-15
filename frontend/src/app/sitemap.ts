@@ -7,6 +7,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // /pricing is intentionally noindex and must not be listed here.
   const routes = [
     "",
+    "/hubs",
+    "/hubs/bioinformatics",
+    "/hubs/molecular-biology",
+    "/hubs/pharma",
+    "/hubs/cell-gene-therapy",
+    "/hubs/research-education",
+    "/hubs/collaboration",
     "/about",
     "/privacy",
     "/partners",
@@ -36,7 +43,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return routes.map((route) => ({
     url: `${SITE_URL}${route}`,
-    changeFrequency: route === "" || route === "/learn" ? "weekly" : "monthly",
-    priority: route === "" ? 1 : route.startsWith("/tools/") || route.startsWith("/services/") ? 0.85 : route.startsWith("/learn/") ? 0.75 : 0.65,
+    changeFrequency: route === "" || route === "/learn" || route === "/hubs" ? "weekly" : "monthly",
+    priority: route === "" ? 1 : route === "/hubs" ? 0.9 : route.startsWith("/tools/") || route.startsWith("/services/") ? 0.85 : route.startsWith("/learn/") ? 0.75 : route.startsWith("/hubs/") ? 0.8 : 0.65,
   }));
 }
