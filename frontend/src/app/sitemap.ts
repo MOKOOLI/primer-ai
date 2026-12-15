@@ -16,6 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/learn/pcr-primer-design-guide",
     "/learn/qpcr-delta-delta-ct-guide",
     "/learn/qpcr-primer-design-guide",
+    "/learn/rt-qpcr-data-analysis-guide",
     "/learn/multiplex-pcr-guide",
     "/learn/gibson-assembly-guide",
     "/learn/crispr-guide-selection",
