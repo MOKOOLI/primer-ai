@@ -338,7 +338,7 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
             const checked = typeof details.register_checked_date_user_entered === "string" ? details.register_checked_date_user_entered : "";
             const review = typeof details.review_status === "string" ? details.review_status : "unverified";
             const days = expiry ? Math.ceil((new Date(expiry + "T00:00:00Z").getTime() - Date.now()) / 86400000) : null;
-            const expiryLabel = !expiry ? (fa ? "تاریخ انقضا ثبت نشده" : "No expiry date entered") : days < 0 ? (fa ? "تاریخ واردشده گذشته است" : "Entered date has passed") : days <= 365 ? (fa ? "در بازه ۱۲ ماه آینده" : "Within next 12 months") : (fa ? "بیش از ۱۲ ماه" : "More than 12 months");
+            const expiryLabel = days === null ? (fa ? "تاریخ انقضا ثبت نشده" : "No expiry date entered") : days < 0 ? (fa ? "تاریخ واردشده گذشته است" : "Entered date has passed") : days <= 365 ? (fa ? "در بازه ۱۲ ماه آینده" : "Within next 12 months") : (fa ? "بیش از ۱۲ ماه" : "More than 12 months");
             return <article key={item.id || item.source_id} className="grid gap-2 rounded-lg border border-white/10 bg-slate-950/30 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-white">{item.title || item.source_id}</p>
