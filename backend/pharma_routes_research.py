@@ -61,7 +61,7 @@ from pharma_docking import (
     DockingFailed,
 )
 from pharma_intelligence import lookup_fda, lookup_ema, lookup_pubchem
-from pharma_patents import lookup_epo_publication
+from pharma_patents import lookup_epo_publication, lookup_epo_simple_family
 from pharma_observability import docking_event, upstream_event
 
 log = logging.getLogger("primerai.pharma")
@@ -294,6 +294,24 @@ def register_research_routes(
             upstream_event(provider="EPO Linked Open EP Data", operation="patent_publication",
                            ok=False, error="lookup_failed")
             raise HTTPException(502, "EPO patent reference data unavailable") from exc
+
+    @router.get("/patents/epo/family/{family_identifier}")
+    async def epo_patent_simple_family(
+        family_identifier: str,
+        user=Depends(get_current_user),
+    ):
+        """Retrieve one EPO DOCDB simple-family reference record."""
+        try:
+            return await external_call(
+                lookup_epo_simple_family, "EPO Linked Open EP Data", "patent_simple_family",
+                family_identifier,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            upstream_event(provider="EPO Linked Open EP Data", operation="patent_simple_family",
+                           ok=False, error="lookup_failed")
+            raise HTTPException(502, "EPO patent family reference data unavailable") from exc
 
     @router.get("/intelligence")
     async def research_intelligence(
