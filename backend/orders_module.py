@@ -62,6 +62,7 @@ async def _notify_telegram_new_order(order: dict) -> str:
         return value if isinstance(value, list) else []
 
     group_names = {
+        "pharma": "هوشمندی و خدمات تخصصی شرکت‌های دارویی",
         "gene": "بیان ژن و ژنومیکس",
         "crispr": "CRISPR و مهندسی ژنوم",
         "docking": "داکینگ مولکولی و شبیه‌سازی",
