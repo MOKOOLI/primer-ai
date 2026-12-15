@@ -59,7 +59,7 @@ def _normalise_publication(payload: dict | list) -> dict:
     family_uri = first("familyMemberOf")
     family_id = family_uri.rstrip("/").rsplit("/", 1)[-1] if family_uri else None
     applicants = list(dict.fromkeys(
-        by_name.get("applicantName", []) + by_name.get("applicant", [])
+        by_name.get("applicantName", []) + by_name.get("applicantLabel", [])
     ))
     return {
         "title": title,
