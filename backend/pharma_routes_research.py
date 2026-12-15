@@ -61,6 +61,7 @@ from pharma_docking import (
     DockingFailed,
 )
 from pharma_intelligence import lookup_fda, lookup_ema, lookup_pubchem
+from pharma_patents import lookup_epo_publication, lookup_epo_simple_family
 from pharma_observability import docking_event, upstream_event
 
 log = logging.getLogger("primerai.pharma")
@@ -273,6 +274,45 @@ def register_research_routes(
             "note": "Association scores are not probabilities, treatment recommendations, or drug efficacy.",
         }
 
+    @router.get("/patents/epo/{authority}/{publication_number}")
+    async def epo_patent_publication(
+        authority: str,
+        publication_number: str,
+        publication_kind: str = Query("A1", min_length=1, max_length=2),
+        publication_date: str = Query("-", max_length=10),
+        user=Depends(get_current_user),
+    ):
+        """Retrieve one EPO Linked Open EP bibliographic publication record."""
+        try:
+            return await external_call(
+                lookup_epo_publication, "EPO Linked Open EP Data", "patent_publication",
+                authority, publication_number, publication_kind, publication_date,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            upstream_event(provider="EPO Linked Open EP Data", operation="patent_publication",
+                           ok=False, error="lookup_failed")
+            raise HTTPException(502, "EPO patent reference data unavailable") from exc
+
+    @router.get("/patents/epo/family/{family_identifier}")
+    async def epo_patent_simple_family(
+        family_identifier: str,
+        user=Depends(get_current_user),
+    ):
+        """Retrieve one EPO DOCDB simple-family reference record."""
+        try:
+            return await external_call(
+                lookup_epo_simple_family, "EPO Linked Open EP Data", "patent_simple_family",
+                family_identifier,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            upstream_event(provider="EPO Linked Open EP Data", operation="patent_simple_family",
+                           ok=False, error="lookup_failed")
+            raise HTTPException(502, "EPO patent family reference data unavailable") from exc
+
     @router.get("/intelligence")
     async def research_intelligence(
         q: str = Query(..., min_length=2, max_length=80),
@@ -413,4 +453,164 @@ def register_research_routes(
             "sources": sources,
             "source_errors": errors,
             "retrieved_at": _iso(max(timestamps)) if timestamps else None,
+        }
+
+    @router.get("/competitors/compare")
+    async def compare_drugs(
+        chembl_ids: list[str] = Query(..., min_length=2, max_length=5),
+        user=Depends(get_current_user),
+    ):
+        """Compare public drug dossiers by source-reported mechanisms and targets.
+
+        This is a descriptive comparison, not a validated competitor, equivalence,
+        efficacy, safety, interchangeability, or market-share assessment.
+        """
+        ids = []
+        for raw_id in chembl_ids:
+            item_id = raw_id.strip().upper()
+            if not CHEMBL_RE.fullmatch(item_id):
+                raise HTTPException(422, "Each drug identifier must be a ChEMBL ID")
+            if item_id not in ids:
+                ids.append(item_id)
+        if len(ids) < 2:
+            raise HTTPException(422, "Provide at least two distinct ChEMBL drug IDs")
+        if len(ids) > 5:
+            raise HTTPException(422, "Compare at most five drugs at a time")
+
+        async def load_one(item_id: str):
+            try:
+                drug, fetched_at = await load_drug(item_id)
+                return {
+                    "id": drug.get("id"),
+                    "name": drug.get("name") or item_id,
+                    "drug_type": drug.get("drug_type") or "",
+                    "max_clinical_phase": drug.get("max_clinical_phase"),
+                    "clinical_stage": drug.get("clinical_stage"),
+                    "withdrawn": drug.get("withdrawn"),
+                    "description": drug.get("description") or "",
+                    "action_types": drug.get("action_types") or [],
+                    "target_types": drug.get("target_types") or [],
+                    "mechanisms": drug.get("mechanisms") or [],
+                    "targets": drug.get("targets") or [],
+                    "url": drug.get("url"),
+                    "retrieved_at": _iso(fetched_at),
+                    "provider": SOURCE_INFO["provider"],
+                    "license": SOURCE_INFO["license"],
+                    "error": None,
+                }
+            except Exception:
+                upstream_event(provider="Open Targets Platform", operation="drug_compare", ok=False,
+                               error="drug_lookup_failed")
+                return {
+                    "id": item_id, "name": item_id, "url": OT_DRUG_URL.format(id=item_id),
+                    "retrieved_at": None, "provider": SOURCE_INFO["provider"],
+                    "error": "Drug record unavailable; no comparison conclusion can be drawn",
+                }
+
+        records = await asyncio.gather(*(load_one(item_id) for item_id in ids))
+        available = [record for record in records if record.get("error") is None]
+        target_sets = [
+            {str(target.get("symbol", "")).upper() for target in record.get("targets", [])
+             if target.get("symbol")}
+            for record in available
+        ]
+        shared_targets = sorted(set.intersection(*target_sets)) if len(target_sets) >= 2 else []
+        return {
+            "items": records,
+            "comparison": {
+                "available_records": len(available),
+                "requested_records": len(ids),
+                "shared_target_symbols": shared_targets,
+                "shared_targets_are_descriptive_only": True,
+            },
+            "sources": [SOURCE_INFO],
+            "notice": (
+                "This comparison summarizes public Open Targets records only. Shared targets or "
+                "mechanisms do not establish clinical equivalence, therapeutic interchangeability, "
+                "competitive status, efficacy, safety, or market share. Verify each linked source."
+            ),
+        }
+
+
+    @router.get("/competitors/landscape")
+    async def competitor_landscape(
+        q: str = Query(..., min_length=2, max_length=80),
+        user=Depends(get_current_user),
+    ):
+        """Collect public drug, trial and regulatory signals for manual competitor review.
+
+        Search hits are candidates only; no commercial competitor relationship,
+        market share, approval equivalence or product identity is inferred.
+        """
+        term = re.sub(r"\s+", " ", q).strip()
+        if len(term) < 2:
+            raise HTTPException(422, "Search term must contain at least two characters")
+        digest = hashlib.sha256(term.casefold().encode("utf-8")).hexdigest()
+
+        async def safe_source(provider, loader):
+            try:
+                payload, fetched_at = await loader()
+                return {
+                    "provider": provider,
+                    "items": payload.get("items", []) if isinstance(payload, dict) else payload,
+                    "retrieved_at": _iso(fetched_at),
+                    "error": None,
+                }
+            except Exception:
+                upstream_event(provider=provider, operation="competitor_landscape",
+                               ok=False, error="lookup_failed")
+                return {
+                    "provider": provider,
+                    "items": [],
+                    "retrieved_at": None,
+                    "error": "Source unavailable; review other sources independently",
+                }
+
+        async def safe_external(provider, loader):
+            try:
+                payload = await external_call(loader, provider, "competitor_landscape", term)
+                return {
+                    "provider": provider,
+                    "items": payload.get("items", []) if isinstance(payload, dict) else [],
+                    "retrieved_at": _iso(datetime.now(timezone.utc)),
+                    "error": None,
+                }
+            except Exception:
+                upstream_event(provider=provider, operation="competitor_landscape",
+                               ok=False, error="lookup_failed")
+                return {
+                    "provider": provider,
+                    "items": [],
+                    "retrieved_at": None,
+                    "error": "Source unavailable; review other sources independently",
+                }
+
+        results = await asyncio.gather(
+            safe_source("Open Targets Platform", lambda: catalog_open_targets(term, ["drug"])),
+            safe_source("ClinicalTrials.gov", lambda: catalog_trials(term)),
+            safe_external("FDA", lookup_fda),
+            safe_external("EMA", lookup_ema),
+        )
+        return {
+            "query": term,
+            "drug_candidates": results[0]["items"][:10],
+            "clinical_trial_signals": results[1]["items"][:10],
+            "regulatory_candidates": {
+                "FDA": results[2]["items"][:20],
+                "EMA": results[3]["items"][:20],
+            },
+            "sources": [
+                {"provider": row["provider"], "retrieved_at": row["retrieved_at"]}
+                for row in results
+            ],
+            "source_errors": [
+                {"provider": row["provider"], "message": row["error"]}
+                for row in results if row["error"]
+            ],
+            "notice": (
+                "These are public search candidates and clinical or regulatory signals, not a verified "
+                "competitor list. Name matches do not establish the same active ingredient, product, "
+                "manufacturer, approval status in a jurisdiction, commercial availability, market share, "
+                "or clinical equivalence. Verify each record at its linked source."
+            ),
         }
