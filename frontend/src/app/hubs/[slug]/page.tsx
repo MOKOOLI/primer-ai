@@ -55,6 +55,20 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
           <div className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8"><h2 className="text-xl font-extrabold text-[#10263d]">What you can explore</h2><ul className="mt-5 space-y-3">{hub.highlights.map((item) => <li key={item} className="flex gap-3 text-sm leading-7 text-slate-700"><span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-emerald-600" />{item}</li>)}</ul></div>
           <div className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8"><h2 className="text-xl font-extrabold text-[#10263d]">Tools, resources & pathways</h2><div className="mt-5 space-y-3">{hub.links.map((item) => <Link key={item.href + item.label} href={item.href} className="block rounded-2xl border border-slate-200 p-4 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50"><span className="font-bold text-[#10263d]">{item.label} <span aria-hidden="true" className="text-emerald-700">→</span></span><span className="mt-1 block text-sm leading-6 text-slate-600">{item.description}</span></Link>)}</div></div>
         </section>
+        <section aria-labelledby="related-hubs-title" className="space-y-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Connected ecosystem</p>
+            <h2 id="related-hubs-title" className="mt-2 text-xl font-extrabold text-[#10263d]">Explore other specialist hubs</h2>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {hubs.filter((item) => item.slug !== hub.slug).map((item) => (
+              <Link key={item.slug} href={`/hubs/${item.slug}`} className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-emerald-300 hover:bg-emerald-50/50">
+                <span className="text-sm font-bold text-[#10263d]">{item.title}</span>
+                <span className="mt-1 block text-xs leading-5 text-slate-600">{item.eyebrow}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
         <div className="flex flex-wrap items-center justify-between gap-4"><Link href="/hubs" className="text-sm font-semibold text-emerald-800 underline underline-offset-4">← All BioAIFlow hubs</Link><Link href="/" className="text-sm font-semibold text-slate-600 underline underline-offset-4">Return to main workspace</Link></div>
       </div>
     </main>
