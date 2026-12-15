@@ -414,3 +414,79 @@ def register_research_routes(
             "source_errors": errors,
             "retrieved_at": _iso(max(timestamps)) if timestamps else None,
         }
+
+    @router.get("/competitors/compare")
+    async def compare_drugs(
+        chembl_ids: list[str] = Query(..., min_length=2, max_length=5),
+        user=Depends(get_current_user),
+    ):
+        """Compare public drug dossiers by source-reported mechanisms and targets.
+
+        This is a descriptive comparison, not a validated competitor, equivalence,
+        efficacy, safety, interchangeability, or market-share assessment.
+        """
+        ids = []
+        for raw_id in chembl_ids:
+            item_id = raw_id.strip().upper()
+            if not CHEMBL_RE.fullmatch(item_id):
+                raise HTTPException(422, "Each drug identifier must be a ChEMBL ID")
+            if item_id not in ids:
+                ids.append(item_id)
+        if len(ids) < 2:
+            raise HTTPException(422, "Provide at least two distinct ChEMBL drug IDs")
+        if len(ids) > 5:
+            raise HTTPException(422, "Compare at most five drugs at a time")
+
+        async def load_one(item_id: str):
+            try:
+                drug, fetched_at = await load_drug(item_id)
+                return {
+                    "id": drug.get("id"),
+                    "name": drug.get("name") or item_id,
+                    "drug_type": drug.get("drug_type") or "",
+                    "max_clinical_phase": drug.get("max_clinical_phase"),
+                    "clinical_stage": drug.get("clinical_stage"),
+                    "withdrawn": drug.get("withdrawn"),
+                    "description": drug.get("description") or "",
+                    "action_types": drug.get("action_types") or [],
+                    "target_types": drug.get("target_types") or [],
+                    "mechanisms": drug.get("mechanisms") or [],
+                    "targets": drug.get("targets") or [],
+                    "url": drug.get("url"),
+                    "retrieved_at": _iso(fetched_at),
+                    "provider": SOURCE_INFO["provider"],
+                    "license": SOURCE_INFO["license"],
+                    "error": None,
+                }
+            except Exception:
+                upstream_event(provider="Open Targets Platform", operation="drug_compare", ok=False,
+                               error="drug_lookup_failed")
+                return {
+                    "id": item_id, "name": item_id, "url": OT_DRUG_URL.format(id=item_id),
+                    "retrieved_at": None, "provider": SOURCE_INFO["provider"],
+                    "error": "Drug record unavailable; no comparison conclusion can be drawn",
+                }
+
+        records = await asyncio.gather(*(load_one(item_id) for item_id in ids))
+        available = [record for record in records if record.get("error") is None]
+        target_sets = [
+            {str(target.get("symbol", "")).upper() for target in record.get("targets", [])
+             if target.get("symbol")}
+            for record in available
+        ]
+        shared_targets = sorted(set.intersection(*target_sets)) if len(target_sets) >= 2 else []
+        return {
+            "items": records,
+            "comparison": {
+                "available_records": len(available),
+                "requested_records": len(ids),
+                "shared_target_symbols": shared_targets,
+                "shared_targets_are_descriptive_only": True,
+            },
+            "sources": [SOURCE_INFO],
+            "notice": (
+                "This comparison summarizes public Open Targets records only. Shared targets or "
+                "mechanisms do not establish clinical equivalence, therapeutic interchangeability, "
+                "competitive status, efficacy, safety, or market share. Verify each linked source."
+            ),
+        }
