@@ -35,7 +35,7 @@ import type {
 const L: Record<"en" | "fa", Record<string, string>> = {
   en: {
     title: "Research Data Bank",
-    catalogTitle: "Unified research search", catalogHint: "Search across trusted public research databases. Every result keeps its source, link and retrieval time.",
+    catalogTitle: "Pharmaceutical R&D intelligence", catalogHint: "For pharmaceutical companies only. Search trusted public drug, target, publication and clinical-trial sources; every result retains its source, link and retrieval time.",
     catalogQuery: "Search a drug, gene, protein, disease, pathway, trial or paper",
     catalogSearchBtn: "Search all sources", catalogKind: "Record type",
     catalogAll: "All record types", catalogDrug: "Drugs & compounds", catalogTarget: "Genes & proteins",
@@ -53,7 +53,7 @@ const L: Record<"en" | "fa", Record<string, string>> = {
     phase: "Max clinical phase", withdrawn: "Withdrawn", type: "Type", targets: "Molecular targets (curated mechanism of action)",
     noTargets: "No curated mechanism-of-action targets for this drug.", pathways: "Reactome pathways", loadPw: "Show pathways",
     extra: "Extra genes (comma separated, e.g. reference genes or downstream markers)",
-    org: "Organization", newOrg: "New organization name", create: "Create", members: "Members", addMember: "Add member",
+    org: "Pharmaceutical company", newOrg: "Pharmaceutical company name", create: "Create", members: "Members", addMember: "Add member",
     memberEmail: "Registered member email", remove: "Remove",
     project: "Save as research project", pname: "Project name", organism: "Organism", model: "Model system (cell line, tissue, animal)",
     dose: "Dose / concentration", duration: "Treatment duration", hypothesis: "Hypothesis and notes (no patient-identifiable data)",
@@ -64,7 +64,7 @@ const L: Record<"en" | "fa", Record<string, string>> = {
   },
   fa: {
     title: "بانک داده پژوهشی",
-    catalogTitle: "جست‌وجوی یکپارچه پژوهشی", catalogHint: "در منابع عمومی معتبر جست‌وجو کنید؛ هر نتیجه منبع، پیوند و زمان دریافت را نگه می‌دارد.",
+    catalogTitle: "هوشمندی تحقیق و توسعه شرکت‌های داروسازی", catalogHint: "ویژه شرکت‌های داروسازی؛ در منابع معتبر دارویی، اهداف مولکولی، مقالات و کارآزمایی‌ها جست‌وجو کنید. هر نتیجه همراه منبع، پیوند و زمان بازیابی است.",
     catalogQuery: "جست‌وجوی دارو، ژن، پروتئین، بیماری، مسیر، کارآزمایی یا مقاله",
     catalogSearchBtn: "جست‌وجو در همه منابع", catalogKind: "نوع رکورد",
     catalogAll: "همه‌ی انواع", catalogDrug: "دارو و ترکیب", catalogTarget: "ژن و پروتئین",
@@ -82,7 +82,7 @@ const L: Record<"en" | "fa", Record<string, string>> = {
     phase: "بالاترین فاز بالینی", withdrawn: "از بازار خارج‌شده", type: "نوع", targets: "اهداف مولکولی (مکانیسم اثر ثبت‌شده)",
     noTargets: "برای این دارو هدف مکانیسمی ثبت‌شده‌ای وجود ندارد.", pathways: "مسیرهای Reactome", loadPw: "نمایش مسیرها",
     extra: "ژن‌های اضافه (با کاما؛ مثلاً ژن مرجع یا نشانگرهای پایین‌دست)",
-    org: "سازمان", newOrg: "نام سازمان جدید", create: "ساخت", members: "اعضا", addMember: "افزودن عضو",
+    org: "شرکت داروسازی", newOrg: "نام شرکت داروسازی", create: "ساخت", members: "اعضا", addMember: "افزودن عضو",
     memberEmail: "ایمیل حساب ثبت‌شده", remove: "حذف",
     project: "ذخیره به‌عنوان پروژه‌ی پژوهشی", pname: "نام پروژه", organism: "گونه", model: "مدل آزمایشی (رده‌ی سلولی، بافت، حیوان)",
     dose: "دوز / غلظت", duration: "مدت تیمار", hypothesis: "فرضیه و یادداشت (بدون اطلاعات قابل‌شناسایی بیمار)",
@@ -568,10 +568,10 @@ export default function PharmaResearchTab(props: Props) {
   return <div className="space-y-4">
     {status !== "approved" && <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
       <div>
-        <h2 className="text-xl font-bold text-[#16233f]">{fa ? "دسترسی به بانک داده پژوهشی" : "Research Data Bank access"}</h2>
+        <h2 className="text-xl font-bold text-[#16233f]">{fa ? "دسترسی سازمانی شرکت‌های داروسازی" : "Pharmaceutical company access"}</h2>
         <p className="mt-1 text-sm text-slate-600">{fa
-          ? "این بخش فقط برای پژوهش است؛ تشخیص یا تصمیم درمان ارائه نمی‌دهد. دسترسی پس از بررسی مدیر فعال می‌شود."
-          : "Research use only — not for diagnosis or treatment decisions. Access is enabled after administrator review."}</p>
+          ? "این محصول منحصراً برای شرکت‌های داروسازی و واحدهای داخلی آن‌هاست؛ برای استفاده عمومی یا شخصی طراحی نشده است. ابزار پژوهشی است و تشخیص یا تصمیم درمان ارائه نمی‌دهد. دسترسی پس از بررسی مدیر فعال می‌شود."
+          : "Exclusively for pharmaceutical companies and their internal teams; not for general or personal use. Research support only — not for diagnosis or treatment decisions. Access is enabled after administrator review."}</p>
       </div>
       {status === "loading" && <p role="status" className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">{fa ? "در حال بررسی دسترسی…" : "Checking access…"}</p>}
       {status === "login" && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">{fa ? "ابتدا وارد حساب Primer AI شوید." : "Please sign in to Primer AI first."}</p>}
@@ -580,11 +580,11 @@ export default function PharmaResearchTab(props: Props) {
       {status === "rejected" && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">{fa ? "درخواست قبلی رد شد. می‌توانید درخواست تازه ثبت کنید." : "Your previous request was rejected. You can submit a new one."}</p>}
       {status === "error" && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{fa ? "وضعیت دسترسی دریافت نشد. اتصال را بررسی کنید و دوباره تلاش کنید." : "Could not load access status. Check connectivity and try again."}</p>}
       {(status === "not_requested" || status === "rejected") && <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4">
-        <p className="text-sm text-slate-600">{fa ? "برای ادامه، مشخصات سازمان و هدف پژوهش را بفرستید. مدیر دسترسی را بررسی می‌کند." : "To continue, submit your organization and research purpose for review."}</p>
-        <label className="block text-sm font-medium text-slate-800">{fa ? "نام شرکت یا سازمان" : "Company or organization"}
+        <p className="text-sm text-slate-600">{fa ? "برای درخواست دسترسی، نام شرکت داروسازی و واحد یا کاربرد موردنظر را وارد کنید. درخواست توسط مدیر بررسی می‌شود." : "Submit your pharmaceutical company name and intended department or use case. Access requests are reviewed by an administrator."}</p>
+        <label className="block text-sm font-medium text-slate-800">{fa ? "نام شرکت داروسازی" : "Pharmaceutical company name"}
           <input className={`${input} mt-1`} value={org} maxLength={160} onChange={(e) => setOrg(e.target.value)} autoComplete="organization" />
         </label>
-        <label className="block text-sm font-medium text-slate-800">{fa ? "هدف پژوهشی" : "Research purpose"}
+        <label className="block text-sm font-medium text-slate-800">{fa ? "واحد یا کاربرد موردنظر" : "Department or intended use"}
           <textarea className={`${input} mt-1`} value={purpose} maxLength={1000} rows={3} onChange={(e) => setPurpose(e.target.value)} />
         </label>
         <button type="button" className={primary} disabled={working || org.trim().length < 2 || purpose.trim().length < 5} onClick={() => void requestAccess()}>{working ? (fa ? "در حال ارسال…" : "Submitting…") : (fa ? "ثبت درخواست" : "Request access")}</button>
