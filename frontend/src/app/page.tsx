@@ -2013,6 +2013,18 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
 
 export default function Home() {
   const [lang, setLang] = useState<Lang>("fa");
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("lang");
+      if (saved && ["fa", "en", "de", "fr", "ru", "ar", "zh"].includes(saved)) setLang(saved as Lang);
+    } catch {}
+    const syncLanguage = (event: Event) => {
+      const next = (event as CustomEvent<Lang>).detail;
+      if (["fa", "en", "de", "fr", "ru", "ar", "zh"].includes(next)) setLang(next);
+    };
+    window.addEventListener("bioaiflow:language-change", syncLanguage);
+    return () => window.removeEventListener("bioaiflow:language-change", syncLanguage);
+  }, []);
   const [tab, setTab] = useState<TabId>("design");
   const [token, setToken] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ msg: string; kind: "error" | "ok" } | null>(null);
