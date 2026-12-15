@@ -39,6 +39,42 @@ def _walk_jsonld(value, parent_name: str | None = None):
             yield from _walk_jsonld(child, parent_name)
 
 
+def _preferred_title(payload) -> str | None:
+    """Prefer an explicitly language-tagged English title, else the first title."""
+    candidates: list[tuple[str, str]] = []
+
+    def read_title(value, language: str = ""):
+        if isinstance(value, dict):
+            current_language = str(value.get("@language") or language)
+            if "@value" in value and isinstance(value["@value"], (str, int, float)):
+                candidates.append((current_language.lower(), str(value["@value"])))
+                return
+            for child in value.values():
+                read_title(child, current_language)
+        elif isinstance(value, list):
+            for child in value:
+                read_title(child, language)
+        elif isinstance(value, (str, int, float)):
+            candidates.append((language.lower(), str(value)))
+
+    def find_titles(value):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if _local_name(key) in {"titleOfInvention", "title"}:
+                    read_title(child)
+                else:
+                    find_titles(child)
+        elif isinstance(value, list):
+            for child in value:
+                find_titles(child)
+
+    find_titles(payload)
+    usable = [(lang, title.strip()) for lang, title in candidates if title.strip()]
+    if not usable:
+        return None
+    return next((title for lang, title in usable if lang == "en" or lang.startswith("en-")), usable[0][1])
+
+
 def _normalise_publication(payload: dict | list) -> dict:
     """Extract only fields whose predicates are explicitly present in EPO JSON-LD."""
     pairs = list(_walk_jsonld(payload))
@@ -54,8 +90,7 @@ def _normalise_publication(payload: dict | list) -> dict:
                 return values[0]
         return None
 
-    titles = list(dict.fromkeys(by_name.get("titleOfInvention", []) + by_name.get("title", [])))
-    title = next((x for x in titles if x.strip()), None)
+    title = _preferred_title(payload)
     family_uri = first("familyMemberOf")
     family_id = family_uri.rstrip("/").rsplit("/", 1)[-1] if family_uri else None
     applicants = list(dict.fromkeys(
