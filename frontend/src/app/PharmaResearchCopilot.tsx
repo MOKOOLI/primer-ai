@@ -58,6 +58,7 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
   const [epoFamilyData, setEpoFamilyData] = useState<any>(null);
   const [epoFamilyBusy, setEpoFamilyBusy] = useState(false);
   const [epoFamilyError, setEpoFamilyError] = useState("");
+  const [epoFamilyFilter, setEpoFamilyFilter] = useState("");
 
   async function runEpoLookup() {
     const number = epoNumber.trim();
@@ -415,6 +416,12 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
                   <span>{fa ? "پیوندهای اعضا" : "Member links"}: {epoFamilyData.summary.member_reference_count ?? 0}</span>
                   <span>{fa ? "رکوردهای کتاب‌شناختی جاسازی‌شده" : "Embedded bibliographic records"}: {epoFamilyData.summary.embedded_member_record_count ?? 0}</span>
                 </div>
+                {((epoFamilyData.summary.members || []).length > 0 || (epoFamilyData.summary.member_references || []).length > 0) && <input
+                  type="search" value={epoFamilyFilter} onChange={(event) => setEpoFamilyFilter(event.target.value)}
+                  placeholder={fa ? "جست‌وجو در شماره، عنوان، تاریخ یا پیوند عضو…" : "Search number, title, date or member link…"}
+                  aria-label={fa ? "جست‌وجو در اعضای خانواده پتنت" : "Search patent family members"}
+                  className="w-full rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-cyan-300/50 focus:outline-none"
+                />}
                 {(epoFamilyData.summary.members || []).length > 0 && <div className="overflow-x-auto">
                   <table className="w-full min-w-[560px] text-left text-[11px]">
                     <thead className="text-slate-400"><tr>
@@ -423,7 +430,11 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
                       <th className="px-2 py-2">{fa ? "تاریخ" : "Date"}</th>
                       <th className="px-2 py-2">{fa ? "عنوان" : "Title"}</th>
                     </tr></thead>
-                    <tbody>{epoFamilyData.summary.members.map((member: any, index: number) => <tr key={index} className="border-t border-white/10 text-slate-200">
+                    <tbody>{epoFamilyData.summary.members.filter((member: any) => {
+                      const needle = epoFamilyFilter.trim().toLocaleLowerCase();
+                      return !needle || [member.publication_number, member.application_number, member.publication_kind, member.publication_date, member.title]
+                        .some((value) => String(value || "").toLocaleLowerCase().includes(needle));
+                    }).map((member: any, index: number) => <tr key={index} className="border-t border-white/10 text-slate-200">
                       <td className="px-2 py-2">{member.publication_number || member.application_number || "—"}</td>
                       <td className="px-2 py-2">{member.publication_kind || "—"}</td>
                       <td className="px-2 py-2">{member.publication_date || "—"}</td>
@@ -433,7 +444,7 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave, saved
                 </div>}
                 {(epoFamilyData.summary.member_references || []).length > 0 && <div className="space-y-1">
                   <p className="text-[10px] font-semibold text-slate-300">{fa ? "پیوندهای اعضای خانواده در داده EPO" : "EPO family-member references"}</p>
-                  <ul className="space-y-1">{epoFamilyData.summary.member_references.map((url: string, index: number) => <li key={index} className="break-all">
+                  <ul className="space-y-1">{epoFamilyData.summary.member_references.filter((url: string) => !epoFamilyFilter.trim() || url.toLocaleLowerCase().includes(epoFamilyFilter.trim().toLocaleLowerCase())).map((url: string, index: number) => <li key={index} className="break-all">
                     <a href={url} target="_blank" rel="noreferrer" className="text-[10px] text-cyan-200 underline">{url}</a>
                   </li>)}</ul>
                 </div>}
