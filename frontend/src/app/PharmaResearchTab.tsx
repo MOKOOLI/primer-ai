@@ -8,6 +8,7 @@ import TargetStructureSearch from "./TargetStructureSearch";
 import PharmaResearchNote from "./PharmaResearchNote";
 import KnowledgeGraphPanel from "./KnowledgeGraphPanel";
 import PharmaPartnerPortal from "./PharmaPartnerPortal";
+import PharmaResearchCopilot from "./PharmaResearchCopilot";
 
 const PharmaDashboard = dynamic(() => import("./PharmaDashboard"), { ssr: false });
 const PharmaStructureViewer = dynamic(() => import("./PharmaStructureViewer"), { ssr: false });
@@ -360,6 +361,7 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
           : "Records come from public sources and keep provider, link and retrieval time. No scores are invented."}
       </p>
       <PharmaResearchNote lang={lang} />
+      <PharmaResearchCopilot call={call} lang={lang} onSave={canWrite ? saveCatalogItem : undefined} savedItems={libraryItems} />
       <PharmaDashboard lang={lang} organizationName={orgs.find((org) => org.id === orgId)?.name || ""}
         state={orgDataState === "ready" && loadedOrgId !== orgId ? "loading" : orgDataState} projects={projects} records={libraryItems}
         onTrials={() => {
