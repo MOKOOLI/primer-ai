@@ -112,36 +112,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
         {children}
-        <footer className="border-t border-slate-200 bg-white px-4 py-8 text-sm text-slate-600">
-          <nav aria-label="Research resources" className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
+        <footer className="border-t border-slate-200 bg-white px-4 py-6 text-sm text-slate-600">
+          <nav aria-label="BioAIFlow resources" className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <Link href="/hubs" className="font-bold text-emerald-800 underline underline-offset-4">Explore BioAIFlow Hubs</Link>
-            <a href="/learn" className="font-semibold text-emerald-800 underline underline-offset-4">Molecular Biology Learning Hub</a>
-            <a href="/services/bioinformatics-analysis" className="font-semibold text-emerald-800 underline underline-offset-4">Bioinformatics Analysis Services</a>
-            <a href="/methodology" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Methodology</a>
-            <a href="/about" className="underline underline-offset-4">About BioAIFlow</a>
-            <a href="/privacy" className="underline underline-offset-4">Privacy</a>
-            <a href="/pricing" className="underline underline-offset-4">Plans</a>
-            <a href="/orders" className="font-semibold text-emerald-800 underline underline-offset-4">ثبت سفارش خدمات پژوهشی</a>
-            <a href="/partners" className="underline underline-offset-4">Partnerships</a>
-            <a href="/roadmap" className="underline underline-offset-4">Roadmap</a>
-            <a href="/scientific-quality" className="font-semibold text-emerald-800 underline underline-offset-4">Scientific Quality</a>
-            <a href="/portfolio" className="underline underline-offset-4">Portfolio</a>
-            <a href="/institutional" className="underline underline-offset-4">Institutional Research</a>
-            <a href="/research/pharma-data-bank" className="font-semibold text-emerald-800 underline underline-offset-4">Pharma Research Data Bank</a>
-            <a
-              href="https://t.me/Bioaiflow_admin"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="ارتباط با پشتیبانی BioAIFlow در تلگرام"
-              className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-4 py-2 font-semibold text-sky-800 transition-colors hover:border-sky-300 hover:bg-sky-100"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-current">
-                <path d="M21.7 4.3 18.5 20c-.2 1.1-.8 1.4-1.7.9l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-8c.4-.4-.1-.6-.6-.2L6.4 14.1l-4.6-1.4c-1-.3-1-1 .2-1.5L20 4.1c.9-.3 1.9.2 1.7.2Z" />
-              </svg>
-              پشتیبانی تلگرام
-            </a>
+            <Link href="/methodology" className="underline underline-offset-4">Scientific Methodology</Link>
+            <Link href="/scientific-quality" className="underline underline-offset-4">Scientific Quality</Link>
+            <Link href="/orders" className="underline underline-offset-4">Research Services</Link>
+            <Link href="/about" className="underline underline-offset-4">About</Link>
+            <Link href="/privacy" className="underline underline-offset-4">Privacy</Link>
+            <a href="https://t.me/Bioaiflow_admin" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Telegram Support</a>
           </nav>
-          <p className="mx-auto mt-4 max-w-6xl text-center text-xs text-slate-400">Computational research support; results require independent review and appropriate experimental validation.</p>
+          <p className="mx-auto mt-3 max-w-6xl text-center text-xs text-slate-400">Computational research support; results require independent review and appropriate experimental validation.</p>
         </footer>
         <Analytics />
         <SpeedInsights />
