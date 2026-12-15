@@ -33,8 +33,8 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
   const [compareError, setCompareError] = useState("");
 
   async function runCompare() {
-    const ids = [...new Set(compareInput.toUpperCase().split(/[\\s,;]+/).map((x) => x.trim()).filter(Boolean))];
-    if (ids.length < 2 || ids.length > 5 || ids.some((id) => !/^CHEMBL\\d{1,10}$/.test(id)) || compareBusy) {
+    const ids = [...new Set(compareInput.toUpperCase().split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean))];
+    if (ids.length < 2 || ids.length > 5 || ids.some((id) => !/^CHEMBL\d{1,10}$/.test(id)) || compareBusy) {
       setCompareError(fa ? "۲ تا ۵ شناسه معتبر ChEMBL وارد کنید؛ مانند CHEMBL25 و CHEMBL1201583." : "Enter 2–5 valid ChEMBL IDs, e.g. CHEMBL25 and CHEMBL1201583.");
       return;
     }
