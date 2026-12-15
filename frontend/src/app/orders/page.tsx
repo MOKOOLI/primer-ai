@@ -1,11 +1,24 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
 const groups = [
+  { id:"pharma", icon:"00", title:"هوشمندی و خدمات تخصصی شرکت‌های دارویی", en:"PHARMACEUTICAL R&D & INTELLIGENCE", desc:"پشتیبانی تحلیلی برای تحقیق‌وتوسعه، ارزیابی شواهد، توسعه محصول و پایش رقابتی؛ دامنه هر خدمت پیش از پذیرش بررسی می‌شود.", featured:true, items:[
+    "ارزیابی شواهد علمی و اعتبارسنجی اهداف دارویی (Drug Target Assessment)",
+    "تحلیل مکانیسم اثر دارو و مسیرهای مولکولی (MoA & Pathway Analysis)",
+    "تحلیل داده‌های پیش‌بالینی و زیست‌نشانگرها",
+    "تحلیل و تفسیر داده‌های مطالعات بالینی و کارآزمایی‌ها",
+    "مرور ساختاریافته شواهد و نقشه‌برداری مقالات حوزه درمانی",
+    "تهیه گزارش رقابتی از محصولات و خطوط توسعه شرکت‌ها",
+    "پایش تغییرات عمومی و اطلاعیه‌های رگولاتوری FDA و EMA",
+    "تحلیل فرصت‌های همکاری، لایسنس و توسعه مشترک",
+    "ارزیابی محاسباتی ترکیبات و اولویت‌بندی کاندیدهای پژوهشی",
+    "طراحی برنامه تحلیل داده و Statistical Analysis Plan",
+    "تهیه گزارش فنی و مدیریتی برای تصمیم‌گیری R&D"
+  ]},
   { id:"gene", icon:"01", title:"بیان ژن و ژنومیکس", en:"GENE EXPRESSION & GENOMICS", desc:"تحلیل دقیق داده‌های مولکولی از qPCR تا توالی‌یابی نسل جدید", featured:true, items:[
     "آنالیز بیان ژن RT-qPCR (ΔCt، ΔΔCt، Pfaffl و کارایی پرایمر)",
     "طراحی و ارزیابی پرایمر، اختصاصیت و منحنی ذوب",
@@ -129,6 +142,8 @@ export default function ResearchOrdersPage() {
   const [selectedDeliverables,setSelectedDeliverables] = useState<string[]>([]);
   const [search,setSearch] = useState("");
   const [openGroups,setOpenGroups] = useState<string[]>(["gene","docking"]);
+  const [isPharmaRequest,setIsPharmaRequest] = useState(false);
+  useEffect(()=>{const pharma=new URLSearchParams(window.location.search).get("sector")==="pharma";if(pharma){setIsPharmaRequest(true);setOpenGroups(["pharma"]);setForm(old=>({...old,discipline:"Pharmaceutical R&D"}));}},[]);
   const [loading,setLoading] = useState(false);
   const [result,setResult] = useState<{code?:string;error?:string}|null>(null);
 
@@ -191,10 +206,10 @@ export default function ResearchOrdersPage() {
         <div className="absolute -bottom-40 right-1/3 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl"/>
         <div className="relative grid gap-9 lg:grid-cols-[1.35fr_.65fr] lg:items-end">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-teal-300/25 bg-teal-300/10 px-3 py-2 text-[10px] font-extrabold tracking-[.18em] text-teal-200"><span className="h-1.5 w-1.5 rounded-full bg-teal-300"/> RESEARCH & COMPUTATIONAL BIOLOGY</span>
-            <h1 className="mt-5 max-w-3xl text-3xl font-black leading-[1.5] sm:text-5xl">از داده خام تا <span className="text-teal-300">کشف علمی</span></h1>
-            <p className="mt-4 max-w-2xl text-sm leading-8 text-slate-300 sm:text-base">خدمات تخصصی آمار زیستی، بیان ژن، بیوانفورماتیک، CRISPR، داکینگ مولکولی و تحلیل‌های پیشرفته اُمیکس. حوزه موردنیاز را انتخاب کن و جزئیات پروژه را برای ارزیابی تخصصی بفرست.</p>
-            <div className="mt-7 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-300">{["Biostatistics","Gene expression","CRISPR","Molecular docking","Multi-omics","RNA-seq"].map(x=><span key={x} dir="ltr" className="rounded-full border border-white/10 bg-white/5 px-3 py-2">{x}</span>)}</div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-teal-300/25 bg-teal-300/10 px-3 py-2 text-[10px] font-extrabold tracking-[.18em] text-teal-200"><span className="h-1.5 w-1.5 rounded-full bg-teal-300"/> {isPharmaRequest?"PHARMACEUTICAL R&D · B2B SERVICES":"RESEARCH & COMPUTATIONAL BIOLOGY"}</span>
+            <h1 className="mt-5 max-w-3xl text-3xl font-black leading-[1.5] sm:text-5xl">{isPharmaRequest?<>از مسئله دارویی تا <span className="text-teal-300">تصمیم مستند</span></>:<>از داده خام تا <span className="text-teal-300">کشف علمی</span></>}</h1>
+            <p className="mt-4 max-w-2xl text-sm leading-8 text-slate-300 sm:text-base">{isPharmaRequest?"درخواست خدمات پژوهشی و تحلیلی برای واحدهای R&D، توسعه محصول و هوشمندی رقابتی شرکت‌های دارویی را ثبت کنید. دامنه، امکان اجرا، زمان و هزینه پس از بررسی تخصصی اعلام می‌شود.":"خدمات تخصصی آمار زیستی، بیان ژن، بیوانفورماتیک، CRISPR، داکینگ مولکولی و تحلیل‌های پیشرفته اُمیکس. حوزه موردنیاز را انتخاب کن و جزئیات پروژه را برای ارزیابی تخصصی بفرست."}</p>
+            <div className="mt-7 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-300">{(isPharmaRequest?["Drug target assessment","MoA analysis","Clinical evidence","Regulatory monitoring","Competitive intelligence"]:["Biostatistics","Gene expression","CRISPR","Molecular docking","Multi-omics","RNA-seq"]).map(x=><span key={x} dir="ltr" className="rounded-full border border-white/10 bg-white/5 px-3 py-2">{x}</span>)}</div>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/[.06] p-5 backdrop-blur">
             <div className="flex items-center justify-between text-xs"><span className="font-bold text-slate-200">پیشرفت تکمیل درخواست</span><b className="text-teal-300">{Math.round(progress)}٪</b></div>
@@ -236,7 +251,7 @@ export default function ResearchOrdersPage() {
               <label className={labelClass}>نام و نام خانوادگی *<input required minLength={2} maxLength={120} className={inputClass} value={form.full_name} onChange={e=>field("full_name",e.target.value)} placeholder="نام شما"/></label>
               <label className={labelClass}>ایمیل *<input required type="email" maxLength={254} className={inputClass} value={form.email} onChange={e=>field("email",e.target.value)} placeholder="name@example.com" dir="ltr"/></label>
               <label className={labelClass}>شماره تماس / پیام‌رسان<input maxLength={40} className={inputClass} value={form.phone} onChange={e=>field("phone",e.target.value)} placeholder="شماره تماس"/></label>
-              <label className={labelClass}>دانشگاه، مرکز یا سازمان<input maxLength={180} className={inputClass} value={form.institution} onChange={e=>field("institution",e.target.value)} placeholder="نام سازمان یا دانشگاه"/></label>
+              <label className={labelClass}>{isPharmaRequest?"نام شرکت دارویی / سازمان *":"دانشگاه، مرکز یا سازمان"}<input required={isPharmaRequest} maxLength={180} className={inputClass} value={form.institution} onChange={e=>field("institution",e.target.value)} placeholder={isPharmaRequest?"نام شرکت و واحد سازمانی":"نام سازمان یا دانشگاه"}/></label>
               <label className={labelClass}>عنوان پروژه / مقاله *<input required minLength={3} maxLength={220} className={inputClass} value={form.project_title} onChange={e=>field("project_title",e.target.value)} placeholder="عنوان یا موضوع پژوهش"/></label>
               <label className={labelClass}>رشته یا حوزه پژوهش<input maxLength={120} className={inputClass} value={form.discipline} onChange={e=>field("discipline",e.target.value)} placeholder="مثلاً ژنتیک، داروسازی، پزشکی"/></label>
               <label className={labelClass}>نوع داده<select className={inputClass} value={form.data_type} onChange={e=>field("data_type",e.target.value)}><option value="">انتخاب نوع داده</option>{["Excel / CSV","SPSS / SAV","R / RDS","FASTQ / FASTA","Counts / TPM / FPKM","VCF / BAM / CRAM","H5AD / Seurat","PDB / SDF / MOL2","تصاویر آزمایشگاهی","هنوز داده آماده نیست","سایر"].map(x=><option key={x}>{x}</option>)}</select></label>
