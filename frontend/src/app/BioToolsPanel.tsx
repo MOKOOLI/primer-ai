@@ -21,6 +21,20 @@ export default function BioToolsPanel({ call, lang }: Props) {
   const L = (en: string, f: string) => (fa ? f : en);
   const TABS = [L("Sequence", "توالی"), L("Alignment & conservation", "هم‌ترازی و حفاظت‌شدگی"), L("Enrichment & network", "غنی‌سازی و شبکه"), L("GEO datasets", "داده‌های GEO"),
     L("qPCR development", "توسعهٔ qPCR"), L("Variants & primers", "واریانت و پرایمر"), L("Plate planner", "طراح پلیت")];
+  const SEARCH_TERMS = [
+    "sequence DNA FASTA GenBank ORF توالی دی ان ای ژن",
+    "alignment conservation BLAST protein nucleotide هم ترازی حفاظت شدگی",
+    "enrichment pathway gene list STRING network GO KEGG غنی سازی مسیر ژن شبکه پروتئین",
+    "GEO datasets NCBI expression RNA sequencing data داده بیان ژن",
+    "qPCR PCR standard curve efficiency geNorm MIQE Ct کنترل کیفیت",
+    "variants SNP HGVS VEP primer design پرایمر واریانت جهش",
+    "plate planner qPCR layout 96 384 well پلیت چیدمان",
+  ];
+  const normalizeSearch = (value: string) => value.toLocaleLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").trim();
+  const [toolSearch, setToolSearch] = useState("");
+  const normalizedSearch = normalizeSearch(toolSearch);
+  const searchMatches = TABS.map((name, i) => ({ name, i, terms: SEARCH_TERMS[i] }))
+    .filter((item) => !normalizedSearch || normalizeSearch(item.name + " " + item.terms).includes(normalizedSearch));
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -87,6 +101,23 @@ export default function BioToolsPanel({ call, lang }: Props) {
       <h2 id="bio-title" className="text-xl font-bold text-[#16233f]">{L("Bioinformatics workspace", "فضای کار بیوانفورماتیک")}</h2>
       <p className="mt-1 text-sm text-slate-600">{L("Start with the research question. Choose a workflow below; you do not need to know the tool name. Results include methods, sources and limitations.",
         "از سؤال پژوهشی شروع کنید. یکی از مسیرهای زیر را انتخاب کنید؛ لازم نیست نام ابزار را بدانید. روش، منبع و محدودیت نتایج نمایش داده می‌شود.")}</p>
+    </div>
+    <div className={`${card} space-y-2`}>
+      <label htmlFor="bio-tool-search" className="block text-sm font-semibold text-[#16233f]">{L("Find a bioinformatics tool or workflow", "جست‌وجوی ابزار یا مسیر بیوانفورماتیک")}</label>
+      <div className="relative">
+        <span aria-hidden="true" className="pointer-events-none absolute start-3 top-2.5 text-slate-400">⌕</span>
+        <input id="bio-tool-search" type="search" value={toolSearch} onChange={(e) => setToolSearch(e.target.value)}
+          placeholder={L("Search: RNA-seq, FASTA, qPCR, genes, pathways…", "جست‌وجو: RNA-seq، FASTA، qPCR، ژن، مسیرها…")}
+          className={`${inp} ps-9`} autoComplete="off" />
+        {toolSearch && <button type="button" className="absolute end-2 top-1.5 rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100"
+          onClick={() => setToolSearch("")}>{L("Clear", "پاک‌کردن")}</button>}
+      </div>
+      {toolSearch && <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-2">
+        <span className={note}>{searchMatches.length ? L(`${searchMatches.length} matching workflows`, `${searchMatches.length} مسیر پیدا شد`) : L("No matching workflow. Try a broader keyword.", "مسیری پیدا نشد؛ واژه عمومی‌تری وارد کنید.")}</span>
+        {searchMatches.map((item) => <button key={item.i} type="button" onClick={() => { setTab(item.i); setErr(""); }}
+          className={ghost}>{item.name} <span aria-hidden="true">→</span></button>)}
+      </div>}
+      <p className={note}>{L("Search works with English and Persian keywords and takes you directly to the selected workflow.", "جست‌وجو با واژه‌های فارسی و انگلیسی کار می‌کند و شما را مستقیم به مسیر انتخابی می‌برد.")}</p>
     </div>
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" aria-label={L("Quick-start workflows", "مسیرهای شروع سریع")}>
       {[
