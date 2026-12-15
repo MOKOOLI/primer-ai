@@ -13,6 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/roadmap",
     "/methodology",
     "/learn",
+    "/research-copilot",
     "/learn/pcr-primer-design-guide",
     "/learn/qpcr-delta-delta-ct-guide",
     "/learn/qpcr-primer-design-guide",
