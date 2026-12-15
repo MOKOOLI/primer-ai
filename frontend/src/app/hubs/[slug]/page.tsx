@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { HubText } from "../HubText";
 import { getHub, hubs } from "../hub-data";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
@@ -33,7 +34,7 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
   const { slug } = await params;
   const hub = getHub(slug);
   if (!hub) {
-    return <main className="min-h-screen bg-[#f5f8f7] px-4 py-20 text-center"><h1 className="text-3xl font-bold text-slate-900">Hub not found</h1><Link className="mt-6 inline-block text-emerald-800 underline" href="/hubs">Back to all hubs</Link></main>;
+    return <main className="min-h-screen bg-[#f5f8f7] px-4 py-20 text-center"><h1 className="text-3xl font-bold text-slate-900"><HubText value="Hub not found" /></h1><Link className="mt-6 inline-block text-emerald-800 underline" href="/hubs"><HubText value="Back to all hubs" /></Link></main>;
   }
 
   const theme = palettes[hub.slug] || palettes.bioinformatics;
@@ -52,16 +53,16 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
     <main className="min-h-screen bg-[#f5f8f7] px-4 py-8 text-slate-800 md:px-8 md:py-12">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <div className="mx-auto max-w-6xl space-y-8">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-medium text-slate-500"><Link href="/" className="hover:text-emerald-800">BioAIFlow</Link><span>/</span><Link href="/hubs" className="hover:text-emerald-800">Specialist hubs</Link><span>/</span><span className="text-slate-700">{hub.title}</span></nav>
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-medium text-slate-500"><Link href="/" className="hover:text-emerald-800">BioAIFlow</Link><span>/</span><Link href="/hubs" className="hover:text-emerald-800">Specialist hubs</Link><span>/</span><span className="text-slate-700"><HubText value={hub.title} /></span></nav>
         <header className="relative overflow-hidden rounded-[2rem] border border-[#dce9e5] bg-white px-6 py-10 shadow-[0_18px_55px_-35px_rgba(15,55,60,.28)] md:px-12 md:py-14">
           <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full blur-3xl" style={{ background: theme.pale }} />
           <div className="relative grid items-center gap-8 md:grid-cols-[1.25fr_.75fr]">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[.2em]" style={{ color: theme.accent }}>{hub.eyebrow}</p>
-              <h1 className="mt-4 max-w-3xl text-3xl font-black leading-tight tracking-tight text-[#102b3b] md:text-5xl">{hub.title}</h1>
-              <p className="mt-5 max-w-3xl text-sm leading-7 text-slate-600 md:text-base">{hub.summary}</p>
-              <p className="mt-5 text-xs font-medium text-slate-500">Designed for: {hub.audience}</p>
-              {hub.status === "growing" && <p className="mt-5 inline-flex rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900">This hub is growing; dedicated specialist collections are still being developed.</p>}
+              <p className="text-[10px] font-bold uppercase tracking-[.2em]" style={{ color: theme.accent }}><HubText value={hub.eyebrow} /></p>
+              <h1 className="mt-4 max-w-3xl text-3xl font-black leading-tight tracking-tight text-[#102b3b] md:text-5xl"><HubText value={hub.title} /></h1>
+              <p className="mt-5 max-w-3xl text-sm leading-7 text-slate-600 md:text-base"><HubText value={hub.summary} /></p>
+              <p className="mt-5 text-xs font-medium text-slate-500"><HubText value="Designed for:" /> <HubText value={hub.audience} /></p>
+              {hub.status === "growing" && <p className="mt-5 inline-flex rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900"><HubText value="This hub is growing; dedicated specialist collections are still being developed." /></p>}
             </div>
             <div className="relative mx-auto flex h-48 w-48 items-center justify-center rounded-full border" style={{ borderColor: theme.accent + "30", background: `radial-gradient(circle, white 20%, ${theme.pale} 100%)` }}>
               <div className="absolute inset-5 rounded-full border" style={{ borderColor: theme.accent + "35" }} />
@@ -71,14 +72,14 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
           </div>
         </header>
         <section className="grid gap-5 md:grid-cols-[.9fr_1.1fr]">
-          <div className="rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-[0_8px_28px_-22px_rgba(15,45,55,.35)] md:p-8"><p className="text-[10px] font-bold uppercase tracking-[.18em]" style={{ color: theme.accent }}>Inside this hub</p><h2 className="mt-2 text-xl font-extrabold text-[#102b3b]">What you can explore</h2><ul className="mt-5 space-y-4">{hub.highlights.map((item) => <li key={item} className="flex gap-3 text-sm leading-7 text-slate-700"><span className="mt-2 h-2 w-2 shrink-0 rounded-full" style={{ background: theme.accent }} />{item}</li>)}</ul></div>
-          <div className="rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-[0_8px_28px_-22px_rgba(15,45,55,.35)] md:p-8"><p className="text-[10px] font-bold uppercase tracking-[.18em]" style={{ color: theme.accent }}>Explore resources</p><h2 className="mt-2 text-xl font-extrabold text-[#102b3b]">Tools, resources & pathways</h2><div className="mt-5 space-y-3">{hub.links.map((item) => <Link key={item.href + item.label} href={item.href} className="group block rounded-2xl border border-slate-200 p-4 transition hover:border-emerald-300 hover:bg-emerald-50/50"><span className="font-bold text-[#102b3b]">{item.label} <span aria-hidden="true" className="text-emerald-700">→</span></span><span className="mt-1 block text-sm leading-6 text-slate-600">{item.description}</span></Link>)}</div></div>
+          <div className="rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-[0_8px_28px_-22px_rgba(15,45,55,.35)] md:p-8"><p className="text-[10px] font-bold uppercase tracking-[.18em]" style={{ color: theme.accent }}><HubText value="Inside this hub" /></p><h2 className="mt-2 text-xl font-extrabold text-[#102b3b]"><HubText value="What you can explore" /></h2><ul className="mt-5 space-y-4">{hub.highlights.map((item) => <li key={item} className="flex gap-3 text-sm leading-7 text-slate-700"><span className="mt-2 h-2 w-2 shrink-0 rounded-full" style={{ background: theme.accent }} /><HubText value={item} /></li>)}</ul></div>
+          <div className="rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-[0_8px_28px_-22px_rgba(15,45,55,.35)] md:p-8"><p className="text-[10px] font-bold uppercase tracking-[.18em]" style={{ color: theme.accent }}><HubText value="Explore resources" /></p><h2 className="mt-2 text-xl font-extrabold text-[#102b3b]"><HubText value="Tools, resources & pathways" /></h2><div className="mt-5 space-y-3">{hub.links.map((item) => <Link key={item.href + item.label} href={item.href} className="group block rounded-2xl border border-slate-200 p-4 transition hover:border-emerald-300 hover:bg-emerald-50/50"><span className="font-bold text-[#102b3b]"><HubText value={item.label} /> <span aria-hidden="true" className="text-emerald-700">→</span></span><span className="mt-1 block text-sm leading-6 text-slate-600"><HubText value={item.description} /></span></Link>)}</div></div>
         </section>
         <section aria-labelledby="related-hubs-title" className="space-y-4">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-700">Connected ecosystem</p><h2 id="related-hubs-title" className="mt-2 text-xl font-extrabold text-[#102b3b]">Explore other specialist hubs</h2></div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{hubs.filter((item) => item.slug !== hub.slug).map((item) => <Link key={item.slug} href={`/hubs/${item.slug}`} className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"><span className="text-sm font-bold text-[#102b3b]">{item.title}</span><span className="mt-1 block text-xs leading-5 text-slate-600">{item.eyebrow}</span></Link>)}</div>
+          <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-700"><HubText value="Connected ecosystem" /></p><h2 id="related-hubs-title" className="mt-2 text-xl font-extrabold text-[#102b3b]"><HubText value="Explore other specialist hubs" /></h2></div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{hubs.filter((item) => item.slug !== hub.slug).map((item) => <Link key={item.slug} href={`/hubs/${item.slug}`} className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"><span className="text-sm font-bold text-[#102b3b]"><HubText value={item.title} /></span><span className="mt-1 block text-xs leading-5 text-slate-600"><HubText value={item.eyebrow} /></span></Link>)}</div>
         </section>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5"><Link href="/hubs" className="text-sm font-semibold text-emerald-800 underline underline-offset-4">← All BioAIFlow hubs</Link><Link href="/" className="text-sm font-semibold text-slate-600 underline underline-offset-4">Return to main workspace</Link></div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5"><Link href="/hubs" className="text-sm font-semibold text-emerald-800 underline underline-offset-4">← <HubText value="All BioAIFlow hubs" /></Link><Link href="/" className="text-sm font-semibold text-slate-600 underline underline-offset-4"><HubText value="Return to main workspace" /></Link></div>
       </div>
     </main>
   );
