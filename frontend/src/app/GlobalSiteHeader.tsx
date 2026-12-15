@@ -44,6 +44,7 @@ export default function GlobalSiteHeader() {
     document.documentElement.lang = lang;
     document.documentElement.dir = rtl ? "rtl" : "ltr";
     try { window.localStorage.setItem("lang", lang); } catch {}
+    window.dispatchEvent(new CustomEvent("bioaiflow:language-change", { detail: lang }));
   }, [lang]);
 
   useEffect(() => {
