@@ -3,10 +3,10 @@ import Link from "next/link";
 const SITE = "https://www.bioaiflow.ir";
 const URL = SITE + "/learn/gibson-assembly-guide";
 export const metadata: Metadata = {
- title: "Gibson Assembly Primer Design: Overlaps & Junctions",
- description: "Learn Gibson assembly primer architecture, fragment order, homologous overlaps, junction checks, sequence verification and construct validation.",
+ title: "Gibson Assembly Primer Design: Overlap Guide",
+ description: "Learn Gibson assembly primer design, homologous overlap planning, fragment order, junction and reading-frame checks, sequence verification and validation.",
  alternates: { canonical: "/learn/gibson-assembly-guide" },
- openGraph: { type: "article", url: URL, title: "Gibson Assembly Primer and Overlap Design | BioAIFlow", description: "A practical guide to fragment planning, primer overlaps and construct verification." }
+ openGraph: { type: "article", url: URL, title: "Gibson Assembly Primer and Overlap Design | BioAIFlow", description: "Plan fragment overlaps and junctions, verify the expected construct and prepare for clone validation." }
 };
 const jsonLd = { "@context": "https://schema.org", "@graph": [
  { "@type": "Article", headline: "Gibson Assembly Primer and Overlap Design", description: "A practical guide to fragment planning, overlap design and construct validation.", mainEntityOfPage: { "@type": "WebPage", "@id": URL }, author: { "@type": "Organization", name: "BioAIFlow", url: SITE }, publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE }, inLanguage: "en" },
