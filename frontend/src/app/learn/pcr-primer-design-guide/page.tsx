@@ -5,8 +5,8 @@ const SITE_URL = "https://www.bioaiflow.ir";
 const PAGE_URL = SITE_URL + "/learn/pcr-primer-design-guide";
 
 export const metadata: Metadata = {
-  title: "Online PCR Primer Design: Tm, GC%, Specificity & Validation",
-  description: "Learn online PCR primer design, from target selection and Tm/GC balance to Primer-BLAST specificity checks, qPCR considerations and assay validation.",
+  title: "PCR Primer Design Guide: Tm, GC%, Specificity & Tools",
+  description: "Learn how to design PCR primers online. Review primer length, Tm, GC content, amplicon size and specificity, then validate candidates with a practical workflow.",
   alternates: { canonical: "/learn/pcr-primer-design-guide" },
   twitter: {
     card: "summary_large_image",
@@ -16,8 +16,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: "article",
     url: PAGE_URL,
-    title: "Online PCR Primer Design: A Practical Guide | BioAIFlow",
-    description: "A practical, source-led guide to PCR primer design, specificity and assay validation.",
+    title: "PCR Primer Design Guide: Practical Online Workflow | BioAIFlow",
+    description: "Choose PCR primer candidates, check specificity and plan experimental validation with this practical guide.",
   },
 };
 

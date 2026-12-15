@@ -3,10 +3,10 @@ import Link from "next/link";
 const SITE = "https://www.bioaiflow.ir";
 const URL = SITE + "/learn/multiplex-pcr-guide";
 export const metadata: Metadata = {
- title: "Multiplex PCR Primer Design: Panel Compatibility & QC",
- description: "Learn multiplex PCR primer design, cross-dimer screening, amplicon spacing, assay balancing, optimization and experimental validation.",
+ title: "Multiplex PCR Primer Design: Compatibility & Optimization",
+ description: "Plan multiplex PCR panels with primer cross-dimer screening, amplicon spacing, Tm compatibility, assay balancing and experimental validation.",
  alternates: { canonical: "/learn/multiplex-pcr-guide" },
- openGraph: { type: "article", url: URL, title: "Multiplex PCR Primer Design and Optimization | BioAIFlow", description: "A practical guide to designing and validating compatible multiplex PCR panels." }
+ openGraph: { type: "article", url: URL, title: "Multiplex PCR Primer Design and Optimization | BioAIFlow", description: "Learn to assess primer-panel compatibility, balance multiplex assays and validate the complete panel." }
 };
 const jsonLd = { "@context": "https://schema.org", "@graph": [
  { "@type": "Article", headline: "Multiplex PCR Primer Design and Optimization", description: "A practical guide to primer-panel compatibility, assay balancing and validation.", mainEntityOfPage: { "@type": "WebPage", "@id": URL }, author: { "@type": "Organization", name: "BioAIFlow", url: SITE }, publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE }, inLanguage: "en" },
