@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch, MagicMock
 
 from pharma_patents import _normalise_publication, lookup_epo_simple_family
 
@@ -36,6 +37,23 @@ class EpoNormalisationTests(unittest.TestCase):
         }
         result = _normalise_publication(payload)
         self.assertEqual(result["title"], "Cell therapy composition")
+
+    @patch("pharma_patents.requests.get")
+    def test_simple_family_lookup_returns_source_record(self, mocked_get):
+        response = MagicMock()
+        response.status_code = 200
+        response.headers = {"content-length": "13"}
+        response.iter_content.return_value = [b'{"@graph":[]}']
+        response.__enter__.return_value = response
+        mocked_get.return_value = response
+
+        result = lookup_epo_simple_family("7654321")
+
+        self.assertTrue(result["found"])
+        self.assertEqual(result["family_identifier"], "7654321")
+        self.assertEqual(result["record"], {"@graph": []})
+        self.assertIn("/simple-family/7654321.json", result["source_url"])
+        mocked_get.assert_called_once()
 
     def test_simple_family_lookup_rejects_non_numeric_identifier(self):
         with self.assertRaises(ValueError):
