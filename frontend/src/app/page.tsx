@@ -1966,6 +1966,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
           <span className="inline-flex items-center gap-2.5 text-lg font-extrabold tracking-tight">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.png" alt="" aria-hidden="true" width={36} height={36} className="h-9 w-9 rounded-xl" /><span>Bio<span className="text-[#5ef0a8]">AIFlow</span></span></span>
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             <a href="#product-paths" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{lang === "fa" ? "مسیرها" : "Paths"}</a>
+            <Link href="/hubs" className="rounded-lg border border-emerald-300/30 bg-emerald-300/10 px-3 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-300/20">{lang === "fa" ? "هاب‌های تخصصی" : "Explore hubs"}</Link>
             <a href="#tools" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{L.nav_tools}</a>
             <a href="#classroom" className="hidden md:inline rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{L.nav_classroom}</a>
             <a href="#services" className="rounded-lg px-3 py-1.5 text-slate-300 hover:bg-white/10">{t.nav_services}</a>
@@ -1993,6 +1994,34 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
             {!token && <p className="mt-4 max-w-md text-sm text-slate-400">{L.cta_note}</p>}
           </div>
           <DemoCard L={L} />
+        </div>
+      </section>
+
+      <section aria-labelledby="specialist-hubs-title" className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-[.18em] text-emerald-700">{lang === "fa" ? "یک اکوسیستم، شش مسیر تخصصی" : "One ecosystem · Six specialist paths"}</p>
+            <h2 id="specialist-hubs-title" className="mt-2 text-2xl font-extrabold tracking-tight text-[#16233f] md:text-3xl">{lang === "fa" ? "هاب تخصصی خود را انتخاب کنید" : "Explore specialist BioAIFlow hubs"}</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-slate-600">{lang === "fa" ? "هر هاب مسیر مشخصی برای ابزارها، منابع علمی و همکاری در یک حوزه زیستی فراهم می‌کند." : "Focused destinations for tools, scientific resources and collaboration across life sciences."}</p>
+          </div>
+          <Link href="/hubs" className="rounded-xl bg-[#101a30] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800">{lang === "fa" ? "مشاهده همه هاب‌ها" : "View all hubs"} ↗</Link>
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            { href: "/hubs/bioinformatics", title: lang === "fa" ? "بیوانفورماتیک" : "Bioinformatics", desc: lang === "fa" ? "تحلیل داده‌های زیستی، ژن و پروتئین" : "Biological data, gene and protein analysis", mark: "BIO" },
+            { href: "/hubs/molecular-biology", title: lang === "fa" ? "زیست‌شناسی مولکولی" : "Molecular Biology", desc: lang === "fa" ? "PCR، qPCR، کلونینگ و طراحی آزمایش" : "PCR, qPCR, cloning and assay design", mark: "DNA" },
+            { href: "/hubs/pharma", title: lang === "fa" ? "هوشمندی داروسازی" : "Pharma Intelligence", desc: lang === "fa" ? "شواهد اهداف دارویی و پژوهش توسعه دارو" : "Drug-target evidence and R&D research", mark: "R&D" },
+            { href: "/hubs/cell-gene-therapy", title: lang === "fa" ? "سلول‌درمانی و ژن‌درمانی" : "Cell & Gene Therapy", desc: lang === "fa" ? "پژوهش و شواهد درمان‌های پیشرفته" : "Advanced-therapy research and evidence", mark: "CGT" },
+            { href: "/hubs/research-education", title: lang === "fa" ? "پژوهش و آموزش" : "Research & Education", desc: lang === "fa" ? "راهنماها، روش‌ها و سواد پژوهشی" : "Guides, methods and research literacy", mark: "LEARN" },
+            { href: "/hubs/collaboration", title: lang === "fa" ? "همکاری و ارتباطات" : "Collaboration", desc: lang === "fa" ? "خدمات پژوهشی و همکاری سازمانی" : "Research services and institutional partnerships", mark: "LINK" },
+          ].map((hub) => (
+            <Link key={hub.href} href={hub.href} className="group rounded-2xl border border-slate-200 bg-[#f8faf9] p-4 transition hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/60 hover:shadow-md">
+              <span className="inline-flex h-9 min-w-9 items-center justify-center rounded-xl bg-[#101a30] px-2 font-mono text-[10px] font-bold tracking-wide text-[#5ef0a8]" dir="ltr">{hub.mark}</span>
+              <h3 className="mt-3 font-bold text-[#16233f] group-hover:text-emerald-800">{hub.title}</h3>
+              <p className="mt-1 text-sm leading-6 text-slate-600">{hub.desc}</p>
+              <span className="mt-3 inline-block text-xs font-bold text-emerald-700">{lang === "fa" ? "ورود به هاب ←" : "Explore hub →"}</span>
+            </Link>
+          ))}
         </div>
       </section>
 
