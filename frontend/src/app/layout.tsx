@@ -52,11 +52,10 @@ const jsonLd = {
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
       name: "BioAIFlow",
-      alternateName: "Primer AI",
       url: SITE_URL,
       logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png` },
       description:
-        "A browser-based molecular biology, bioinformatics and pharmaceutical research workbench.",
+        "An integrated life-sciences research platform connecting bioinformatics, molecular biology, pharmaceutical intelligence, advanced therapies, education and scientific collaboration.",
       sameAs: [
         "https://github.com/MOKOOLI/primer-ai",
         "https://t.me/Bioaiflow",
@@ -66,7 +65,6 @@ const jsonLd = {
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,
       name: "BioAIFlow",
-      alternateName: "Primer AI",
       url: SITE_URL,
       publisher: { "@id": `${SITE_URL}/#organization` },
       inLanguage: ["en", "fa"],
@@ -75,8 +73,7 @@ const jsonLd = {
       "@type": "SoftwareApplication",
       "@id": `${SITE_URL}/#software`,
       name: "BioAIFlow",
-      alternateName: "Primer AI",
-      applicationSuite: "BioAIFlow Research Workbench",
+      applicationSuite: "BioAIFlow Life Sciences Intelligence Platform",
       applicationCategory: "ScienceApplication",
       featureList: [
         "PCR primer design",
@@ -90,7 +87,7 @@ const jsonLd = {
       operatingSystem: "Web",
       url: SITE_URL,
       description:
-        "Tools for primer design, RT-qPCR analysis, multiplex PCR, Gibson assembly, CRISPR guide exploration, protein research and pharmaceutical evidence discovery.",
+        "An integrated scientific platform for bioinformatics, molecular biology, pharmaceutical R&D intelligence, cell and gene therapy evidence, research education and scientific collaboration.",
       publisher: { "@id": `${SITE_URL}/#organization` },
     },
     {
