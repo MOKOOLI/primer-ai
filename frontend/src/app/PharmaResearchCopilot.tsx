@@ -27,6 +27,29 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
   const [retrievedAt, setRetrievedAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [compareInput, setCompareInput] = useState("");
+  const [compareData, setCompareData] = useState<any>(null);
+  const [compareBusy, setCompareBusy] = useState(false);
+  const [compareError, setCompareError] = useState("");
+
+  async function runCompare() {
+    const ids = [...new Set(compareInput.toUpperCase().split(/[\\s,;]+/).map((x) => x.trim()).filter(Boolean))];
+    if (ids.length < 2 || ids.length > 5 || ids.some((id) => !/^CHEMBL\\d{1,10}$/.test(id)) || compareBusy) {
+      setCompareError(fa ? "۲ تا ۵ شناسه معتبر ChEMBL وارد کنید؛ مانند CHEMBL25 و CHEMBL1201583." : "Enter 2–5 valid ChEMBL IDs, e.g. CHEMBL25 and CHEMBL1201583.");
+      return;
+    }
+    setCompareBusy(true);
+    setCompareError("");
+    try {
+      const params = ids.map((id) => `chembl_ids=${encodeURIComponent(id)}`).join("&");
+      setCompareData(await call(`/pharma/competitors/compare?${params}`));
+    } catch (e: any) {
+      setCompareError(String(e?.message || (fa ? "مقایسه انجام نشد." : "Comparison failed.")));
+      setCompareData(null);
+    } finally {
+      setCompareBusy(false);
+    }
+  }
 
   async function runSearch() {
     const term = query.trim();
@@ -147,6 +170,42 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
           </div>
         </div>
       )}
+
+      <div className="space-y-3 rounded-xl border border-cyan-300/20 bg-slate-900/60 p-4">
+        <div>
+          <h3 className="text-sm font-bold text-cyan-100">{fa ? "مقایسه پرونده داروها" : "Drug dossier comparison"}</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-300">{fa ? "شناسه‌های ChEMBL را وارد کنید تا اهداف و مکانیسم‌های ثبت‌شده در Open Targets کنار هم نمایش داده شوند." : "Enter ChEMBL IDs to compare source-reported targets and mechanisms from Open Targets."}</p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input value={compareInput} onChange={(e) => setCompareInput(e.target.value)}
+            aria-label={fa ? "شناسه‌های ChEMBL برای مقایسه" : "ChEMBL IDs to compare"}
+            placeholder="CHEMBL25, CHEMBL1201583"
+            className="min-w-0 flex-1 rounded-lg bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-cyan-300" />
+          <button type="button" onClick={() => void runCompare()} disabled={compareBusy}
+            className="rounded-lg bg-cyan-300 px-4 py-2.5 text-xs font-bold text-slate-950 disabled:opacity-50">
+            {compareBusy ? (fa ? "در حال مقایسه…" : "Comparing…") : (fa ? "مقایسه داروها" : "Compare drugs")}
+          </button>
+        </div>
+        {compareError && <p role="alert" className="text-xs text-rose-200">{compareError}</p>}
+        {compareData && <div className="space-y-3">
+          <p className="text-xs text-slate-300">{fa ? `${compareData.comparison?.available_records || 0} از ${compareData.comparison?.requested_records || 0} پرونده در دسترس است.` : `${compareData.comparison?.available_records || 0} of ${compareData.comparison?.requested_records || 0} drug records available.`}</p>
+          {Array.isArray(compareData.items) && <div className="grid gap-2 lg:grid-cols-2">
+            {compareData.items.map((drug: any) => <article key={drug.id} className="rounded-lg border border-white/10 bg-white/5 p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div><h4 className="text-sm font-semibold text-white">{drug.name || drug.id}</h4><p className="text-[11px] text-slate-400">{drug.id}</p></div>
+                {drug.url && <a href={drug.url} target="_blank" rel="noreferrer" className="text-[11px] text-cyan-200 underline">{fa ? "منبع" : "Source"}</a>}
+              </div>
+              {drug.error ? <p className="mt-2 text-xs text-amber-200">{drug.error}</p> : <>
+                <p className="mt-2 text-xs text-slate-300">{fa ? "بیشترین فاز ثبت‌شده: " : "Maximum recorded phase: "}{drug.max_clinical_phase ?? "—"}</p>
+                <p className="mt-1 text-xs text-slate-300">{fa ? "اهداف: " : "Targets: "}{(drug.targets || []).map((t: any) => t.symbol).filter(Boolean).join(", ") || "—"}</p>
+                <p className="mt-1 text-xs text-slate-300">{fa ? "مکانیسم‌ها: " : "Mechanisms: "}{(drug.mechanisms || []).map((m: any) => m.mechanism).filter(Boolean).join("; ") || "—"}</p>
+              </>}
+            </article>)}
+          </div>}
+          {Array.isArray(compareData.comparison?.shared_target_symbols) && <p className="text-xs text-cyan-100">{fa ? "اهداف مشترک ثبت‌شده: " : "Shared recorded targets: "}{compareData.comparison.shared_target_symbols.join(", ") || "—"}</p>}
+          <p className="text-[11px] leading-5 text-amber-100/90">{fa ? "این مقایسه توصیفی است؛ اشتراک هدف یا مکانیسم، هم‌ارزی بالینی، رقابت تجاری، اثربخشی یا ایمنی را اثبات نمی‌کند." : "Descriptive comparison only: shared targets or mechanisms do not establish clinical equivalence, competitive status, efficacy or safety."}</p>
+        </div>}
+      </div>
 
       <p className="border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-400">
         {fa
