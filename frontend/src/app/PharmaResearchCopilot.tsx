@@ -73,8 +73,8 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
           </h2>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-300">
             {fa
-              ? "یک پرسش پژوهشی وارد کنید تا منابع عمومی علمی، دارویی و بالینی مرتبط را بازیابی و در یک نمای مستند مرتب کنیم."
-              : "Enter a research question to retrieve and organize relevant public scientific, drug and clinical evidence in one traceable view."}
+              ? "ویژه واحدهای تحقیق و توسعه و امور پزشکی شرکت‌های داروسازی: شواهد عمومی دارویی، اهداف مولکولی و بالینی را با منابع قابل ردیابی بازیابی و سازمان‌دهی کنید."
+              : "For pharmaceutical company R&D and medical teams: retrieve and organize public drug, target and clinical evidence with traceable sources."}
           </p>
         </div>
         <span className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs font-medium text-cyan-100">
@@ -150,8 +150,8 @@ export default function PharmaResearchCopilot({ call, lang = "en", onSave }: Pro
 
       <p className="border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-400">
         {fa
-          ? "این نسخه، عامل بازیابی و سازمان‌دهی شواهد است؛ نه تولیدکننده نتیجه‌گیری علمی خودکار. ارتباط علّی، اثربخشی، ایمنی یا توصیه درمانی از نتایج جست‌وجو استنباط نمی‌شود. هر رکورد را در منبع اصلی بررسی کنید."
-          : "This MVP retrieves and organizes evidence; it does not autonomously generate scientific conclusions. Causality, efficacy, safety or treatment recommendations are not inferred from search results. Verify each record at its original source."}
+          ? "این ابزار منحصراً برای فرایندهای شرکت‌های داروسازی طراحی شده است. نسخه فعلی شواهد را بازیابی و سازمان‌دهی می‌کند و نتیجه‌گیری علمی خودکار تولید نمی‌کند. ارتباط علّی، اثربخشی، ایمنی یا توصیه درمانی از نتایج جست‌وجو استنباط نمی‌شود؛ هر رکورد باید در منبع اصلی بررسی شود."
+          : "Built exclusively for pharmaceutical-company workflows. This MVP retrieves and organizes evidence; it does not autonomously generate scientific conclusions. Causality, efficacy, safety or treatment recommendations are not inferred from search results. Verify each record at its original source."}
       </p>
     </section>
   );
