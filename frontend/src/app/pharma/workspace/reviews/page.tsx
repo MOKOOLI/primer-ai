@@ -7,7 +7,7 @@ const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 type Org = { id: string; name: string };
 type Member = { user_id: number; role: string; email: string };
 type Dossier = { id: string; title: string; latest_version: number };
-type Review = { id: string; dossier_id: string; version: number; reviewer_id: number; requested_by: number; status: string; comment: string; mine: boolean; created_at: string };
+type Review = { id: string; dossier_id: string; version: number; sha256: string; reviewer_id: number; requested_by: number; status: string; comment: string; mine: boolean; created_at: string };
 type Version = { version: number; sha256: string; note: string; created_by: number; created_at: string };
 type Audit = { actor_id: number; action: string; detail: string; at: string };
 
