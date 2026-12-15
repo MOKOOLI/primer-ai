@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, validator
 
 
 ALLOWED_SERVICE_GROUPS = {
-    "statistics", "bioinformatics", "omics", "experimental_data",
+    "pharma", "statistics", "bioinformatics", "omics", "experimental_data",
     "study_design", "design", "scientific_visualization", "gene", "crispr", "docking", "lab", "publication",
 }
 ALLOWED_DEADLINES = {"flexible", "1_week", "2_weeks", "1_month", "urgent"}
@@ -245,7 +245,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         institution: str = Field("", max_length=180)
         project_title: str = Field(min_length=3, max_length=220)
         discipline: str = Field("", max_length=120)
-        service_groups: List[str] = Field(min_items=1, max_items=9)
+        service_groups: List[str] = Field(min_items=1, max_items=12)
         services: List[str] = Field(min_items=1, max_items=80)
         project_summary: str = Field(min_length=30, max_length=6000)
         data_type: str = Field("", max_length=120)
