@@ -490,3 +490,72 @@ def register_research_routes(
                 "competitive status, efficacy, safety, or market share. Verify each linked source."
             ),
         }
+
+
+    @router.get("/competitors/landscape")
+    async def competitor_landscape(
+        q: str = Query(..., min_length=2, max_length=80),
+        user=Depends(get_current_user),
+    ):
+        """Collect public drug, trial and regulatory signals for manual competitor review.
+
+        Search hits are candidates only; no commercial competitor relationship,
+        market share, approval equivalence or product identity is inferred.
+        """
+        term = re.sub(r"\\s+", " ", q).strip()
+        if len(term) < 2:
+            raise HTTPException(422, "Search term must contain at least two characters")
+        digest = hashlib.sha256(term.casefold().encode("utf-8")).hexdigest()
+
+        async def safe_source(provider, loader):
+            try:
+                payload, fetched_at = await cached(
+                    f"competitor-landscape:{provider}:{digest}",
+                    loader,
+                    CATALOG_CACHE_TTL,
+                )
+                return {
+                    "provider": provider,
+                    "items": payload.get("items", []) if isinstance(payload, dict) else payload,
+                    "retrieved_at": _iso(fetched_at),
+                    "error": None,
+                }
+            except Exception:
+                upstream_event(provider=provider, operation="competitor_landscape",
+                               ok=False, error="lookup_failed")
+                return {
+                    "provider": provider,
+                    "items": [],
+                    "retrieved_at": None,
+                    "error": "Source unavailable; review other sources independently",
+                }
+
+        results = await asyncio.gather(
+            safe_source("Open Targets Platform", lambda: catalog_open_targets(term, ["drug"])),
+            safe_source("ClinicalTrials.gov", lambda: catalog_trials(term)),
+            safe_source("FDA", lambda: external_call(lookup_fda, "FDA", "competitor_landscape", term)),
+            safe_source("EMA", lambda: external_call(lookup_ema, "EMA", "competitor_landscape", term)),
+        )
+        return {
+            "query": term,
+            "drug_candidates": results[0]["items"][:10],
+            "clinical_trial_signals": results[1]["items"][:10],
+            "regulatory_candidates": {
+                "FDA": results[2]["items"][:20],
+                "EMA": results[3]["items"][:20],
+            },
+            "sources": [
+                {"provider": row["provider"], "retrieved_at": row["retrieved_at"]}
+                for row in results
+            ],
+            "source_errors": [
+                {"provider": row["provider"], "message": row["error"]}
+                for row in results if row["error"]
+            ],
+            "notice": (
+                "These are public search candidates and clinical or regulatory signals, not a verified "
+                "competitor list. Name matches do not establish the same active ingredient, product, "
+                "manufacturer, approval status in a jurisdiction, commercial availability, market share, "
+                "or clinical equivalence. Verify each record at its linked source."
+            ),
+        }
