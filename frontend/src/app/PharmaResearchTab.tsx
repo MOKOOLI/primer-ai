@@ -314,7 +314,8 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
   });
 
   const createAction = () => run(async () => {
-    const assignee = Number(actionAssignee || memberList[0]?.user_id);
+    const writers = memberList.filter((m) => ["owner", "admin", "researcher"].includes(m.role));
+    const assignee = Number(writers.some((m) => String(m.user_id) === actionAssignee) ? actionAssignee : writers[0]?.user_id);
     if (!orgId || actionTitle.trim().length < 3 || !assignee) return;
     const created = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/actions`, {
       method: "POST",
@@ -542,13 +543,13 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
               <h4 className="text-sm font-bold">{t.actionTitle}</h4>
               <input className={input} value={actionTitle} onChange={(e) => setActionTitle(e.target.value)} placeholder={t.actionPlaceholder} maxLength={180}/>
               <div className="grid gap-2 sm:grid-cols-2">
-                <select className={input} value={actionAssignee || String(memberList[0]?.user_id || "")} onChange={(e) => setActionAssignee(e.target.value)}>
+                <select className={input} value={memberList.some((m) => String(m.user_id) === actionAssignee && ["owner", "admin", "researcher"].includes(m.role)) ? actionAssignee : String(memberList.find((m) => ["owner", "admin", "researcher"].includes(m.role))?.user_id || "")} onChange={(e) => setActionAssignee(e.target.value)}>
                   <option value="">{t.assignee}</option>
-                  {memberList.map((m) => <option key={m.user_id} value={m.user_id}>{m.email}</option>)}
+                  {memberList.filter((m) => ["owner", "admin", "researcher"].includes(m.role)).map((m) => <option key={m.user_id} value={m.user_id}>{m.email}</option>)}
                 </select>
                 <label className="text-xs text-slate-600">{t.dueDate}<input type="date" className={input} value={actionDueDate} onChange={(e) => setActionDueDate(e.target.value)}/></label>
               </div>
-              <button type="button" className={primary} disabled={busy || actionTitle.trim().length < 3 || !memberList.length} onClick={createAction}>{t.createAction}</button>
+              <button type="button" className={primary} disabled={busy || actionTitle.trim().length < 3 || !memberList.some((m) => ["owner", "admin", "researcher"].includes(m.role))} onClick={createAction}>{t.createAction}</button>
               <div className="border-t border-slate-200 pt-3 space-y-2">
                 <h5 className="text-xs font-bold">{t.actions} ({actionItems.length})</h5>
                 {!actionItems.length ? <p className="text-xs text-slate-500">{t.noActions}</p> : actionItems.map((a) => <article key={a.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
