@@ -515,6 +515,54 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
         </details>}
       </section>
 
+      {orgId && <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="font-bold text-[#16233f]">{t.opsTitle}</h3><p className="mt-1 text-xs text-slate-500">پرونده‌های مستند، وظایف تیم و گردش کار پروژه در محدوده همین سازمان.</p></div>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">{dossiers.length} {t.dossiers} · {actionItems.length} {t.actions}</span>
+        </div>
+        {workspaceAvailable === false ? (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">{t.workspaceUnavailable}</p>
+        ) : workspaceAvailable !== true ? (
+          <p className="text-xs text-slate-500">در حال بررسی دسترسی به ابزارهای عملیاتی…</p>
+        ) : <>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <h4 className="text-sm font-bold">{t.dossierTitle}</h4>
+              <input className={input} value={dossierTitle} onChange={(e) => setDossierTitle(e.target.value)} placeholder={t.dossierPlaceholder} maxLength={200}/>
+              <textarea className={input} rows={3} value={dossierNote} onChange={(e) => setDossierNote(e.target.value)} placeholder={t.dossierNote} maxLength={6000}/>
+              <button type="button" className={primary} disabled={busy || dossierTitle.trim().length < 2} onClick={createDossier}>{t.createDossier}</button>
+              <div className="border-t border-slate-200 pt-3 space-y-2">
+                <h5 className="text-xs font-bold">{t.dossiers} ({dossiers.length})</h5>
+                {!dossiers.length ? <p className="text-xs text-slate-500">{t.noDossiers}</p> : dossiers.map((d) => <article key={d.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
+                  <b className="block text-slate-800">{d.title}</b><span className="mt-1 block text-slate-500">Version {d.latest_version || 0} · {d.updated_at ? new Date(d.updated_at).toLocaleDateString() : ""}</span>
+                </article>)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <h4 className="text-sm font-bold">{t.actionTitle}</h4>
+              <input className={input} value={actionTitle} onChange={(e) => setActionTitle(e.target.value)} placeholder={t.actionPlaceholder} maxLength={180}/>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <select className={input} value={actionAssignee || String(memberList[0]?.user_id || "")} onChange={(e) => setActionAssignee(e.target.value)}>
+                  <option value="">{t.assignee}</option>
+                  {memberList.map((m) => <option key={m.user_id} value={m.user_id}>{m.email}</option>)}
+                </select>
+                <label className="text-xs text-slate-600">{t.dueDate}<input type="date" className={input} value={actionDueDate} onChange={(e) => setActionDueDate(e.target.value)}/></label>
+              </div>
+              <button type="button" className={primary} disabled={busy || actionTitle.trim().length < 3 || !memberList.length} onClick={createAction}>{t.createAction}</button>
+              <div className="border-t border-slate-200 pt-3 space-y-2">
+                <h5 className="text-xs font-bold">{t.actions} ({actionItems.length})</h5>
+                {!actionItems.length ? <p className="text-xs text-slate-500">{t.noActions}</p> : actionItems.map((a) => <article key={a.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-slate-800">{a.title}</b><select className="rounded-lg border border-slate-200 bg-white px-2 py-1" value={a.status} disabled={busy || !canWrite} onChange={(e) => updateActionStatus(a.id,e.target.value)}>
+                    <option value="open">{t.statusOpen}</option><option value="in_progress">{t.statusProgress}</option><option value="blocked">{t.statusBlocked}</option><option value="completed">{t.statusCompleted}</option><option value="cancelled">Cancelled</option>
+                  </select></div>
+                  <p className="mt-1 text-slate-500">{memberList.find((m) => m.user_id === a.assignee_id)?.email || ("User " + a.assignee_id)}{a.due_date ? " · " + a.due_date : ""}</p>
+                </article>)}
+              </div>
+            </div>
+          </div>
+        </>}
+      </section>}
+
       {orgId && <section className="space-y-3">
         <div>
           <h3 className="font-semibold">{t.catalogBank} ({libraryItems.length})</h3>
