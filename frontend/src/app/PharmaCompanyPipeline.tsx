@@ -85,10 +85,10 @@ export default function PharmaCompanyPipeline({ call, lang, orgId }: Props) {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><p className="mb-2 text-xs font-semibold text-slate-300">{fa ? "توزیع فاز" : "Phase distribution"}</p>
-            <div className="space-y-1.5">{Object.entries(phaseCounts).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,count]) => <div key={name} className="flex items-center gap-2 text-xs"><span className="min-w-0 flex-1 truncate text-slate-300">{name}</span><span className="tabular-nums text-white">{count}</span><div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-cyan-300" style={{width: `${Math.round(count / Math.max(1, profileItems.length) * 100)}%`}} /></div></div>)}</div>
+            <div className="space-y-1.5">{(Object.entries(phaseCounts) as [string, number][]).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,count]) => <div key={name} className="flex items-center gap-2 text-xs"><span className="min-w-0 flex-1 truncate text-slate-300">{name}</span><span className="tabular-nums text-white">{count}</span><div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-cyan-300" style={{width: `${Math.round(count / Math.max(1, profileItems.length) * 100)}%`}} /></div></div>)}</div>
           </div>
           <div><p className="mb-2 text-xs font-semibold text-slate-300">{fa ? "توزیع وضعیت" : "Status distribution"}</p>
-            <div className="space-y-1.5">{Object.entries(statusCounts).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,count]) => <div key={name} className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 flex-1 truncate text-slate-300">{name}</span><span className="tabular-nums text-white">{count}</span></div>)}</div>
+            <div className="space-y-1.5">{(Object.entries(statusCounts) as [string, number][]).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,count]) => <div key={name} className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 flex-1 truncate text-slate-300">{name}</span><span className="tabular-nums text-white">{count}</span></div>)}</div>
           </div>
         </div>
       </section>
