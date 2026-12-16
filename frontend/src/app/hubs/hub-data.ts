@@ -1,4 +1,5 @@
 export type HubLink = { label: string; href: string; description: string };
+export type PharmaModule = { title: string; description: string; status: "available" | "building"; href?: string; action?: string };
 export type Hub = {
   slug: string;
   title: string;
@@ -8,6 +9,7 @@ export type Hub = {
   status: "available" | "growing";
   highlights: string[];
   links: HubLink[];
+  modules?: PharmaModule[];
 };
 
 export const hubs: Hub[] = [
@@ -47,9 +49,22 @@ export const hubs: Hub[] = [
     summary: "Connect public target, pathway, compound, protein, literature and clinical-study evidence for pharmaceutical research.",
     audience: "Pharmaceutical R&D, translational research and drug-discovery teams",
     status: "available",
-    highlights: ["Target–disease evidence context", "Compound and bioactivity discovery", "Pathway and protein references", "Literature and clinical-study exploration"],
+    highlights: ["Target–disease evidence context", "Compound and bioactivity discovery", "Pathway and protein references", "Literature and clinical-study exploration", "Organization projects, research dossiers and review workflows"],
+    modules: [
+      { title: "R&D and drug discovery", description: "Explore molecular targets, pathways, compounds, bioactivity and linked research evidence.", status: "available", href: "/research/pharma-data-bank", action: "Open research data bank" },
+      { title: "Market and competitor intelligence", description: "A dedicated expansion area for company, product, pipeline, partnership and market monitoring. Coverage will be source-linked and dated.", status: "building", href: "/orders?sector=pharma", action: "Request an intelligence project" },
+      { title: "Regulatory affairs", description: "Planned regulatory change monitoring, submission planning and registration-document workflows. This is not yet a live regulatory tracking service.", status: "building", href: "/orders?sector=pharma", action: "Request regulatory support" },
+      { title: "Quality assurance and GMP", description: "Planned quality workflows for deviations, CAPA, change control, controlled documents and GMP readiness.", status: "building", href: "/orders?sector=pharma", action: "Request a quality workflow" },
+      { title: "Manufacturing and supply chain", description: "Planned production, materials, supplier-risk and demand-planning intelligence for pharmaceutical operations.", status: "building", href: "/orders?sector=pharma", action: "Request an operations project" },
+      { title: "Scientific and clinical evidence", description: "Trace targets, pathways, compounds, publications and clinical-study records back to their public sources.", status: "available", href: "/research/pharma-data-bank", action: "Explore scientific evidence" },
+      { title: "AI assistants and workflow automation", description: "A staged expansion for literature analysis, regulatory document support, competitor briefs and repeatable team workflows; availability depends on each connected capability.", status: "building", href: "/orders?sector=pharma", action: "Discuss an AI workflow" },
+      { title: "Enterprise workspace and decision support", description: "Manage organization access, team members, research projects, dossiers, assigned actions, reviews and operational summaries.", status: "available", href: "/pharma/workspace", action: "Open company workspace" },
+    ],
     links: [
       { label: "Pharma Research Data Bank", href: "/research/pharma-data-bank", description: "Explore connected public biomedical research sources." },
+      { label: "Company Workspace", href: "/pharma/workspace", description: "Manage organization access, projects and team members." },
+      { label: "Operations & Tasks", href: "/pharma/workspace/operations", description: "Create research dossiers, assign actions and review organization progress." },
+      { label: "Dossier Reviews", href: "/pharma/workspace/reviews", description: "Request and record review decisions for dossier versions." },
       { label: "Open Research Data Bank", href: "/?tool=pharma", description: "Open the research workspace at its pharmaceutical research area." },
       { label: "Institutional Research", href: "/institutional", description: "Explore research collaboration for organizations." },
     ],
