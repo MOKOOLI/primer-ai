@@ -167,12 +167,30 @@ export default function ResearchOrdersPage() {
   const visibleGroups = useMemo(()=>groups.map(g=>({...g,items:g.items.filter(item=>(g.title+" "+g.en+" "+item).toLowerCase().includes(search.toLowerCase()))})).filter(g=>!search||g.items.length||g.title.toLowerCase().includes(search.toLowerCase())||g.en.toLowerCase().includes(search.toLowerCase())),[search]);
   const progress = (Number(!!form.full_name)+Number(!!form.email)+Number(!!form.project_title)+Number(form.project_summary.length>=30)+Number(services.length>0)+Number(selectedDeliverables.length>0))/6*100;
 
+  async function waitForApiReady(){
+    let lastFailure = "";
+    for(let attempt=0;attempt<6;attempt++){
+      try{
+        const response = await fetch(API+"/health",{method:"GET",cache:"no-store",signal:AbortSignal.timeout(10000)});
+        const health = await response.json().catch(()=>({}));
+        if(response.ok && (health?.ok === true || health?.status === "ready")) return;
+        lastFailure = response.status ? `HTTP ${response.status}` : "پاسخ نامعتبر از سرور";
+      }catch(error){
+        lastFailure = error instanceof Error ? error.message : "خطای ارتباط";
+      }
+      if(attempt<5) await new Promise(resolve=>setTimeout(resolve,2500));
+    }
+    throw new Error("سرور ثبت سفارش هنوز آماده پاسخ‌گویی نیست. ممکن است سرویس رایگان Render پس از مدتی بی‌کاری به خواب رفته باشد. لطفاً حدود ۳۰ تا ۶۰ ثانیه صبر کن و دوباره تلاش کن؛ اطلاعات فرم پاک نشده است. ("+lastFailure+")");
+  }
+
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setResult(null);
     if(!selectedGroups.length||!services.length||!selectedDeliverables.length){setResult({error:"حداقل یک حوزه، یک خدمت و یک خروجی انتخاب کن."});return;}
     if(!form.consent){setResult({error:"تأیید اطلاعیه محرمانگی برای ثبت درخواست الزامی است."});return;}
     setLoading(true);
     try{
+      // Wake a sleeping Render free instance and confirm DB readiness before sending the non-idempotent order POST.
+      await waitForApiReady();
       const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,additional_notes:(isPharmaRequest?[`اطلاعات تکمیلی درخواست سازمانی:`,`واحد درخواست‌کننده: ${pharmaDetails.department||"اعلام نشده"}`,`سمت متقاضی: ${pharmaDetails.requester_role||"اعلام نشده"}`,`وضعیت NDA: ${pharmaDetails.nda_status}`,`روش خرید/تأمین: ${pharmaDetails.procurement_mode}`,`طبقه‌بندی اطلاعات: ${pharmaDetails.data_classification}`,(form.additional_notes||"").slice(0,1800)].filter(Boolean).join("\n"):form.additional_notes).slice(0,3000),service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok){
