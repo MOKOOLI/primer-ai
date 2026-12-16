@@ -59,5 +59,24 @@ class DailyMedRegulatoryTests(unittest.TestCase):
             regulatory.get_dailymed_history("../not-a-set-id")
 
 
+    def test_fda_label_search_includes_manufacturer_name(self):
+        response = unittest.mock.Mock()
+        response.status_code = 200
+        response.json.return_value = {
+            "results": [{
+                "set_id": SET_ID,
+                "effective_time": "20260101",
+                "openfda": {"manufacturer_name": ["Example Pharma LLC"], "brand_name": ["Example"]},
+            }],
+            "meta": {"results": {"total": 1}},
+        }
+        with patch.object(regulatory.requests, "get", return_value=response) as request:
+            result = regulatory.lookup_fda_labels("Example Pharma")
+        search = request.call_args.kwargs["params"]["search"]
+        self.assertIn('openfda.manufacturer_name:"Example Pharma"', search)
+        self.assertEqual(result["items"][0]["manufacturer"], ["Example Pharma LLC"])
+        self.assertEqual(result["total"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
