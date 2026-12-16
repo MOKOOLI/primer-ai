@@ -376,34 +376,6 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
 
 
 
-    @router.post("/orders/uploads/presign")
-    @limiter.limit("10/hour")
-    async def presign_order_upload(request: Request, payload: OrderUploadPresign):
-        client, bucket = r2_client()
-        upload_token = secrets.token_urlsafe(32)
-        object_key = "order-intake/" + secrets.token_hex(24)
-        try:
-            post = await asyncio.to_thread(
-                client.generate_presigned_post,
-                Bucket=bucket,
-                Key=object_key,
-                Fields={"Content-Type": payload.content_type},
-                Conditions=[
-                    {"Content-Type": payload.content_type},
-                    ["content-length-range", 1, 250 * 1024 * 1024],
-                ],
-                ExpiresIn=600,
-            )
-        except Exception as exc:
-            logging.getLogger(__name__).error("R2 presign failed (%s)", type(exc).__name__)
-            raise HTTPException(status_code=503, detail="ساخت لینک بارگذاری امن ناموفق بود.")
-        await database.execute(order_files_table.insert().values(
-            order_code=None, token_hash=_hash_token(upload_token), object_key=object_key,
-            file_name=payload.file_name, content_type=payload.content_type,
-            file_size=payload.file_size, created_at=_utcnow(),
-        ))
-        return {"upload_token": upload_token, "upload_url": post["url"], "fields": post["fields"]}
-
     @router.post("/orders")
     @limiter.limit("5/hour")
     async def create_order(request: Request, payload: OrderCreate,
