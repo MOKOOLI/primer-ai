@@ -3,11 +3,11 @@ import type { Metadata } from "next";
 // Canonical production origin for metadata and social previews.
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const description =
-  "BioAIFlow is an integrated life-sciences intelligence platform for bioinformatics, molecular biology, pharmaceutical research, cell and gene therapy, scientific education and collaboration.";
+  "BioAIFlow advances artificial intelligence and digital transformation in the pharmaceutical industry, with connected capabilities for pharmaceutical R&D, intelligence, operations, research and collaboration.";
 
 export const primerMetadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "BioAIFlow | Life Sciences Intelligence & Research",
+  title: "BioAIFlow | هوش مصنوعی و تحول دیجیتال در صنعت داروسازی",
   applicationName: "BioAIFlow",
   description,
   verification: {
