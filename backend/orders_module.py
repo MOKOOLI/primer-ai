@@ -290,6 +290,14 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             value = re.sub(r"[^a-zA-Z0-9._() آ-یءئؤإأًٌٍَُِّْ-]+", "_", value)
             if not value or value in {".", ".."}:
                 raise ValueError("Invalid file name.")
+            allowed_extensions = {
+                ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".tsv", ".txt",
+                ".zip", ".gz", ".fastq", ".fq", ".fasta", ".fa", ".vcf", ".bam",
+                ".bai", ".sam", ".cram", ".bed", ".gtf", ".gff", ".rds", ".rdata",
+                ".h5", ".h5ad", ".mtx", ".json", ".xml", ".png", ".jpg", ".jpeg",
+            }
+            if os.path.splitext(value)[1].lower() not in allowed_extensions:
+                raise ValueError("پسوند این فایل پشتیبانی نمی‌شود.")
             return value[:255]
 
         @validator("content_type")
