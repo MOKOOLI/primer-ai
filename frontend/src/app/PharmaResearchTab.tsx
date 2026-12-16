@@ -20,6 +20,7 @@ const PharmaCompoundProfile = dynamic(() => import("./PharmaCompoundProfile"), {
 const DrugDesignStudio = dynamic(() => import("./DrugDesignStudio"), { ssr: false });
 const PharmaEvidencePanel = dynamic(() => import("./PharmaEvidencePanel"), { ssr: false });
 const PharmaComparePanel = dynamic(() => import("./PharmaComparePanel"), { ssr: false });
+const PharmaCompetitorLandscape = dynamic(() => import("./PharmaCompetitorLandscape"), { ssr: false });
 const PharmaSafetyPanel = dynamic(() => import("./PharmaSafetyPanel"), { ssr: false });
 const PharmaRegulatoryPanel = dynamic(() => import("./PharmaRegulatoryPanel"), { ssr: false });
 const PharmaEmaPanel = dynamic(() => import("./PharmaEmaPanel"), { ssr: false });
@@ -370,6 +371,7 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
           document.getElementById("pharma-catalog")?.scrollIntoView({ behavior: "smooth", block: "start" });
         }} />
 
+      <PharmaCompetitorLandscape call={call} lang={lang} />
       <PharmaComparePanel call={call} lang={lang} />
       <PharmaSafetyPanel call={call} lang={lang} />
       <PharmaRegulatoryPanel call={call} lang={lang} />
