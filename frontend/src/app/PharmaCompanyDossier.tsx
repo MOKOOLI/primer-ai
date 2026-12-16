@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
+type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string; orgId?: string };
 
 function labelOf(row: any) {
   return row?.title || row?.name || row?.product_name || row?.brand_name?.[0] ||
@@ -18,7 +18,7 @@ function linkOf(row: any) {
   return "";
 }
 
-export default function PharmaCompanyDossier({ call, lang }: Props) {
+export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
   const fa = lang === "fa";
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,24 +26,75 @@ export default function PharmaCompanyDossier({ call, lang }: Props) {
   const [data, setData] = useState<any>(null);
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [watchlistReady, setWatchlistReady] = useState(false);
+  const [watchlistItemIds, setWatchlistItemIds] = useState<Record<string, string>>({});
+  const [watchlistError, setWatchlistError] = useState("");
   const [scanBusy, setScanBusy] = useState(false);
   const [scanResults, setScanResults] = useState<any[]>([]);
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("bioaiflow-pharma-company-watchlist-v1");
-      const parsed = saved ? JSON.parse(saved) : [];
-      if (Array.isArray(parsed)) setWatchlist(parsed.filter((x): x is string => typeof x === "string").slice(0, 5));
-    } catch { /* Optional browser storage. */ }
-    setWatchlistReady(true);
-  }, []);
+    let active = true;
+    setWatchlistReady(false);
+    const load = async () => {
+      if (orgId) {
+        try {
+          const response = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/library`);
+          const entries = (response.items || []).filter((item: any) =>
+            item.kind === "company_watchlist" && item.details?.entry_type === "company_watchlist"
+          ).slice(0, 5);
+          if (!active) return;
+          setWatchlist(entries.map((item: any) => item.title));
+          setWatchlistItemIds(Object.fromEntries(entries.map((item: any) => [String(item.title).toLowerCase(), item.id])));
+          setWatchlistError("");
+        } catch (error: any) {
+          if (!active) return;
+          setWatchlist([]);
+          setWatchlistItemIds({});
+          setWatchlistError(String(error?.message || (fa ? "فهرست سازمان بارگذاری نشد." : "Could not load the organization watchlist.")));
+        }
+      } else {
+        try {
+          const saved = window.localStorage.getItem("bioaiflow-pharma-company-watchlist-v1");
+          const parsed = saved ? JSON.parse(saved) : [];
+          if (active && Array.isArray(parsed)) setWatchlist(parsed.filter((x): x is string => typeof x === "string").slice(0, 5));
+        } catch { /* Optional browser storage. */ }
+        if (active) setWatchlistItemIds({});
+      }
+      if (active) setWatchlistReady(true);
+    };
+    void load();
+    return () => { active = false; };
+  }, [orgId, call, fa]);
   useEffect(() => {
-    if (!watchlistReady) return;
+    if (!watchlistReady || orgId) return;
     try { window.localStorage.setItem("bioaiflow-pharma-company-watchlist-v1", JSON.stringify(watchlist)); }
     catch { /* Storage may be disabled or full. */ }
-  }, [watchlist, watchlistReady]);
-  const addToWatchlist = () => {
+  }, [watchlist, watchlistReady, orgId]);
+  const addToWatchlist = async () => {
     const term = query.trim().replace(/[ ]+/g, " ");
-    if (term.length < 2) return;
+    if (term.length < 2 || watchlist.length >= 5 || watchlist.some(x => x.toLowerCase() === term.toLowerCase())) return;
+    if (orgId) {
+      try {
+        const response = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/library`, {
+          method: "POST",
+          body: JSON.stringify({
+            kind: "company_watchlist",
+            source_id: `company-watchlist:${term.toLowerCase()}`,
+            title: term,
+            summary: "Pharmaceutical company monitoring watchlist entry.",
+            url: `https://clinicaltrials.gov/search?term=${encodeURIComponent(term)}`,
+            provider: "BioAIFlow company watchlist",
+            retrieved_at: new Date().toISOString(),
+            details: { entry_type: "company_watchlist", search_term: term },
+          }),
+        });
+        const item = response.item;
+        setWatchlist(current => current.some(x => x.toLowerCase() === term.toLowerCase()) ? current : [...current, term]);
+        setWatchlistItemIds(current => ({ ...current, [term.toLowerCase()]: item.id }));
+        setWatchlistError("");
+      } catch (error: any) {
+        setWatchlistError(String(error?.message || (fa ? "ذخیره در بانک سازمان ناموفق بود." : "Could not save this company to the organization bank.")));
+      }
+      return;
+    }
     setWatchlist(current => current.some(x => x.toLowerCase() === term.toLowerCase()) ? current : current.length >= 5 ? current : [...current, term]);
   };
   const scanWatchlist = async () => {
@@ -142,13 +193,23 @@ export default function PharmaCompanyDossier({ call, lang }: Props) {
     <section className="space-y-3 rounded-xl border border-cyan-800/20 bg-white p-3">
       <div className="flex items-center justify-between gap-2"><div>
         <h4 className="text-sm font-semibold text-slate-900">{fa ? "فهرست پایش شرکت‌های دارویی" : "Pharmaceutical company watchlist"}</h4>
-        <p className="text-xs text-slate-500">{fa ? "فهرست فقط در همین مرورگر ذخیره می‌شود؛ بررسی با درخواست شما انجام می‌شود." : "Saved in this browser only; scans run only when requested."}</p>
+        <p className="text-xs text-slate-500">{orgId ? (fa ? "فهرست در بانک پژوهشی همین سازمان ذخیره می‌شود." : "Saved in this organization’s research bank.") : (fa ? "بدون سازمان انتخاب‌شده، فهرست فقط در همین مرورگر ذخیره می‌شود." : "Without a selected organization, the list is saved in this browser only.")} {fa ? "بررسی با درخواست شما انجام می‌شود." : "Scans run only when requested."}</p>
       </div><span className="text-xs text-slate-500">{watchlist.length}/5</span></div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={addToWatchlist} disabled={query.trim().length < 2 || watchlist.length >= 5 || watchlist.some(x => x.toLowerCase() === query.trim().toLowerCase())} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40">{fa ? "افزودن عبارت فعلی" : "Add current search"}</button>
+        <button type="button" onClick={() => void addToWatchlist()} disabled={!watchlistReady || query.trim().length < 2 || watchlist.length >= 5 || watchlist.some(x => x.toLowerCase() === query.trim().toLowerCase())} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40">{fa ? "افزودن عبارت فعلی" : "Add current search"}</button>
         <button type="button" onClick={() => void scanWatchlist()} disabled={scanBusy || watchlist.length === 0} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">{scanBusy ? (fa ? "در حال پایش…" : "Scanning…") : (fa ? "پایش همه شرکت‌ها" : "Scan all companies")}</button>
       </div>
-      <div className="flex flex-wrap gap-2">{watchlist.map(term => <span key={term} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700">{term}<button type="button" onClick={() => { setWatchlist(current => current.filter(x => x !== term)); setScanResults(current => current.filter(x => x.company !== term)); }} aria-label={fa ? "حذف " + term : "Remove " + term}>×</button></span>)}</div>
+      <div className="flex flex-wrap gap-2">{watchlist.map(term => <span key={term} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700">{term}<button type="button" onClick={() => { void (async () => {
+          const itemId = watchlistItemIds[term.toLowerCase()];
+          if (orgId && itemId) {
+            try { await call(`/pharma/organizations/${encodeURIComponent(orgId)}/library/${encodeURIComponent(itemId)}`, { method: "DELETE" }); }
+            catch (error: any) { setWatchlistError(String(error?.message || (fa ? "حذف از بانک سازمان ناموفق بود." : "Could not remove this company from the organization bank."))); return; }
+          }
+          setWatchlist(current => current.filter(x => x !== term));
+          setWatchlistItemIds(current => { const next = { ...current }; delete next[term.toLowerCase()]; return next; });
+          setScanResults(current => current.filter(x => x.company !== term));
+        })(); }} aria-label={fa ? "حذف " + term : "Remove " + term}>×</button></span>)}</div>
+      {watchlistError && <p role="alert" className="text-xs text-amber-800">{watchlistError}</p>}
       {scanResults.map(item => <article key={item.company} className="flex flex-wrap justify-between gap-2 rounded-lg border border-slate-100 p-2 text-xs"><div><b>{item.company}</b><p className="mt-1 text-slate-500">{fa ? "کارآزمایی" : "Trials"}: {item.clinical_trials ?? "—"} · FDA: {item.fda_labels ?? "—"} · EMA: {item.ema_records ?? "—"}</p>{item.source_errors > 0 && <p className="text-amber-700">{fa ? "منابع ناموفق: " : "Unavailable sources: "}{item.source_errors}/3</p>}</div><span className="text-slate-500">{new Date(item.checked_at).toLocaleString(fa ? "fa-IR" : "en-US")}</span></article>)}
       <p className="text-[11px] leading-5 text-slate-500">{fa ? "تعدادها فقط تطابق‌های منابع هستند، نه اثبات مالکیت، سبد کامل محصولات یا تغییر بازار. این فهرست پایش خودکار پس‌زمینه ندارد." : "Counts are source matches, not proof of ownership, a complete portfolio or market change. No background monitoring is performed."}</p>
     </section>

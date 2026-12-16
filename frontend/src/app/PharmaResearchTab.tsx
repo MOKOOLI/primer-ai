@@ -374,7 +374,7 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
         }} />
 
       <PharmaCompanyPipeline call={call} lang={lang} orgId={orgId} />
-      <PharmaCompanyDossier call={call} lang={lang} />
+      <PharmaCompanyDossier call={call} lang={lang} orgId={orgId} />
       <PharmaCompetitorLandscape call={call} lang={lang} orgId={orgId} />
       <PharmaComparePanel call={call} lang={lang} />
       <PharmaSafetyPanel call={call} lang={lang} />
