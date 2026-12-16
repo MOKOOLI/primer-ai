@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from "react";
 
-type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
+type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string; orgId?: string };
 type Row = Record<string, any>;
 
 const titleOf = (row: Row) => row.name || row.title || row.brand_name || row.brief_title || row.application_number || row.nct_id || row.id || "Source record";
@@ -10,13 +10,14 @@ const urlOf = (row: Row) => row.url || row.source_url || row.study_url || row.li
 const summaryOf = (row: Row) => row.summary || row.description || row.indication_excerpt || row.therapeutic_indication || "";
 const dateOf = (row: Row) => row.retrieved_at || row.last_updated || row.effective_time || row.start_date || "";
 
-function RecordList({ rows, empty, fa }: { rows: Row[]; empty: string; fa: boolean }) {
+function RecordList({ rows, empty, fa, onSave, savingKey, savedKeys }: { rows: Row[]; empty: string; fa: boolean; onSave?: (row: Row) => void; savingKey?: string; savedKeys?: Set<string> }) {
   if (!rows.length) return <p className="text-xs text-slate-400">{empty}</p>;
   return <div className="space-y-2">{rows.map((row, index) => {
     const title = titleOf(row);
     const url = urlOf(row);
     const summary = summaryOf(row);
-    const meta = [row.id, row.phase || row.clinical_phase, row.status || row.overall_status, row.manufacturer?.join?.(", ") || row.manufacturer].filter(Boolean).join(" · ");
+    const meta = [row.id || row.application_number || row.ema_product_number, row.phase || row.clinical_phase, row.status || row.overall_status || row.marketing_status || row.opinion_status, row.manufacturer?.join?.(", ") || row.manufacturer].filter(Boolean).join(" · ");
+    const recordKey = String(row.id || row.nct_id || row.application_number || row.ema_product_number || title);
     return <article key={String(row.id || row.nct_id || row.application_number || title) + index} className="rounded-xl border border-slate-600 bg-[#172743] p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="text-sm font-semibold text-white">{title}</p>
@@ -24,17 +25,39 @@ function RecordList({ rows, empty, fa }: { rows: Row[]; empty: string; fa: boole
       </div>
       {meta && <p className="mt-1 break-words text-xs text-cyan-200">{meta}</p>}
       {summary && <p className="mt-2 line-clamp-3 text-xs leading-5 text-slate-300">{String(summary)}</p>}
-      {url.startsWith("https://") && <a className="mt-2 inline-block text-xs font-semibold text-emerald-200 underline" href={url} target="_blank" rel="noreferrer">{fa ? "مشاهده رکورد منبع ↗" : "Open source record ↗"}</a>}
+      <div className="mt-2 flex flex-wrap items-center gap-3">{url.startsWith("https://") && <a className="inline-block text-xs font-semibold text-emerald-200 underline" href={url} target="_blank" rel="noreferrer">{fa ? "مشاهده رکورد منبع ↗" : "Open source record ↗"}</a>}{onSave && <button type="button" onClick={() => onSave(row)} disabled={savedKeys?.has(recordKey) || savingKey === recordKey} className="text-xs font-semibold text-amber-200 underline disabled:opacity-60">{savedKeys?.has(recordKey) ? (fa ? "ذخیره شد" : "Saved to organization") : savingKey === recordKey ? (fa ? "در حال ذخیره…" : "Saving…") : (fa ? "ذخیره در بانک سازمان" : "Save to organization bank")}</button>}</div>
     </article>;
   })}</div>;
 }
 
-export default function PharmaCompetitorLandscape({ call, lang }: Props) {
+export default function PharmaCompetitorLandscape({ call, lang, orgId }: Props) {
   const fa = lang === "fa";
   const [query, setQuery] = useState("");
   const [data, setData] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [savingKey, setSavingKey] = useState("");
+  const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
+
+  const saveRecord = async (row: Row, kind: "drug" | "trial", provider: string) => {
+    if (!orgId) { setSaveError(fa ? "ابتدا یک سازمان انتخاب کنید تا رکورد در بانک آن ذخیره شود." : "Select an organization first to save this record."); return; }
+    const url = urlOf(row);
+    const title = titleOf(row);
+    const sourceId = String(row.id || row.nct_id || row.application_number || row.ema_product_number || "");
+    if (!sourceId || !url.startsWith("https://")) { setSaveError(fa ? "شناسه یا پیوند معتبر منبع برای ذخیره موجود نیست." : "A valid source identifier and HTTPS link are required to save."); return; }
+    const key = sourceId;
+    setSavingKey(key); setSaveError("");
+    try {
+      await call(`/pharma/organizations/${encodeURIComponent(orgId)}/library`, {
+        method: "POST",
+        body: JSON.stringify({ kind, source_id: `${provider}:${sourceId}`, title, summary: summaryOf(row), url, provider, license: row.license || "", retrieved_at: sources.find((s: any) => s.provider === provider)?.retrieved_at || "", details: { signal_type: kind, record: row } }),
+      });
+      setSavedKeys(current => new Set(current).add(key));
+    } catch (err: any) {
+      setSaveError(String(err?.message || (fa ? "ذخیره رکورد ناموفق بود." : "Could not save this record.")));
+    } finally { setSavingKey(""); }
+  };
 
   const search = async () => {
     const term = query.trim();
@@ -67,6 +90,7 @@ export default function PharmaCompetitorLandscape({ call, lang }: Props) {
         {busy ? (fa ? "در حال بررسی منابع…" : "Checking sources…") : (fa ? "تحلیل سیگنال‌ها" : "Search signals")}
       </button>
     </div>
+    {saveError && <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">{saveError}</p>}
     {error && <p role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-100">{error}</p>}
     {data && <>
       <div className="grid gap-2 sm:grid-cols-3">
@@ -76,13 +100,13 @@ export default function PharmaCompetitorLandscape({ call, lang }: Props) {
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         <section className="space-y-2"><h4 className="font-bold text-emerald-200">{fa ? "نامزدهای دارویی · Open Targets" : "Drug candidates · Open Targets"}</h4>
-          <RecordList rows={data.drug_candidates || []} empty={fa ? "نامزدی از این منبع برنگشت." : "No candidates returned by this source."} fa={fa} /></section>
+          <RecordList rows={data.drug_candidates || []} empty={fa ? "نامزدی از این منبع برنگشت." : "No candidates returned by this source."} fa={fa} onSave={row => void saveRecord(row, "drug", "Open Targets Platform")} savingKey={savingKey} savedKeys={savedKeys} /></section>
         <section className="space-y-2"><h4 className="font-bold text-cyan-200">{fa ? "کارآزمایی‌ها · ClinicalTrials.gov" : "Clinical trials · ClinicalTrials.gov"}</h4>
-          <RecordList rows={data.clinical_trial_signals || []} empty={fa ? "کارآزمایی مرتبطی برنگشت." : "No related trial signals returned."} fa={fa} /></section>
+          <RecordList rows={data.clinical_trial_signals || []} empty={fa ? "کارآزمایی مرتبطی برنگشت." : "No related trial signals returned."} fa={fa} onSave={row => void saveRecord(row, "trial", "ClinicalTrials.gov")} savingKey={savingKey} savedKeys={savedKeys} /></section>
         <section className="space-y-2"><h4 className="font-bold text-violet-200">FDA</h4>
-          <RecordList rows={data.regulatory_candidates?.FDA || []} empty={fa ? "رکوردی از FDA برنگشت." : "No FDA records returned."} fa={fa} /></section>
+          <RecordList rows={data.regulatory_candidates?.FDA || []} empty={fa ? "رکوردی از FDA برنگشت." : "No FDA records returned."} fa={fa} onSave={row => void saveRecord(row, "drug", "FDA")} savingKey={savingKey} savedKeys={savedKeys} /></section>
         <section className="space-y-2"><h4 className="font-bold text-sky-200">EMA</h4>
-          <RecordList rows={data.regulatory_candidates?.EMA || []} empty={fa ? "رکوردی از EMA برنگشت." : "No EMA records returned."} fa={fa} /></section>
+          <RecordList rows={data.regulatory_candidates?.EMA || []} empty={fa ? "رکوردی از EMA برنگشت." : "No EMA records returned."} fa={fa} onSave={row => void saveRecord(row, "drug", "EMA")} savingKey={savingKey} savedKeys={savedKeys} /></section>
       </div>
       <div className="space-y-2 rounded-xl border border-slate-600 bg-[#0d192b] p-3">
         <p className="text-xs font-semibold text-slate-200">{fa ? "وضعیت منابع" : "Source health for this search"}</p>
