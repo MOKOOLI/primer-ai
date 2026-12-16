@@ -38,12 +38,14 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
     const load = async () => {
       if (orgId) {
         try {
-          const response = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/library`);
-          const libraryItems = response.items || [];
-          const entries = libraryItems.filter((item: any) =>
+          const [watchlistResponse, historyResponse] = await Promise.all([
+            call(`/pharma/organizations/${encodeURIComponent(orgId)}/library?kind=company_watchlist`),
+            call(`/pharma/organizations/${encodeURIComponent(orgId)}/library?kind=company_watchlist_scan`),
+          ]);
+          const entries = (watchlistResponse.items || []).filter((item: any) =>
             item.kind === "company_watchlist" && item.details?.entry_type === "company_watchlist"
           ).slice(0, 5);
-          const history = libraryItems
+          const history = (historyResponse.items || [])
             .filter((item: any) => item.kind === "company_watchlist_scan" && item.details?.entry_type === "company_watchlist_scan")
             .map((item: any) => ({ ...item.details, id: item.id, checked_at: item.retrieved_at || item.details?.checked_at }))
             .filter((item: any) => item.company && item.checked_at)
