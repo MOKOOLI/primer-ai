@@ -111,6 +111,19 @@ export default function PharmaCompanyDossier({ call, lang }: Props) {
           emaData.retrieved_at || (emaData.sources || []).map((s: any) => s.retrieved_at).filter(Boolean).sort().at(-1),
           (emaData.sources || []).map((s: any) => s.source_url).find(Boolean) || "")}
       </div>
+      {(emaData.sources || []).length > 0 && <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+        <h4 className="text-sm font-semibold text-slate-900">{fa ? "ردیابی مجموعه‌داده‌های EMA" : "EMA dataset provenance"}</h4>
+        <p className="text-xs leading-5 text-slate-500">{fa ? "وضعیت هر مجموعه‌داده به‌صورت مستقل نمایش داده می‌شود؛ تعداد تطابق‌ها لزوماً تعداد کل رکوردهای مجموعه‌داده نیست." : "Each EMA dataset is reported independently; matched counts are not the total size of the dataset."}</p>
+        <div className="space-y-2">{(emaData.sources || []).map((source: any, index: number) => <div key={source.dataset || source.label || index} className="rounded-lg border border-slate-100 p-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-800">{source.label || source.dataset || (fa ? "مجموعه‌داده EMA" : "EMA dataset")}</p>
+            <span className="text-[11px] text-slate-600">{source.matched ?? 0} {fa ? "تطابق" : "matched"} / {source.total_records ?? "—"} {fa ? "رکورد کل" : "total records"}</span>
+          </div>
+          {source.dataset_timestamp && <p className="mt-1 text-[11px] text-slate-500">{fa ? "زمان داده منبع: " : "Dataset timestamp: "}{source.dataset_timestamp}</p>}
+          {source.retrieved_at && <p className="text-[11px] text-slate-500">{fa ? "بازیابی: " : "Retrieved: "}{new Date(source.retrieved_at).toLocaleString(fa ? "fa-IR" : "en-US")}</p>}
+          {typeof source.source_url === "string" && /^https:\/\//i.test(source.source_url) && <a className="mt-1 inline-block text-xs text-cyan-800 underline" href={source.source_url} target="_blank" rel="noreferrer">{fa ? "مشاهده مجموعه‌داده" : "Open dataset"} ↗</a>}
+        </div>)}</div>
+      </section>}
       <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
         {fa
           ? "تفسیر مهم: نتایج هر منبع مستقل است. تطبیق نام شرکت، حامی یا تولیدکننده به‌تنهایی مالکیت، شرکت مادر، وابستگی حقوقی، سبد کامل محصولات یا حقوق تجاری را اثبات نمی‌کند. تعدادها فقط نتایج همان جست‌وجو هستند."
