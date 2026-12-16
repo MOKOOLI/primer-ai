@@ -2,7 +2,7 @@
 import io
 import zipfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pharma_regulatory as regulatory
 
@@ -60,7 +60,7 @@ class DailyMedRegulatoryTests(unittest.TestCase):
 
 
     def test_fda_label_search_includes_manufacturer_name(self):
-        response = unittest.mock.Mock()
+        response = Mock()
         response.status_code = 200
         response.json.return_value = {
             "results": [{
