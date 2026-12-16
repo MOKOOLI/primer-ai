@@ -19,7 +19,7 @@ type Order = {
   target_journal: string; file_link: string; additional_notes: string; status: string;
   created_at: string; quote?: { amount_toman: number; note: string; expires_at: string } | null;
   payment?: { status: string; ref_id: string } | null;
-  files?: { id: number; file_name: string; content_type: string; file_size: number; download_url?: string | null }[];
+  files?: { id: number; file_name: string; content_type: string; file_size: number }[];
 };
 
 const label = (s: string) => statuses.find(([key]) => key === s)?.[1] || s;
@@ -98,6 +98,32 @@ export default function AdminOrdersPage() {
       setError(e instanceof Error ? e.message : "دریافت جزئیات سفارش ناموفق بود.");
     }
   }
+  async function downloadOrderFile(file: NonNullable<Order["files"]>[number]) {
+    if (!selected) return;
+    setError("");
+    try {
+      const response = await fetch(API + "/admin/orders/" + selected.order_code + "/files/" + file.id, {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.detail || "دریافت فایل ناموفق بود.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = file.file_name;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "دریافت فایل ناموفق بود.");
+    }
+  }
+
   async function changeStatus(order: Order, next: string) {
     setBusy(true); setError("");
     try { await request("/admin/orders/" + order.order_code + "/status", { method: "PATCH", body: JSON.stringify({ status: next }) }); await load(); }
@@ -159,7 +185,7 @@ export default function AdminOrdersPage() {
               <b className="text-amber-900">وضعیت مالی</b>
               <p className="mt-1 text-amber-800">{selected.payment?.status === "paid" ? "پرداخت ثبت‌شده" : selected.quote ? "پیش‌فاکتور صادر شده؛ پرداخت هنوز تأیید نشده" : "ثبت سفارش؛ بدون دریافت وجه"}</p>
             </div>
-            <div><h3 className="text-xs font-black">فایل‌های مشتری</h3>{selected.files?.length ? <div className="mt-2 space-y-2">{selected.files.map(file=><div key={file.id} className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs"><span className="min-w-0 flex-1 truncate font-bold text-teal-900">{file.file_name}<small className="mr-2 font-normal text-teal-700">{(file.file_size/1024/1024).toFixed(1)} MB</small></span>{file.download_url ? <a href={file.download_url} target="_blank" rel="noreferrer" className="shrink-0 font-bold text-teal-800 underline">دانلود ↗</a> : <span className="text-rose-700">لینک موقت در دسترس نیست</span>}</div>)}</div> : <p className="mt-2 text-xs text-slate-400">فایل مستقیمی پیوست نشده است.</p>}{selected.file_link && <a href={selected.file_link} target="_blank" rel="noreferrer" className="mt-2 block break-all rounded-xl border border-slate-200 p-3 text-xs font-bold text-teal-800 underline">بازکردن لینک خارجی مشتری ↗</a>}</div>
+            <div><h3 className="text-xs font-black">فایل‌های مشتری</h3>{selected.files?.length ? <div className="mt-2 space-y-2">{selected.files.map(file=><div key={file.id} className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs"><span className="min-w-0 flex-1 truncate font-bold text-teal-900">{file.file_name}<small className="mr-2 font-normal text-teal-700">{(file.file_size/1024/1024).toFixed(1)} MB</small></span><button type="button" onClick={()=>void downloadOrderFile(file)} className="shrink-0 font-bold text-teal-800 underline">دانلود ↓</button></div>)}</div> : <p className="mt-2 text-xs text-slate-400">فایل مستقیمی پیوست نشده است.</p>}{selected.file_link && <a href={selected.file_link} target="_blank" rel="noreferrer" className="mt-2 block break-all rounded-xl border border-slate-200 p-3 text-xs font-bold text-teal-800 underline">بازکردن لینک خارجی مشتری ↗</a>}</div>
             {selected.additional_notes && <div><h3 className="text-xs font-black">یادداشت مشتری</h3><p className="mt-2 rounded-xl bg-slate-50 p-3 text-xs leading-6">{selected.additional_notes}</p></div>}
             <div className="border-t pt-4"><label className="text-xs font-black">وضعیت سفارش</label><select disabled={busy} value={selected.status} onChange={e=>void changeStatus(selected,e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm">{statuses.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
             <div className="rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
