@@ -371,7 +371,7 @@ function PharmaWorkspace({ call, notify, lang = "en", onDesignGene, onOpenQpcr }
           document.getElementById("pharma-catalog")?.scrollIntoView({ behavior: "smooth", block: "start" });
         }} />
 
-      <PharmaCompetitorLandscape call={call} lang={lang} />
+      <PharmaCompetitorLandscape call={call} lang={lang} orgId={orgId} />
       <PharmaComparePanel call={call} lang={lang} />
       <PharmaSafetyPanel call={call} lang={lang} />
       <PharmaRegulatoryPanel call={call} lang={lang} />
