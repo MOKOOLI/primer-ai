@@ -413,6 +413,11 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             ))
         if conditions:
             query = query.where(sqlalchemy.and_(*conditions))
+        count_query = sqlalchemy.select(sqlalchemy.func.count()).select_from(orders_table)
+        if conditions:
+            count_query = count_query.where(sqlalchemy.and_(*conditions))
+        total_row = await database.fetch_one(count_query)
+        total_count = int(total_row[0]) if total_row else 0
         rows = await database.fetch_all(query)
         result = []
         for row in rows:
@@ -429,7 +434,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             ).order_by(payments_table.c.created_at.desc()).limit(1))
             item["payment"] = dict(payment) if payment else None
             result.append(item)
-        return {"items": result, "count": len(result), "limit": min(max(limit, 1), 200), "offset": max(offset, 0)}
+        return {"items": result, "count": len(result), "total": total_count, "limit": min(max(limit, 1), 200), "offset": max(offset, 0)}
 
     @router.get("/admin/orders/{order_code}")
     async def admin_get_order(order_code: str, admin: dict = Depends(get_admin_user)):

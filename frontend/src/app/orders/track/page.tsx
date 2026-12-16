@@ -28,6 +28,11 @@ const statusLabels: Record<string,string> = {
   cancelled: "درخواست لغو شد",
 };
 const statusSteps = ["received","under_review","quoted","paid","in_progress","quality_review","delivered","completed"];
+const statusProgress: Record<string, number> = {
+  received: 0, under_review: 1, needs_information: 1, quoted: 2,
+  awaiting_payment: 3, paid: 4, in_progress: 5, quality_review: 6,
+  delivered: 7, completed: 8, cancelled: -1,
+};
 
 function formatDate(value?: string | null) {
   if (!value) return "—";
@@ -43,26 +48,36 @@ export default function OrderTrackingPage() {
   const [data,setData] = useState<Tracking|null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
+  const [refreshing,setRefreshing] = useState(false);
 
-  useEffect(() => {
-    const value = new URLSearchParams(window.location.search).get("token") || "";
-    setToken(value);
+  async function loadTracking(value: string, quiet = false) {
     if (!value) {
       setError("لینک پیگیری معتبر نیست یا توکن آن وجود ندارد.");
       setLoading(false);
       return;
     }
-    fetch(`${API}/orders/track/${encodeURIComponent(value)}`,{cache:"no-store"})
-      .then(async response => {
-        const payload = await response.json().catch(()=>({}));
-        if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "دریافت وضعیت سفارش ناموفق بود.");
-        setData(payload as Tracking);
-      })
-      .catch(reason => setError(reason instanceof Error ? reason.message : "خطای ارتباط با سرور."))
-      .finally(()=>setLoading(false));
-  },[]);
+    if (quiet) setRefreshing(true); else setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(API + "/orders/track/" + encodeURIComponent(value), { cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "دریافت وضعیت سفارش ناموفق بود.");
+      setData(payload as Tracking);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "خطای ارتباط با سرور.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }
 
-  const currentIndex = data ? statusSteps.indexOf(data.status) : -1;
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get("token") || "";
+    setToken(value);
+    void loadTracking(value);
+  }, []);
+
+  const currentIndex = data ? (statusProgress[data.status] ?? -1) : -1;
   return <main dir="rtl" className="min-h-screen bg-[#f5f8f8] px-4 py-10 text-slate-800 sm:px-6">
     <div className="mx-auto max-w-3xl">
       <Link href="/" className="text-sm font-bold text-teal-800">BioAIFlow ← بازگشت به سایت</Link>
@@ -77,7 +92,13 @@ export default function OrderTrackingPage() {
         <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><p className="text-xs text-slate-500">کد سفارش</p><p dir="ltr" className="mt-1 text-xl font-black text-[#102b3b]">{data.order_code}</p></div>
-            <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-bold text-teal-900">{statusLabels[data.status] || data.status}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-bold text-teal-900">{statusLabels[data.status] || data.status}</span>
+              <button type="button" onClick={() => void loadTracking(token, true)} disabled={refreshing}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:border-teal-400 disabled:opacity-50">
+                {refreshing ? "در حال به‌روزرسانی…" : "به‌روزرسانی وضعیت"}
+              </button>
+            </div>
           </div>
           <h2 className="mt-6 text-lg font-bold">{data.project_title}</h2>
           <p className="mt-2 text-xs text-slate-500">تاریخ ثبت: {formatDate(data.created_at)}</p>

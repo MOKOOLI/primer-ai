@@ -37,6 +37,9 @@ const budgetLabel = (v: string) => ({
 export default function AdminOrdersPage() {
   const [token, setToken] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [page, setPage] = useState(0);
+  const pageSize = 50;
   const [selected, setSelected] = useState<Order | null>(null);
   const [status, setStatus] = useState("");
   const [discipline, setDiscipline] = useState("");
@@ -69,12 +72,15 @@ export default function AdminOrdersPage() {
       if (status) params.set("status", status);
       if (discipline) params.set("discipline", discipline);
       if (search) params.set("q", search);
+      params.set("limit", String(pageSize));
+      params.set("offset", String(page * pageSize));
       const data = await request("/admin/orders?" + params.toString());
       setOrders(data.items || []);
+      setTotalOrders(Number(data.total ?? data.count ?? 0));
       setSelected((old) => old ? (data.items || []).find((x: Order) => x.order_code === old.order_code) || null : null);
     } catch (e) { setError(e instanceof Error ? e.message : "خطا"); }
     finally { setLoading(false); }
-  }, [token, status, discipline, search, request]);
+  }, [token, status, discipline, search, page, request]);
 
   useEffect(() => { if (token) void load(); }, [token, status, discipline, request, load]);
 
@@ -84,6 +90,39 @@ export default function AdminOrdersPage() {
     payment: orders.filter(x => ["quoted", "awaiting_payment"].includes(x.status)).length,
     active: orders.filter(x => ["paid", "in_progress", "quality_review"].includes(x.status)).length,
   }), [orders]);
+
+  function exportVisibleOrders() {
+    const columns: Array<[string, (order: Order) => string]> = [
+      ["کد سفارش", (o) => o.order_code],
+      ["عنوان پروژه", (o) => o.project_title],
+      ["نام متقاضی", (o) => o.full_name],
+      ["ایمیل", (o) => o.email],
+      ["تلفن", (o) => o.phone || ""],
+      ["سازمان", (o) => o.institution || ""],
+      ["تخصص", (o) => o.discipline || ""],
+      ["وضعیت", (o) => label(o.status)],
+      ["خدمات", (o) => (o.services || []).join(" | ")],
+      ["خلاصه پروژه", (o) => o.project_summary || ""],
+      ["بودجه", (o) => budgetLabel(o.budget_range)],
+      ["زمان‌بندی", (o) => deadlineLabel(o.deadline)],
+      ["مبلغ پیشنهادی (تومان)", (o) => o.quote ? String(o.quote.amount_toman) : ""],
+      ["تاریخ ثبت", (o) => o.created_at || ""],
+    ];
+    const escapeCell = (value: string) => '"' + String(value).replace(/"/g, '""') + '"';
+    const csv = [
+      columns.map(([heading]) => escapeCell(heading)).join(","),
+      ...orders.map((order) => columns.map(([, value]) => escapeCell(value(order))).join(",")),
+    ].join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "bioaiflow-orders-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
 
   async function changeStatus(order: Order, next: string) {
     setBusy(true); setError("");
@@ -116,17 +155,26 @@ export default function AdminOrdersPage() {
       </section>
       <section className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(380px,.9fr)]">
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-black">صف سفارش‌ها</h2><button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-xs font-bold hover:bg-slate-50">به‌روزرسانی</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-black">صف سفارش‌ها</h2><div className="flex flex-wrap gap-2"><button onClick={exportVisibleOrders} disabled={orders.length === 0} className="rounded-lg border border-teal-200 px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-50 disabled:opacity-40">خروجی CSV سفارش‌های نمایش‌داده‌شده</button><button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-xs font-bold hover:bg-slate-50">به‌روزرسانی</button></div></div>
+          <p className="mt-2 text-[11px] leading-5 text-slate-500">خروجی CSV فقط شامل سفارش‌های فعلیِ بارگذاری‌شده و مطابق فیلترهای همین صفحه است؛ فایل را محرمانه نگه دارید.</p>
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
-            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="کد، نام، ایمیل یا عنوان..." className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"/>
-            <input value={discipline} onChange={e=>setDiscipline(e.target.value)} placeholder="فیلتر تخصص..." className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"/>
-            <select value={status} onChange={e=>setStatus(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm"><option value="">همه وضعیت‌ها</option>{statuses.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+            <input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="کد، نام، ایمیل یا عنوان..." className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"/>
+            <input value={discipline} onChange={e=>{setDiscipline(e.target.value);setPage(0);}} placeholder="فیلتر تخصص..." className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"/>
+            <select value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}} className="rounded-xl border border-slate-200 px-3 py-2 text-sm"><option value="">همه وضعیت‌ها</option>{statuses.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
           </div>
           <div className="mt-4 space-y-2">
             {loading ? <div className="p-10 text-center text-sm text-slate-400">در حال دریافت سفارش‌ها...</div> : orders.length === 0 ? <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">سفارشی مطابق فیلترها پیدا نشد.</div> : orders.map(order => <button key={order.order_code} onClick={()=>{setSelected(order);setAmount(order.quote?.amount_toman ? String(order.quote.amount_toman) : "");setQuoteNote(order.quote?.note || "");setPaymentUrl("");}} className={"w-full rounded-xl border p-4 text-right transition hover:border-teal-300 "+(selected?.order_code===order.order_code?"border-teal-500 bg-teal-50/60":"border-slate-200 bg-white")}>
               <div className="flex flex-wrap items-start justify-between gap-2"><div><div className="text-[10px] font-bold tracking-wide text-teal-700">{order.order_code}</div><div className="mt-1 font-black">{order.project_title}</div><div className="mt-1 text-xs text-slate-500">{order.full_name} · {order.discipline || "تخصص ثبت نشده"}</div></div><span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold">{label(order.status)}</span></div>
               <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-slate-500"><span>{order.services?.length || 0} خدمت</span><span>·</span><span>{new Date(order.created_at).toLocaleDateString("fa-IR")}</span>{order.quote && <><span>·</span><b className="text-teal-700">{toman(order.quote.amount_toman)}</b></>}</div>
             </button>)}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500">
+            <span>نمایش {totalOrders === 0 ? 0 : page * pageSize + 1} تا {page * pageSize + orders.length} از {totalOrders} سفارش · هر صفحه {pageSize} سفارش</span>
+            <div className="flex items-center gap-2">
+              <button disabled={loading || page === 0} onClick={()=>setPage(p=>Math.max(0,p-1))} className="rounded-lg border px-3 py-2 font-bold disabled:opacity-40">قبلی</button>
+              <span className="tabular-nums">صفحه {page + 1} از {Math.max(1,Math.ceil(totalOrders/pageSize))}</span>
+              <button disabled={loading || (page + 1) * pageSize >= totalOrders} onClick={()=>setPage(p=>p+1)} className="rounded-lg border px-3 py-2 font-bold disabled:opacity-40">بعدی</button>
+            </div>
           </div>
         </div>
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
