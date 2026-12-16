@@ -111,6 +111,7 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
   const scanWatchlist = async () => {
     if (scanBusy || watchlist.length === 0) return;
     setScanBusy(true);
+    setWatchlistError("");
     const results: any[] = [];
     try {
       for (const term of watchlist) {
@@ -157,6 +158,8 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
       } else {
         setWatchlistError(fa ? "برای نگهداری تاریخچه، یک سازمان انتخاب کنید؛ این اسکن فقط در همین نشست نمایش داده می‌شود." : "Select an organization to retain scan history; this scan is visible in this session only.");
       }
+    } catch (error: any) {
+      setWatchlistError(String(error?.message || (fa ? "اجرای پایش با خطای غیرمنتظره مواجه شد." : "The monitoring scan failed unexpectedly.")));
     } finally { setScanBusy(false); }
   };
 
