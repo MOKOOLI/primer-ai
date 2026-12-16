@@ -19,6 +19,7 @@ type Order = {
   target_journal: string; file_link: string; additional_notes: string; status: string;
   created_at: string; quote?: { amount_toman: number; note: string; expires_at: string } | null;
   payment?: { status: string; ref_id: string } | null;
+  files?: { id: number; file_name: string; content_type: string; file_size: number; download_url?: string | null }[];
 };
 
 const label = (s: string) => statuses.find(([key]) => key === s)?.[1] || s;
@@ -85,6 +86,18 @@ export default function AdminOrdersPage() {
     active: orders.filter(x => ["paid", "in_progress", "quality_review"].includes(x.status)).length,
   }), [orders]);
 
+  async function selectOrder(order: Order) {
+    setSelected(order);
+    setAmount(order.quote?.amount_toman ? String(order.quote.amount_toman) : "");
+    setQuoteNote(order.quote?.note || "");
+    setPaymentUrl("");
+    try {
+      const detail = await request("/admin/orders/" + order.order_code);
+      setSelected(detail);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "دریافت جزئیات سفارش ناموفق بود.");
+    }
+  }
   async function changeStatus(order: Order, next: string) {
     setBusy(true); setError("");
     try { await request("/admin/orders/" + order.order_code + "/status", { method: "PATCH", body: JSON.stringify({ status: next }) }); await load(); }
@@ -123,7 +136,7 @@ export default function AdminOrdersPage() {
             <select value={status} onChange={e=>setStatus(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm"><option value="">همه وضعیت‌ها</option>{statuses.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
           </div>
           <div className="mt-4 space-y-2">
-            {loading ? <div className="p-10 text-center text-sm text-slate-400">در حال دریافت سفارش‌ها...</div> : orders.length === 0 ? <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">سفارشی مطابق فیلترها پیدا نشد.</div> : orders.map(order => <button key={order.order_code} onClick={()=>{setSelected(order);setAmount(order.quote?.amount_toman ? String(order.quote.amount_toman) : "");setQuoteNote(order.quote?.note || "");setPaymentUrl("");}} className={"w-full rounded-xl border p-4 text-right transition hover:border-teal-300 "+(selected?.order_code===order.order_code?"border-teal-500 bg-teal-50/60":"border-slate-200 bg-white")}>
+            {loading ? <div className="p-10 text-center text-sm text-slate-400">در حال دریافت سفارش‌ها...</div> : orders.length === 0 ? <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">سفارشی مطابق فیلترها پیدا نشد.</div> : orders.map(order => <button key={order.order_code} onClick={()=>{void selectOrder(order)}} className={"w-full rounded-xl border p-4 text-right transition hover:border-teal-300 "+(selected?.order_code===order.order_code?"border-teal-500 bg-teal-50/60":"border-slate-200 bg-white")}>
               <div className="flex flex-wrap items-start justify-between gap-2"><div><div className="text-[10px] font-bold tracking-wide text-teal-700">{order.order_code}</div><div className="mt-1 font-black">{order.project_title}</div><div className="mt-1 text-xs text-slate-500">{order.full_name} · {order.discipline || "تخصص ثبت نشده"}</div></div><span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold">{label(order.status)}</span></div>
               <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-slate-500"><span>{order.services?.length || 0} خدمت</span><span>·</span><span>{new Date(order.created_at).toLocaleDateString("fa-IR")}</span>{order.quote && <><span>·</span><b className="text-teal-700">{toman(order.quote.amount_toman)}</b></>}</div>
             </button>)}
@@ -146,7 +159,7 @@ export default function AdminOrdersPage() {
               <b className="text-amber-900">وضعیت مالی</b>
               <p className="mt-1 text-amber-800">{selected.payment?.status === "paid" ? "پرداخت ثبت‌شده" : selected.quote ? "پیش‌فاکتور صادر شده؛ پرداخت هنوز تأیید نشده" : "ثبت سفارش؛ بدون دریافت وجه"}</p>
             </div>
-            <div><h3 className="text-xs font-black">فایل‌های مشتری</h3>{selected.file_link ? <a href={selected.file_link} target="_blank" rel="noreferrer" className="mt-2 block break-all rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs font-bold text-teal-800 underline">بازکردن لینک فایل‌های مشتری ↗</a> : <p className="mt-2 text-xs text-slate-400">لینکی ارائه نشده است.</p>}</div>
+            <div><h3 className="text-xs font-black">فایل‌های مشتری</h3>{selected.files?.length ? <div className="mt-2 space-y-2">{selected.files.map(file=><div key={file.id} className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs"><span className="min-w-0 flex-1 truncate font-bold text-teal-900">{file.file_name}<small className="mr-2 font-normal text-teal-700">{(file.file_size/1024/1024).toFixed(1)} MB</small></span>{file.download_url ? <a href={file.download_url} target="_blank" rel="noreferrer" className="shrink-0 font-bold text-teal-800 underline">دانلود ↗</a> : <span className="text-rose-700">لینک موقت در دسترس نیست</span>}</div>)}</div> : <p className="mt-2 text-xs text-slate-400">فایل مستقیمی پیوست نشده است.</p>}{selected.file_link && <a href={selected.file_link} target="_blank" rel="noreferrer" className="mt-2 block break-all rounded-xl border border-slate-200 p-3 text-xs font-bold text-teal-800 underline">بازکردن لینک خارجی مشتری ↗</a>}</div>
             {selected.additional_notes && <div><h3 className="text-xs font-black">یادداشت مشتری</h3><p className="mt-2 rounded-xl bg-slate-50 p-3 text-xs leading-6">{selected.additional_notes}</p></div>}
             <div className="border-t pt-4"><label className="text-xs font-black">وضعیت سفارش</label><select disabled={busy} value={selected.status} onChange={e=>void changeStatus(selected,e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm">{statuses.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
             <div className="rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
