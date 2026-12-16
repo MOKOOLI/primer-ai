@@ -154,6 +154,7 @@ export default function ResearchOrdersPage() {
   const isPharmaRequest = useSyncExternalStore(subscribeToLocation, getPharmaRequest, getServerPharmaRequest);
   const [loading,setLoading] = useState(false);
   const [result,setResult] = useState<{code?:string;trackUrl?:string;error?:string}|null>(null);
+  const [attachments,setAttachments] = useState<{file:File;token?:string}[]>([]);
 
   function field(key:keyof typeof form,value:string|boolean){setForm(old=>({...old,[key]:value}));}
   function pharmaField(key:keyof typeof initialPharmaDetails,value:string){setPharmaDetails(old=>({...old,[key]:value}));}
@@ -167,13 +168,36 @@ export default function ResearchOrdersPage() {
   const visibleGroups = useMemo(()=>groups.map(g=>({...g,items:g.items.filter(item=>(g.title+" "+g.en+" "+item).toLowerCase().includes(search.toLowerCase()))})).filter(g=>!search||g.items.length||g.title.toLowerCase().includes(search.toLowerCase())||g.en.toLowerCase().includes(search.toLowerCase())),[search]);
   const progress = (Number(!!form.full_name)+Number(!!form.email)+Number(!!form.project_title)+Number(form.project_summary.length>=30)+Number(services.length>0)+Number(selectedDeliverables.length>0))/6*100;
 
+  async function uploadAttachments():Promise<string[]> {
+    const ready = [...attachments];
+    for (let index = 0; index < ready.length; index += 1) {
+      if (ready[index].token) continue;
+      const file = ready[index].file;
+      const contentType = file.type || "application/octet-stream";
+      const presignResponse = await fetch(API + "/orders/uploads/presign", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({file_name:file.name,content_type:contentType,file_size:file.size}),
+      });
+      const presignData = await presignResponse.json().catch(()=>({}));
+      if (!presignResponse.ok) throw new Error(presignData.detail || "ساخت لینک امن بارگذاری فایل ناموفق بود.");
+      const formData = new FormData();
+      Object.entries(presignData.fields || {}).forEach(([key,value])=>formData.append(key,String(value)));
+      formData.append("file",file);
+      const uploadResponse = await fetch(presignData.upload_url,{method:"POST",body:formData});
+      if (!uploadResponse.ok) throw new Error("بارگذاری فایل «"+file.name+"» ناموفق بود؛ دوباره تلاش کن.");
+      ready[index] = {...ready[index],token:presignData.upload_token};
+      setAttachments([...ready]);
+    }
+    return ready.map(item=>item.token).filter((token):token is string=>!!token);
+  }
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setResult(null);
     if(!selectedGroups.length||!services.length||!selectedDeliverables.length){setResult({error:"حداقل یک حوزه، یک خدمت و یک خروجی انتخاب کن."});return;}
     if(!form.consent){setResult({error:"تأیید اطلاعیه محرمانگی برای ثبت درخواست الزامی است."});return;}
     setLoading(true);
     try{
-      const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,additional_notes:(isPharmaRequest?[`اطلاعات تکمیلی درخواست سازمانی:`,`واحد درخواست‌کننده: ${pharmaDetails.department||"اعلام نشده"}`,`سمت متقاضی: ${pharmaDetails.requester_role||"اعلام نشده"}`,`وضعیت NDA: ${pharmaDetails.nda_status}`,`روش خرید/تأمین: ${pharmaDetails.procurement_mode}`,`طبقه‌بندی اطلاعات: ${pharmaDetails.data_classification}`,(form.additional_notes||"").slice(0,1800)].filter(Boolean).join("\n"):form.additional_notes).slice(0,3000),service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
+      const uploadTokens = await uploadAttachments();
+      const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,upload_tokens:uploadTokens,additional_notes:(isPharmaRequest?[`اطلاعات تکمیلی درخواست سازمانی:`,`واحد درخواست‌کننده: ${pharmaDetails.department||"اعلام نشده"}`,`سمت متقاضی: ${pharmaDetails.requester_role||"اعلام نشده"}`,`وضعیت NDA: ${pharmaDetails.nda_status}`,`روش خرید/تأمین: ${pharmaDetails.procurement_mode}`,`طبقه‌بندی اطلاعات: ${pharmaDetails.data_classification}`,(form.additional_notes||"").slice(0,1800)].filter(Boolean).join("\n"):form.additional_notes).slice(0,3000),service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok){
         const detail=data?.detail;
@@ -196,7 +220,7 @@ export default function ResearchOrdersPage() {
         throw new Error(message);
       }
       setResult({code:data.order_code||"ثبت شد",trackUrl:typeof data.tracking_token==="string"?`/orders/track?token=${encodeURIComponent(data.tracking_token)}`:undefined});
-      setForm(initialForm);setPharmaDetails(initialPharmaDetails);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
+      setForm(initialForm);setPharmaDetails(initialPharmaDetails);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);setAttachments([]);
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){setResult({error:err instanceof Error?err.message:"خطای ارتباط با سرور."});}
     finally{setLoading(false);}
