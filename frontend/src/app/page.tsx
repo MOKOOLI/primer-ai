@@ -19,7 +19,7 @@ type TabId = "design" | "qpcr" | "multiplex" | "gibson" | "crispr" | "toolbox" |
 /* ------------------------------------------------------------------ */
 const T_CORE: Record<"en" | "fa", Record<string, string>> = {
   en: {
-    title: "BioAIFlow", subtitle: "From sequence to scientific insight — in one research workspace.",
+    title: "BioAIFlow", subtitle: "AI for the pharmaceutical industry — intelligence, operations and digital transformation.",
     tab_design: "Primer design", tab_qpcr: "RT-qPCR analysis", tab_multiplex: "Multiplex", tab_gibson: "Gibson assembly", tab_crispr: "CRISPR gRNA",
     tab_toolbox: "Toolbox", tab_explorer: "Gene & protein explorer", tab_tutorial: "Learn", tab_troubleshoot: "Troubleshooting", tab_library: "My library", tab_pharma: "Research Data Bank", tab_bio: "Bioinformatics",
     login: "Log in / Sign up", logout: "Log out", deleteAccount: "Delete my account", settings: "Account",
@@ -100,7 +100,7 @@ const T_CORE: Record<"en" | "fa", Record<string, string>> = {
     structureConsent: "I agree to send this protein sequence to ESMFold for structure prediction.",
     reproBundle: "Download reproducibility bundle (JSON)",
     group_design: "Design", group_analyze: "Analyze", group_research: "Research", group_tools: "Tools", group_learn: "Learn & teach",
-    hero_kicker: "Molecular biology workbench", hero_lane: "Gene · primers · qPCR · structure",
+    hero_kicker: "Pharmaceutical AI & digital transformation", hero_lane: "Gene · primers · qPCR · structure",
     tab_classroom: "Classroom", classroom_title: "Classroom", classroom_desc: "Teachers create a class and share its one-time code. Students join, submit their design/qPCR output, and receive feedback.",
     classroom_create: "Create class", classroom_join: "Join with code", classroom_name: "Class name", classroom_code: "Class code",
     classroom_created_code: "Share this join code with students. It is shown only once:", classroom_select: "Select a class", classroom_assignment: "Assignment",
@@ -140,7 +140,7 @@ const T_CORE: Record<"en" | "fa", Record<string, string>> = {
     qpcr_empty: "No complete target/reference sample pairs were available.",
   },
   fa: {
-    title: "BioAIFlow", subtitle: "از توالی تا بینش علمی؛ در یک فضای یکپارچه پژوهشی.",
+    title: "BioAIFlow", subtitle: "هوش مصنوعی و تحول دیجیتال در صنعت داروسازی",
     tab_design: "طراحی پرایمر", tab_qpcr: "تحلیل RT-qPCR", tab_multiplex: "مولتی‌پلکس", tab_gibson: "مونتاژ Gibson", tab_crispr: "CRISPR gRNA",
     tab_toolbox: "ابزارها", tab_explorer: "کاوشگر ژن و پروتئین", tab_tutorial: "آموزش", tab_troubleshoot: "عیب‌یابی", tab_library: "کتابخانه من", tab_pharma: "بانک داده پژوهشی", tab_bio: "بیوانفورماتیک",
     login: "ورود / ثبت‌نام", logout: "خروج", deleteAccount: "حذف حساب من", settings: "حساب کاربری",
@@ -221,7 +221,7 @@ const T_CORE: Record<"en" | "fa", Record<string, string>> = {
     structureConsent: "موافقم این توالی پروتئین برای پیش‌بینی ساختار به ESMFold فرستاده شود.",
     reproBundle: "دانلود بسته‌ی بازتولید تحلیل (JSON)",
     group_design: "طراحی", group_analyze: "تحلیل", group_research: "پژوهش", group_tools: "ابزارها", group_learn: "آموزش و کلاس",
-    hero_kicker: "میز کار زیست‌شناسی مولکولی", hero_lane: "ژن · پرایمر · qPCR · ساختار",
+    hero_kicker: "هوش مصنوعی و تحول دیجیتال در صنعت داروسازی", hero_lane: "ژن · پرایمر · qPCR · ساختار",
     tab_classroom: "کلاس", classroom_title: "فضای کلاس", classroom_desc: "استاد کلاس می‌سازد و کد یک‌بارنمایش را به دانشجوها می‌دهد. دانشجو نتیجه‌ی طراحی/qPCR را تحویل می‌دهد و بازخورد می‌گیرد.",
     classroom_create: "ساخت کلاس", classroom_join: "عضویت با کد", classroom_name: "نام کلاس", classroom_code: "کد کلاس",
     classroom_created_code: "این کد را با دانشجوها به اشتراک بگذارید؛ فقط همین یک‌بار نمایش داده می‌شود:", classroom_select: "انتخاب کلاس", classroom_assignment: "تکلیف",
@@ -1957,7 +1957,6 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
     { href: "/hubs/bioinformatics", number: "01", title: fa ? "بیوانفورماتیک" : "Bioinformatics", desc: fa ? "تحلیل داده‌های زیستی، ژنومیک و پروتئومیک" : "Biological data, genomics and proteomics" },
     { href: "/hubs/molecular-biology", number: "02", title: fa ? "زیست‌شناسی مولکولی" : "Molecular Biology", desc: fa ? "ابزارهای آزمایشگاهی، طراحی و تحلیل مولکولی" : "Molecular tools, assay design and analysis" },
     { href: "/hubs/pharma", number: "03", title: fa ? "هوشمندی صنعت دارو" : "Pharma Intelligence", desc: fa ? "بینش رقابتی، خطوط توسعه، شواهد و فرصت‌های صنعت دارو" : "Competitive insight, pipelines, evidence and pharma opportunities" },
-    { href: "/hubs/cell-gene-therapy", number: "04", title: fa ? "سلول‌درمانی و ژن‌درمانی" : "Cell & Gene Therapy", desc: fa ? "شواهد، مطالعات بالینی و نوآوری‌های درمانی" : "Evidence, clinical studies and therapeutic innovation" },
     { href: "/hubs/research-education", number: "05", title: fa ? "پژوهش و آموزش" : "Research & Education", desc: fa ? "راهنماها، روش‌ها و یادگیری مبتنی بر شواهد" : "Guides, methods and evidence-led learning" },
     { href: "/hubs/collaboration", number: "06", title: fa ? "همکاری علمی" : "Scientific Collaboration", desc: fa ? "خدمات پژوهشی و مشارکت‌های دانشگاهی و صنعتی" : "Research services and institutional partnerships" },
   ];
@@ -1988,7 +1987,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
 
       <section aria-labelledby="gateway-paths-title" className="px-5 pb-12 md:px-10 md:pb-16">
         <div className="mx-auto mb-7 max-w-3xl text-center">
-          <p className="text-xs font-extrabold tracking-[.2em] text-emerald-700">{fa ? "شش حوزه تخصصی، یک جهان به‌هم‌پیوسته" : "SIX SPECIALIST HUBS · ONE CONNECTED ECOSYSTEM"}</p>
+          <p className="text-xs font-extrabold tracking-[.2em] text-emerald-700">{fa ? "پنج حوزه تخصصی، یک جهان به‌هم‌پیوسته" : "FIVE SPECIALIST HUBS · ONE CONNECTED ECOSYSTEM"}</p>
           <h2 id="gateway-paths-title" className="mt-3 text-2xl font-extrabold text-[#14233f] md:text-3xl">{fa ? "جهان تخصصی خود را انتخاب کنید" : "Choose your specialist destination"}</h2>
         </div>
         <div className="mx-auto grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
