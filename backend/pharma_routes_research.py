@@ -531,7 +531,7 @@ def register_research_routes(
         user=Depends(get_current_user),
     ):
         """Search official EMA public JSON datasets with record-level source links."""
-        term = re.sub(r"\\s+", " ", q).strip()
+        term = re.sub(r"\s+", " ", q).strip()
         if len(term) < 2:
             raise HTTPException(422, "Search term must contain at least two characters")
         selected = list(EMA_DATASETS) if kind == "all" else [kind]
@@ -728,6 +728,82 @@ def register_research_routes(
             "source_errors": errors,
             "retrieved_at": _iso(max(timestamps)) if timestamps else None,
         }
+
+    @router.get("/companies/profile")
+    async def company_pipeline_profile(
+        q: str = Query(..., min_length=2, max_length=100),
+        limit: int = Query(30, ge=1, le=50),
+        user=Depends(get_current_user),
+    ):
+        """Build a source-linked company activity profile from ClinicalTrials.gov sponsor records.
+
+        Sponsor matches are reported as registry signals, not proof of corporate identity,
+        ownership, commercial pipeline completeness, or current product availability.
+        """
+        term = re.sub(r"\\s+", " ", q).strip()
+        if len(term) < 2:
+            raise HTTPException(422, "Enter at least two characters")
+
+        def fetch_company_trials():
+            endpoint = "https://clinicaltrials.gov/api/v2/studies"
+            params = {
+                "format": "json", "pageSize": limit,
+                "query.spons": term,
+                "countTotal": "true",
+            }
+            try:
+                response = requests.get(endpoint, params=params,
+                    headers={"Accept": "application/json", "User-Agent": "PrimerAI pharma intelligence"},
+                    timeout=(5, 25))
+                response.raise_for_status()
+                payload = response.json()
+            except (requests.RequestException, ValueError) as exc:
+                raise HTTPException(502, "ClinicalTrials.gov company profile source unavailable") from exc
+
+            records = []
+            for study in payload.get("studies") or []:
+                protocol = study.get("protocolSection") or {}
+                ident = protocol.get("identificationModule") or {}
+                sponsor = protocol.get("sponsorCollaboratorsModule") or {}
+                status = protocol.get("statusModule") or {}
+                design = protocol.get("designModule") or {}
+                conditions = protocol.get("conditionsModule") or {}
+                interventions = protocol.get("armsInterventionsModule") or {}
+                nct = str((ident.get("nctId") or "")).strip()
+                lead = sponsor.get("leadSponsor") or {}
+                sponsor_name = str(lead.get("name") or "").strip()
+                if not nct or not sponsor_name:
+                    continue
+                intervention_rows = []
+                for item in interventions.get("interventions") or []:
+                    name = str(item.get("name") or "").strip()
+                    if name:
+                        intervention_rows.append({"name": name[:240], "type": str(item.get("type") or "")[:80]})
+                records.append({
+                    "id": nct,
+                    "title": str(ident.get("briefTitle") or ident.get("officialTitle") or nct)[:500],
+                    "sponsor": sponsor_name[:240],
+                    "sponsor_class": str(lead.get("class") or "")[:80],
+                    "status": str(status.get("overallStatus") or ""),
+                    "phase": ", ".join(design.get("phases") or []),
+                    "conditions": (conditions.get("conditions") or [])[:12],
+                    "interventions": intervention_rows[:20],
+                    "study_type": str(design.get("studyType") or ""),
+                    "start_date": str(status.get("startDateStruct", {}).get("date") or ""),
+                    "completion_date": str(status.get("completionDateStruct", {}).get("date") or ""),
+                    "last_updated": str(status.get("studyFirstPostDateStruct", {}).get("date") or status.get("studyFirstPostDate") or ""),
+                    "url": f"https://clinicaltrials.gov/study/{nct}",
+                    "provider": "ClinicalTrials.gov",
+                })
+            return {
+                "query": term, "total_count": payload.get("totalCount"),
+                "items": records, "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "source": "ClinicalTrials.gov",
+                "source_url": "https://clinicaltrials.gov/search?term=" + quote(term, safe=""),
+                "notice": "Sponsor-name matches are registry signals. They do not establish parent-company ownership, a complete development pipeline, commercial rights, or current product availability.",
+            }
+
+        return await external_call(fetch_company_trials, "ClinicalTrials.gov", "company_pipeline_profile")
 
     @router.get("/competitors/compare")
     async def compare_drugs(
