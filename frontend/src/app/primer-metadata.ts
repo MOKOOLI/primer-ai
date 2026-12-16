@@ -22,14 +22,14 @@ export const primerMetadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    title: "BioAIFlow | Life Sciences Intelligence & Research",
+    title: "BioAIFlow | Pharmaceutical AI & Digital Transformation",
     description,
     siteName: "BioAIFlow",
-    images: [{ url: "/primer-og.png", width: 1200, height: 630, alt: "BioAIFlow life sciences intelligence and research platform" }],
+    images: [{ url: "/primer-og.png", width: 1200, height: 630, alt: "BioAIFlow pharmaceutical AI, intelligence and digital operations platform" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "BioAIFlow | Life Sciences Intelligence & Research",
+    title: "BioAIFlow | Pharmaceutical AI & Digital Transformation",
     description,
     images: ["/primer-og.png"],
   },
