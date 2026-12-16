@@ -248,6 +248,64 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
     )
     tracking_tokens_table.create(engine, checkfirst=True)
 
+    order_files_table = sqlalchemy.Table(
+        "research_order_files", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("order_code", sqlalchemy.String(20), nullable=True, index=True),
+        sqlalchemy.Column("token_hash", sqlalchemy.String(64), nullable=False, unique=True),
+        sqlalchemy.Column("object_key", sqlalchemy.String(500), nullable=False, unique=True),
+        sqlalchemy.Column("file_name", sqlalchemy.String(255), nullable=False),
+        sqlalchemy.Column("content_type", sqlalchemy.String(120), nullable=False),
+        sqlalchemy.Column("file_size", sqlalchemy.BigInteger, nullable=False),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
+    order_files_table.create(engine, checkfirst=True)
+
+    def r2_client():
+        account_id = os.getenv("R2_ACCOUNT_ID", "").strip()
+        access_key = os.getenv("R2_ACCESS_KEY_ID", "").strip()
+        secret_key = os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
+        bucket = os.getenv("R2_BUCKET_NAME", "").strip()
+        if not all((account_id, access_key, secret_key, bucket)):
+            raise HTTPException(status_code=503, detail="بارگذاری فایل هنوز روی سرور فعال نشده است.")
+        import boto3
+        from botocore.config import Config
+        return boto3.client(
+            "s3",
+            endpoint_url=os.getenv("R2_ENDPOINT_URL", "https://%s.r2.cloudflarestorage.com" % account_id).strip(),
+            aws_access_key_id=access_key,
+            aws_secret_access_key=secret_key,
+            region_name="auto",
+            config=Config(signature_version="s3v4"),
+        ), bucket
+
+    class OrderUploadPresign(BaseModel):
+        file_name: str = Field(min_length=1, max_length=255)
+        content_type: str = Field(min_length=3, max_length=120)
+        file_size: int = Field(gt=0, le=250 * 1024 * 1024)
+
+        @validator("file_name")
+        def safe_file_name(cls, value):
+            value = value.replace(chr(92), "/").split("/")[-1].strip()
+            value = re.sub(r"[^a-zA-Z0-9._() آ-یءئؤإأًٌٍَُِّْ-]+", "_", value)
+            if not value or value in {".", ".."}:
+                raise ValueError("Invalid file name.")
+            return value[:255]
+
+        @validator("content_type")
+        def allowed_content_type(cls, value):
+            allowed = {
+                "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/msword", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.ms-excel", "text/csv", "text/plain", "text/tab-separated-values",
+                "application/zip", "application/gzip", "application/x-gzip",
+                "image/png", "image/jpeg", "application/octet-stream",
+            }
+            value = value.lower().split(";")[0].strip()
+            if value not in allowed:
+                raise ValueError("این نوع فایل پشتیبانی نمی‌شود.")
+            return value
+
     class OrderCreate(BaseModel):
         full_name: str = Field(min_length=2, max_length=120)
         email: str = Field(min_length=5, max_length=254)
@@ -266,6 +324,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         budget_range: str = "to_be_discussed"
         target_journal: str = Field("", max_length=180)
         file_link: str = Field("", max_length=1000)
+        upload_tokens: List[str] = Field(default_factory=list, max_items=5)
         additional_notes: str = Field("", max_length=3000)
         consent: bool
         website: str = Field("", max_length=200)
@@ -311,6 +370,35 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
 
     router = APIRouter(tags=["research-orders"])
 
+
+    @router.post("/orders/uploads/presign")
+    @limiter.limit("10/hour")
+    async def presign_order_upload(request: Request, payload: OrderUploadPresign):
+        client, bucket = r2_client()
+        upload_token = secrets.token_urlsafe(32)
+        object_key = "order-intake/" + secrets.token_hex(24)
+        try:
+            post = await asyncio.to_thread(
+                client.generate_presigned_post,
+                Bucket=bucket,
+                Key=object_key,
+                Fields={"Content-Type": payload.content_type},
+                Conditions=[
+                    {"Content-Type": payload.content_type},
+                    ["content-length-range", 1, 250 * 1024 * 1024],
+                ],
+                ExpiresIn=600,
+            )
+        except Exception as exc:
+            logging.getLogger(__name__).error("R2 presign failed (%s)", type(exc).__name__)
+            raise HTTPException(status_code=503, detail="ساخت لینک بارگذاری امن ناموفق بود.")
+        await database.execute(order_files_table.insert().values(
+            order_code=None, token_hash=_hash_token(upload_token), object_key=object_key,
+            file_name=payload.file_name, content_type=payload.content_type,
+            file_size=payload.file_size, created_at=_utcnow(),
+        ))
+        return {"upload_token": upload_token, "upload_url": post["url"], "fields": post["fields"]}
+
     @router.post("/orders")
     @limiter.limit("5/hour")
     async def create_order(request: Request, payload: OrderCreate,
@@ -321,8 +409,31 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             raise HTTPException(status_code=400, detail="Consent is required.")
         if payload.file_link and not re.match(r"^https://", payload.file_link.strip(), re.I):
             raise HTTPException(status_code=400, detail="File links must use HTTPS.")
+
+        upload_rows = []
+        if payload.upload_tokens:
+            if len(set(payload.upload_tokens)) != len(payload.upload_tokens):
+                raise HTTPException(status_code=400, detail="شناسه فایل تکراری است.")
+            for token in payload.upload_tokens:
+                upload_row = await database.fetch_one(order_files_table.select().where(
+                    (order_files_table.c.token_hash == _hash_token(token)) &
+                    (order_files_table.c.order_code.is_(None))
+                ))
+                if not upload_row:
+                    raise HTTPException(status_code=400, detail="یکی از فایل‌ها معتبر نیست یا قبلاً استفاده شده است.")
+                upload_rows.append(upload_row)
+            client, bucket = r2_client()
+            for upload_row in upload_rows:
+                try:
+                    head = await asyncio.to_thread(client.head_object, Bucket=bucket, Key=upload_row["object_key"])
+                except Exception:
+                    raise HTTPException(status_code=400, detail="بارگذاری یکی از فایل‌ها کامل نشده است.")
+                if int(head.get("ContentLength", 0)) != int(upload_row["file_size"]):
+                    raise HTTPException(status_code=400, detail="اندازه یکی از فایل‌ها با اطلاعات ارسالی مطابقت ندارد.")
+                if str(head.get("ContentType", "")).split(";")[0].strip().lower() != upload_row["content_type"]:
+                    raise HTTPException(status_code=400, detail="نوع یکی از فایل‌ها معتبر نیست.")
         code = "BF-" + secrets.token_hex(5).upper()
-        values = payload.dict(exclude={"website"})
+        values = payload.dict(exclude={"website", "upload_tokens"})
         values.update({
             "order_code": code,
             "user_id": user.get("id") if user else None,
@@ -333,6 +444,10 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "status": "received",
         })
         await database.execute(orders_table.insert().values(**values))
+        for upload_row in upload_rows:
+            await database.execute(order_files_table.update().where(
+                order_files_table.c.id == upload_row["id"]
+            ).values(order_code=code))
         tracking_token = secrets.token_urlsafe(32)
         tracking_now = _utcnow()
         await database.execute(tracking_tokens_table.insert().values(
@@ -447,6 +562,25 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         item["quote"] = dict(quote) if quote else None
         if item["quote"]: item["quote"].pop("payment_token_hash", None)
         item["payments"] = [dict(p) for p in payment]
+        file_rows = await database.fetch_all(order_files_table.select().where(
+            order_files_table.c.order_code == order_code
+        ).order_by(order_files_table.c.created_at.asc()))
+        client, bucket = r2_client() if file_rows else (None, None)
+        files = []
+        for file_row in file_rows:
+            try:
+                download_url = await asyncio.to_thread(
+                    client.generate_presigned_url, "get_object",
+                    Params={"Bucket": bucket, "Key": file_row["object_key"]}, ExpiresIn=300,
+                )
+            except Exception:
+                download_url = None
+            files.append({
+                "id": file_row["id"], "file_name": file_row["file_name"],
+                "content_type": file_row["content_type"], "file_size": file_row["file_size"],
+                "download_url": download_url,
+            })
+        item["files"] = files
         return item
 
     @router.patch("/admin/orders/{order_code}/status")
