@@ -750,7 +750,6 @@ def register_research_routes(
                 "format": "json", "pageSize": limit,
                 "query.spons": term,
                 "countTotal": "true",
-                "fields": "NCTId,BriefTitle,OverallStatus,Phase,LeadSponsorName,LeadSponsorClass,Condition,InterventionName,InterventionType,StudyType,StartDate,CompletionDate,StudyFirstPostDate,LastUpdatePostDate",
             }
             try:
                 response = requests.get(endpoint, params=params,
