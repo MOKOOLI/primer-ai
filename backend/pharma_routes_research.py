@@ -531,7 +531,7 @@ def register_research_routes(
         user=Depends(get_current_user),
     ):
         """Search official EMA public JSON datasets with record-level source links."""
-        term = re.sub(r"\\s+", " ", q).strip()
+        term = re.sub(r"\s+", " ", q).strip()
         if len(term) < 2:
             raise HTTPException(422, "Search term must contain at least two characters")
         selected = list(EMA_DATASETS) if kind == "all" else [kind]
