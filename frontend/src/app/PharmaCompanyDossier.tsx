@@ -124,9 +124,12 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
             if (typeof value === "number") return value;
             if (Array.isArray(value)) return value.length;
           }
-          return 0;
+          return null;
         };
-        results.push({ company: term, checked_at: new Date().toISOString(), clinical_trials: count(jobs[0], ["total_count", "items"]), fda_labels: count(jobs[1], ["total_matches", "items"]), ema_records: count(jobs[2], ["total_matches", "records"]), source_errors: jobs.filter(job => job.status === "rejected").length });
+        const clinicalTrials = count(jobs[0], ["total_count", "items"]);
+        const fdaLabels = count(jobs[1], ["total_matches", "items"]);
+        const emaRecords = count(jobs[2], ["total_matches", "records"]);
+        results.push({ company: term, checked_at: new Date().toISOString(), clinical_trials: clinicalTrials, fda_labels: fdaLabels, ema_records: emaRecords, source_errors: jobs.filter(job => job.status === "rejected").length + [clinicalTrials, fdaLabels, emaRecords].filter(value => value === null).length - jobs.filter(job => job.status === "rejected").length });
       }
       setScanResults(results);
       if (orgId) {
@@ -244,10 +247,12 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
         <h5 className="text-xs font-bold text-slate-800">{fa ? "تاریخچه پایش ذخیره‌شده (۲۰ مورد اخیر)" : "Saved scan history (latest 20)"}</h5>
         {scanHistory.map((item: any, index: number) => {
           const previous = scanHistory.slice(index + 1).find((entry: any) => entry.company?.toLowerCase() === item.company?.toLowerCase());
-          const total = (item.clinical_trials ?? 0) + (item.fda_labels ?? 0) + (item.ema_records ?? 0);
-          const previousTotal = previous ? (previous.clinical_trials ?? 0) + (previous.fda_labels ?? 0) + (previous.ema_records ?? 0) : null;
+          const complete = [item.clinical_trials, item.fda_labels, item.ema_records].every((value: any) => typeof value === "number");
+          const previousComplete = previous && [previous.clinical_trials, previous.fda_labels, previous.ema_records].every((value: any) => typeof value === "number");
+          const total = complete ? item.clinical_trials + item.fda_labels + item.ema_records : null;
+          const previousTotal = previousComplete ? previous.clinical_trials + previous.fda_labels + previous.ema_records : null;
           return <article key={item.id || `${item.company}:${item.checked_at}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-100 pb-2 text-xs last:border-0">
-            <div><b>{item.company}</b><p className="text-slate-600">{fa ? "مطابقت‌ها" : "Matches"}: {item.clinical_trials ?? "—"} / {item.fda_labels ?? "—"} / {item.ema_records ?? "—"} {previousTotal !== null && <span className="font-semibold"> · {fa ? "تغییر مجموع" : "total delta"}: {total - previousTotal > 0 ? "+" : ""}{total - previousTotal}</span>}</p></div>
+            <div><b>{item.company}</b><p className="text-slate-600">{fa ? "مطابقت‌ها" : "Matches"}: {item.clinical_trials ?? "—"} / {item.fda_labels ?? "—"} / {item.ema_records ?? "—"} {previousTotal !== null && total !== null && <span className="font-semibold"> · {fa ? "تغییر مجموع" : "total delta"}: {total - previousTotal > 0 ? "+" : ""}{total - previousTotal}</span>}</p></div>
             <span className="text-slate-500">{new Date(item.checked_at).toLocaleString(fa ? "fa-IR" : "en-US")}</span>
           </article>;
         })}
