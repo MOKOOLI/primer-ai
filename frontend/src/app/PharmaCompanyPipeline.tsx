@@ -43,6 +43,17 @@ export default function PharmaCompanyPipeline({ call, lang, orgId }: Props) {
     finally { setSaving(""); }
   };
 
+  const profileItems = Array.isArray(data?.items) ? data.items : [];
+  const phaseCounts = profileItems.reduce((acc: Record<string, number>, row: any) => {
+    const phase = String(row.phase || (fa ? "فاز گزارش‌نشده" : "Phase not reported"));
+    acc[phase] = (acc[phase] || 0) + 1; return acc;
+  }, {});
+  const statusCounts = profileItems.reduce((acc: Record<string, number>, row: any) => {
+    const status = String(row.status || (fa ? "وضعیت نامشخص" : "Status unknown"));
+    acc[status] = (acc[status] || 0) + 1; return acc;
+  }, {});
+  const activeCount = profileItems.filter((row: any) => /recruiting|active|not yet recruiting|enrolling/i.test(String(row.status || ""))).length;
+
   return <section dir={fa ? "rtl" : "ltr"} className="space-y-4 rounded-2xl border border-cyan-700/40 bg-[#111c34] p-4 text-slate-100">
     <header>
       <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Company intelligence · public registry signals</p>
@@ -66,6 +77,21 @@ export default function PharmaCompanyPipeline({ call, lang, orgId }: Props) {
         <div className="rounded-xl border border-slate-600 bg-[#172743] p-3"><p className="text-xs text-slate-400">{fa ? "مطالعات نمایش‌داده‌شده" : "Studies shown"}</p><p className="text-2xl font-bold">{data.items?.length || 0}</p></div>
         <div className="rounded-xl border border-slate-600 bg-[#172743] p-3"><p className="text-xs text-slate-400">{fa ? "زمان دریافت" : "Retrieved"}</p><p className="mt-1 text-xs">{data.retrieved_at ? new Date(data.retrieved_at).toLocaleString(fa ? "fa-IR" : "en-US") : "—"}</p></div>
       </div>
+      <section className="space-y-3 rounded-xl border border-cyan-500/30 bg-[#101d34] p-3" aria-label={fa ? "خلاصه سبد مطالعات" : "Study portfolio summary"}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><p className="text-sm font-bold">{fa ? "نمای کلی سبد مطالعات" : "Study portfolio overview"}</p>
+            <p className="text-[11px] text-slate-400">{fa ? "فقط بر اساس رکوردهای نمایش‌داده‌شده؛ نه کل نتایج منبع." : "Based only on displayed records, not the full source result set."}</p></div>
+          <span className="rounded-lg bg-cyan-400/10 px-2 py-1 text-xs text-cyan-100">{fa ? "فعال/در حال جذب" : "Active / recruiting"}: {activeCount}</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><p className="mb-2 text-xs font-semibold text-slate-300">{fa ? "توزیع فاز" : "Phase distribution"}</p>
+            <div className="space-y-1.5">{Object.entries(phaseCounts).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,count]) => <div key={name} className="flex items-center gap-2 text-xs"><span className="min-w-0 flex-1 truncate text-slate-300">{name}</span><span className="tabular-nums text-white">{count}</span><div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-cyan-300" style={{width: `${Math.round(count / Math.max(1, profileItems.length) * 100)}%`}} /></div></div>)}</div>
+          </div>
+          <div><p className="mb-2 text-xs font-semibold text-slate-300">{fa ? "توزیع وضعیت" : "Status distribution"}</p>
+            <div className="space-y-1.5">{Object.entries(statusCounts).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,count]) => <div key={name} className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 flex-1 truncate text-slate-300">{name}</span><span className="tabular-nums text-white">{count}</span></div>)}</div>
+          </div>
+        </div>
+      </section>
       <div className="space-y-2">
         {(data.items || []).map((row: any) => <article key={row.id} className="rounded-xl border border-slate-600 bg-[#172743] p-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
