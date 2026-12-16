@@ -251,6 +251,7 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
           setScanResults(current => current.filter(x => x.company !== term));
         })(); }} aria-label={fa ? "حذف " + term : "Remove " + term}>×</button></span>)}</div>
       {watchlistError && <p role="alert" className="text-xs text-amber-800">{watchlistError}</p>}
+      {scanHistory.length > 0 && <h5 className="pt-2 text-xs font-semibold text-slate-700">{fa ? "تاریخچه پایش‌های اخیر" : "Recent scan history"}</h5>}
       {(scanHistory.length ? scanHistory : scanResults).map((item, index) => <article key={`${item.company}-${item.checked_at || index}`} className="flex flex-wrap justify-between gap-2 rounded-lg border border-slate-100 p-2 text-xs"><div><b>{item.company}</b><p className="mt-1 text-slate-500">{fa ? "کارآزمایی" : "Trials"}: {item.clinical_trials ?? "—"} · FDA: {item.fda_labels ?? "—"} · EMA: {item.ema_records ?? "—"}</p>{item.source_errors > 0 && <p className="text-amber-700">{fa ? "منابع ناموفق: " : "Unavailable sources: "}{item.source_errors}/3</p>}</div><span className="text-slate-500">{new Date(item.checked_at).toLocaleString(fa ? "fa-IR" : "en-US")}</span></article>)}
       <p className="text-[11px] leading-5 text-slate-500">{fa ? "تعدادها فقط تطابق‌های منابع هستند، نه اثبات مالکیت، سبد کامل محصولات یا تغییر بازار. این فهرست پایش خودکار پس‌زمینه ندارد." : "Counts are source matches, not proof of ownership, a complete portfolio or market change. No background monitoring is performed."}</p>
     </section>
