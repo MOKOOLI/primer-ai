@@ -56,7 +56,7 @@ const jsonLd = {
       url: SITE_URL,
       logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png` },
       description:
-        "An integrated life-sciences research platform connecting bioinformatics, molecular biology, pharmaceutical intelligence, advanced therapies, education and scientific collaboration.",
+        "An AI-powered pharmaceutical platform connecting drug R&D, pharmaceutical intelligence, digital operations, research education and industry collaboration.",
       sameAs: [
         "https://github.com/MOKOOLI/primer-ai",
         "https://t.me/Bioaiflow",
@@ -88,7 +88,7 @@ const jsonLd = {
       operatingSystem: "Web",
       url: SITE_URL,
       description:
-        "An integrated scientific platform for bioinformatics, molecular biology, pharmaceutical R&D intelligence, cell and gene therapy evidence, research education and scientific collaboration.",
+        "An AI-powered platform for pharmaceutical R&D intelligence, digital transformation, research workflows, operations and collaboration.",
       publisher: { "@id": `${SITE_URL}/#organization` },
     },
     {
