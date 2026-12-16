@@ -112,8 +112,8 @@ export default function AdminOrdersPage() {
     const csv = [
       columns.map(([heading]) => escapeCell(heading)).join(","),
       ...orders.map((order) => columns.map(([, value]) => escapeCell(value(order))).join(",")),
-    ].join("\\r\\n");
-    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    ].join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
