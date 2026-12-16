@@ -34,6 +34,7 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
   useEffect(() => {
     let active = true;
     setWatchlistReady(false);
+    setScanHistory([]);
     const load = async () => {
       if (orgId) {
         try {
@@ -57,6 +58,7 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
           if (!active) return;
           setWatchlist([]);
           setWatchlistItemIds({});
+          setScanHistory([]);
           setWatchlistError(String(error?.message || (fa ? "فهرست سازمان بارگذاری نشد." : "Could not load the organization watchlist.")));
         }
       } else {
@@ -149,8 +151,9 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
           }),
         })));
         const failed = saved.filter(result => result.status === "rejected").length;
+        const persisted = results.filter((_item: any, index: number) => saved[index]?.status === "fulfilled");
         setWatchlistError(failed ? (fa ? `ذخیره تاریخچه ${failed} شرکت ناموفق بود.` : `Could not save scan history for ${failed} compan${failed === 1 ? "y" : "ies"}.`) : "");
-        setScanHistory(current => [...results.map((item: any) => ({ ...item, id: `${item.company}:${item.checked_at}` })), ...current].sort((a: any, b: any) => String(b.checked_at).localeCompare(String(a.checked_at))).slice(0, 20));
+        setScanHistory(current => [...persisted.map((item: any) => ({ ...item, id: `${item.company}:${item.checked_at}` })), ...current].sort((a: any, b: any) => String(b.checked_at).localeCompare(String(a.checked_at))).slice(0, 20));
       } else {
         setWatchlistError(fa ? "برای نگهداری تاریخچه، یک سازمان انتخاب کنید؛ این اسکن فقط در همین نشست نمایش داده می‌شود." : "Select an organization to retain scan history; this scan is visible in this session only.");
       }
