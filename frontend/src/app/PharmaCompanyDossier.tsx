@@ -142,7 +142,7 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
           method: "POST",
           body: JSON.stringify({
             kind: "company_watchlist_scan",
-            source_id: `company-watchlist-scan:${item.company.toLowerCase()}:${item.checked_at}`,
+            source_id: `company-watchlist-scan:${item.company.toLowerCase().slice(0, 120)}:${item.checked_at}`,
             title: `${item.company} scan`,
             summary: "Snapshot of independently returned ClinicalTrials.gov, FDA and EMA source matches.",
             url: `https://clinicaltrials.gov/search?term=${encodeURIComponent(item.company)}`,
