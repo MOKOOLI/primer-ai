@@ -55,19 +55,6 @@ export const hubs: Hub[] = [
     ],
   },
   {
-    slug: "cell-gene-therapy",
-    title: "Cell & Gene Therapy Hub",
-    eyebrow: "ADVANCED THERAPIES",
-    summary: "A dedicated destination planned for cell therapy, gene therapy, translational evidence and advanced-therapy research.",
-    audience: "Cell and gene therapy researchers, translational teams and specialists",
-    status: "growing",
-    highlights: ["Target and pathway evidence discovery", "Literature and clinical-study context", "Translational research knowledge", "Dedicated therapy-specific collections are being developed"],
-    links: [
-      { label: "Explore public research evidence", href: "/research/pharma-data-bank", description: "Use currently available target, pathway, literature and clinical-study sources; this is not yet a dedicated cell/gene therapy database." },
-      { label: "Research & Learning", href: "/learn", description: "Access current scientific learning resources." },
-    ],
-  },
-  {
     slug: "research-education",
     title: "Research & Education Hub",
     eyebrow: "LEARN · VERIFY · APPLY",

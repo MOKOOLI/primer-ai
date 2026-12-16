@@ -5,7 +5,7 @@ import { hubs } from "./hub-data";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const title = "Explore BioAIFlow Hubs | Life Science Research, Tools & Collaboration";
-const description = "Explore BioAIFlow's connected hubs for bioinformatics, molecular biology, pharmaceutical intelligence, cell and gene therapy, research education and collaboration.";
+const description = "Explore BioAIFlow's connected hubs for bioinformatics, molecular biology, pharmaceutical intelligence, research education and collaboration.";
 
 export const metadata: Metadata = {
   title,
