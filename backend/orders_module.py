@@ -288,26 +288,6 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             raise HTTPException(status_code=400, detail="پسوند این فایل پشتیبانی نمی‌شود.")
         return value[:255]
 
-    @router.post("/orders/uploads")
-    @limiter.limit("10/hour")
-    async def upload_order_file(request: Request, file: UploadFile = File(...)):
-        file_name = clean_upload_name(file.filename or "")
-        content_type = (file.content_type or "application/octet-stream").lower().split(";")[0].strip()
-        if content_type not in ALLOWED_UPLOAD_CONTENT_TYPES:
-            raise HTTPException(status_code=400, detail="نوع این فایل پشتیبانی نمی‌شود.")
-        content = await file.read(MAX_ORDER_FILE_BYTES + 1)
-        if not content:
-            raise HTTPException(status_code=400, detail="فایل خالی است.")
-        if len(content) > MAX_ORDER_FILE_BYTES:
-            raise HTTPException(status_code=413, detail="حجم هر فایل حداکثر ۱۰ مگابایت است.")
-        upload_token = secrets.token_urlsafe(32)
-        await database.execute(order_files_table.insert().values(
-            order_code=None, token_hash=_hash_token(upload_token),
-            file_name=file_name, content_type=content_type,
-            file_size=len(content), file_data=content, created_at=_utcnow(),
-        ))
-        return {"upload_token": upload_token, "file_name": file_name, "file_size": len(content)}
-
 
     class OrderCreate(BaseModel):
         full_name: str = Field(min_length=2, max_length=120)
@@ -372,6 +352,28 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         valid_days: int = Field(7, ge=1, le=30)
 
     router = APIRouter(tags=["research-orders"])
+
+    @router.post("/orders/uploads")
+    @limiter.limit("10/hour")
+    async def upload_order_file(request: Request, file: UploadFile = File(...)):
+        file_name = clean_upload_name(file.filename or "")
+        content_type = (file.content_type or "application/octet-stream").lower().split(";")[0].strip()
+        if content_type not in ALLOWED_UPLOAD_CONTENT_TYPES:
+            raise HTTPException(status_code=400, detail="نوع این فایل پشتیبانی نمی‌شود.")
+        content = await file.read(MAX_ORDER_FILE_BYTES + 1)
+        if not content:
+            raise HTTPException(status_code=400, detail="فایل خالی است.")
+        if len(content) > MAX_ORDER_FILE_BYTES:
+            raise HTTPException(status_code=413, detail="حجم هر فایل حداکثر ۱۰ مگابایت است.")
+        upload_token = secrets.token_urlsafe(32)
+        await database.execute(order_files_table.insert().values(
+            order_code=None, token_hash=_hash_token(upload_token),
+            file_name=file_name, content_type=content_type,
+            file_size=len(content), file_data=content, created_at=_utcnow(),
+        ))
+        return {"upload_token": upload_token, "file_name": file_name, "file_size": len(content)}
+
+
 
 
     @router.post("/orders/uploads/presign")
