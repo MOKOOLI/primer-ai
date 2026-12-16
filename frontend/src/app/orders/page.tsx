@@ -173,19 +173,20 @@ export default function ResearchOrdersPage() {
     for (let index = 0; index < ready.length; index += 1) {
       if (ready[index].token) continue;
       const file = ready[index].file;
-      const contentType = file.type || "application/octet-stream";
-      const presignResponse = await fetch(API + "/orders/uploads/presign", {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({file_name:file.name,content_type:contentType,file_size:file.size}),
-      });
-      const presignData = await presignResponse.json().catch(()=>({}));
-      if (!presignResponse.ok) throw new Error(presignData.detail || "ساخت لینک امن بارگذاری فایل ناموفق بود.");
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error("حجم هر فایل حداکثر ۱۰ مگابایت است: " + file.name);
+      }
       const formData = new FormData();
-      Object.entries(presignData.fields || {}).forEach(([key,value])=>formData.append(key,String(value)));
-      formData.append("file",file);
-      const uploadResponse = await fetch(presignData.upload_url,{method:"POST",body:formData});
-      if (!uploadResponse.ok) throw new Error("بارگذاری فایل «"+file.name+"» ناموفق بود؛ دوباره تلاش کن.");
-      ready[index] = {...ready[index],token:presignData.upload_token};
+      formData.append("file", file);
+      const uploadResponse = await fetch(API + "/orders/uploads", {
+        method: "POST",
+        body: formData,
+      });
+      const uploadData = await uploadResponse.json().catch(()=>({}));
+      if (!uploadResponse.ok) {
+        throw new Error(uploadData.detail || "بارگذاری فایل «" + file.name + "» ناموفق بود.");
+      }
+      ready[index] = {...ready[index], token: uploadData.upload_token};
       setAttachments([...ready]);
     }
     return ready.map(item=>item.token).filter((token):token is string=>!!token);
@@ -301,7 +302,7 @@ export default function ResearchOrdersPage() {
               <label className={labelClass}>نرم‌افزار یا روش مدنظر<input maxLength={1500} className={inputClass} value={form.methods_software} onChange={e=>field("methods_software",e.target.value)} placeholder="مثلاً R، GraphPad، DESeq2، GROMACS"/></label>
             </div>
             <label className={labelClass+" mt-5"}>شرح مسئله، سؤال پژوهش و وضعیت فعلی پروژه *<textarea required minLength={30} maxLength={6000} rows={5} className={inputClass+" resize-y"} value={form.project_summary} onChange={e=>field("project_summary",e.target.value)} placeholder="هدف پژوهش چیست؟ چه فرضیه یا مقایسه‌ای دارید؟ داده‌ها در چه مرحله‌ای هستند؟ چه خروجی‌ای انتظار دارید؟"/></label>
-            <div className={labelClass+" mt-5"}>  <label>پیوست فایل‌های پروژه (حداکثر ۵ فایل، هر فایل تا ۲۵۰ مگابایت)    <input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.txt,.zip,.gz,.fastq,.fq,.fasta,.fa,.png,.jpg,.jpeg" disabled={loading} onChange={e=>{const incoming=Array.from(e.target.files||[]);setAttachments(old=>[...old,...incoming].slice(0,5).map(file=>({file})));e.currentTarget.value="";}} className={inputClass+" file:ml-3 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-teal-800"}/>  </label>  {attachments.length>0&&<ul className="mt-3 space-y-2">{attachments.map((item,index)=><li key={item.file.name+"-"+index} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"><span className="min-w-0 flex-1 truncate">{item.file.name}<small className="mr-2 text-slate-400">{(item.file.size/1024/1024).toFixed(1)} MB {item.token?"· بارگذاری شد":""}</small></span><button type="button" disabled={loading} onClick={()=>setAttachments(old=>old.filter((_,i)=>i!==index))} className="text-rose-600">حذف</button></li>)}</ul>}  <span className="mt-2 block text-[10px] font-normal leading-6 text-slate-500">فایل‌ها در فضای خصوصی ذخیره می‌شوند و فقط مدیر مجاز از طریق لینک موقت می‌تواند آن‌ها را دریافت کند. داده‌های انسانی را پیش از ارسال ناشناس‌سازی کن.</span></div><label className={labelClass+" mt-5"}>لینک امن فایل‌ها (اختیاری)<input type="url" maxLength={1000} className={inputClass} value={form.file_link} onChange={e=>field("file_link",e.target.value)} placeholder="https://..." dir="ltr"/><span className="mt-2 block text-[10px] font-normal leading-6 text-slate-500">در صورت نیاز می‌توانی لینک فضای ابری با دسترسی محدود را هم اضافه کنی.</span></label>
+            <div className={labelClass+" mt-5"}>  <label>پیوست فایل‌های پروژه (حداکثر ۵ فایل؛ هر فایل تا ۱۰ مگابایت<input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.txt,.zip,.gz,.fastq,.fq,.fasta,.fa,.png,.jpg,.jpeg" disabled={loading} onChange={e=>{const incoming=Array.from(e.target.files||[]);setAttachments(old=>[...old,...incoming].slice(0,5).map(file=>({file})));e.currentTarget.value="";}} className={inputClass+" file:ml-3 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-teal-800"}/>  </label>  {attachments.length>0&&<ul className="mt-3 space-y-2">{attachments.map((item,index)=><li key={item.file.name+"-"+index} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"><span className="min-w-0 flex-1 truncate">{item.file.name}<small className="mr-2 text-slate-400">{(item.file.size/1024/1024).toFixed(1)} MB {item.token?"· بارگذاری شد":""}</small></span><button type="button" disabled={loading} onClick={()=>setAttachments(old=>old.filter((_,i)=>i!==index))} className="text-rose-600">حذف</button></li>)}</ul>}  <span className="mt-2 block text-[10px] font-normal leading-6 text-slate-500">فایل‌ها در فضای خصوصی ذخیره می‌شوند و فقط مدیر مجاز از طریق لینک موقت می‌تواند آن‌ها را دریافت کند. داده‌های انسانی را پیش از ارسال ناشناس‌سازی کن.</span></div><label className={labelClass+" mt-5"}>لینک امن فایل‌ها (اختیاری)<input type="url" maxLength={1000} className={inputClass} value={form.file_link} onChange={e=>field("file_link",e.target.value)} placeholder="https://..." dir="ltr"/><span className="mt-2 block text-[10px] font-normal leading-6 text-slate-500">در صورت نیاز می‌توانی لینک فضای ابری با دسترسی محدود را هم اضافه کنی.</span></label>
           </section>
 
           <section id="deliverables" className="scroll-mt-24 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
