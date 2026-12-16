@@ -129,7 +129,9 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
         const clinicalTrials = count(jobs[0], ["total_count", "items"]);
         const fdaLabels = count(jobs[1], ["total_matches", "items"]);
         const emaRecords = count(jobs[2], ["total_matches", "records"]);
-        results.push({ company: term, checked_at: new Date().toISOString(), clinical_trials: clinicalTrials, fda_labels: fdaLabels, ema_records: emaRecords, source_errors: jobs.filter(job => job.status === "rejected").length + [clinicalTrials, fdaLabels, emaRecords].filter(value => value === null).length - jobs.filter(job => job.status === "rejected").length });
+        const sourceErrorDetails = [...(jobs[0].status === "rejected" ? ["ClinicalTrials.gov"] : []), ...(jobs[1].status === "rejected" ? ["FDA"] : []), ...(jobs[2].status === "rejected" ? ["EMA"] : []), ...(jobs[2].status === "fulfilled" && Array.isArray(jobs[2].value?.errors) ? jobs[2].value.errors.map((item: any) => "EMA: " + String(item.dataset || "dataset")) : [])];
+        const unknownCounts = [clinicalTrials, fdaLabels, emaRecords].filter(value => value === null).length;
+        results.push({ company: term, checked_at: new Date().toISOString(), clinical_trials: clinicalTrials, fda_labels: fdaLabels, ema_records: emaRecords, source_errors: sourceErrorDetails.length, source_error_details: sourceErrorDetails, incomplete_counts: unknownCounts });
       }
       setScanResults(results);
       if (orgId) {
@@ -242,7 +244,7 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
           setScanResults(current => current.filter(x => x.company !== term));
         })(); }} aria-label={fa ? "حذف " + term : "Remove " + term}>×</button></span>)}</div>
       {watchlistError && <p role="alert" className="text-xs text-amber-800">{watchlistError}</p>}
-      {scanResults.map(item => <article key={item.company} className="flex flex-wrap justify-between gap-2 rounded-lg border border-slate-100 p-2 text-xs"><div><b>{item.company}</b><p className="mt-1 text-slate-500">{fa ? "کارآزمایی" : "Trials"}: {item.clinical_trials ?? "—"} · FDA: {item.fda_labels ?? "—"} · EMA: {item.ema_records ?? "—"}</p>{item.source_errors > 0 && <p className="text-amber-700">{fa ? "منابع ناموفق: " : "Unavailable sources: "}{item.source_errors}/3</p>}</div><span className="text-slate-500">{new Date(item.checked_at).toLocaleString(fa ? "fa-IR" : "en-US")}</span></article>)}
+      {scanResults.map(item => <article key={item.company} className="flex flex-wrap justify-between gap-2 rounded-lg border border-slate-100 p-2 text-xs"><div><b>{item.company}</b><p className="mt-1 text-slate-500">{fa ? "کارآزمایی" : "Trials"}: {item.clinical_trials ?? "—"} · FDA: {item.fda_labels ?? "—"} · EMA: {item.ema_records ?? "—"}</p>{item.source_errors > 0 && <p className="text-amber-700">{fa ? "خطاهای منبع: " : "Source errors: "}{item.source_errors}{Array.isArray(item.source_error_details) && item.source_error_details.length > 0 ? " (" + item.source_error_details.join(", ") + ")" : ""}{item.incomplete_counts > 0 ? (fa ? " · شمارش نامشخص: " : " · unknown counts: ") + item.incomplete_counts : ""}</p>}</div><span className="text-slate-500">{new Date(item.checked_at).toLocaleString(fa ? "fa-IR" : "en-US")}</span></article>)}
       {orgId && scanHistory.length > 0 && <section className="space-y-2 rounded-lg border border-cyan-100 bg-cyan-50/40 p-3">
         <h5 className="text-xs font-bold text-slate-800">{fa ? "تاریخچه پایش ذخیره‌شده (۲۰ مورد اخیر)" : "Saved scan history (latest 20)"}</h5>
         {scanHistory.map((item: any, index: number) => {
