@@ -83,6 +83,10 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
   }, [watchlist, watchlistReady, orgId]);
   const addToWatchlist = async () => {
     const term = query.trim().replace(/[ ]+/g, " ");
+    if (term.length > 160) {
+      setWatchlistError(fa ? "نام شرکت برای فهرست پایش باید حداکثر ۱۶۰ نویسه باشد." : "Company names in the watchlist must be 160 characters or fewer.");
+      return;
+    }
     if (term.length < 2 || watchlist.length >= 5 || watchlist.some(x => x.toLowerCase() === term.toLowerCase())) return;
     if (orgId) {
       try {
