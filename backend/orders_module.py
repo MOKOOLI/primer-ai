@@ -356,6 +356,11 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
     @router.post("/orders/uploads")
     @limiter.limit("10/hour")
     async def upload_order_file(request: Request, file: UploadFile = File(...)):
+        # Remove abandoned uploads after 24 hours to keep database usage bounded.
+        await database.execute(order_files_table.delete().where(
+            (order_files_table.c.order_code.is_(None)) &
+            (order_files_table.c.created_at < (_utcnow() - timedelta(hours=24)))
+        ))
         file_name = clean_upload_name(file.filename or "")
         content_type = (file.content_type or "application/octet-stream").lower().split(";")[0].strip()
         if content_type not in ALLOWED_UPLOAD_CONTENT_TYPES:
