@@ -97,13 +97,13 @@ export default function PharmaRegulatoryPanel({ call, lang }: Props) {
       <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">FDA openFDA · Regulatory labeling</p>
       <h3 id="pharma-regulatory-title" className="text-xl font-bold">{fa ? "پایش برچسب و هشدارهای رسمی دارو" : "Regulatory label & safety monitor"}</h3>
       <p className="text-sm leading-6 text-slate-300">{fa
-        ? "برچسب‌های رسمی دارو را با تاریخ اثرگذاری، نسخه و بخش‌های مهم ایمنی جست‌وجو کنید."
-        : "Search official FDA drug labels with effective dates, version metadata and key safety sections."}</p>
+        ? "برچسب‌های رسمی دارو را بر اساس نام ژنریک، برند، ماده مؤثره یا نام تولیدکننده ثبت‌شده، همراه با تاریخ و بخش‌های مهم ایمنی جست‌وجو کنید."
+        : "Search official FDA drug labels by generic name, brand, active ingredient or listed manufacturer, with effective dates and key safety sections."}</p>
     </header>
     <div className="flex flex-col gap-2 sm:flex-row">
       <input className={input} value={query} onChange={e => setQuery(e.target.value)}
         onKeyDown={e => { if (e.key === "Enter") void search(); }}
-        placeholder={fa ? "نام ژنریک یا برند دارو" : "Generic or brand drug name"} />
+        placeholder={fa ? "نام دارو، ماده مؤثره یا شرکت تولیدکننده" : "Drug, active ingredient or manufacturer"} />
       <button type="button" className={button} disabled={busy || query.trim().length < 2} onClick={() => void search()}>
         {busy ? (fa ? "در حال دریافت…" : "Loading…") : (fa ? "جست‌وجوی برچسب‌ها" : "Search labels")}
       </button>
