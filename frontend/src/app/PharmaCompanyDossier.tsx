@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Props = { call: (path: string, init?: RequestInit) => Promise<any>; lang?: string };
 
@@ -24,6 +24,53 @@ export default function PharmaCompanyDossier({ call, lang }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [data, setData] = useState<any>(null);
+  const [watchlist, setWatchlist] = useState<string[]>([]);
+  const [watchlistReady, setWatchlistReady] = useState(false);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanResults, setScanResults] = useState<any[]>([]);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("bioaiflow-pharma-company-watchlist-v1");
+      const parsed = saved ? JSON.parse(saved) : [];
+      if (Array.isArray(parsed)) setWatchlist(parsed.filter((x): x is string => typeof x === "string").slice(0, 5));
+    } catch { /* Optional browser storage. */ }
+    setWatchlistReady(true);
+  }, []);
+  useEffect(() => {
+    if (!watchlistReady) return;
+    try { window.localStorage.setItem("bioaiflow-pharma-company-watchlist-v1", JSON.stringify(watchlist)); }
+    catch { /* Storage may be disabled or full. */ }
+  }, [watchlist, watchlistReady]);
+  const addToWatchlist = () => {
+    const term = query.trim().replace(/[ ]+/g, " ");
+    if (term.length < 2) return;
+    setWatchlist(current => current.some(x => x.toLowerCase() === term.toLowerCase()) ? current : current.length >= 5 ? current : [...current, term]);
+  };
+  const scanWatchlist = async () => {
+    if (scanBusy || watchlist.length === 0) return;
+    setScanBusy(true);
+    const results: any[] = [];
+    try {
+      for (const term of watchlist) {
+        const jobs = await Promise.allSettled([
+          call("/pharma/companies/profile?q=" + encodeURIComponent(term) + "&limit=10"),
+          call("/pharma/regulatory/labels?q=" + encodeURIComponent(term) + "&limit=10"),
+          call("/pharma/regulatory/ema/events?q=" + encodeURIComponent(term) + "&kind=all&limit=10"),
+        ]);
+        const count = (job: PromiseSettledResult<any>, keys: string[]) => {
+          if (job.status !== "fulfilled") return null;
+          for (const key of keys) {
+            const value = job.value?.[key];
+            if (typeof value === "number") return value;
+            if (Array.isArray(value)) return value.length;
+          }
+          return 0;
+        };
+        results.push({ company: term, checked_at: new Date().toISOString(), clinical_trials: count(jobs[0], ["total_count", "items"]), fda_labels: count(jobs[1], ["total_matches", "items"]), ema_records: count(jobs[2], ["total_matches", "records"]), source_errors: jobs.filter(job => job.status === "rejected").length });
+      }
+      setScanResults(results);
+    } finally { setScanBusy(false); }
+  };
 
   const search = async () => {
     const term = query.trim();
@@ -92,6 +139,19 @@ export default function PharmaCompanyDossier({ call, lang }: Props) {
         {busy ? (fa ? "در حال بررسی منابع…" : "Checking sources…") : (fa ? "ساخت پرونده" : "Build dossier")}
       </button>
     </div>
+    <section className="space-y-3 rounded-xl border border-cyan-800/20 bg-white p-3">
+      <div className="flex items-center justify-between gap-2"><div>
+        <h4 className="text-sm font-semibold text-slate-900">{fa ? "فهرست پایش شرکت‌های دارویی" : "Pharmaceutical company watchlist"}</h4>
+        <p className="text-xs text-slate-500">{fa ? "فهرست فقط در همین مرورگر ذخیره می‌شود؛ بررسی با درخواست شما انجام می‌شود." : "Saved in this browser only; scans run only when requested."}</p>
+      </div><span className="text-xs text-slate-500">{watchlist.length}/5</span></div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={addToWatchlist} disabled={query.trim().length < 2 || watchlist.length >= 5 || watchlist.some(x => x.toLowerCase() === query.trim().toLowerCase())} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40">{fa ? "افزودن عبارت فعلی" : "Add current search"}</button>
+        <button type="button" onClick={() => void scanWatchlist()} disabled={scanBusy || watchlist.length === 0} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">{scanBusy ? (fa ? "در حال پایش…" : "Scanning…") : (fa ? "پایش همه شرکت‌ها" : "Scan all companies")}</button>
+      </div>
+      <div className="flex flex-wrap gap-2">{watchlist.map(term => <span key={term} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700">{term}<button type="button" onClick={() => { setWatchlist(current => current.filter(x => x !== term)); setScanResults(current => current.filter(x => x.company !== term)); }} aria-label={fa ? "حذف " + term : "Remove " + term}>×</button></span>)}</div>
+      {scanResults.map(item => <article key={item.company} className="flex flex-wrap justify-between gap-2 rounded-lg border border-slate-100 p-2 text-xs"><div><b>{item.company}</b><p className="mt-1 text-slate-500">{fa ? "کارآزمایی" : "Trials"}: {item.clinical_trials ?? "—"} · FDA: {item.fda_labels ?? "—"} · EMA: {item.ema_records ?? "—"}</p>{item.source_errors > 0 && <p className="text-amber-700">{fa ? "منابع ناموفق: " : "Unavailable sources: "}{item.source_errors}/3</p>}</div><span className="text-slate-500">{new Date(item.checked_at).toLocaleString(fa ? "fa-IR" : "en-US")}</span></article>)}
+      <p className="text-[11px] leading-5 text-slate-500">{fa ? "تعدادها فقط تطابق‌های منابع هستند، نه اثبات مالکیت، سبد کامل محصولات یا تغییر بازار. این فهرست پایش خودکار پس‌زمینه ندارد." : "Counts are source matches, not proof of ownership, a complete portfolio or market change. No background monitoring is performed."}</p>
+    </section>
     {error && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
     {data && <>
       <div className="grid gap-2 sm:grid-cols-3">
