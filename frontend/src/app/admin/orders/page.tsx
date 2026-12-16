@@ -85,6 +85,39 @@ export default function AdminOrdersPage() {
     active: orders.filter(x => ["paid", "in_progress", "quality_review"].includes(x.status)).length,
   }), [orders]);
 
+  function exportVisibleOrders() {
+    const columns: Array<[string, (order: Order) => string]> = [
+      ["کد سفارش", (o) => o.order_code],
+      ["عنوان پروژه", (o) => o.project_title],
+      ["نام متقاضی", (o) => o.full_name],
+      ["ایمیل", (o) => o.email],
+      ["تلفن", (o) => o.phone || ""],
+      ["سازمان", (o) => o.institution || ""],
+      ["تخصص", (o) => o.discipline || ""],
+      ["وضعیت", (o) => label(o.status)],
+      ["خدمات", (o) => (o.services || []).join(" | ")],
+      ["خلاصه پروژه", (o) => o.project_summary || ""],
+      ["بودجه", (o) => budgetLabel(o.budget_range)],
+      ["زمان‌بندی", (o) => deadlineLabel(o.deadline)],
+      ["مبلغ پیشنهادی (تومان)", (o) => o.quote ? String(o.quote.amount_toman) : ""],
+      ["تاریخ ثبت", (o) => o.created_at || ""],
+    ];
+    const escapeCell = (value: string) => '"' + String(value).replace(/"/g, '""') + '"';
+    const csv = [
+      columns.map(([heading]) => escapeCell(heading)).join(","),
+      ...orders.map((order) => columns.map(([, value]) => escapeCell(value(order))).join(",")),
+    ].join("\\r\\n");
+    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "bioaiflow-orders-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function changeStatus(order: Order, next: string) {
     setBusy(true); setError("");
     try { await request("/admin/orders/" + order.order_code + "/status", { method: "PATCH", body: JSON.stringify({ status: next }) }); await load(); }
@@ -116,7 +149,8 @@ export default function AdminOrdersPage() {
       </section>
       <section className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(380px,.9fr)]">
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-black">صف سفارش‌ها</h2><button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-xs font-bold hover:bg-slate-50">به‌روزرسانی</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-black">صف سفارش‌ها</h2><div className="flex flex-wrap gap-2"><button onClick={exportVisibleOrders} disabled={orders.length === 0} className="rounded-lg border border-teal-200 px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-50 disabled:opacity-40">خروجی CSV سفارش‌های نمایش‌داده‌شده</button><button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-xs font-bold hover:bg-slate-50">به‌روزرسانی</button></div></div>
+          <p className="mt-2 text-[11px] leading-5 text-slate-500">خروجی CSV فقط شامل سفارش‌های فعلیِ بارگذاری‌شده و مطابق فیلترهای همین صفحه است؛ فایل را محرمانه نگه دارید.</p>
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
             <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="کد، نام، ایمیل یا عنوان..." className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"/>
             <input value={discipline} onChange={e=>setDiscipline(e.target.value)} placeholder="فیلتر تخصص..." className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"/>
