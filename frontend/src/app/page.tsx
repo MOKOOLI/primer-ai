@@ -1970,18 +1970,18 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         <div aria-hidden="true" className="absolute -right-20 bottom-0 -z-10 h-72 w-72 rounded-full border border-slate-200" />
         <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-4 py-2 text-xs font-bold tracking-[.16em] text-emerald-800 shadow-sm">
           <i className="h-2 w-2 rounded-full bg-emerald-500" />
-          {fa ? "اکوسیستم یکپارچه دانش و نوآوری زیستی" : "A CONNECTED LIFE SCIENCES ECOSYSTEM"}
+          {fa ? "هوش مصنوعی و تحول دیجیتال در صنعت داروسازی" : "AI-POWERED PHARMACEUTICAL INTELLIGENCE & OPERATIONS"}
         </span>
         <h1 className="mx-auto mt-7 max-w-4xl text-4xl font-extrabold leading-tight tracking-tight text-[#14233f] md:text-6xl">
-          {fa ? "دروازه‌ای هوشمند به جهان علوم زیستی" : "An Intelligent Gateway to Life Sciences"}
+          {fa ? "هوش مصنوعی و تحول دیجیتال در صنعت داروسازی" : "AI-Powered Pharmaceutical Intelligence & Operations"}
         </h1>
         <p className="mx-auto mt-6 max-w-3xl text-base leading-8 text-slate-600 md:text-lg">
           {fa
-            ? "BioAIFlow فضایی یکپارچه برای کشف دانش، دسترسی به ابزارهای تخصصی، تحلیل شواهد، شناخت فناوری‌ها و ایجاد فرصت‌های همکاری در سراسر علوم زیستی است؛ از پژوهش‌های مولکولی و بیوانفورماتیک تا صنعت دارو و درمان‌های پیشرفته."
-            : "A connected environment to explore scientific knowledge, specialist tools, evidence, emerging technologies and collaboration opportunities across molecular biology, bioinformatics, pharma and advanced therapies."}
+            ? "BioAIFlow پلتفرمی هوشمند برای پشتیبانی از تحقیق‌وتوسعه دارو، تحلیل بازار و رقبا، بررسی شواهد علمی، امور رگولاتوری و بهینه‌سازی فرایندهای عملیاتی شرکت‌های دارویی است."
+            : "An intelligent platform for pharmaceutical R&D, market and competitor intelligence, scientific evidence review, regulatory workflows and operational decision support across the pharmaceutical industry."}
         </p>
         <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-500">
-          {fa ? "مسیر تخصصی متناسب با نیاز علمی یا حرفه‌ای خود را انتخاب کنید." : "Choose the specialist path that best fits your scientific or professional goals."}
+          {fa ? "از کشف و توسعه دارو تا تصمیم‌سازی، انطباق رگولاتوری و عملیات هوشمند؛ مسیر موردنیاز سازمان خود را انتخاب کنید." : "From drug discovery and development to regulatory intelligence and digital operations, choose the workflow your pharmaceutical team needs."}
         </p>
       </section>
 
