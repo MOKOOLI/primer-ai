@@ -46,7 +46,8 @@ def lookup_fda_labels(name: str, limit: int = 10):
         return {"items": [], "total": 0}
     search = (
         f'(openfda.generic_name:"{term}" OR openfda.brand_name:"{term}" '
-        f'OR openfda.substance_name:"{term}")'
+        f'OR openfda.substance_name:"{term}" '
+        f'OR openfda.manufacturer_name:"{term}")'
     )
     try:
         response = requests.get(
