@@ -9,8 +9,13 @@ function labelOf(row: any) {
     row?.openfda?.brand_name?.[0] || row?.procedure || row?.medicine || row?.id || "Source record";
 }
 function linkOf(row: any) {
-  return row?.url || row?.source_url || row?.link || row?.openfda?.spl_id?.[0]
-    ? (row?.url || row?.source_url || row?.link) : "";
+  const direct = row?.url || row?.source_url || row?.link;
+  if (typeof direct === "string" && /^https:\/\//i.test(direct)) return direct;
+  const setId = row?.set_id || row?.openfda?.set_id?.[0];
+  if (typeof setId === "string" && /^[0-9a-f-]{36}$/i.test(setId)) {
+    return `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${encodeURIComponent(setId)}`;
+  }
+  return "";
 }
 
 export default function PharmaCompanyDossier({ call, lang }: Props) {
@@ -102,7 +107,9 @@ export default function PharmaCompanyDossier({ call, lang }: Props) {
         {sourceCard(fa ? "برچسب‌های دارویی" : "Drug labels", "fda", "FDA openFDA",
           fdaData.items || [], fdaData.total_matches, fdaData.retrieved_at, fdaData.source_url)}
         {sourceCard(fa ? "رویدادها و داده‌های نظارتی" : "Regulatory records", "ema", "European Medicines Agency",
-          emaData.records || [], emaData.total_matches, emaData.retrieved_at, (emaData.sources || []).map((s: any) => s.source_url).find(Boolean) || "")}
+          emaData.records || [], emaData.total_matches,
+          emaData.retrieved_at || (emaData.sources || []).map((s: any) => s.retrieved_at).filter(Boolean).sort().at(-1),
+          (emaData.sources || []).map((s: any) => s.source_url).find(Boolean) || "")}
       </div>
       <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
         {fa
