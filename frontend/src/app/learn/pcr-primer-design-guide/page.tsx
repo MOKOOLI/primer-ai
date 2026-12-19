@@ -5,13 +5,13 @@ const SITE_URL = "https://www.bioaiflow.ir";
 const PAGE_URL = SITE_URL + "/learn/pcr-primer-design-guide";
 
 export const metadata: Metadata = {
-  title: "PCR Primer Design Guide: Tm, GC%, Specificity & Tools",
-  description: "Learn how to design PCR primers online. Review primer length, Tm, GC content, amplicon size and specificity, then validate candidates with a practical workflow.",
+  title: "Conventional PCR Primer Design: Tm, GC%, Specificity & Tools",
+  description: "A practical guide to conventional endpoint PCR primer design: choose primer length, Tm, GC content and amplicon size, check specificity and validate products.",
   alternates: { canonical: "/learn/pcr-primer-design-guide" },
   twitter: {
     card: "summary_large_image",
-    title: "Online PCR Primer Design: A Practical Guide | BioAIFlow",
-    description: "A practical PCR primer design guide covering primer length, Tm, GC content, amplicon size, specificity, secondary structures and validation.",
+    title: "Conventional PCR Primer Design: A Practical Guide | BioAIFlow",
+    description: "Learn conventional endpoint PCR primer selection, amplicon planning, specificity checks, primer interactions and experimental validation.",
   },
   openGraph: {
     type: "article",
@@ -51,8 +51,8 @@ const sections = [
     body: "A browser-based primer design workflow should make its inputs and assumptions visible. Begin with a verified target sequence or gene/transcript record, select the organism and application, and set a product-size range that matches the experiment. Generate several candidate pairs rather than treating the first result as the answer. Compare Tm compatibility, GC content, primer length, product coordinates and available secondary-structure warnings. Save the selected sequences together with the target accession, reference version and design settings. If a tool retrieves a transcript automatically, verify the accession and isoform before relying on its coordinates.",
   },
   {
-    title: "8. Conventional PCR and qPCR need different design decisions",
-    body: "The same basic principles apply to endpoint PCR and qPCR, but the assay objectives differ. Endpoint PCR may prioritize a product that can be resolved by the downstream method. qPCR generally benefits from a short, specific amplicon and requires attention to amplification efficiency, reference-gene stability and controls. For SYBR Green assays, nonspecific products and primer-dimers can contribute to fluorescence, so melt-curve analysis is useful. Probe-based assays add probe sequence and placement to the design problem. Do not assume a pair validated for one chemistry or platform is automatically suitable for another.",
+    title: "8. Keep endpoint PCR and qPCR assay design distinct",
+    body: "Conventional endpoint PCR is usually designed around the intended DNA product and its downstream use, such as gel-based size confirmation, cloning or genotyping. Real-time quantitative PCR adds assay-specific requirements, including amplification-efficiency assessment, fluorescence chemistry, reference-gene suitability and additional controls. A primer pair that produces an endpoint PCR band is not automatically validated for qPCR. For real-time assay design, use the dedicated qPCR primer design guide and validate the complete assay under its intended conditions.",
   },
   {
     title: "9. Troubleshoot results using evidence, not one score",
@@ -77,8 +77,8 @@ const jsonLd = {
   "@graph": [
     {
       "@type": "Article",
-      headline: "Online PCR Primer Design: A Practical Guide",
-      description: "A practical guide to online PCR primer selection, specificity assessment and experimental validation.",
+      headline: "Conventional PCR Primer Design: A Practical Guide",
+      description: "A practical guide to conventional endpoint PCR primer selection, specificity assessment and experimental validation.",
       mainEntityOfPage: { "@type": "WebPage", "@id": PAGE_URL },
       author: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL },
       publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL },
@@ -113,8 +113,8 @@ export default function Page() {
         </nav>
         <header>
           <p className="font-bold uppercase tracking-widest text-emerald-700">Practical molecular biology guide</p>
-          <h1 className="mt-3 text-3xl font-extrabold text-slate-950 md:text-5xl">Online PCR primer design: a practical guide</h1>
-          <p className="mt-5 text-lg leading-8 text-slate-600">A structured, source-led approach to selecting primer candidates, checking sequence context, using online design workflows and preparing an assay for independent validation.</p>
+          <h1 className="mt-3 text-3xl font-extrabold text-slate-950 md:text-5xl">Conventional PCR primer design: a practical guide</h1>
+          <p className="mt-5 text-lg leading-8 text-slate-600">A source-led workflow for endpoint PCR: define the DNA target, select an appropriate amplicon, compare primer candidates, assess specificity and prepare the product for independent validation.</p>
         </header>
         <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6">
           Important: design thresholds are starting points, not universal rules. Confirm recommendations against the assay chemistry, organism, target sequence and laboratory protocol.
@@ -162,7 +162,7 @@ export default function Page() {
           <p className="text-sm leading-6 text-slate-600">Use these resources alongside organism-specific reference databases and the protocol appropriate to your assay.</p>
           <div className="flex flex-wrap gap-4 text-sm font-semibold">
             <Link href="/methodology" className="text-emerald-800 underline">Read BioAIFlow methodology</Link>
-            <Link href="/learn/qpcr-primer-design-guide" className="text-emerald-800 underline">qPCR primer design guide</Link>
+            <Link href="/learn/qpcr-primer-design-guide" className="text-emerald-800 underline">qPCR-specific primer design and validation guide</Link>
             <Link href="/learn/multiplex-pcr-guide" className="text-emerald-800 underline">Multiplex PCR design guide</Link>
             <Link href="/learn/gibson-assembly-guide" className="text-emerald-800 underline">Gibson assembly guide</Link>
           </div>
