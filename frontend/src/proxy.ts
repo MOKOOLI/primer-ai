@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 // technology receive the correct lang/dir attributes in the initial HTML.
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const locale = pathname === "/learn" || pathname.startsWith("/en/")
+  const locale = pathname === "/learn" || pathname.startsWith("/learn/") || pathname.startsWith("/en/")
     ? "en"
     : "fa";
   const requestHeaders = new Headers(request.headers);
