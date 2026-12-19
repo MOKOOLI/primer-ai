@@ -25,6 +25,7 @@ export default function GlobalSiteHeader() {
   const router = useRouter();
   const isHome = pathname === "/";
   const isLearnRoute = pathname === "/learn" || pathname.startsWith("/learn/") || pathname === "/fa/learn" || pathname.startsWith("/fa/learn/");
+  const isToolRoute = pathname.startsWith("/tools/") || pathname.startsWith("/fa/tools/");
   const [lang, setLang] = useState<Lang>("fa");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -37,7 +38,7 @@ export default function GlobalSiteHeader() {
         else setLang("fa");
       } catch { setLang("fa"); }
     } else {
-      setLang(pathname === "/learn" || pathname.startsWith("/learn/") || pathname.startsWith("/en/") ? "en" : "fa");
+      setLang(pathname === "/fa" || pathname.startsWith("/fa/") ? "fa" : "en");
     }
   }, [isHome, pathname]);
 
@@ -74,9 +75,9 @@ export default function GlobalSiteHeader() {
               {results.length ? results.map((item) => <Link key={item.href} href={item.href} onClick={() => setSearchOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="block font-semibold">{lang === "fa" ? item.title : item.en}</span><span className="mt-0.5 block text-[11px] text-slate-400">{item.en}</span></Link>) : <p className="px-3 py-4 text-sm text-slate-500">{lang === "fa" ? "نتیجه‌ای پیدا نشد؛ عبارت دیگری را امتحان کنید." : "No results found. Try another term."}</p>}
             </div>}
           </div>
-          {(isHome || isLearnRoute) && <select aria-label="انتخاب زبان" value={lang} onChange={(event) => {
+          {(isHome || isLearnRoute || isToolRoute) && <select aria-label="انتخاب زبان" value={lang} onChange={(event) => {
             const nextLang = event.target.value as Lang;
-            if (isLearnRoute) {
+            if (isLearnRoute || isToolRoute) {
               const englishPath = pathname.startsWith("/fa/") ? pathname.slice(3) : pathname;
               router.push(nextLang === "fa" ? `/fa${englishPath}` : englishPath);
             } else {
