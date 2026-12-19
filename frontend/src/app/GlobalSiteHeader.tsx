@@ -24,7 +24,7 @@ export default function GlobalSiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const isHome = pathname === "/";
-  const isLearnRoute = pathname === "/learn" || pathname === "/fa/learn";
+  const isLearnRoute = pathname === "/learn" || pathname.startsWith("/learn/") || pathname === "/fa/learn" || pathname.startsWith("/fa/learn/");
   const [lang, setLang] = useState<Lang>("fa");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -37,7 +37,7 @@ export default function GlobalSiteHeader() {
         else setLang("fa");
       } catch { setLang("fa"); }
     } else {
-      setLang(pathname === "/learn" || pathname.startsWith("/en/") ? "en" : "fa");
+      setLang(pathname === "/learn" || pathname.startsWith("/learn/") || pathname.startsWith("/en/") ? "en" : "fa");
     }
   }, [isHome, pathname]);
 
@@ -77,7 +77,8 @@ export default function GlobalSiteHeader() {
           {(isHome || isLearnRoute) && <select aria-label="انتخاب زبان" value={lang} onChange={(event) => {
             const nextLang = event.target.value as Lang;
             if (isLearnRoute) {
-              router.push(nextLang === "fa" ? "/fa/learn" : "/learn");
+              const englishPath = pathname.startsWith("/fa/") ? pathname.slice(3) : pathname;
+              router.push(nextLang === "fa" ? `/fa${englishPath}` : englishPath);
             } else {
               setLang(nextLang);
             }
