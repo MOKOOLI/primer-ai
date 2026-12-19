@@ -7,7 +7,7 @@ const URL = SITE + "/learn/crispr-guide-selection";
 export const metadata: Metadata = {
   title: "CRISPR gRNA Design Guide: Guide RNA, PAM & Off-Target Checks",
   description: "Understand CRISPR guide RNA (gRNA) design, spacer and scaffold context, PAM compatibility, target selection, off-target analysis and experimental validation.",
-  alternates: { canonical: "/learn/crispr-guide-selection" },
+  alternates: { canonical: "/learn/crispr-guide-selection", languages: { en: "/learn/crispr-guide-selection", fa: "/fa/learn/crispr-guide-selection" } },
   openGraph: {
     type: "article",
     url: URL,
