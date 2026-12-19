@@ -3,15 +3,14 @@ import type { MetadataRoute } from "next";
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  // Keep only public, canonical pages intended for search discovery.
-  // /pricing is intentionally noindex and must not be listed here.
+  // Only list canonical, public pages intended for search discovery.
+  // Private workspaces, app states and noindex routes are intentionally excluded.
   const routes = [
     "",
     "/hubs",
     "/hubs/bioinformatics",
     "/hubs/molecular-biology",
     "/hubs/pharma",
-    "/hubs/cell-gene-therapy",
     "/hubs/research-education",
     "/hubs/collaboration",
     "/about",
