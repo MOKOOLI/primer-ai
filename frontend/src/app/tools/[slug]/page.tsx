@@ -223,7 +223,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: tool.metaTitle,
     description: tool.description,
-    alternates: { canonical: `/tools/${slug}` },
+    alternates: { canonical: `/tools/${slug}`, languages: { en: `/tools/${slug}`, fa: `/fa/tools/${slug}` } },
     keywords: ["molecular biology", "bioinformatics", slug.replace(/-/g, " "), "BioAIFlow"],
     openGraph: { type: "article", url, title: tool.metaTitle, description: tool.description, siteName: "BioAIFlow" },
     twitter: { card: "summary_large_image", title: tool.metaTitle, description: tool.description },
