@@ -56,7 +56,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return routes.map((route) => ({
     url: `${SITE_URL}${route}`,
-    changeFrequency: route === "" || route === "/learn" || route === "/hubs" ? "weekly" : "monthly",
-    priority: route === "" ? 1 : route === "/hubs" ? 0.9 : route.startsWith("/tools/") || route.startsWith("/fa/tools/") || route.startsWith("/services/") ? 0.85 : route.startsWith("/learn/") ? 0.75 : route.startsWith("/hubs/") ? 0.8 : 0.65,
+    changeFrequency: route === "" || route === "/learn" || route === "/fa/learn" || route === "/hubs" ? "weekly" : "monthly",
+    priority: route === "" ? 1 : route === "/hubs" ? 0.9 : route.startsWith("/tools/") || route.startsWith("/fa/tools/") || route.startsWith("/services/") ? 0.85 : (route.startsWith("/learn/") || route.startsWith("/fa/learn/")) ? 0.75 : route.startsWith("/hubs/") ? 0.8 : 0.65,
   }));
 }
