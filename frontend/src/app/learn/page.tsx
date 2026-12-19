@@ -5,7 +5,7 @@ const SITE_URL = "https://www.bioaiflow.ir";
 export const metadata: Metadata = {
   title: "Molecular Biology Learning Hub | PCR, qPCR, CRISPR & Cloning",
   description: "Practical, source-led guides to PCR primer design, RT-qPCR analysis, multiplex PCR, Gibson assembly and CRISPR guide selection from BioAIFlow.",
-  alternates: { canonical: "/learn" },
+  alternates: { canonical: "/learn", languages: { en: "/learn", fa: "/fa/learn" } },
   openGraph: { type: "website", url: SITE_URL + "/learn", title: "Molecular Biology Learning Hub | BioAIFlow", description: "Evidence-aware molecular biology guides and practical workflows." },
 };
 const guides = [
