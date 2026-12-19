@@ -5,7 +5,7 @@ const URL = SITE + "/learn/multiplex-pcr-guide";
 export const metadata: Metadata = {
  title: "Multiplex PCR Primer Design: Compatibility & Optimization",
  description: "Plan multiplex PCR panels with primer cross-dimer screening, amplicon spacing, Tm compatibility, assay balancing and experimental validation.",
- alternates: { canonical: "/learn/multiplex-pcr-guide" },
+ alternates: { canonical: "/learn/multiplex-pcr-guide", languages: { en: "/learn/multiplex-pcr-guide", fa: "/fa/learn/multiplex-pcr-guide" } },
  openGraph: { type: "article", url: URL, title: "Multiplex PCR Primer Design and Optimization | BioAIFlow", description: "Learn to assess primer-panel compatibility, balance multiplex assays and validate the complete panel." }
 };
 const jsonLd = { "@context": "https://schema.org", "@graph": [
