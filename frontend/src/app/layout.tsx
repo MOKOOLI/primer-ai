@@ -31,6 +31,10 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir"
 
 const base = primerMetadata;
 
+// Route locale is resolved from the request by proxy.ts. Allow the root
+// document shell to render with that request-scoped value under Cache Components.
+export const instant = false;
+
 export const metadata: Metadata = {
   ...base,
   // Makes every relative URL (og:image, canonical, ...) resolve on the real domain,
