@@ -2,17 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
-type Lang = "fa" | "en" | "de" | "fr" | "ru" | "ar" | "zh";
+type Lang = "fa" | "en";
 const languages: { code: Lang; label: string }[] = [
   { code: "fa", label: "فارسی" },
   { code: "en", label: "English" },
-  { code: "de", label: "Deutsch" },
-  { code: "fr", label: "Français" },
-  { code: "ru", label: "Русский" },
-  { code: "ar", label: "العربية" },
-  { code: "zh", label: "中文" },
 ];
 const entries = [
   { title: "زیست‌اطلاعاتی", en: "Bioinformatics", href: "/hubs/bioinformatics", terms: "ژنومیک تحلیل داده ژن پروتئین genomics data analysis gene protein" },
@@ -27,24 +22,32 @@ const entries = [
 
 export default function GlobalSiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const isHome = pathname === "/";
+  const isLearnRoute = pathname === "/learn" || pathname.startsWith("/learn/") || pathname === "/fa/learn" || pathname.startsWith("/fa/learn/");
   const [lang, setLang] = useState<Lang>("fa");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("lang");
-      if (languages.some((item) => item.code === saved)) setLang(saved as Lang);
-    } catch {}
-  }, []);
+    if (isHome) {
+      try {
+        const saved = window.localStorage.getItem("lang");
+        if (saved === "fa" || saved === "en") setLang(saved);
+        else setLang("fa");
+      } catch { setLang("fa"); }
+    } else {
+      setLang(pathname === "/learn" || pathname.startsWith("/learn/") || pathname.startsWith("/en/") ? "en" : "fa");
+    }
+  }, [isHome, pathname]);
 
   useEffect(() => {
-    const rtl = lang === "fa" || lang === "ar";
+    if (!isHome) return;
     document.documentElement.lang = lang;
-    document.documentElement.dir = rtl ? "rtl" : "ltr";
+    document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
     try { window.localStorage.setItem("lang", lang); } catch {}
     window.dispatchEvent(new CustomEvent("bioaiflow:language-change", { detail: lang }));
-  }, [lang]);
+  }, [lang, isHome]);
 
   useEffect(() => {
     setSearchOpen(false);
@@ -71,9 +74,17 @@ export default function GlobalSiteHeader() {
               {results.length ? results.map((item) => <Link key={item.href} href={item.href} onClick={() => setSearchOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="block font-semibold">{lang === "fa" ? item.title : item.en}</span><span className="mt-0.5 block text-[11px] text-slate-400">{item.en}</span></Link>) : <p className="px-3 py-4 text-sm text-slate-500">{lang === "fa" ? "نتیجه‌ای پیدا نشد؛ عبارت دیگری را امتحان کنید." : "No results found. Try another term."}</p>}
             </div>}
           </div>
-          <select aria-label="انتخاب زبان" value={lang} onChange={(event) => setLang(event.target.value as Lang)} className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-400">
+          {(isHome || isLearnRoute) && <select aria-label="انتخاب زبان" value={lang} onChange={(event) => {
+            const nextLang = event.target.value as Lang;
+            if (isLearnRoute) {
+              const englishPath = pathname.startsWith("/fa/") ? pathname.slice(3) : pathname;
+              router.push(nextLang === "fa" ? `/fa${englishPath}` : englishPath);
+            } else {
+              setLang(nextLang);
+            }
+          }} className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-400">
             {languages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
-          </select>
+          </select>}
         </div>
         <nav className="order-2 ms-auto flex shrink-0 items-center gap-3 text-xs font-semibold text-slate-600 md:order-3">
           <Link href="/hubs" className="hidden hover:text-emerald-700 sm:inline">{lang === "fa" ? "هاب‌ها" : "Hubs"}</Link>

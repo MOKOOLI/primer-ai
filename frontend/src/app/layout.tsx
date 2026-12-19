@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+import { headers } from "next/headers";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Geist, Geist_Mono, Vazirmatn } from "next/font/google";
@@ -101,11 +102,14 @@ const jsonLd = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const requestHeaders = await headers();
+  const locale = requestHeaders.get("x-bioaiflow-locale") === "fa" ? "fa" : "en";
+  const direction = locale === "fa" ? "rtl" : "ltr";
   return (
     <html
-      lang="fa"
-      dir="rtl"
+      lang={locale}
+      dir={direction}
       className={`${geistSans.variable} ${geistMono.variable} ${vazirmatn.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">

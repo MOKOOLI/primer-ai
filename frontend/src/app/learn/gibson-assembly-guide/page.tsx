@@ -5,7 +5,7 @@ const URL = SITE + "/learn/gibson-assembly-guide";
 export const metadata: Metadata = {
  title: "Gibson Assembly Primer Design: Overlap Guide",
  description: "Learn Gibson assembly primer design, homologous overlap planning, fragment order, junction and reading-frame checks, sequence verification and validation.",
- alternates: { canonical: "/learn/gibson-assembly-guide" },
+ alternates: { canonical: "/learn/gibson-assembly-guide", languages: { en: "/learn/gibson-assembly-guide", fa: "/fa/learn/gibson-assembly-guide" } },
  openGraph: { type: "article", url: URL, title: "Gibson Assembly Primer and Overlap Design | BioAIFlow", description: "Plan fragment overlaps and junctions, verify the expected construct and prepare for clone validation." }
 };
 const jsonLd = { "@context": "https://schema.org", "@graph": [
