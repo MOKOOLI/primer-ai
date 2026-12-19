@@ -37,7 +37,7 @@ export default function GlobalSiteHeader() {
         else setLang("fa");
       } catch { setLang("fa"); }
     } else {
-      setLang(pathname.startsWith("/fa/") ? "fa" : "en");
+      setLang(pathname === "/learn" || pathname.startsWith("/en/") ? "en" : "fa");
     }
   }, [isHome, pathname]);
 
