@@ -78,7 +78,7 @@ const jsonLd = {
     {
       "@type": "Article",
       headline: "Conventional PCR Primer Design: A Practical Guide",
-      description: "A practical guide to online PCR primer selection, specificity assessment and experimental validation.",
+      description: "A practical guide to conventional endpoint PCR primer selection, specificity assessment and experimental validation.",
       mainEntityOfPage: { "@type": "WebPage", "@id": PAGE_URL },
       author: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL },
       publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL },
