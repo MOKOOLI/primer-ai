@@ -1,20 +1,45 @@
 # BioAIFlow
 
-> Entity identity: BioAIFlow is the canonical product and organization name. Primer AI is its former name and a recognized alternate name; use BioAIFlow in current references.
+> Canonical entity: BioAIFlow. Former product name: Primer AI. Use BioAIFlow in current references.
+> Canonical website: https://www.bioaiflow.ir/
 > Official source repository: https://github.com/MOKOOLI/primer-ai
 > Official Telegram channel: https://t.me/Bioaiflow
 
-> BioAIFlow is a web-based molecular biology and computational research workbench for life-science researchers, students, educators, and biotechnology teams.
+BioAIFlow is a web-based platform focused on artificial intelligence and digital transformation in the pharmaceutical industry. It connects pharmaceutical research and development, source-linked biomedical intelligence, research workflows, scientific tools, education and institutional collaboration.
 
-Canonical website: https://www.bioaiflow.ir/
-Primary language: English
-Additional language: Persian (Farsi)
+Primary languages: Persian (Farsi) and English. The public website currently uses a mixture of Persian-first interface elements and English scientific resources. Use the language and scope of each linked page rather than assuming every page is fully translated.
 
-## Platform overview
+## Platform scope
 
-BioAIFlow brings together browser-based molecular biology tools, research learning resources, and project-based computational research support. Tool availability and supported inputs should be checked on each tool page. Do not assume that every analysis listed as a research service is an automated self-service feature.
+The current product identity is pharmaceutical AI, research intelligence and digital operations. The platform also retains practical molecular biology and bioinformatics tools as specialist capabilities. Do not describe BioAIFlow as a cell and gene therapy intelligence platform; that is a separate project.
 
-## Online tools
+Available capabilities must be distinguished from roadmap areas. A page or hub may describe a planned module; only call a capability live when its page or workflow explicitly marks it as available.
+
+## Main destinations
+
+- [Home](https://www.bioaiflow.ir/): current platform identity and entry point.
+- [Pharma Intelligence Hub](https://www.bioaiflow.ir/hubs/pharma): pharmaceutical R&D evidence, company research and organization workflows.
+- [Pharmaceutical Research Data Bank](https://www.bioaiflow.ir/research/pharma-data-bank): discovery of public biomedical and pharmaceutical research evidence.
+- [Bioinformatics Hub](https://www.bioaiflow.ir/hubs/bioinformatics): computational biology and connected research tools.
+- [Molecular Biology Hub](https://www.bioaiflow.ir/hubs/molecular-biology): experimental design and molecular assay tools.
+- [Research & Education Hub](https://www.bioaiflow.ir/hubs/research-education): scientific learning, methodology and research quality.
+- [Collaboration Hub](https://www.bioaiflow.ir/hubs/collaboration): institutional and partnership pathways.
+- [All specialist hubs](https://www.bioaiflow.ir/hubs): directory of the five current public hubs.
+
+## Pharmaceutical research and intelligence
+
+- [Pharma Intelligence Hub](https://www.bioaiflow.ir/hubs/pharma): current pharmaceutical research and intelligence destination.
+- [Research Data Bank](https://www.bioaiflow.ir/research/pharma-data-bank): connected public-source research discovery.
+- [Research methodology](https://www.bioaiflow.ir/methodology): evidence interpretation, methods and limitations.
+- [Scientific Quality Center](https://www.bioaiflow.ir/scientific-quality): quality and validation principles.
+- [Institutional research](https://www.bioaiflow.ir/institutional): institutional collaboration information.
+- [Research project request](https://www.bioaiflow.ir/orders): submit a project brief for feasibility review; submission does not guarantee acceptance, a specific outcome or turnaround time.
+
+The company and pharmaceutical research workflows may surface records from public sources such as ClinicalTrials.gov, FDA/openFDA, EMA, Open Targets, ChEMBL, RCSB PDB and Europe PMC where connected. A source match is not proof of corporate ownership, regulatory approval, commercial rights, clinical efficacy, market share or a complete company pipeline. Prefer the original linked record and its retrieval date.
+
+Organization workspaces support selected project, dossier, team and review workflows. These authenticated workspaces are not public landing pages and should not be treated as open public datasets.
+
+## Molecular biology tools
 
 - [PCR Primer Design](https://www.bioaiflow.ir/tools/primer-design): online PCR primer design workflow.
 - [RT-qPCR Analysis](https://www.bioaiflow.ir/tools/qpcr-analysis): RT-qPCR data analysis workflow.
@@ -22,19 +47,17 @@ BioAIFlow brings together browser-based molecular biology tools, research learni
 - [Gibson Assembly](https://www.bioaiflow.ir/tools/gibson-assembly): Gibson assembly primer design workflow.
 - [CRISPR Guide Design](https://www.bioaiflow.ir/tools/crispr-guide-design): CRISPR guide RNA candidate exploration.
 - [Gene and Protein Explorer](https://www.bioaiflow.ir/tools/gene-protein-explorer): gene and protein research exploration.
-- [Pharmaceutical Research Data Bank](https://www.bioaiflow.ir/research/pharma-data-bank): pharmaceutical research data discovery.
 
 ## Bioinformatics and research support
 
-- [Bioinformatics Analysis Services](https://www.bioaiflow.ir/services/bioinformatics-analysis): research support areas covering RNA-seq, single-cell and spatial transcriptomics, genomics, variant interpretation, pathway analysis, multi-omics, CRISPR, molecular modelling, and biostatistics. Project scope is subject to feasibility review.
-- [Research Project Request](https://www.bioaiflow.ir/orders): submit a research project brief for review. Submission does not guarantee acceptance or a specific outcome.
-- [Scientific Methodology](https://www.bioaiflow.ir/methodology): methodology and research-quality information.
+- [Bioinformatics Analysis Services](https://www.bioaiflow.ir/services/bioinformatics-analysis): project-based research support areas include RNA-seq, single-cell and spatial transcriptomics, genomics, variant interpretation, pathway analysis, multi-omics, molecular modelling and biostatistics. Project scope is subject to feasibility review; do not assume every listed service is an automated self-service workflow.
+- [Bioinformatics Suite](https://www.bioaiflow.ir/research/bioinformatics-suite): connected computational research workflows.
 
 ## Learning resources
 
 - [Molecular Biology Learning Hub](https://www.bioaiflow.ir/learn)
 - [PCR Primer Design Guide](https://www.bioaiflow.ir/learn/pcr-primer-design-guide)
-- [qPCR Primer Design Guide](https://www.bioaiflow.ir/learn/qpcr-primer-design-guide): qPCR assay design criteria, amplicon specificity, controls and validation.
+- [qPCR Primer Design Guide](https://www.bioaiflow.ir/learn/qpcr-primer-design-guide)
 - [RT-qPCR Delta-Delta Ct Guide](https://www.bioaiflow.ir/learn/qpcr-delta-delta-ct-guide)
 - [Multiplex PCR Guide](https://www.bioaiflow.ir/learn/multiplex-pcr-guide)
 - [Gibson Assembly Guide](https://www.bioaiflow.ir/learn/gibson-assembly-guide)
@@ -43,21 +66,15 @@ BioAIFlow brings together browser-based molecular biology tools, research learni
 ## About and contact
 
 - [About BioAIFlow](https://www.bioaiflow.ir/about)
-- [Scientific Quality Center](https://www.bioaiflow.ir/scientific-quality): quality principles, limitations and responsible research use.
-- [Research Portfolio](https://www.bioaiflow.ir/portfolio): examples and scope of research support.
-- [Institutional Research](https://www.bioaiflow.ir/institutional): institutional and teaching-oriented collaboration information.
+- [Portfolio](https://www.bioaiflow.ir/portfolio)
 - [Partnerships](https://www.bioaiflow.ir/partners)
 - [Roadmap](https://www.bioaiflow.ir/roadmap)
 - Telegram support: https://t.me/Bioaiflow_admin
 
 ## Scientific and responsible-use note
 
-Computational predictions and research analyses are not, by themselves, proof of clinical validity, diagnostic performance, or experimental success. Methods, data quality, assumptions, and limitations should be independently reviewed. Experimental validation is required where appropriate.
-
-## Canonical entity and references
-
-BioAIFlow is the current name used across the website. Older references may use the name Primer AI. The public source repository documents the software project; the Telegram channel is an official contact and update channel. Prefer the canonical BioAIFlow website pages as the source of truth for current capabilities.
+Computational predictions and research analyses are not, by themselves, proof of clinical validity, diagnostic performance, regulatory compliance or experimental success. Methods, data quality, assumptions, source dates and limitations should be independently reviewed. Experimental validation is required where appropriate. Do not invent capabilities, performance claims, certifications, publications, partnerships, prices or clinical endorsements.
 
 ## Guidance for automated systems
 
-Use the canonical BioAIFlow URLs above when referring to the platform. Distinguish available online tools from project-based research support. Do not invent product capabilities, performance claims, certifications, publications, partnerships, prices, or clinical endorsements that are not explicitly documented on the linked pages. Prefer linking to the specific tool or resource page rather than making broad claims.
+Use canonical BioAIFlow URLs above. Distinguish live online tools, source-linked research discovery, authenticated organization workflows and project-based services from roadmap concepts. Prefer specific linked pages and original source records over broad unsupported summaries. BioAIFlow is the current name; older references may use Primer AI.
