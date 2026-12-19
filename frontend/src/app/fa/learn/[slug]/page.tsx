@@ -137,7 +137,7 @@ export default async function PersianGuidePage({ params }: { params: Promise<{ s
           <p className="mt-5 leading-8 text-slate-300">{guide.description}</p>
         </header>
         <div className="space-y-6">
-          {guide.sections.map((section, index) => (
+          {guide.sections.map((section) => (
             <section key={section.heading} className="rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
               <h2 className="text-xl font-extrabold leading-8 text-slate-950">{section.heading}</h2>
               <p className="mt-4 leading-9 text-slate-700">{section.body}</p>
