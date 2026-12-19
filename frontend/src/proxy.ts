@@ -4,9 +4,12 @@ import { NextRequest, NextResponse } from "next/server";
 // technology receive the correct lang/dir attributes in the initial HTML.
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const locale = pathname === "/learn" || pathname.startsWith("/learn/") || pathname.startsWith("/en/")
-    ? "en"
-    : "fa";
+  // Persian pages are explicitly namespaced under /fa. The homepage is
+  // bilingual and keeps Persian as its server-rendered default; all other
+  // unprefixed specialist and product routes are English.
+  const locale = pathname === "/" || pathname === "/fa" || pathname.startsWith("/fa/")
+    ? "fa"
+    : "en";
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-bioaiflow-locale", locale);
   return NextResponse.next({ request: { headers: requestHeaders } });
