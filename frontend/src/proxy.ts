@@ -4,9 +4,9 @@ import { NextRequest, NextResponse } from "next/server";
 // technology receive the correct lang/dir attributes in the initial HTML.
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const locale = pathname === "/" || pathname === "/fa" || pathname.startsWith("/fa/")
-    ? "fa"
-    : "en";
+  const locale = pathname === "/learn" || pathname.startsWith("/en/")
+    ? "en"
+    : "fa";
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-bioaiflow-locale", locale);
   return NextResponse.next({ request: { headers: requestHeaders } });
