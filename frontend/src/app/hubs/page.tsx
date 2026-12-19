@@ -86,19 +86,20 @@ export default function HubsPage() {
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {hubs.map((hub) => {
               const theme = art[hub.slug] || art.bioinformatics;
-              return <article key={hub.slug} className="group flex h-full flex-col overflow-hidden rounded-[1.45rem] border border-slate-200/90 bg-white shadow-[0_8px_28px_-22px_rgba(15,45,55,.35)] transition hover:-translate-y-1 hover:shadow-lg">
+              return <article key={hub.slug} className="group flex h-full flex-col overflow-hidden rounded-[1.45rem] border border-slate-200/90 bg-white shadow-[0_8px_28px_-22px_rgba(15,45,55,.35)] transition duration-300 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_48px_-28px_rgba(15,80,70,.3)]">
                 <HubArtwork slug={hub.slug} />
-                <div className="flex flex-1 flex-col p-6">
-                  <p className="text-[10px] font-bold tracking-[.18em]" style={{ color: theme.accent }}>{hub.eyebrow}</p>
-                  <h2 className="mt-2 text-xl font-extrabold text-[#102b3b]"><HubText value={hub.title} /></h2>
-                  <p className="mt-3 flex-1 text-sm leading-7 text-slate-600"><HubText value={hub.summary} /></p>
-                  <p className="mt-4 text-xs font-medium text-slate-500"><HubText value="Designed for:" /> <HubText value={hub.audience} /></p>
-                  <Link href={`/hubs/${hub.slug}`} className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-emerald-800 underline-offset-4 hover:underline"><HubText value="Explore hub" /><span aria-hidden="true">←</span></Link>
+                <div className="flex flex-1 flex-col p-5">
+                  <div className="flex items-start justify-between gap-3"><p className="text-[9px] font-bold uppercase tracking-[.16em]" style={{ color: theme.accent }}><HubText value={hub.eyebrow} /></p><span className={hub.status === "available" ? "shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-800" : "shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-800"}><HubText value={hub.status === "available" ? "Available" : "Growing"} /></span></div>
+                  <h3 className="mt-2 text-lg font-extrabold tracking-tight text-[#102b3b]"><HubText value={hub.title} /></h3>
+                  <p className="mt-2 flex-1 text-sm leading-6 text-slate-600"><HubText value={hub.summary} /></p>
+                  <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"><span className="text-[11px] text-slate-500"><HubText value="For" /> <HubText value={hub.audience} /></span><Link href={`/hubs/${hub.slug}`} className="inline-flex items-center gap-2 rounded-full bg-[#102b3b] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-800"><HubText value="Explore hub" /> <span aria-hidden="true">→</span></Link></div>
                 </div>
               </article>;
             })}
           </div>
         </section>
+        <aside className="flex flex-col gap-3 rounded-[1.5rem] border border-emerald-100 bg-gradient-to-r from-emerald-50 to-cyan-50 p-6 md:flex-row md:items-center md:justify-between md:p-8"><div><h2 className="text-lg font-extrabold text-[#102b3b]"><HubText value="One account. One connected ecosystem." /></h2><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600"><HubText value="These are specialist destinations inside BioAIFlow — not separate websites. Your existing tools, account and research workspace stay connected." /></p></div><Link href="/" className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-emerald-200 bg-white px-4 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100 md:self-auto"><HubText value="Open BioAIFlow" /> <span aria-hidden="true">↗</span></Link></aside>
+        <footer className="pb-4 text-center text-xs text-slate-400">BioAIFlow · <HubText value="Connected life-sciences intelligence" /></footer>
       </div>
     </main>
   );
