@@ -62,6 +62,7 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
                     S.Column("assignee_id", S.Integer, nullable=False, index=True), S.Column("created_by", S.Integer, nullable=False),
                     S.Column("priority", S.String(12), nullable=False), S.Column("status", S.String(20), nullable=False),
                     S.Column("due_date", S.Date), S.Column("completed_at", S.DateTime(timezone=True)), ts())
+    notifications = table("ws_notifications", S.Column("id", S.String(36), primary_key=True), S.Column("organization_id", S.String(36), nullable=False, index=True), S.Column("user_id", S.Integer, nullable=False, index=True), S.Column("actor_id", S.Integer, nullable=False), S.Column("kind", S.String(40), nullable=False), S.Column("title", S.String(180), nullable=False), S.Column("body", S.String(500), nullable=False, default=""), S.Column("entity_type", S.String(30), nullable=False, default=""), S.Column("entity_id", S.String(36), nullable=False, default=""), S.Column("is_read", S.Boolean, nullable=False, server_default=S.false()), ts())
     vault_files = table("ws_dataroom_files", S.Column("id", S.String(36), primary_key=True),
                         S.Column("organization_id", S.String(36), nullable=False, index=True),
                         S.Column("dossier_id", S.String(36), nullable=False, index=True),
@@ -73,7 +74,7 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
                         S.Column("confidentiality", S.String(24), nullable=False),
                         S.Column("uploaded_by", S.Integer, nullable=False),
                         S.Column("is_deleted", S.Boolean, nullable=False, server_default=S.false()), ts())
-    metadata.create_all(bind=engine, tables=[dossiers, versions, reviews, audit_t, challenges, submissions, actions, vault_files])
+    metadata.create_all(bind=engine, tables=[dossiers, versions, reviews, audit_t, challenges, submissions, actions, vault_files, notifications])
 
     # ------------------------------------------------------------- models
     class DossierCreate(BaseModel):
@@ -131,6 +132,12 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
     async def audit(org, dossier_id, actor, action, detail=""):
         await database.execute(audit_t.insert().values(organization_id=org, dossier_id=dossier_id, actor_id=_uid(actor), action=action, detail=str(detail)[:400]))
 
+    async def notify(org, recipient_id, actor, kind, title, body="", entity_type="", entity_id=""):
+        actor_id = _uid(actor)
+        if int(recipient_id) == actor_id:
+            return
+        await database.execute(notifications.insert().values(id=str(uuid.uuid4()), organization_id=org, user_id=int(recipient_id), actor_id=actor_id, kind=kind[:40], title=title[:180], body=body[:500], entity_type=entity_type[:30], entity_id=entity_id[:36]))
+
     async def get_dossier(org, did):
         row = await database.fetch_one(S.select(dossiers).where(dossiers.c.id == did, dossiers.c.organization_id == org))
         if not row:
@@ -156,6 +163,27 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         await database.execute(dossiers.update().where(dossiers.c.id == did).values(updated_at=datetime.now(timezone.utc)))
         return sha
 
+
+    # ---------------------------------------------------- organization notifications
+    @router.get("/organizations/{organization_id}/notifications")
+    async def list_notifications(organization_id: str, limit: int = 50, user=Depends(get_current_user)):
+        await require(organization_id, user)
+        limit = max(1, min(limit, 100))
+        rows = await database.fetch_all(S.select(notifications).where(notifications.c.organization_id == organization_id, notifications.c.user_id == _uid(user)).order_by(notifications.c.created_at.desc()).limit(limit))
+        unread = await database.fetch_one(S.select(S.func.count()).select_from(notifications).where(notifications.c.organization_id == organization_id, notifications.c.user_id == _uid(user), notifications.c.is_read.is_(False)))
+        return {"items": [{**_row(r), "created_at": _iso(_row(r)["created_at"])} for r in rows], "unread_count": int(_row(unread)["count"] or 0) if unread else 0}
+
+    @router.post("/organizations/{organization_id}/notifications/{notification_id}/read")
+    async def mark_notification_read(organization_id: str, notification_id: str, user=Depends(get_current_user)):
+        await require(organization_id, user)
+        result = await database.execute(notifications.update().where(notifications.c.id == notification_id, notifications.c.organization_id == organization_id, notifications.c.user_id == _uid(user)).values(is_read=True))
+        return {"ok": True, "updated": bool(result)}
+
+    @router.post("/organizations/{organization_id}/notifications/read-all")
+    async def mark_all_notifications_read(organization_id: str, user=Depends(get_current_user)):
+        await require(organization_id, user)
+        await database.execute(notifications.update().where(notifications.c.organization_id == organization_id, notifications.c.user_id == _uid(user), notifications.c.is_read.is_(False)).values(is_read=True))
+        return {"ok": True}
 
     # ------------------------------------------------------- private document vault
     VAULT_MAX_BYTES = 25 * 1024 * 1024
@@ -405,6 +433,7 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             await database.execute(reviews.insert().values(id=rid, dossier_id=dossier_id, organization_id=organization_id, version=req.version, sha256=v["sha256"],
                                                            requested_by=_uid(user), reviewer_id=req.reviewer_user_id, status="requested"))
             await audit(organization_id, dossier_id, user, "review_requested", f"version {req.version} -> user {req.reviewer_user_id}")
+            await notify(organization_id, req.reviewer_user_id, user, "review_requested", "Scientific review requested", f"Dossier version {req.version} is waiting for your review.", "dossier", dossier_id)
         return {"id": rid, "status": "requested", "sha256": v["sha256"]}
 
     @router.get("/organizations/{organization_id}/reviews/pending")
@@ -432,6 +461,7 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         async with database.transaction():
             await database.execute(reviews.update().where(reviews.c.id == review_id).values(status=req.status, comment=req.comment.strip(), decided_at=datetime.now(timezone.utc)))
             await audit(organization_id, r["dossier_id"], user, "review_" + req.status, f"version {r['version']}")
+            await notify(organization_id, r["requested_by"], user, "review_decision", "Scientific review updated", "Your dossier review received a decision: " + req.status.replace("_", " ") + ".", "dossier", r["dossier_id"])
         return {"status": req.status, "version": r["version"], "sha256": r["sha256"]}
 
     # --------------------------------------------------------- challenges
@@ -597,6 +627,7 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
             priority=req.priority, status="open", due_date=due,
         ))
         await audit(organization_id, req.dossier_id, user, "action_created", f"{aid}: assigned to {req.assignee_user_id}")
+        await notify(organization_id, req.assignee_user_id, user, "task_assigned", "New task assigned", req.title.strip(), "action", aid)
         row = await database.fetch_one(S.select(actions).where(actions.c.id == aid))
         return action_out(row)
 
