@@ -282,7 +282,7 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-300">BioAIFlow · Primer AI</p>
           <h1 className="mt-4 text-3xl font-extrabold leading-tight md:text-5xl">{tool.title}</h1>
           <p className="mt-5 max-w-3xl text-base leading-8 text-slate-200 md:text-lg">{tool.intro}</p>
-          <Link href={`/?tool=${tool.appTab}`} className="mt-8 inline-flex rounded-xl bg-[#5ef0a8] px-6 py-3 font-bold text-[#06231a] hover:bg-[#7bf5b9]">
+          <Link href={`/?tool=${tool.appTab}&lang=en`} className="mt-8 inline-flex rounded-xl bg-[#5ef0a8] px-6 py-3 font-bold text-[#06231a] hover:bg-[#7bf5b9]">
             Open this tool <span aria-hidden="true" className="ms-2">→</span>
           </Link>
         </header>
