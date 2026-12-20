@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { calculateSampleSize } from "./sample-size-calculations.mjs";
 
 type Language = "en" | "fa";
@@ -75,7 +75,7 @@ const copy = {
   },
 } as const;
 
-export function SampleSizePlanner({ language = "en" }: { language?: Language }) {
+export function SampleSizePlanner({ language = "en", onSummaryChange }: { language?: Language; onSummaryChange?: (summary: string | null) => void }) {
   const fa = language === "fa";
   const t = copy[language];
   const [design, setDesign] = useState<Design>("independent-means");
@@ -110,6 +110,24 @@ export function SampleSizePlanner({ language = "en" }: { language?: Language }) 
     }
     return calculated;
   }, [alpha, power, attrition, difference, sd, pairedSd, p1, p2, design, t.errors.attrition, t.errors.difference, t.errors.proportions, t.errors.sd]);
+
+  useEffect(() => {
+    if (!onSummaryChange) return;
+    if ("error" in result) {
+      onSummaryChange(null);
+      return;
+    }
+    const designLabel = t.designs.find(([value]) => value === design)?.[1] || design;
+    const summary = [
+      designLabel,
+      `${t.alpha}: ${alpha}`,
+      `${t.power}: ${Number(power) * 100}%`,
+      `${t.attrition}: ${attrition}%`,
+      `${design === "paired-means" ? t.pairs : t.adjusted}: ${result.adjusted}`,
+      ...(design === "paired-means" ? [] : [`${t.total}: ${result.total}`]),
+    ].join(" · ");
+    onSummaryChange(summary);
+  }, [onSummaryChange, result, t, design, alpha, power, attrition]);
 
   const fieldClass = "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-800 outline-none focus:border-emerald-600";
   const labelClass = "block text-xs font-bold leading-6 text-slate-700";
