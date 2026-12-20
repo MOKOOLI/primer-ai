@@ -70,6 +70,27 @@ export const hubs: Hub[] = [
     ],
   },
   {
+    slug: "research-development-validation",
+    title: "Research Development & Validation Hub",
+    eyebrow: "RESEARCH DESIGN · VALIDATION",
+    summary: "Turn research questions into defensible, reproducible outputs through structured study design, protocol planning, assay validation, data-quality checks and publication readiness.",
+    audience: "Biomedical researchers, laboratory teams, graduate students and research organizations",
+    status: "growing",
+    highlights: [
+      "Research question and hypothesis development",
+      "Study design, controls and statistical planning",
+      "Protocol, SOP and assay-validation frameworks",
+      "Data quality, reproducibility and documentation",
+      "Manuscript structure and publication readiness"
+    ],
+    links: [
+      { label: "Scientific Methodology", href: "/methodology", description: "Review research design and evidence-planning principles." },
+      { label: "Scientific Quality", href: "/scientific-quality", description: "Explore quality, validation and reproducibility principles." },
+      { label: "Research Services & Orders", href: "/orders?sector=research-validation", description: "Submit a research-development or validation project request." },
+      { label: "Portfolio", href: "/portfolio", description: "Review the platform's research and development portfolio." }
+    ],
+  },
+  {
     slug: "research-education",
     title: "Research & Education Hub",
     eyebrow: "LEARN · VERIFY · APPLY",
