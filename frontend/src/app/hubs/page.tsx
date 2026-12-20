@@ -5,7 +5,7 @@ import { hubs } from "./hub-data";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const title = "Explore BioAIFlow Hubs | Life Science Research, Tools & Collaboration";
-const description = "Explore BioAIFlow's connected hubs for bioinformatics, molecular biology, pharmaceutical intelligence, research education and collaboration.";
+const description = "Explore BioAIFlow's specialist hubs for bioinformatics, molecular biology, pharmaceutical intelligence, research development, validation, education and collaboration.";
 
 export const metadata: Metadata = {
   title,
@@ -18,7 +18,7 @@ const art: Record<string, { label: string; accent: string; pale: string; motif: 
   bioinformatics: { label: "DATA · GENOMICS · AI", accent: "#087f8c", pale: "#d8f3ef", motif: "helix" },
   "molecular-biology": { label: "DNA · PCR · PROTEINS", accent: "#4772bd", pale: "#e1eafa", motif: "molecule" },
   pharma: { label: "DRUG R&D · EVIDENCE", accent: "#9b6b32", pale: "#f6ead7", motif: "capsule" },
-  "cell-gene-therapy": { label: "CELLULAR · GENETIC MEDICINE", accent: "#258568", pale: "#dff2e8", motif: "cell" },
+  "research-development-validation": { label: "RESEARCH DESIGN · QUALITY", accent: "#387b69", pale: "#e0f1e9", motif: "validation" },
   "research-education": { label: "LEARN · DISCOVER · APPLY", accent: "#8064b4", pale: "#eee7fa", motif: "book" },
   collaboration: { label: "PEOPLE · PROJECTS · NETWORKS", accent: "#477d9a", pale: "#e0eff5", motif: "network" },
 };
@@ -34,6 +34,7 @@ function HubArtwork({ slug }: { slug: string }) {
         {item.motif === "molecule" && <g stroke={item.accent} strokeWidth="3" fill="white"><path d="M78 83 L125 38 L178 70 L211 31 M125 38 L145 112 L205 118" fill="none" opacity=".65"/><circle cx="78" cy="83" r="15"/><circle cx="125" cy="38" r="18"/><circle cx="178" cy="70" r="14"/><circle cx="211" cy="31" r="11"/><circle cx="145" cy="112" r="12"/><circle cx="205" cy="118" r="16"/></g>}
         {item.motif === "capsule" && <g transform="rotate(-32 140 75)"><rect x="83" y="48" width="114" height="54" rx="27" fill="white" stroke={item.accent} strokeWidth="3"/><path d="M140 49 V101" stroke={item.accent} strokeWidth="3"/><path d="M86 75a27 27 0 0 1 27-27h27v54h-27a27 27 0 0 1-27-27" fill={item.accent} opacity=".82"/><circle cx="217" cy="35" r="7" fill={item.accent} opacity=".4"/></g>}
         {item.motif === "cell" && <g><circle cx="140" cy="75" r="54" fill="white" stroke={item.accent} strokeWidth="3"/><circle cx="140" cy="75" r="23" fill={item.accent} opacity=".78"/><circle cx="118" cy="45" r="7" fill={item.accent} opacity=".38"/><circle cx="177" cy="61" r="9" fill={item.accent} opacity=".3"/><circle cx="112" cy="97" r="6" fill={item.accent} opacity=".45"/><circle cx="163" cy="111" r="7" fill={item.accent} opacity=".35"/><path d="M91 76c18-27 79-31 99 0-20 31-81 29-99 0Z" fill="none" stroke={item.accent} strokeDasharray="4 5" strokeWidth="2"/></g>}
+        {item.motif === "validation" && <g stroke={item.accent} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="M140 18 L205 42 V83 C205 111 178 130 140 141 C102 130 75 111 75 83 V42Z" fill="white"/><path d="M108 78 L130 99 L174 55" strokeWidth="7"/><path d="M140 18 V141" opacity=".12" strokeWidth="2"/></g>}
         {item.motif === "book" && <g stroke={item.accent} strokeWidth="3" strokeLinejoin="round"><path d="M54 43 Q96 30 140 52 Q184 30 226 43 V112 Q183 99 140 121 Q97 99 54 112Z" fill="white"/><path d="M140 52 V121" fill="none"/><path d="M75 61 Q103 55 121 66 M75 79 Q103 73 121 84 M159 66 Q184 55 205 61 M159 84 Q184 73 205 79" fill="none" strokeLinecap="round"/></g>}
         {item.motif === "network" && <g stroke={item.accent} strokeWidth="3" fill="white"><path d="M76 78 L130 39 L195 64 L174 115 L103 119Z" fill="none" opacity=".65"/><circle cx="76" cy="78" r="16"/><circle cx="130" cy="39" r="17"/><circle cx="195" cy="64" r="15"/><circle cx="174" cy="115" r="16"/><circle cx="103" cy="119" r="13"/><circle cx="130" cy="78" r="8" fill={item.accent}/></g>}
       </svg>
