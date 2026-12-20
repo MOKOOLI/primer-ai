@@ -2,7 +2,7 @@
 
 **Public platform:** [https://www.bioaiflow.ir](https://www.bioaiflow.ir)
 
-**BioAIFlow** is an integrated life-sciences intelligence and research platform connecting scientific evidence, computational workflows, pharmaceutical intelligence, cell and gene therapy, education, and collaboration. It helps researchers, scientists, educators, and life-science organizations move from fragmented information to clearer research and innovation decisions.
+**BioAIFlow** is an integrated life-sciences intelligence and research platform connecting scientific evidence, computational workflows, pharmaceutical intelligence, research development and validation, education, and collaboration. It helps researchers, scientists, educators, and life-science organizations move from fragmented information to clearer research and innovation decisions.
 
 Primer design, qPCR, CRISPR exploration, and related molecular workflows are capabilities within the Molecular Biology hub—not the identity or scope of the whole platform.
 
@@ -11,7 +11,7 @@ Primer design, qPCR, CRISPR exploration, and related molecular workflows are cap
 - [Bioinformatics](https://www.bioaiflow.ir/hubs/bioinformatics) — computational biology, omics workflows, sequence analysis, and reproducible research.
 - [Molecular Biology](https://www.bioaiflow.ir/hubs/molecular-biology) — PCR, primer design, qPCR, CRISPR, and molecular research workflows.
 - [Pharma Intelligence](https://www.bioaiflow.ir/hubs/pharma) — pharmaceutical evidence, medicine intelligence, research signals, and industry-oriented insight.
-- [Cell & Gene Therapy](https://www.bioaiflow.ir/hubs/cell-gene-therapy) — research and development intelligence across cell and gene therapies.
+- [Research Development & Validation](https://www.bioaiflow.ir/hubs/research-development-validation) — study design, protocol planning, assay validation, data quality and reproducible scientific reporting.
 - [Research & Education](https://www.bioaiflow.ir/hubs/research-education) — learning resources, scientific methods, and research support.
 - [Scientific Collaboration](https://www.bioaiflow.ir/hubs/collaboration) — pathways for scientific cooperation and research services.
 

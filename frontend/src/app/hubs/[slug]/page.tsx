@@ -1,6 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HubText } from "../HubText";
+import { ResearchBriefBuilder } from "../ResearchBriefBuilder";
+import { ResearchDesignAssistant } from "../ResearchDesignAssistant";
+import { AssayValidationPlanner } from "../AssayValidationPlanner";
+import { ResearchQualityToolkit } from "../ResearchQualityToolkit";
+import { ManuscriptReadinessToolkit } from "../ManuscriptReadinessToolkit";
+import { ScientificEvidenceChecker } from "../ScientificEvidenceChecker";
+import { ResearchProtocolSOPBuilder } from "../ResearchProtocolSOPBuilder";
+import { ResearchProjectTracker } from "../ResearchProjectTracker";
+import { ResearchDatasetCatalog } from "../ResearchDatasetCatalog";
+import { ResearchDecisionLog } from "../ResearchDecisionLog";
+import { ResearchRiskRegister } from "../ResearchRiskRegister";
+import { ResearchEthicsPlanner } from "../ResearchEthicsPlanner";
 import { getHub, hubs } from "../hub-data";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
@@ -74,6 +86,67 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
         {hub.slug === "pharma" && <section className="flex flex-col gap-4 rounded-3xl border border-teal-200 bg-[#eaf7f4] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div><p className="text-xs font-black tracking-[.16em] text-teal-800">PHARMACEUTICAL PARTNERSHIPS</p><h2 className="mt-2 text-xl font-black text-[#102b3b]">نیاز تخصصی شرکت دارویی خود را به پروژه تبدیل کنید</h2><p className="mt-2 max-w-2xl text-sm leading-7 text-slate-600">شرح مسئله، واحد سازمانی، خدمات موردنیاز و خروجی مورد انتظار را ثبت کنید. پس از بررسی امکان اجرا، پیشنهاد فنی و برآورد زمان و هزینه ارائه می‌شود.</p></div>
           <div className="flex shrink-0 flex-wrap gap-2"><Link href="/orders?sector=pharma" className="inline-flex items-center justify-center rounded-xl bg-teal-800 px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-900">ثبت درخواست سازمانی <span className="mr-2">←</span></Link><Link href="/pharma/workspace" className="inline-flex items-center justify-center rounded-xl border border-teal-800/20 bg-white px-5 py-3 text-sm font-bold text-teal-900 transition hover:bg-teal-50">فضای کاری شرکت</Link><Link href="/?tool=pharma" className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50">ابزارهای پژوهشی</Link></div>
+        </section>}
+        {hub.slug === "research-development-validation" && <section aria-labelledby="research-pathway-title" className="space-y-6">
+          <div className="max-w-3xl">
+            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-700"><HubText value="A practical research pathway" /></p>
+            <h2 id="research-pathway-title" className="mt-2 text-2xl font-black text-[#102b3b] md:text-3xl"><HubText value="From research question to review-ready evidence" /></h2>
+            <p className="mt-3 text-sm leading-7 text-slate-600"><HubText value="A structured route for planning, documenting and reviewing a biomedical or laboratory research project. Select only the steps relevant to your study design." /></p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              { n: "01", title: "Frame the research question", detail: "Define the research problem, hypothesis, target population or model, primary outcome, comparator and scope. Separate primary from exploratory questions.", output: "Research question · hypothesis · primary endpoint" },
+              { n: "02", title: "Build a defensible study design", detail: "Choose a design that fits the question. Document eligibility criteria, groups and controls, sample-size rationale, randomization or blinding where relevant, confounders and analysis plan.", output: "Study design · control plan · statistical rationale" },
+              { n: "03", title: "Specify the protocol and assay", detail: "Write reproducible methods and SOPs. Define critical materials, equipment, controls, acceptance criteria and method-specific performance characteristics before interpreting results.", output: "Protocol / SOP · acceptance criteria · QC plan" },
+              { n: "04", title: "Check data quality and traceability", detail: "Track sample and dataset identity, provenance, versions, missing data, exclusions, deviations, transformations and analysis settings. Keep an auditable record of decisions.", output: "Data dictionary · QC record · reproducibility package" },
+              { n: "05", title: "Prepare transparent reporting", detail: "Present methods, results, uncertainty, limitations and deviations. Select reporting guidance appropriate to the design, such as CONSORT, STROBE, PRISMA or ARRIVE where applicable.", output: "Methods and results outline · reporting checklist" },
+            ].map((step) => <article key={step.n} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <span className="text-xs font-black tracking-[.18em] text-emerald-700">{step.n} / <HubText value="STAGE" /></span>
+              <h3 className="mt-3 text-base font-extrabold text-[#102b3b]"><HubText value={step.title} /></h3>
+              <p className="mt-3 text-sm leading-7 text-slate-600"><HubText value={step.detail} /></p>
+              <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-3 text-xs leading-6 text-emerald-950"><b><HubText value="Typical output:" /></b> <HubText value={step.output} /></div>
+            </article>)}
+          </div>
+        </section>}
+        {hub.slug === "research-development-validation" && <ResearchBriefBuilder language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchDesignAssistant language="en" />}
+        {hub.slug === "research-development-validation" && <AssayValidationPlanner language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchQualityToolkit language="en" />}
+        {hub.slug === "research-development-validation" && <ManuscriptReadinessToolkit language="en" />}
+        {hub.slug === "research-development-validation" && <ScientificEvidenceChecker language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchProtocolSOPBuilder language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchProjectTracker language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchDatasetCatalog language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchDecisionLog language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchRiskRegister language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchEthicsPlanner language="en" />}
+                {hub.slug === "research-development-validation" && <section aria-labelledby="validation-boundaries-title" className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
+            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-700"><HubText value="Validation is evidence, not a label" /></p>
+            <h2 id="validation-boundaries-title" className="mt-2 text-xl font-black text-[#102b3b]"><HubText value="Keep four levels of evidence distinct" /></h2>
+            <div className="mt-5 space-y-4">
+              {[
+                ["Software verification", "Does the code behave as specified on defined tests and reference cases?"],
+                ["Analytical / method validation", "Does the method meet fit-for-purpose performance criteria such as precision, accuracy, range, sensitivity or robustness, where relevant?"],
+                ["Biological / experimental validation", "Do independent experiments support the biological or assay-level claim under the stated conditions?"],
+                ["Independent replication", "Can the finding be reproduced by another run, operator, laboratory or dataset, as appropriate?"],
+              ].map(([title, detail], index) => <div key={title} className="flex gap-3">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emerald-50 text-xs font-black text-emerald-800">0{index + 1}</span>
+                <div><h3 className="text-sm font-bold text-[#102b3b]"><HubText value={title} /></h3><p className="mt-1 text-sm leading-6 text-slate-600"><HubText value={detail} /></p></div>
+              </div>)}
+            </div>
+          </div>
+          <aside className="rounded-3xl border border-amber-200 bg-amber-50 p-6 md:p-8">
+            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-amber-800"><HubText value="Scientific integrity" /></p>
+            <h2 className="mt-2 text-xl font-black text-[#102b3b]"><HubText value="What this hub does not claim" /></h2>
+            <ul className="mt-4 space-y-3 text-sm leading-7 text-amber-950">
+              {["A passing software test is not wet-lab validation.","A template or protocol review is not regulatory approval or certification.","Statistical significance does not by itself establish biological importance or causality.","No result, publication acceptance or experimental success is guaranteed."].map(item => <li key={item} className="flex gap-2"><span aria-hidden="true">•</span><HubText value={item} /></li>)}
+            </ul>
+          </aside>
+        </section>}
+        {hub.slug === "research-development-validation" && <section className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6 md:flex md:items-center md:justify-between md:gap-8 md:p-8">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-800"><HubText value="Start with a project brief" /></p><h2 className="mt-2 text-xl font-black text-[#102b3b]"><HubText value="Turn your research need into a scoped project" /></h2><p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600"><HubText value="Share the research question, model or sample type, study groups, primary endpoint, method or assay, current data status and expected deliverables. Feasibility, scope, timeline and cost are reviewed before any work is accepted." /></p></div>
+          <Link href="/orders?sector=research-validation" className="mt-5 inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-800 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-900 md:mt-0"><HubText value="Create a research project request" /> <span className="ml-2" aria-hidden="true">↗</span></Link>
         </section>}
         {hub.slug === "pharma" && hub.modules && <section aria-labelledby="pharma-modules-title" className="space-y-5">
           <div className="max-w-3xl">
