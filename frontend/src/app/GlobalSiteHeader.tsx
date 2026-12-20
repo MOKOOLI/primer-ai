@@ -25,12 +25,12 @@ export default function GlobalSiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const isHome = pathname === "/";
+  const [lang, setLang] = useState<Lang>("fa");
   const localizedHref = (href: string, targetLang: Lang = lang) => {
     if (!href.startsWith("/") || href.startsWith("/fa/") || href === "/fa") return href;
     if (targetLang !== "fa" || href === "/") return href;
     return `/fa${href}`;
   };
-  const [lang, setLang] = useState<Lang>("fa");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -82,7 +82,7 @@ export default function GlobalSiteHeader() {
           {<select aria-label="انتخاب زبان" value={lang} onChange={(event) => {
             const nextLang = event.target.value as Lang;
             if (!isHome) {
-              const englishPath = pathname.startsWith("/fa/") ? pathname.slice(3) : pathname;
+              const englishPath = pathname === "/fa" ? "/" : pathname.startsWith("/fa/") ? pathname.slice(3) : pathname;
               const nextPath = nextLang === "fa" ? `/fa${englishPath}` : englishPath;
               router.push(nextPath + window.location.search);
             } else {
