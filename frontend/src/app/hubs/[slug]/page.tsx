@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title,
     description: hub.summary,
-    alternates: { canonical: `/hubs/${hub.slug}` },
+    alternates: { canonical: `/hubs/${hub.slug}`, languages: { en: `/hubs/${hub.slug}`, fa: `/fa/hubs/${hub.slug}` } },
     openGraph: { type: "website", url: `${SITE_URL}/hubs/${hub.slug}`, title, description: hub.summary, siteName: "BioAIFlow" },
   };
 }
