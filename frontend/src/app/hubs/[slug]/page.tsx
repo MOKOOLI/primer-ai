@@ -110,15 +110,15 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
         {hub.slug === "research-development-validation" && <ResearchBriefBuilder language="en" />}
         {hub.slug === "research-development-validation" && <ResearchDesignAssistant language="en" />}
         {hub.slug === "research-development-validation" && <AssayValidationPlanner language="en" />}
-                {hub.slug === "research-development-validation" && <ResearchQualityToolkit language="en" />}
-                {hub.slug === "research-development-validation" && <ManuscriptReadinessToolkit language="en" />
-        <ScientificEvidenceChecker language="en" />
-        <ResearchProtocolSOPBuilder language="en" />
-        <ResearchProjectTracker language="en" />
-        <ResearchDatasetCatalog language="en" />
-        <ResearchDecisionLog language="en" />
-        <ResearchRiskRegister language="en" />}
-        {hub.slug === "research-development-validation" && <section aria-labelledby="validation-boundaries-title" className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
+        {hub.slug === "research-development-validation" && <ResearchQualityToolkit language="en" />}
+        {hub.slug === "research-development-validation" && <ManuscriptReadinessToolkit language="en" />}
+        {hub.slug === "research-development-validation" && <ScientificEvidenceChecker language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchProtocolSOPBuilder language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchProjectTracker language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchDatasetCatalog language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchDecisionLog language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchRiskRegister language="en" />}
+                {hub.slug === "research-development-validation" && <section aria-labelledby="validation-boundaries-title" className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
           <div className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
             <p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-700"><HubText value="Validation is evidence, not a label" /></p>
             <h2 id="validation-boundaries-title" className="mt-2 text-xl font-black text-[#102b3b]"><HubText value="Keep four levels of evidence distinct" /></h2>
