@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { ResearchValidationWorkspace } from "../../../hubs/ResearchValidationWorkspace";
 import Link from "next/link";
-import { ResearchBriefBuilder } from "../../../hubs/ResearchBriefBuilder";
+
 import { ResearchDesignAssistant } from "../../../hubs/ResearchDesignAssistant";
-import { SampleSizePlanner } from "../../../hubs/SampleSizePlanner";
-import { ReportingGuidelineSelector } from "../../../hubs/ReportingGuidelineSelector";
+
+
 import { AssayValidationPlanner } from "../../../hubs/AssayValidationPlanner";
-import { ResearchQualityToolkit } from "../../../hubs/ResearchQualityToolkit";
+
 import { ManuscriptReadinessToolkit } from "../../../hubs/ManuscriptReadinessToolkit";
 import { ScientificEvidenceChecker } from "../../../hubs/ScientificEvidenceChecker";
 import { ResearchProtocolSOPBuilder } from "../../../hubs/ResearchProtocolSOPBuilder";
@@ -39,12 +40,12 @@ export default async function PersianHubDetail({params}:{params:Promise<{slug:st
 ["۰۵","گزارش‌دهی شفاف","روش‌ها، نتایج، عدم‌قطعیت، محدودیت‌ها و انحرافات را گزارش کنید. راهنمای گزارش‌دهی متناسب با طراحی، مانند CONSORT، STROBE، PRISMA یا ARRIVE را در صورت کاربرد انتخاب کنید.","خروجی: ساختار روش و نتایج و چک‌لیست گزارش‌دهی"]
 ].map(([n,t,d,o])=><article key={n} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><span className="text-xs font-black tracking-wider text-emerald-700">{n} / مرحله</span><h3 className="mt-3 text-base font-extrabold text-[#102b3b]">{t}</h3><p className="mt-3 text-sm leading-8 text-slate-600">{d}</p><div className="mt-4 rounded-xl bg-emerald-50 px-3 py-3 text-xs leading-7 text-emerald-950">{o}</div></article>)}
 </div></section>}
-{slug==="research-development-validation"&&<ResearchBriefBuilder language="fa" />}
+{slug==="research-development-validation"&&<ResearchValidationWorkspace language="fa" />}
 {slug==="research-development-validation"&&<ResearchDesignAssistant language="fa" />}
-{slug==="research-development-validation"&&<SampleSizePlanner language="fa" />}
-{slug==="research-development-validation"&&<ReportingGuidelineSelector language="fa" />}
+
+
 {slug==="research-development-validation"&&<AssayValidationPlanner language="fa" />}
-{slug==="research-development-validation"&&<ResearchQualityToolkit language="fa" />}
+
 {slug==="research-development-validation"&&<ManuscriptReadinessToolkit language="fa" />}
 {slug==="research-development-validation"&&<ScientificEvidenceChecker language="fa" />}
 {slug==="research-development-validation"&&<ResearchProtocolSOPBuilder language="fa" />}
