@@ -7,6 +7,7 @@ import { AssayValidationPlanner } from "../AssayValidationPlanner";
 import { ResearchQualityToolkit } from "../ResearchQualityToolkit";
 import { ManuscriptReadinessToolkit } from "../ManuscriptReadinessToolkit";
 import { ScientificEvidenceChecker } from "../ScientificEvidenceChecker";
+import { ResearchProtocolSOPBuilder } from "../ResearchProtocolSOPBuilder";
 import { getHub, hubs } from "../hub-data";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
@@ -107,7 +108,8 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
         {hub.slug === "research-development-validation" && <AssayValidationPlanner language="en" />}
                 {hub.slug === "research-development-validation" && <ResearchQualityToolkit language="en" />}
                 {hub.slug === "research-development-validation" && <ManuscriptReadinessToolkit language="en" />
-        <ScientificEvidenceChecker language="en" />}
+        <ScientificEvidenceChecker language="en" />
+        <ResearchProtocolSOPBuilder language="en" />}
         {hub.slug === "research-development-validation" && <section aria-labelledby="validation-boundaries-title" className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
           <div className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
             <p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-700"><HubText value="Validation is evidence, not a label" /></p>
