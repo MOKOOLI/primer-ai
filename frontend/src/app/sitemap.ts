@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/hubs/bioinformatics",
     "/hubs/molecular-biology",
     "/hubs/pharma",
+    "/hubs/research-development-validation",
     "/hubs/research-education",
     "/hubs/collaboration",
     "/about",
