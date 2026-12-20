@@ -8,7 +8,7 @@ const fa: Record<string, string> = {
   "Specialist hubs":"هاب‌های تخصصی",
   "Science moves faster when everything connects.":"پیشرفت علم زمانی شتاب می‌گیرد که همه‌چیز به هم متصل باشد.",
   "Explore a connected life-sciences ecosystem built around the way researchers, scientists and industry teams work — from molecular discovery to data-driven decisions.":"زیست‌بومی یکپارچه برای علوم زیستی؛ متناسب با نیاز پژوهشگران، دانشمندان و تیم‌های صنعتی، از کشف مولکولی تا تصمیم‌گیری مبتنی بر داده.",
-  "One platform · Six specialist hubs":"یک پلتفرم · شش هاب تخصصی",
+  "One platform · Five specialist hubs":"یک پلتفرم · پنج هاب تخصصی",
   "Research workflows":"جریان‌های کاری پژوهش",
   "Scientific intelligence":"هوشمندی علمی",
   "Connected collaboration":"همکاری یکپارچه",
