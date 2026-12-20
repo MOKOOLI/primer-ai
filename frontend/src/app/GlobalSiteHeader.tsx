@@ -57,6 +57,29 @@ export default function GlobalSiteHeader() {
   }, [lang, isHome]);
 
   useEffect(() => {
+    const keepLocale = (event: MouseEvent) => {
+      const element = event.target as Element | null;
+      const anchor = element?.closest("a[href]") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const rawHref = anchor.getAttribute("href");
+      if (!rawHref || rawHref.startsWith("#") || /^(mailto:|tel:|sms:|javascript:)/i.test(rawHref)) return;
+      let destination: URL;
+      try { destination = new URL(rawHref, window.location.origin); } catch { return; }
+      if (destination.origin !== window.location.origin) return;
+      const activeLocale: Lang = isHome ? lang : pathname === "/fa" || pathname.startsWith("/fa/") ? "fa" : "en";
+      if (activeLocale !== "fa" || destination.pathname === "/" || destination.pathname === "/fa" || destination.pathname.startsWith("/fa/")) return;
+      const localizedPath = `/fa${destination.pathname}${destination.search}${destination.hash}`;
+      anchor.setAttribute("href", localizedPath);
+      if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        router.push(localizedPath);
+      }
+    };
+    document.addEventListener("click", keepLocale, true);
+    return () => document.removeEventListener("click", keepLocale, true);
+  }, [isHome, lang, pathname, router]);
+
+  useEffect(() => {
     setSearchOpen(false);
     setQuery("");
   }, [pathname]);
