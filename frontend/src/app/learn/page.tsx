@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-const SITE_URL = "https://www.bioaiflow.ir";
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 export const metadata: Metadata = {
   title: "Molecular Biology Learning Hub | PCR, qPCR, CRISPR & Cloning",
   description: "Practical, source-led guides to PCR primer design, RT-qPCR analysis, multiplex PCR, Gibson assembly and CRISPR guide selection from BioAIFlow.",
