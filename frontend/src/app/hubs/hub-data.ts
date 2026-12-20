@@ -97,11 +97,9 @@ export const hubs: Hub[] = [
     summary: "Build reliable research practice with evidence-aware guides, methods and scientific-quality resources.",
     audience: "Students, educators, researchers and laboratory teams",
     status: "available",
-    highlights: ["Molecular biology learning guides", "Scientific methodology", "Evidence interpretation", "Reproducibility and research quality"],
+    highlights: ["Molecular biology learning guides", "Step-by-step tool tutorials", "Scientific concept explainers", "Research literacy and evidence interpretation"],
     links: [
       { label: "Learning Hub", href: "/learn", description: "Browse the current educational guide collection." },
-      { label: "Scientific Methodology", href: "/methodology", description: "Review the platform's research and evidence approach." },
-      { label: "Scientific Quality", href: "/scientific-quality", description: "Explore quality and validation principles." },
     ],
   },
   {
