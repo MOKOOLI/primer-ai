@@ -18,7 +18,7 @@ export function ResearchDecisionLog({ language = "en", onSummaryChange }: { lang
  const [nextId,setNextId] = useState(1);
  const [showReview,setShowReview] = useState(false);
  useEffect(() => {
-  const summary = entries.length ? entries.map((entry) => [entry.date, entry.type, entry.status, entry.title, entry.rationale, entry.impact, entry.owner, entry.followUp].join(" | ")).join("\\n") : null;
+  const summary = entries.length ? entries.map((entry) => [entry.date, entry.type, entry.status, entry.title, entry.rationale, entry.impact, entry.owner, entry.followUp].join(" | ")).join("\n") : null;
   onSummaryChange?.(summary);
  }, [entries, onSummaryChange]);
  const update = (id:number, patch:Partial<Entry>) => setEntries(old=>old.map(x=>x.id===id?{...x,...patch}:x));
