@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-const SITE_URL = "https://www.bioaiflow.ir";
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const PAGE_URL = SITE_URL + "/learn/qpcr-delta-delta-ct-guide";
 export const metadata: Metadata = {
  title: "ΔΔCt Method for RT-qPCR: Formula & Worked Example",
