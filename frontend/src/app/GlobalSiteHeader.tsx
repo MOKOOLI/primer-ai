@@ -13,6 +13,7 @@ const entries = [
   { title: "زیست‌اطلاعاتی", en: "Bioinformatics", href: "/hubs/bioinformatics", terms: "ژنومیک تحلیل داده ژن پروتئین genomics data analysis gene protein" },
   { title: "زیست‌شناسی مولکولی", en: "Molecular Biology", href: "/hubs/molecular-biology", terms: "پرایمر PCR qPCR توالی یابی آزمایشگاه primer sequencing" },
   { title: "هوشمندی صنعت دارو", en: "Pharma Intelligence", href: "/hubs/pharma", terms: "داروسازی شرکت دارویی تحقیق و توسعه رقبا pharma drug company R&D" },
+  { title: "توسعه و اعتبارسنجی پژوهش", en: "Research Development & Validation", href: "/hubs/research-development-validation", terms: "طراحی مطالعه اعتبارسنجی روش آماری SOP تکرارپذیری research design validation assay validation statistics reproducibility" },
   { title: "پژوهش و آموزش", en: "Research & Education", href: "/hubs/research-education", terms: "مقاله آموزش پژوهش یادگیری paper education research" },
   { title: "همکاری علمی", en: "Scientific Collaboration", href: "/hubs/collaboration", terms: "متخصص شبکه همکاری پروژه scientist network collaboration project" },
   { title: "همه هاب‌های تخصصی", en: "All specialist hubs", href: "/hubs", terms: "هاب‌ها حوزه‌ها مسیرها hubs categories" },
