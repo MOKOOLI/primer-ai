@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ResearchBriefBuilder } from "../../../hubs/ResearchBriefBuilder";
 import { ResearchDesignAssistant } from "../../../hubs/ResearchDesignAssistant";
 import { SampleSizePlanner } from "../../../hubs/SampleSizePlanner";
+import { ReportingGuidelineSelector } from "../../../hubs/ReportingGuidelineSelector";
 import { AssayValidationPlanner } from "../../../hubs/AssayValidationPlanner";
 import { ResearchQualityToolkit } from "../../../hubs/ResearchQualityToolkit";
 import { ManuscriptReadinessToolkit } from "../../../hubs/ManuscriptReadinessToolkit";
@@ -41,6 +42,7 @@ export default async function PersianHubDetail({params}:{params:Promise<{slug:st
 {slug==="research-development-validation"&&<ResearchBriefBuilder language="fa" />}
 {slug==="research-development-validation"&&<ResearchDesignAssistant language="fa" />}
 {slug==="research-development-validation"&&<SampleSizePlanner language="fa" />}
+{slug==="research-development-validation"&&<ReportingGuidelineSelector language="fa" />}
 {slug==="research-development-validation"&&<AssayValidationPlanner language="fa" />}
 {slug==="research-development-validation"&&<ResearchQualityToolkit language="fa" />}
 {slug==="research-development-validation"&&<ManuscriptReadinessToolkit language="fa" />}
