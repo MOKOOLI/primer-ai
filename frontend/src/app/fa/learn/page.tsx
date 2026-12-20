@@ -3,12 +3,12 @@ import Link from "next/link";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const guides = [
-  { href: "/fa/learn/pcr-primer-design-guide", tag: "PCR · طراحی پرایمر", title: "راهنمای عملی طراحی پرایمر PCR", desc: "طول پرایمر، دمای ذوب، درصد GC، اندازه آمپلیکون، اختصاصیت و بررسی ساختارهای ثانویه را مرور کنید.", tool: "/tools/primer-design" },
-  { href: "/fa/learn/qpcr-primer-design-guide", tag: "RT-qPCR · طراحی پرایمر", title: "طراحی پرایمر qPCR و معیارهای اعتبارسنجی", desc: "طراحی جفت‌پرایمر، اختصاصیت آمپلیکون، جایگاه اگزون‌ها، کارایی واکنش و کنترل‌های ضروری را بررسی کنید.", tool: "/tools/primer-design" },
-  { href: "/fa/learn/qpcr-delta-delta-ct-guide", tag: "RT-qPCR · تحلیل داده", title: "تحلیل داده‌های RT-qPCR با روش ΔΔCt", desc: "نرمال‌سازی با ژن مرجع، گروه کالیبراتور، فرض‌های کارایی تکثیر و کنترل کیفیت را بیاموزید.", tool: "/tools/qpcr-analysis" },
-  { href: "/fa/learn/multiplex-pcr-guide", tag: "Multiplex PCR", title: "طراحی و بهینه‌سازی پرایمر در Multiplex PCR", desc: "تداخل پرایمرها، دایمرهای متقاطع، فاصله آمپلیکون‌ها و توازن واکنش را ارزیابی کنید.", tool: "/tools/multiplex-pcr" },
-  { href: "/fa/learn/gibson-assembly-guide", tag: "Cloning · Gibson Assembly", title: "طراحی پرایمر و نواحی همپوشان در Gibson Assembly", desc: "ترتیب قطعات، جهت همپوشانی، توالی محل اتصال و تأیید سازه را مرور کنید.", tool: "/tools/gibson-assembly" },
-  { href: "/fa/learn/crispr-guide-selection", tag: "CRISPR · gRNA", title: "انتخاب راهنمای RNA در CRISPR", desc: "جایگاه PAM، رشته هدف، انتخاب رونوشت، امتیازهای محاسباتی و شواهد off-target را تفسیر کنید.", tool: "/tools/crispr-guide-design" },
+  { href: "/fa/learn/pcr-primer-design-guide", tag: "PCR · طراحی پرایمر", title: "راهنمای عملی طراحی پرایمر PCR", desc: "طول پرایمر، دمای ذوب، درصد GC، اندازه آمپلیکون، اختصاصیت و بررسی ساختارهای ثانویه را مرور کنید.", tool: "/fa/tools/primer-design" },
+  { href: "/fa/learn/qpcr-primer-design-guide", tag: "RT-qPCR · طراحی پرایمر", title: "طراحی پرایمر qPCR و معیارهای اعتبارسنجی", desc: "طراحی جفت‌پرایمر، اختصاصیت آمپلیکون، جایگاه اگزون‌ها، کارایی واکنش و کنترل‌های ضروری را بررسی کنید.", tool: "/fa/tools/primer-design" },
+  { href: "/fa/learn/qpcr-delta-delta-ct-guide", tag: "RT-qPCR · تحلیل داده", title: "تحلیل داده‌های RT-qPCR با روش ΔΔCt", desc: "نرمال‌سازی با ژن مرجع، گروه کالیبراتور، فرض‌های کارایی تکثیر و کنترل کیفیت را بیاموزید.", tool: "/fa/tools/qpcr-analysis" },
+  { href: "/fa/learn/multiplex-pcr-guide", tag: "Multiplex PCR", title: "طراحی و بهینه‌سازی پرایمر در Multiplex PCR", desc: "تداخل پرایمرها، دایمرهای متقاطع، فاصله آمپلیکون‌ها و توازن واکنش را ارزیابی کنید.", tool: "/fa/tools/multiplex-pcr" },
+  { href: "/fa/learn/gibson-assembly-guide", tag: "Cloning · Gibson Assembly", title: "طراحی پرایمر و نواحی همپوشان در Gibson Assembly", desc: "ترتیب قطعات، جهت همپوشانی، توالی محل اتصال و تأیید سازه را مرور کنید.", tool: "/fa/tools/gibson-assembly" },
+  { href: "/fa/learn/crispr-guide-selection", tag: "CRISPR · gRNA", title: "انتخاب راهنمای RNA در CRISPR", desc: "جایگاه PAM، رشته هدف، انتخاب رونوشت، امتیازهای محاسباتی و شواهد off-target را تفسیر کنید.", tool: "/fa/tools/crispr-guide-design" },
 ];
 
 export const metadata: Metadata = {
