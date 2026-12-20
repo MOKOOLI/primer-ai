@@ -8,6 +8,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const routes = [
     "",
     "/hubs",
+    "/fa/hubs",
+    "/fa/hubs/bioinformatics",
+    "/fa/hubs/molecular-biology",
+    "/fa/hubs/pharma",
+    "/fa/hubs/research-development-validation",
+    "/fa/hubs/research-education",
+    "/fa/hubs/collaboration",
     "/hubs/bioinformatics",
     "/hubs/molecular-biology",
     "/hubs/pharma",
