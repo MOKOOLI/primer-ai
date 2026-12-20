@@ -1,33 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { calculateSampleSize } from "./sample-size-calculations.mjs";
 
 type Language = "en" | "fa";
 type Design = "independent-means" | "paired-means" | "two-proportions";
-
-function inverseNormal(p: number): number {
-  if (p <= 0 || p >= 1) throw new Error("Probability must be between 0 and 1.");
-  const a = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.38357751867269e2, -3.066479806614716e1, 2.506628277459239];
-  const b = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1];
-  const c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
-  const d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416];
-  const low = 0.02425;
-  const high = 1 - low;
-  if (p < low) {
-    const q = Math.sqrt(-2 * Math.log(p));
-    return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
-  }
-  if (p > high) {
-    const q = Math.sqrt(-2 * Math.log(1 - p));
-    return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
-  }
-  const q = p - 0.5;
-  const r = q * q;
-  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
-    (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
-}
 
 const copy = {
   en: {
@@ -108,35 +85,25 @@ export function SampleSizePlanner({ language = "en" }: { language?: Language }) 
   const [p2, setP2] = useState("60");
 
   const result = useMemo(() => {
-    const loss = Number(attrition);
-    if (!Number.isFinite(loss) || loss < 0 || loss > 50) return { error: t.errors.attrition };
-    const delta = Number(difference);
-    const standardDeviation = Number(design === "paired-means" ? pairedSd : sd);
-    if (design !== "two-proportions" && (!Number.isFinite(delta) || delta <= 0)) return { error: t.errors.difference };
-    if (design !== "two-proportions" && (!Number.isFinite(standardDeviation) || standardDeviation <= 0)) return { error: t.errors.sd };
-
-    const zAlpha = inverseNormal(1 - Number(alpha) / 2);
-    const zPower = inverseNormal(Number(power));
-    let raw: number;
-    if (design === "independent-means") {
-      raw = 2 * (zAlpha + zPower) ** 2 * standardDeviation ** 2 / delta ** 2;
-    } else if (design === "paired-means") {
-      raw = (zAlpha + zPower) ** 2 * standardDeviation ** 2 / delta ** 2;
-    } else {
-      const first = Number(p1) / 100;
-      const second = Number(p2) / 100;
-      if (![first, second].every((value) => Number.isFinite(value) && value > 0 && value < 1) || first === second) {
-        return { error: t.errors.proportions };
-      }
-      const pooled = (first + second) / 2;
-      const numerator = zAlpha * Math.sqrt(2 * pooled * (1 - pooled)) +
-        zPower * Math.sqrt(first * (1 - first) + second * (1 - second));
-      raw = numerator ** 2 / (first - second) ** 2;
+    const calculated = calculateSampleSize({
+      design,
+      alpha: Number(alpha),
+      power: Number(power),
+      attrition: Number(attrition),
+      difference: Number(difference),
+      sd: Number(sd),
+      pairedSd: Number(pairedSd),
+      p1: Number(p1),
+      p2: Number(p2),
+    });
+    if ("error" in calculated) {
+      const message = calculated.error === "attrition" ? t.errors.attrition
+        : calculated.error === "proportions" ? t.errors.proportions
+        : calculated.error === "sd" ? t.errors.sd
+        : t.errors.difference;
+      return { error: message };
     }
-    if (!Number.isFinite(raw) || raw <= 0) return { error: t.errors.difference };
-    const base = Math.ceil(raw);
-    const adjusted = Math.ceil(base / (1 - loss / 100));
-    return { base, adjusted, total: design === "paired-means" ? adjusted : adjusted * 2 };
+    return calculated;
   }, [alpha, power, attrition, difference, sd, pairedSd, p1, p2, design, t.errors.attrition, t.errors.difference, t.errors.proportions, t.errors.sd]);
 
   const fieldClass = "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-800 outline-none focus:border-emerald-600";
