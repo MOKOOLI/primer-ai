@@ -36,7 +36,7 @@ const items: Record<Language, Item[]> = {
   ]
 };
 
-export function ResearchEthicsPlanner({ language = "en" }: { language?: Language }) {
+export function ResearchEthicsPlanner({ language = "en", onSummaryChange }: { language?: Language; onSummaryChange?: (value: string | null) => void }) {
   const fa = language === "fa";
   const data = items[language];
   const [project, setProject] = useState("");
@@ -85,6 +85,10 @@ export function ResearchEthicsPlanner({ language = "en" }: { language?: Language
 
   const groups = useMemo(() => [...new Set(data.map((item) => item.group))], [data]);
   const percent = Math.round((checked.length / data.length) * 100);
+  useEffect(() => {
+    const summary = checked.length || project || owner || dueDate ? JSON.stringify({ project: project || null, owner: owner || null, reviewTargetDate: dueDate || null, markedCompleteCount: checked.length, totalChecklistItems: data.length, checklist: data.map((item) => ({ id: item.id, group: item.group, label: item.label, markedComplete: checked.includes(item.id), note: notes[item.id] || null })) }) : null;
+    onSummaryChange?.(summary);
+  }, [checked, project, owner, dueDate, data, notes, onSummaryChange]);
   const toggle = (id: string) => setChecked((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
 
   return (
