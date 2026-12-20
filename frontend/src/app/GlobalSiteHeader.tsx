@@ -62,10 +62,10 @@ export default function GlobalSiteHeader() {
       const anchor = element?.closest("a[href]") as HTMLAnchorElement | null;
       if (!anchor) return;
       const rawHref = anchor.getAttribute("href");
-      if (!rawHref || rawHref.startsWith("#") || /^(mailto:|tel:|sms:|javascript:)/i.test(rawHref)) return;
+      if (!rawHref || anchor.hasAttribute("download") || rawHref.startsWith("#") || /^(mailto:|tel:|sms:|javascript:)/i.test(rawHref)) return;
       let destination: URL;
       try { destination = new URL(rawHref, window.location.origin); } catch { return; }
-      if (destination.origin !== window.location.origin) return;
+      if (destination.origin !== window.location.origin || destination.pathname.startsWith("/api/") || destination.pathname.startsWith("/_next/")) return;
       const activeLocale: Lang = isHome ? lang : pathname === "/fa" || pathname.startsWith("/fa/") ? "fa" : "en";
       if (activeLocale !== "fa" || destination.pathname === "/" || destination.pathname === "/fa" || destination.pathname.startsWith("/fa/")) return;
       const localizedPath = `/fa${destination.pathname}${destination.search}${destination.hash}`;
