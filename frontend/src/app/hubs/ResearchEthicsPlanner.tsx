@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Language = "en" | "fa";
 type Item = { id: string; group: string; label: string; note: string };
@@ -44,6 +44,45 @@ export function ResearchEthicsPlanner({ language = "en" }: { language?: Language
   const [dueDate, setDueDate] = useState("");
   const [checked, setChecked] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [restored, setRestored] = useState(false);
+  const storageKey = "bioaiflow:research-ethics-planner:v1:" + language;
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(storageKey);
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === "object") {
+          const value = parsed as { project?: unknown; owner?: unknown; dueDate?: unknown; checked?: unknown; notes?: unknown };
+          if (typeof value.project === "string") setProject(value.project);
+          if (typeof value.owner === "string") setOwner(value.owner);
+          if (typeof value.dueDate === "string") setDueDate(value.dueDate);
+          if (Array.isArray(value.checked)) setChecked(value.checked.filter((id): id is string => typeof id === "string" && data.some((item) => item.id === id)));
+          if (value.notes && typeof value.notes === "object" && !Array.isArray(value.notes)) {
+            const validNotes: Record<string, string> = {};
+            for (const [id, note] of Object.entries(value.notes)) {
+              if (data.some((item) => item.id === id) && typeof note === "string") validNotes[id] = note;
+            }
+            setNotes(validNotes);
+          }
+        }
+      }
+    } catch {
+      // Ignore unavailable or malformed browser storage and keep the planner usable.
+    } finally {
+      setRestored(true);
+    }
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      window.sessionStorage.setItem(storageKey, JSON.stringify({ project, owner, dueDate, checked, notes }));
+    } catch {
+      // Storage may be disabled or full; the in-memory planner remains available.
+    }
+  }, [storageKey, restored, project, owner, dueDate, checked, notes]);
+
   const groups = useMemo(() => [...new Set(data.map((item) => item.group))], [data]);
   const percent = Math.round((checked.length / data.length) * 100);
   const toggle = (id: string) => setChecked((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
@@ -88,11 +127,11 @@ export function ResearchEthicsPlanner({ language = "en" }: { language?: Language
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-slate-500">{fa ? (checked.length + " مورد از " + data.length + " مورد علامت‌گذاری شده است.") : (checked.length + " of " + data.length + " items marked.")}</p>
         <div className="flex gap-2">
-          <button type="button" onClick={() => { setChecked([]); setNotes({}); }} className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">{fa ? "پاک‌سازی وضعیت" : "Reset checklist"}</button>
+          <button type="button" onClick={() => { setChecked([]); setNotes({}); setProject(""); setOwner(""); setDueDate(""); try { window.sessionStorage.removeItem(storageKey); } catch { /* Ignore unavailable storage. */ } }} className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">{fa ? "پاک‌سازی وضعیت" : "Reset checklist"}</button>
           <button type="button" onClick={() => window.print()} className="rounded-xl bg-violet-800 px-4 py-2.5 text-xs font-bold text-white hover:bg-violet-900">{fa ? "چاپ / ذخیره PDF" : "Print / Save PDF"}</button>
         </div>
       </div>
-      <p className="text-[11px] leading-6 text-slate-400">{fa ? "اطلاعات این ابزار در همین نشست مرورگر نگهداری می‌شود و به حساب کاربری یا پایگاه داده متصل نیست؛ پیش از بستن صفحه، خروجی چاپی تهیه کنید." : "This tool keeps its working state in the current browser session only and is not connected to an account or database. Print a copy before closing the page."}</p>
+      <p className="text-[11px] leading-6 text-slate-400">{fa ? "اطلاعات این ابزار در فضای موقت همین نشست مرورگر ذخیره می‌شود و به حساب کاربری یا پایگاه داده متصل نیست؛ با پایان نشست ممکن است پاک شود. پیش از بستن صفحه، خروجی چاپی تهیه کنید." : "This tool saves its working state in temporary browser session storage and is not connected to an account or database. It may be cleared when the browser session ends. Print a copy before closing the page."}</p>
     </section>
   );
 }
