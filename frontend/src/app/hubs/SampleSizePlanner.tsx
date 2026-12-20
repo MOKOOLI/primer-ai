@@ -37,6 +37,8 @@ const copy = {
     pairsUnit: "pairs",
     estimate: "Approximate normal-theory estimate",
     resultHint: "Round up to whole participants. Attrition adjustment is n / (1 − attrition).",
+    studyName: "Study / protocol title (optional)", print: "Print calculation report", reportTitle: "Sample-size calculation report",
+    method: "Calculation method", inputs: "Planning inputs", outcome: "Estimated sample size", generated: "Prepared from the current planner inputs",
   },
   fa: {
     eyebrow: "برنامه‌ریزی مقدماتی آمار زیستی",
@@ -68,6 +70,8 @@ const copy = {
     pairsUnit: "زوج",
     estimate: "برآورد تقریبی بر پایه تقریب نرمال",
     resultHint: "حجم نمونه به عدد صحیح بالاتر گرد می‌شود. تعدیل ریزش با فرمول n / (1 − درصد ریزش) انجام می‌شود.",
+    studyName: "عنوان مطالعه / پروتکل (اختیاری)", print: "چاپ گزارش محاسبه", reportTitle: "گزارش محاسبه حجم نمونه",
+    method: "روش محاسبه", inputs: "ورودی‌های برنامه‌ریزی", outcome: "حجم نمونه برآوردشده", generated: "بر اساس ورودی‌های فعلی برنامه‌ریز تهیه شده است",
   },
 } as const;
 
@@ -75,6 +79,7 @@ export function SampleSizePlanner({ language = "en" }: { language?: Language }) 
   const fa = language === "fa";
   const t = copy[language];
   const [design, setDesign] = useState<Design>("independent-means");
+  const [studyName, setStudyName] = useState("");
   const [alpha, setAlpha] = useState("0.05");
   const [power, setPower] = useState("0.8");
   const [attrition, setAttrition] = useState("10");
@@ -119,6 +124,7 @@ export function SampleSizePlanner({ language = "en" }: { language?: Language }) 
       <p className="mt-3 max-w-4xl text-sm leading-8 text-slate-600">{t.intro}</p>
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <label className={labelClass}>{t.studyName}<input type="text" value={studyName} onChange={(event) => setStudyName(event.target.value)} maxLength={140} className={fieldClass} /></label>
         <label className={labelClass}>{t.design}<select value={design} onChange={(event) => setDesign(event.target.value as Design)} className={fieldClass}>{t.designs.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className={labelClass}>{t.alpha}<select value={alpha} onChange={(event) => setAlpha(event.target.value)} className={fieldClass}><option value="0.05">0.05</option><option value="0.01">0.01</option></select></label>
         <label className={labelClass}>{t.power}<select value={power} onChange={(event) => setPower(event.target.value)} className={fieldClass}><option value="0.8">80%</option><option value="0.9">90%</option><option value="0.95">95%</option></select></label>
@@ -142,6 +148,56 @@ export function SampleSizePlanner({ language = "en" }: { language?: Language }) 
         </>}
       </div>
 
+      <div className="sample-size-print mt-5 rounded-2xl border border-slate-200 bg-white p-5 md:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.16em] text-emerald-700">BioAIFlow · Research Development &amp; Validation</p>
+            <h3 className="mt-2 text-lg font-extrabold text-[#102b3b]">{t.reportTitle}</h3>
+            {studyName.trim() && <p className="mt-1 text-sm font-semibold text-slate-700">{studyName.trim()}</p>}
+            <p className="mt-1 text-xs text-slate-500">{t.generated}</p>
+          </div>
+          <button type="button" onClick={() => window.print()} className="sample-size-no-print rounded-full bg-[#102b3b] px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800">{t.print}</button>
+        </div>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl bg-slate-50 p-4">
+            <h4 className="text-xs font-bold text-slate-800">{t.inputs}</h4>
+            <dl className="mt-3 space-y-2 text-xs leading-6 text-slate-600">
+              <div className="flex justify-between gap-3"><dt>{t.design}</dt><dd className="text-end font-semibold text-slate-800">{t.designs.find(([value]) => value === design)?.[1]}</dd></div>
+              <div className="flex justify-between gap-3"><dt>{t.alpha}</dt><dd className="font-semibold text-slate-800">{alpha}</dd></div>
+              <div className="flex justify-between gap-3"><dt>{t.power}</dt><dd className="font-semibold text-slate-800">{Number(power) * 100}%</dd></div>
+              <div className="flex justify-between gap-3"><dt>{t.attrition}</dt><dd className="font-semibold text-slate-800">{attrition}%</dd></div>
+              {design !== "two-proportions" && <div className="flex justify-between gap-3"><dt>{t.difference}</dt><dd className="font-semibold text-slate-800">{difference}</dd></div>}
+              {design === "independent-means" && <div className="flex justify-between gap-3"><dt>{t.sd}</dt><dd className="font-semibold text-slate-800">{sd}</dd></div>}
+              {design === "paired-means" && <div className="flex justify-between gap-3"><dt>{t.pairedSd}</dt><dd className="font-semibold text-slate-800">{pairedSd}</dd></div>}
+              {design === "two-proportions" && <><div className="flex justify-between gap-3"><dt>{t.p1}</dt><dd className="font-semibold text-slate-800">{p1}%</dd></div><div className="flex justify-between gap-3"><dt>{t.p2}</dt><dd className="font-semibold text-slate-800">{p2}%</dd></div></>}
+            </dl>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+            <h4 className="text-xs font-bold text-slate-800">{t.outcome}</h4>
+            {"error" in result ? <p className="mt-3 text-sm font-semibold text-rose-800">{result.error}</p> : <dl className="mt-3 space-y-3 text-xs">
+              <div><dt className="text-slate-600">{design === "paired-means" ? t.pairs : t.perGroup}</dt><dd className="mt-1 text-2xl font-black tabular-nums text-[#102b3b]">{result.base.toLocaleString(fa ? "fa-IR" : "en-US")}</dd></div>
+              <div><dt className="text-slate-600">{design === "paired-means" ? t.pairs : t.adjusted}</dt><dd className="mt-1 text-2xl font-black tabular-nums text-emerald-800">{result.adjusted.toLocaleString(fa ? "fa-IR" : "en-US")}</dd></div>
+              {design !== "paired-means" && <div><dt className="text-slate-600">{t.total}</dt><dd className="mt-1 text-2xl font-black tabular-nums text-[#102b3b]">{result.total.toLocaleString(fa ? "fa-IR" : "en-US")}</dd></div>}
+            </dl>}
+          </div>
+        </div>
+        <div className="mt-4 border-t border-slate-200 pt-4">
+          <h4 className="text-xs font-bold text-slate-800">{t.method}</h4>
+          <p className="mt-2 text-xs leading-6 text-slate-600">{design === "independent-means" ? t.independentFormula : design === "paired-means" ? t.pairedFormula : t.proportionFormula}</p>
+          <p className="mt-2 text-xs leading-6 text-slate-500">{t.assumptions}</p>
+          <p className="mt-3 text-xs leading-6 text-amber-900">{t.note}</p>
+        </div>
+      </div>
+      <style jsx global>{`
+        @media print {
+          @page { size: A4; margin: 14mm; }
+          body * { visibility: hidden !important; }
+          .sample-size-print, .sample-size-print * { visibility: visible !important; }
+          .sample-size-print { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; border: 0 !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
+          .sample-size-no-print { display: none !important; }
+          .sample-size-print { color: #172b3a !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+        }
+      `}</style>
       <details className="mt-5 rounded-2xl border border-slate-200 p-4">
         <summary className="cursor-pointer text-sm font-bold text-[#102b3b]">{t.formula}</summary>
         <p className="mt-3 text-sm leading-7 text-slate-600">{design === "independent-means" ? t.independentFormula : design === "paired-means" ? t.pairedFormula : t.proportionFormula}</p>
