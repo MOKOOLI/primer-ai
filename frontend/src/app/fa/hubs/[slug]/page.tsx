@@ -40,13 +40,13 @@ export default async function PersianHubDetail({params}:{params:Promise<{slug:st
 {slug==="research-development-validation"&&<ResearchDesignAssistant language="fa" />}
 {slug==="research-development-validation"&&<AssayValidationPlanner language="fa" />}
 {slug==="research-development-validation"&&<ResearchQualityToolkit language="fa" />}
-        {slug==="research-development-validation"&&<ManuscriptReadinessToolkit language="fa" />
-        <ScientificEvidenceChecker language="fa" />
-        <ResearchProtocolSOPBuilder language="fa" />
-        <ResearchProjectTracker language="fa" />
-        <ResearchDatasetCatalog language="fa" />
-        <ResearchDecisionLog language="fa" />
-        <ResearchRiskRegister language="fa" />}
+{slug==="research-development-validation"&&<ManuscriptReadinessToolkit language="fa" />}
+{slug==="research-development-validation"&&<ScientificEvidenceChecker language="fa" />}
+{slug==="research-development-validation"&&<ResearchProtocolSOPBuilder language="fa" />}
+{slug==="research-development-validation"&&<ResearchProjectTracker language="fa" />}
+{slug==="research-development-validation"&&<ResearchDatasetCatalog language="fa" />}
+{slug==="research-development-validation"&&<ResearchDecisionLog language="fa" />}
+{slug==="research-development-validation"&&<ResearchRiskRegister language="fa" />}
 {slug==="research-development-validation"&&<section className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
 <div className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8"><p className="text-[10px] font-bold tracking-wider text-emerald-700">اعتبارسنجی یعنی شواهد، نه یک برچسب</p><h2 className="mt-2 text-xl font-black text-[#102b3b]">چهار سطح شواهد را از هم جدا کنید</h2><div className="mt-5 space-y-4">
 {[["راستی‌آزمایی نرم‌افزار","آیا کد طبق مشخصات و روی آزمون‌ها و موارد مرجع تعریف‌شده رفتار می‌کند؟"],["اعتبارسنجی تحلیلی یا روش","آیا روش، معیارهای عملکرد متناسب با هدف مانند دقت، صحت، دامنه، حساسیت یا استحکام را در صورت ارتباط برآورده می‌کند؟"],["اعتبارسنجی زیستی یا تجربی","آیا آزمایش‌های مستقل، ادعای زیستی یا عملکرد آزمون را در شرایط مشخص پشتیبانی می‌کنند؟"],["تکرار مستقل","آیا یافته در اجرای دیگر، توسط اپراتور دیگر، آزمایشگاه دیگر یا مجموعه‌داده مستقل، متناسب با موضوع، بازتولید می‌شود؟"]].map(([t,d],i)=><div key={t} className="flex gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emerald-50 text-xs font-black text-emerald-800">۰{i+1}</span><div><h3 className="text-sm font-bold text-[#102b3b]">{t}</h3><p className="mt-1 text-sm leading-7 text-slate-600">{d}</p></div></div>)}
