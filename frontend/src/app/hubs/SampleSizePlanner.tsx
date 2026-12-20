@@ -55,7 +55,7 @@ const copy = {
     proportionFormula: "Two independent proportions, equal allocation, normal approximation with pooled null variance.",
     assumptions: "Assumptions: normal approximation, independent observations (except paired design), equal group sizes, fixed alpha and target power. No continuity correction, clustering, multiplicity, interim analysis or finite-population correction is included.",
     note: "Planning estimate only. Confirm the outcome distribution, estimand, test, allocation ratio, variance assumptions, missing-data strategy and analysis with a qualified biostatistician before protocol approval. For clustered, survival, repeated-measures, non-inferiority or multi-arm designs, use a design-specific method.",
-    errors: { difference: "Enter a positive meaningful difference.", sd: "Enter a positive standard deviation.", proportions: "Enter two percentages from 0 to 100 that are not equal.", attrition: "Attrition must be between 0 and 50%." },
+    errors: { difference: "Enter a positive meaningful difference.", sd: "Enter a positive standard deviation.", proportions: "Enter two different percentages strictly between 0 and 100.", attrition: "Attrition must be between 0 and 50%." },
     subjects: "participants",
     pairsUnit: "pairs",
     estimate: "Approximate normal-theory estimate",
@@ -86,7 +86,7 @@ const copy = {
     proportionFormula: "مقایسه دو نسبت مستقل با تخصیص برابر و تقریب نرمال با واریانس تجمیعی تحت فرض صفر.",
     assumptions: "فرض‌ها: تقریب نرمال، استقلال مشاهدات (به‌جز طراحی زوجی)، اندازه برابر گروه‌ها، آلفا و توان ثابت. تصحیح پیوستگی، خوشه‌بندی، تعدد آزمون‌ها، تحلیل میانی و تصحیح جامعه محدود لحاظ نشده‌اند.",
     note: "این فقط برآورد برنامه‌ریزی است. پیش از تصویب پروتکل، توزیع پیامد، کمیت مورد برآورد، آزمون، نسبت تخصیص، فرض‌های واریانس، راهبرد داده گمشده و تحلیل را با متخصص آمار زیستی بررسی کنید. برای طرح‌های خوشه‌ای، بقا، اندازه‌گیری مکرر، عدم‌کمتری یا چندبازویی باید از روش اختصاصی استفاده شود.",
-    errors: { difference: "اختلاف دارای اهمیت باید عددی مثبت باشد.", sd: "انحراف معیار باید عددی مثبت باشد.", proportions: "دو درصد بین صفر تا صد و نابرابر وارد کنید.", attrition: "ریزش باید بین صفر تا ۵۰ درصد باشد." },
+    errors: { difference: "اختلاف دارای اهمیت باید عددی مثبت باشد.", sd: "انحراف معیار باید عددی مثبت باشد.", proportions: "دو درصد متفاوت و بزرگ‌تر از صفر و کوچک‌تر از صد وارد کنید.", attrition: "ریزش باید بین صفر تا ۵۰ درصد باشد." },
     subjects: "نفر",
     pairsUnit: "زوج",
     estimate: "برآورد تقریبی بر پایه تقریب نرمال",
@@ -125,7 +125,7 @@ export function SampleSizePlanner({ language = "en" }: { language?: Language }) 
     } else {
       const first = Number(p1) / 100;
       const second = Number(p2) / 100;
-      if (![first, second].every((value) => Number.isFinite(value) && value >= 0 && value <= 1) || first === second) {
+      if (![first, second].every((value) => Number.isFinite(value) && value > 0 && value < 1) || first === second) {
         return { error: t.errors.proportions };
       }
       const pooled = (first + second) / 2;
@@ -166,10 +166,10 @@ export function SampleSizePlanner({ language = "en" }: { language?: Language }) 
       <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
         {"error" in result ? <p role="alert" className="text-sm font-semibold text-rose-800">{result.error}</p> : <>
           <p className="text-[10px] font-bold uppercase tracking-[.16em] text-emerald-800">{t.estimate}</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className={"mt-4 grid gap-3 " + (design === "paired-means" ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
             <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">{design === "paired-means" ? t.pairs : t.perGroup}</p><p className="mt-2 text-3xl font-black tabular-nums text-[#102b3b]">{result.base.toLocaleString(fa ? "fa-IR" : "en-US")}</p></div>
             <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">{design === "paired-means" ? t.pairs : t.adjusted}</p><p className="mt-2 text-3xl font-black tabular-nums text-emerald-800">{result.adjusted.toLocaleString(fa ? "fa-IR" : "en-US")}</p></div>
-            <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">{t.total}</p><p className="mt-2 text-3xl font-black tabular-nums text-[#102b3b]">{result.total.toLocaleString(fa ? "fa-IR" : "en-US")}</p></div>
+            {design !== "paired-means" && <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">{t.total}</p><p className="mt-2 text-3xl font-black tabular-nums text-[#102b3b]">{result.total.toLocaleString(fa ? "fa-IR" : "en-US")}</p></div>}
           </div>
           <p className="mt-3 text-xs leading-6 text-slate-600">{t.resultHint}</p>
         </>}
