@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HubText } from "../HubText";
 import { ResearchBriefBuilder } from "../ResearchBriefBuilder";
 import { ResearchDesignAssistant } from "../ResearchDesignAssistant";
+import { SampleSizePlanner } from "../SampleSizePlanner";
 import { AssayValidationPlanner } from "../AssayValidationPlanner";
 import { ResearchQualityToolkit } from "../ResearchQualityToolkit";
 import { ManuscriptReadinessToolkit } from "../ManuscriptReadinessToolkit";
@@ -110,6 +111,7 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
         </section>}
         {hub.slug === "research-development-validation" && <ResearchBriefBuilder language="en" />}
         {hub.slug === "research-development-validation" && <ResearchDesignAssistant language="en" />}
+        {hub.slug === "research-development-validation" && <SampleSizePlanner language="en" />}
         {hub.slug === "research-development-validation" && <AssayValidationPlanner language="en" />}
         {hub.slug === "research-development-validation" && <ResearchQualityToolkit language="en" />}
         {hub.slug === "research-development-validation" && <ManuscriptReadinessToolkit language="en" />}
