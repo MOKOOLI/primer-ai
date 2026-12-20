@@ -12,7 +12,6 @@ import { ScientificEvidenceChecker } from "../../../hubs/ScientificEvidenceCheck
 import { ResearchProtocolSOPBuilder } from "../../../hubs/ResearchProtocolSOPBuilder";
 import { ResearchProjectTracker } from "../../../hubs/ResearchProjectTracker";
 import { ResearchDatasetCatalog } from "../../../hubs/ResearchDatasetCatalog";
-import { ResearchDecisionLog } from "../../../hubs/ResearchDecisionLog";
 import { ResearchRiskRegister } from "../../../hubs/ResearchRiskRegister";
 import { ResearchEthicsPlanner } from "../../../hubs/ResearchEthicsPlanner";
 import { getHub,hubs } from "../../../hubs/hub-data";
@@ -51,7 +50,6 @@ export default async function PersianHubDetail({params}:{params:Promise<{slug:st
 {slug==="research-development-validation"&&<ResearchProtocolSOPBuilder language="fa" />}
 {slug==="research-development-validation"&&<ResearchProjectTracker language="fa" />}
 {slug==="research-development-validation"&&<ResearchDatasetCatalog language="fa" />}
-{slug==="research-development-validation"&&<ResearchDecisionLog language="fa" />}
 {slug==="research-development-validation"&&<ResearchRiskRegister language="fa" />}
 {slug==="research-development-validation"&&<ResearchEthicsPlanner language="fa" />}
 {slug==="research-development-validation"&&<section className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
