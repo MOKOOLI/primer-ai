@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Language = "en" | "fa";
 type Status = "planned" | "active" | "blocked" | "done";
@@ -14,7 +14,7 @@ const statusLabels: Record<Language, Record<Status, string>> = {
   fa: { planned: "برنامه‌ریزی‌شده", active: "در حال انجام", blocked: "مسدود", done: "انجام‌شده" },
 };
 const initialTask = (id: number, language: Language): Task => ({ id, title: "", phase: phases[language][0], owner: "", due: "", status: "planned", note: "" });
-export function ResearchProjectTracker({ language = "en" }: { language?: Language }) {
+export function ResearchProjectTracker({ language = "en", onSummaryChange }: { language?: Language; onSummaryChange?: (value: string | null) => void }) {
   const fa = language === "fa";
   const [project, setProject] = useState("");
   const [objective, setObjective] = useState("");
@@ -27,6 +27,10 @@ export function ResearchProjectTracker({ language = "en" }: { language?: Languag
   const done = useMemo(() => tasks.filter((task) => task.status === "done").length, [tasks]);
   const blocked = tasks.filter((task) => task.status === "blocked");
   const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+  useEffect(() => {
+    const summary = project || objective || tasks.length ? JSON.stringify({ project: project || null, objective: objective || null, lead: lead || null, start: start || null, target: target || null, taskCounts: { total: tasks.length, done, blocked: blocked.length }, tasks: tasks.map(({ id, ...task }) => task) }) : null;
+    onSummaryChange?.(summary);
+  }, [project, objective, lead, start, target, tasks, done, blocked.length, onSummaryChange]);
   const title = fa ? "رهگیر پروژه و آزمایش پژوهشی" : "Research Project & Experiment Tracker";
   const update = (id: number, patch: Partial<Task>) => { setTasks((current) => current.map((task) => task.id === id ? { ...task, ...patch } : task)); setReviewed(false); };
   const report = [
