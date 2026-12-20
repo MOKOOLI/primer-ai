@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Lang = "en" | "fa";
 type Access = "public" | "restricted" | "controlled";
@@ -12,12 +12,16 @@ const labels = {
 };
 const accessValues: Access[] = ["public", "restricted", "controlled"];
 const stateValues: DataState[] = ["raw", "processed", "derived", "archived"];
-export function ResearchDatasetCatalog({ language = "en" }: { language?: Lang }) {
+export function ResearchDatasetCatalog({ language = "en", onSummaryChange }: { language?: Lang; onSummaryChange?: (value: string | null) => void }) {
  const fa = language === "fa"; const t = labels[language];
  const [items, setItems] = useState<Dataset[]>([]); const [nextId, setNextId] = useState(1);
  const [review, setReview] = useState(false);
  const update = (id: number, patch: Partial<Dataset>) => setItems(old => old.map(item => item.id === id ? { ...item, ...patch } : item));
  const completeness = useMemo(() => items.length ? Math.round(items.reduce((sum, item) => sum + [item.name,item.source,item.version,item.date,item.license,item.variables].filter(x => x.trim()).length / 6, 0) / items.length * 100) : 0, [items]);
+ useEffect(() => {
+  const summary = items.length ? JSON.stringify({ datasetCount: items.length, metadataCompletenessPercent: completeness, datasets: items.map(({ id, ...item }) => ({ name: item.name || null, source: item.source || null, version: item.version || null, date: item.date || null, access: item.access, lifecycleState: item.state, license: item.license || null, variables: item.variables || null, notes: item.notes || null })) }) : null;
+  onSummaryChange?.(summary);
+ }, [items, completeness, onSummaryChange]);
  const report = [`# ${t.report}`, ...items.map((x,i)=>[`\n## ${i+1}. ${x.name || t.noValue}`,`- ${t.source}: ${x.source || t.noValue}`,`- ${t.version}: ${x.version || t.noValue}`,`- ${t.date}: ${x.date || t.noValue}`,`- ${t.access}: ${t[x.access]}`,`- ${t.state}: ${t[x.state]}`,`- ${t.license}: ${x.license || t.noValue}`,`- ${t.variables}: ${x.variables || t.noValue}`,`- ${t.notes}: ${x.notes || t.noValue}`].join("\n"))].join("\n");
  const copy = async () => { try { await navigator.clipboard.writeText(report); } catch { /* Clipboard can be unavailable in insecure contexts. */ } };
  return <section dir={fa ? "rtl" : "ltr"} lang={language} aria-labelledby="dataset-catalog-title" className="rounded-3xl border border-emerald-200 bg-white p-5 shadow-sm md:p-8">
