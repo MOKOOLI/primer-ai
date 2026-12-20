@@ -50,8 +50,8 @@ export function calculateSampleSize(input) {
   if (design === "independent-means" || design === "paired-means") {
     const delta = input.difference;
     const standardDeviation = design === "paired-means" ? input.pairedSd : input.sd;
-    if (!Number.isFinite(delta) || delta <= 0) return {error:"difference"};
-    if (!Number.isFinite(standardDeviation) || standardDeviation <= 0) return {error:"sd"};
+    if (typeof delta !== "number" || !Number.isFinite(delta) || delta <= 0) return {error:"difference"};
+    if (typeof standardDeviation !== "number" || !Number.isFinite(standardDeviation) || standardDeviation <= 0) return {error:"sd"};
     raw = (design === "independent-means" ? 2 : 1) * (zAlpha+zPower)**2 * standardDeviation**2 / delta**2;
   } else {
     const first = Number(input.p1)/100, second = Number(input.p2)/100;
