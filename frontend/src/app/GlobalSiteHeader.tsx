@@ -42,7 +42,9 @@ export default function GlobalSiteHeader() {
         else setLang("fa");
       } catch { setLang("fa"); }
     } else {
-      setLang(pathname === "/fa" || pathname.startsWith("/fa/") ? "fa" : "en");
+      const routeLang: Lang = pathname === "/fa" || pathname.startsWith("/fa/") ? "fa" : "en";
+      setLang(routeLang);
+      try { window.localStorage.setItem("lang", routeLang); } catch {}
     }
   }, [isHome, pathname]);
 
