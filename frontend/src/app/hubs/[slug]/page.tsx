@@ -8,7 +8,7 @@ const palettes: Record<string, { accent: string; pale: string; mark: string }> =
   bioinformatics: { accent: "#087f8c", pale: "#d8f3ef", mark: "⌘" },
   "molecular-biology": { accent: "#4772bd", pale: "#e1eafa", mark: "DNA" },
   pharma: { accent: "#9b6b32", pale: "#f6ead7", mark: "Rx" },
-  "cell-gene-therapy": { accent: "#258568", pale: "#dff2e8", mark: "◉" },
+  "research-development-validation": { accent: "#387b69", pale: "#e0f1e9", mark: "✓" },
   "research-education": { accent: "#8064b4", pale: "#eee7fa", mark: "✳" },
   collaboration: { accent: "#477d9a", pale: "#e0eff5", mark: "↗" },
 };
