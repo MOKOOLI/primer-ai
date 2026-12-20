@@ -2056,7 +2056,13 @@ export default function Home() {
         setView("app");
         sessionStorage.setItem("pa_view", "app");
       }
-      const l = localStorage.getItem("lang"); if (l === "fa" || l === "en") setLang(l);
+      const requestedLang = new URLSearchParams(window.location.search).get("lang");
+       const savedLang = localStorage.getItem("lang");
+       const nextLang = requestedLang === "fa" || requestedLang === "en" ? requestedLang : savedLang;
+       if (nextLang === "fa" || nextLang === "en") {
+         setLang(nextLang);
+         if (requestedLang === "fa" || requestedLang === "en") localStorage.setItem("lang", requestedLang);
+       }
       apiFetch("/config", null).then(setConfig).catch(() => {});
     }, 0);
     return () => window.clearTimeout(timer);
