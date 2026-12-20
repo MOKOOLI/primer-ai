@@ -13,7 +13,7 @@ const statusLabels: Record<Language, Record<Status, string>> = {
   en: { planned: "Planned", active: "In progress", blocked: "Blocked", done: "Done" },
   fa: { planned: "برنامه‌ریزی‌شده", active: "در حال انجام", blocked: "مسدود", done: "انجام‌شده" },
 };
-const initialTask = (id: number): Task => ({ id, title: "", phase: "Question & objectives", owner: "", due: "", status: "planned", note: "" });
+const initialTask = (id: number, language: Language): Task => ({ id, title: "", phase: phases[language][0], owner: "", due: "", status: "planned", note: "" });
 export function ResearchProjectTracker({ language = "en" }: { language?: Language }) {
   const fa = language === "fa";
   const [project, setProject] = useState("");
@@ -51,7 +51,7 @@ export function ResearchProjectTracker({ language = "en" }: { language?: Languag
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-lg font-extrabold text-[#102b3b]">{fa ? "وظایف و مراحل" : "Tasks & stages"}</h3>
-        <button type="button" onClick={() => { setTasks((current) => [...current, initialTask(nextId)]); setNextId((value) => value + 1); setReviewed(false); }} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-900">{fa ? "+ افزودن وظیفه" : "+ Add task"}</button>
+        <button type="button" onClick={() => { setTasks((current) => [...current, initialTask(nextId, language)]); setNextId((value) => value + 1); setReviewed(false); }} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-900">{fa ? "+ افزودن وظیفه" : "+ Add task"}</button>
       </div>
       {tasks.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500">{fa ? "هنوز وظیفه‌ای ثبت نشده است. برای شروع یک وظیفه اضافه کنید." : "No tasks yet. Add a task to start tracking the project."}</p> :
         <div className="mt-4 space-y-3">{tasks.map((task, index) => <article key={task.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
