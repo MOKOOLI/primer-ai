@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-const SITE = "https://www.bioaiflow.ir";
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const URL = SITE + "/learn/qpcr-primer-design-guide";
 
 export const metadata: Metadata = {
