@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Language = "en" | "fa";
 type StudyType = "randomized" | "observational" | "systematic-review" | "review-protocol" | "animal" | "diagnostic" | "prediction" | "case-report" | "qualitative" | "economic" | "other";
@@ -42,11 +42,15 @@ const copy = {
   },
 } as const;
 
-export function ReportingGuidelineSelector({ language = "en" }: { language?: Language }) {
+export function ReportingGuidelineSelector({ language = "en", onGuidelineChange }: { language?: Language; onGuidelineChange?: (summary: string | null) => void }) {
   const fa = language === "fa";
   const t = copy[language];
   const [studyType, setStudyType] = useState<StudyType | "">("");
   const selected = studyType ? guidance[studyType] : null;
+
+  useEffect(() => {
+    onGuidelineChange?.(selected ? `${selected.code} — ${selected.name}` : null);
+  }, [onGuidelineChange, selected]);
 
   return (
     <section dir={fa ? "rtl" : "ltr"} lang={language} aria-labelledby="reporting-guideline-selector-title" className="rounded-3xl border border-cyan-200 bg-white p-5 shadow-sm md:p-8">
