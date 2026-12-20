@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-const SITE_URL = "https://www.bioaiflow.ir";
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const PAGE_URL = SITE_URL + "/learn/qpcr-delta-delta-ct-guide";
 export const metadata: Metadata = {
  title: "ΔΔCt Method for RT-qPCR: Formula & Worked Example",
  description: "Understand the RT-qPCR ΔΔCt formula with a worked fold-change example, reference-gene normalization, efficiency assumptions and quality controls.",
- alternates: { canonical: "/learn/qpcr-delta-delta-ct-guide" },
+ alternates: { canonical: "/learn/qpcr-delta-delta-ct-guide", languages: { en: "/learn/qpcr-delta-delta-ct-guide", fa: "/fa/learn/qpcr-delta-delta-ct-guide" } },
  openGraph: { type: "article", url: PAGE_URL, title: "RT-qPCR ΔΔCt Method: Formula and Example | BioAIFlow", description: "Follow the comparative Ct calculation and review the assumptions and controls behind relative expression." }
 };
 const jsonLd = { "@context": "https://schema.org", "@graph": [

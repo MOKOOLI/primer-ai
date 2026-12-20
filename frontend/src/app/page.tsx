@@ -7,7 +7,7 @@ import Link from "next/link";
 import PharmaResearchTab from "./PharmaResearchTab";
 import BioToolsPanel from "./BioToolsPanel";
 import type { Lang } from "./i18n";
-import { LANGUAGES, isRtl, isLang, EXTRA_T, EXTRA_TUT, EXTRA_LANDING } from "./i18n";
+import { LANGUAGES, isRtl, EXTRA_T, EXTRA_TUT, EXTRA_LANDING } from "./i18n";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
@@ -1720,7 +1720,7 @@ function LangSelect({ lang, setLang, label }: { lang: Lang; setLang: (l: Lang) =
   return (
     <select aria-label={label} value={lang} onChange={(e) => setLang(e.target.value as Lang)}
       className="cursor-pointer rounded-full bg-white/10 px-3 py-1.5 font-semibold text-white ring-1 ring-white/15 hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-[#5ef0a8]">
-      {LANGUAGES.map((l) => <option key={l.code} value={l.code} className="text-slate-900">{l.label}</option>)}
+      {LANGUAGES.filter((l) => l.code === "fa" || l.code === "en").map((l) => <option key={l.code} value={l.code} className="text-slate-900">{l.label}</option>)}
     </select>
   );
 }
@@ -2015,11 +2015,11 @@ export default function Home() {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("lang");
-      if (saved && ["fa", "en", "de", "fr", "ru", "ar", "zh"].includes(saved)) setLang(saved as Lang);
+      if (saved === "fa" || saved === "en") setLang(saved);
     } catch {}
     const syncLanguage = (event: Event) => {
       const next = (event as CustomEvent<Lang>).detail;
-      if (["fa", "en", "de", "fr", "ru", "ar", "zh"].includes(next)) setLang(next);
+      if (next === "fa" || next === "en") setLang(next);
     };
     window.addEventListener("bioaiflow:language-change", syncLanguage);
     return () => window.removeEventListener("bioaiflow:language-change", syncLanguage);
@@ -2056,7 +2056,13 @@ export default function Home() {
         setView("app");
         sessionStorage.setItem("pa_view", "app");
       }
-      const l = localStorage.getItem("lang"); if (isLang(l)) setLang(l);
+      const requestedLang = new URLSearchParams(window.location.search).get("lang");
+       const savedLang = localStorage.getItem("lang");
+       const nextLang = requestedLang === "fa" || requestedLang === "en" ? requestedLang : savedLang;
+       if (nextLang === "fa" || nextLang === "en") {
+         setLang(nextLang);
+         if (requestedLang === "fa" || requestedLang === "en") localStorage.setItem("lang", requestedLang);
+       }
       apiFetch("/config", null).then(setConfig).catch(() => {});
     }, 0);
     return () => window.clearTimeout(timer);

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-const SITE = "https://www.bioaiflow.ir";
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const URL = SITE + "/learn/qpcr-primer-design-guide";
 
 export const metadata: Metadata = {
   title: "qPCR Primer Design: Amplicon, Specificity & Validation",
   description: "Learn qPCR primer design, including amplicon size, Tm, GC content, exon context, specificity checks, amplification efficiency and assay controls.",
-  alternates: { canonical: "/learn/qpcr-primer-design-guide" },
+  alternates: { canonical: "/learn/qpcr-primer-design-guide", languages: { en: "/learn/qpcr-primer-design-guide", fa: "/fa/learn/qpcr-primer-design-guide" } },
   twitter: {
     card: "summary_large_image",
     title: "qPCR Primer Design: Practical Guidelines | BioAIFlow",

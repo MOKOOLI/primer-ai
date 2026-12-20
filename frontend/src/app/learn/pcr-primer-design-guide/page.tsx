@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-const SITE_URL = "https://www.bioaiflow.ir";
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const PAGE_URL = SITE_URL + "/learn/pcr-primer-design-guide";
 
 export const metadata: Metadata = {
   title: "PCR Primer Design Guide: Tm, GC%, Specificity & Tools",
   description: "Learn how to design PCR primers online. Review primer length, Tm, GC content, amplicon size and specificity, then validate candidates with a practical workflow.",
-  alternates: { canonical: "/learn/pcr-primer-design-guide" },
+  alternates: { canonical: "/learn/pcr-primer-design-guide", languages: { en: "/learn/pcr-primer-design-guide", fa: "/fa/learn/pcr-primer-design-guide" } },
   twitter: {
     card: "summary_large_image",
     title: "Online PCR Primer Design: A Practical Guide | BioAIFlow",
