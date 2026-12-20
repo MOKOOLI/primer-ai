@@ -30,9 +30,6 @@ export default function GlobalSiteHeader() {
     if (targetLang !== "fa" || href === "/") return href;
     return `/fa${href}`;
   };
-  const isLearnRoute = pathname === "/learn" || pathname.startsWith("/learn/") || pathname === "/fa/learn" || pathname.startsWith("/fa/learn/");
-  const isToolRoute = pathname.startsWith("/tools/") || pathname.startsWith("/fa/tools/");
-  const isHubRoute = pathname === "/hubs" || pathname.startsWith("/hubs/") || pathname === "/fa/hubs" || pathname.startsWith("/fa/hubs/");
   const [lang, setLang] = useState<Lang>("fa");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
