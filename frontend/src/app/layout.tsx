@@ -110,6 +110,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const requestHeaders = await headers();
   const locale = requestHeaders.get("x-bioaiflow-locale") === "fa" ? "fa" : "en";
   const direction = locale === "fa" ? "rtl" : "ltr";
+  const localizedHref = (href: string) => locale === "fa" && href !== "/" && !href.startsWith("/fa/") ? `/fa${href}` : href;
   return (
     <html
       lang={locale}
@@ -124,16 +125,16 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <Suspense fallback={<div className="h-[68px] border-b border-slate-200 bg-white" />}><GlobalSiteHeader /></Suspense>
         {children}
         <footer className="border-t border-slate-200 bg-white px-4 py-6 text-sm text-slate-600">
-          <nav aria-label="BioAIFlow resources" className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
-            <Link href="/hubs" className="font-bold text-emerald-800 underline underline-offset-4">Explore BioAIFlow Hubs</Link>
-            <Link href="/methodology" className="underline underline-offset-4">Scientific Methodology</Link>
-            <Link href="/scientific-quality" className="underline underline-offset-4">Scientific Quality</Link>
-            <Link href="/orders" className="underline underline-offset-4">Research Services</Link>
-            <Link href="/about" className="underline underline-offset-4">About</Link>
-            <Link href="/privacy" className="underline underline-offset-4">Privacy</Link>
-            <a href="mailto:bioaiflow@gmail.com" className="underline underline-offset-4">Contact admin</a><a href="https://t.me/Bioaiflow_admin" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Telegram Support</a>
+          <nav aria-label={locale === "fa" ? "منابع BioAIFlow" : "BioAIFlow resources"} className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
+            <Link href={localizedHref("/hubs")} className="font-bold text-emerald-800 underline underline-offset-4">{locale === "fa" ? "هاب‌های تخصصی BioAIFlow" : "Explore BioAIFlow Hubs"}</Link>
+            <Link href={localizedHref("/methodology")} className="underline underline-offset-4">{locale === "fa" ? "روش‌شناسی علمی" : "Scientific Methodology"}</Link>
+            <Link href={localizedHref("/scientific-quality")} className="underline underline-offset-4">{locale === "fa" ? "کیفیت علمی" : "Scientific Quality"}</Link>
+            <Link href={localizedHref("/orders")} className="underline underline-offset-4">{locale === "fa" ? "خدمات پژوهشی" : "Research Services"}</Link>
+            <Link href={localizedHref("/about")} className="underline underline-offset-4">{locale === "fa" ? "درباره ما" : "About"}</Link>
+            <Link href={localizedHref("/privacy")} className="underline underline-offset-4">{locale === "fa" ? "حریم خصوصی" : "Privacy"}</Link>
+            <a href="mailto:bioaiflow@gmail.com" className="underline underline-offset-4">{locale === "fa" ? "ارتباط با مدیر" : "Contact admin"}</a><a href="https://t.me/Bioaiflow_admin" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Telegram</a>
           </nav>
-          <p className="mx-auto mt-3 max-w-6xl text-center text-xs text-slate-400">Computational research support; results require independent review and appropriate experimental validation.</p>
+          <p className="mx-auto mt-3 max-w-6xl text-center text-xs text-slate-400">{locale === "fa" ? "پشتیبانی پژوهش محاسباتی؛ نتایج به بازبینی مستقل و اعتبارسنجی آزمایشی متناسب نیاز دارند." : "Computational research support; results require independent review and appropriate experimental validation."}</p>
         </footer>
         <Analytics />
         <SpeedInsights />
