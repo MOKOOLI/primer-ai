@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-type Props = { language?: "fa" | "en" };
+type Props = { language?: "fa" | "en"; sampleSizeSummary?: string | null; guidelineSummary?: string | null };
 
 const fields = {
   en: [
@@ -92,7 +92,7 @@ const labels = {
   },
 } as const;
 
-export function ResearchBriefBuilder({ language = "en" }: Props) {
+export function ResearchBriefBuilder({ language = "en", sampleSizeSummary = null, guidelineSummary = null }: Props) {
   const fa = language === "fa";
   const t = labels[language];
   const list = fields[language];
@@ -111,6 +111,8 @@ export function ResearchBriefBuilder({ language = "en" }: Props) {
       `- **${t.design}:** ${design || t.missing}`,
       "",
       `## ${t.validation}`,
+      `- ${fa ? "خلاصه برآورد حجم نمونه" : "Sample-size estimate"}: ${sampleSizeSummary || t.missing}`,
+      `- ${fa ? "راهنمای گزارش‌دهی انتخاب‌شده" : "Selected reporting guideline"}: ${guidelineSummary || t.missing}`,
       ...t.checklistItems.map((item, index) => `- [ ] ${item}`),
       "",
       `## ${t.limitations}`,
@@ -120,7 +122,7 @@ export function ResearchBriefBuilder({ language = "en" }: Props) {
       `> ${t.note}`,
     ];
     return lines.join("\n");
-  }, [design, list, t, values]);
+  }, [design, list, t, values, sampleSizeSummary, guidelineSummary, fa]);
 
   function downloadFile(content: string, filename: string, type: string) {
     const blob = new Blob([content], { type });
@@ -146,6 +148,7 @@ export function ResearchBriefBuilder({ language = "en" }: Props) {
       exportedAt: new Date().toISOString(),
       project: Object.fromEntries(list.map((field) => [field.key, values[field.key]?.trim() || null])),
       studyDesign: design || null,
+      integratedInputs: { sampleSizeSummary, guidelineSummary },
       reviewChecklist: t.checklistItems.map((label) => ({ label, status: "not_assessed" })),
       missingFields: [
         ...list.filter((field) => !values[field.key]?.trim()).map((field) => field.key),
