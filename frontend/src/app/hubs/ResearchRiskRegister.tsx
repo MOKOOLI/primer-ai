@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Lang = "en" | "fa";
 type Category = "scientific" | "method" | "data" | "operational" | "resource" | "compliance" | "other";
@@ -13,12 +13,16 @@ const text = {
 const categories:Category[]=["scientific","method","data","operational","resource","compliance","other"];
 const statuses:Status[]=["open","mitigating","accepted","closed"];
 const scoreBand=(score:number):"low"|"moderate"|"high"|"critical"=>score<=4?"low":score<=9?"moderate":score<=16?"high":"critical";
-export function ResearchRiskRegister({language="en"}:{language?:Lang}){
+export function ResearchRiskRegister({language="en",onSummaryChange}:{language?:Lang;onSummaryChange?:(value:string|null)=>void}){
  const fa=language==="fa";const t=text[language];
  const [risks,setRisks]=useState<Risk[]>([]);const [nextId,setNextId]=useState(1);const [review,setReview]=useState(false);
  const update=(id:number,patch:Partial<Risk>)=>setRisks(old=>old.map(x=>x.id===id?{...x,...patch}:x));
  const active=risks.filter(x=>x.status!=="closed");
  const critical=active.filter(x=>scoreBand(x.likelihood*x.impact)==="critical").length;
+ useEffect(()=>{
+  const summary=risks.length?JSON.stringify({totalRecords:risks.length,activeRecords:active.length,criticalActiveRisks:critical,closedRecords:risks.filter(x=>x.status==="closed").length,records:risks.map(({id,...risk})=>({...risk,score:risk.likelihood*risk.impact,priority:scoreBand(risk.likelihood*risk.impact)}))}):null;
+  onSummaryChange?.(summary);
+ },[risks,active.length,critical,onSummaryChange]);
  const report=["# "+t.title,...risks.map((x,i)=>{const score=x.likelihood*x.impact;return [`\n## ${i+1}. ${x.title||"—"}`,`- ${t.category}: ${t[x.category]}`,`- ${t.likelihood}: ${x.likelihood}`,`- ${t.impact}: ${x.impact}`,`- ${t.score}: ${score} / 25 (${t[scoreBand(score)]})`,`- ${t.status}: ${t[x.status]}`,`- ${t.owner}: ${x.owner||"—"}`,`- ${t.due}: ${x.due||"—"}`,`- ${t.mitigation}: ${x.mitigation||"—"}`,`- ${t.contingency}: ${x.contingency||"—"}`,`- ${t.issue}: ${x.issue||"—"}`,`- ${t.corrective}: ${x.correctiveAction||"—"}`].join("\n")})].join("\n");
  const copy=async()=>{try{await navigator.clipboard.writeText(report)}catch{/* Clipboard may be unavailable. */}};
  return <section dir={fa?"rtl":"ltr"} lang={language} aria-labelledby="research-risk-register-title" className="rounded-3xl border border-emerald-200 bg-white p-5 shadow-sm md:p-8">
