@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Lang = "en" | "fa";
 type DecisionType = "design" | "protocol" | "data" | "analysis" | "quality" | "other";
@@ -12,11 +12,15 @@ const copy = {
 };
 const types: DecisionType[] = ["design","protocol","data","analysis","quality","other"];
 const statuses: DecisionStatus[] = ["proposed","approved","rejected","superseded"];
-export function ResearchDecisionLog({ language = "en" }: { language?: Lang }) {
+export function ResearchDecisionLog({ language = "en", onSummaryChange }: { language?: Lang; onSummaryChange?: (value: string | null) => void }) {
  const fa = language === "fa"; const t = copy[language];
  const [entries,setEntries] = useState<Entry[]>([]);
  const [nextId,setNextId] = useState(1);
  const [showReview,setShowReview] = useState(false);
+ useEffect(() => {
+  const summary = entries.length ? entries.map((entry) => [entry.date, entry.type, entry.status, entry.title, entry.rationale, entry.impact, entry.owner, entry.followUp].join(" | ")).join("\\n") : null;
+  onSummaryChange?.(summary);
+ }, [entries, onSummaryChange]);
  const update = (id:number, patch:Partial<Entry>) => setEntries(old=>old.map(x=>x.id===id?{...x,...patch}:x));
  const report = [`# ${t.title}`,...entries.map((x,i)=>[
   `\n## ${i+1}. ${x.title || "—"}`,
