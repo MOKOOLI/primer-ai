@@ -9,6 +9,7 @@ type Artifact = { id: string; serverId?: string; title: string; kind: ArtifactKi
 type Edge = Omit<LineageEdge, "relationship"> & { id: string; serverId?: string; relationship: "derived" | "used" | "generated" | "supports" };
 type AuditEvent = { id: string; action: string; target_type: string; target_id: string; details?: Record<string, unknown>; created_at: string };
 type ProjectStatus = "draft" | "active" | "completed" | "archived";
+const nextLifecycleTarget = (status: ProjectStatus): ProjectStatus => ({ draft: "active", active: "completed", completed: "active", archived: "draft" })[status];
 const kinds: ArtifactKind[] = ["dataset", "protocol", "analysis", "result", "figure", "table", "manuscript", "other"];
 
 const copy = {
@@ -150,7 +151,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
         setAuditEvents(auditData.items || []);
         const restoredStatus = lifecycleData.status || "draft";
         setProjectStatus(restoredStatus);
-        setLifecycleTarget(restoredStatus === "draft" ? "active" : restoredStatus === "active" ? "completed" : "draft");
+        setLifecycleTarget(nextLifecycleTarget(restoredStatus));
         setEdges((lineageData.items || []).map((edge) => ({
           id: edge.id, serverId: edge.id, sourceId: edge.source_artifact_id,
           targetId: edge.target_artifact_id, relationship: edge.relationship
@@ -276,7 +277,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       const data = await response.json().catch(() => ({})) as { status?: ProjectStatus; detail?: string };
       if (!response.ok || !data.status) throw new Error(response.status === 409 ? t.lifecycleConflict : data.detail || t.lifecycleError);
       setProjectStatus(data.status);
-      setLifecycleTarget(data.status === "draft" ? "active" : data.status === "active" ? "completed" : "draft");
+      setLifecycleTarget(nextLifecycleTarget(data.status));
       const auditResponse = await fetch(`${base}/audit?limit=50&offset=0`, { headers });
       if (auditResponse.ok) {
         const auditData = await auditResponse.json() as { items?: AuditEvent[] };
@@ -303,7 +304,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       <div className="mt-6 rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
         <h3 className="font-extrabold text-[#102b3b]">{t.project}</h3>
         {!accessToken ? <p className="mt-2 text-sm text-slate-600">{t.signIn}</p> : projects.length === 0 ? <p className="mt-2 text-sm text-slate-600">{t.noProject}</p> : <div className="mt-3 flex flex-wrap gap-3">
-          <select aria-label={t.chooseProject} value={selectedProject} onChange={(event) => { setSelectedProject(event.target.value); setAuditEvents([]); setServerSaved(false); setProjectLoading(false); setServerMessage(""); }} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+          <select aria-label={t.chooseProject} value={selectedProject} onChange={(event) => { setSelectedProject(event.target.value); setAuditEvents([]); setProjectStatus("draft"); setLifecycleTarget("active"); setServerSaved(false); setProjectLoading(false); setServerMessage(""); }} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
             <option value="">{t.chooseProject}</option>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
           </select>
