@@ -28,7 +28,7 @@ export function buildPeerReviewMarkdown(review, events, language = "en") {
 
 function csvCell(value) {
   let text = value == null ? "" : String(value);
-  if (/^[\\s]*[=+\\-@]/.test(text)) text = "'" + text;
+  if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
