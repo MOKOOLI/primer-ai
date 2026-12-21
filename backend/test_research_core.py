@@ -86,8 +86,17 @@ class ProjectCockpitEndpointTests(unittest.IsolatedAsyncioTestCase):
             database=self.database, tables=self.tables, projects_table=self.projects,
             get_current_user=lambda: None,
         )
-        route = next(route for route in router.routes if route.path.endswith("/cockpit"))
-        self.endpoint = route.endpoint
+        self.endpoints = {route.path.rsplit("/", 1)[-1]: route.endpoint
+                          for route in router.routes if hasattr(route, "endpoint")}
+        self.endpoint = next(route.endpoint for route in router.routes if route.path.endswith("/cockpit"))
+        self.create_milestone = next(route.endpoint for route in router.routes
+                                     if route.path.endswith("/milestones") and "POST" in route.methods)
+        self.update_milestone = next(route.endpoint for route in router.routes
+                                     if route.path.endswith("/milestones/{milestone_id}"))
+        self.create_task = next(route.endpoint for route in router.routes
+                                if route.path.endswith("/tasks") and "POST" in route.methods)
+        self.update_task = next(route.endpoint for route in router.routes
+                                if route.path.endswith("/tasks/{task_id}"))
 
     def tearDown(self):
         self.engine.dispose()
@@ -142,6 +151,53 @@ class ProjectCockpitEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["progress"]["state"], "not_measured")
         self.assertIsNone(result["progress"]["percentage"])
         self.assertEqual(result["next_actions"][0]["key"], "register_first_artifact")
+
+    async def test_tasks_and_milestones_persist_and_drive_measured_progress(self):
+        milestone = await self.create_milestone(project_id=10, payload={
+            "title": "Complete validation", "due_date": "2027-01-15",
+        }, user={"id": 7})
+        task = await self.create_task(project_id=10, payload={
+            "title": "Run assay", "milestone_id": milestone["id"],
+            "priority": "high", "due_date": "2027-01-10",
+        }, user={"id": 7})
+        await self.update_task(project_id=10, task_id=task["id"], payload={
+            "status": "completed",
+        }, user={"id": 7})
+        await self.create_task(project_id=10, payload={
+            "title": "Analyze results", "status": "blocked",
+        }, user={"id": 7})
+        snapshot = await self.endpoint(project_id=10, user={"id": 7})
+        self.assertEqual(snapshot["progress"]["state"], "measured")
+        self.assertEqual(snapshot["progress"]["percentage"], 50)
+        self.assertEqual(snapshot["progress"]["completed"], 1)
+        self.assertEqual(snapshot["progress"]["total"], 2)
+        self.assertEqual(snapshot["progress"]["blocked"], 1)
+        self.assertEqual(snapshot["milestones"]["total"], 1)
+        self.assertEqual(snapshot["capabilities"]["tasks"], "available")
+        self.assertEqual(snapshot["capabilities"]["deadlines"], "available")
+
+    async def test_tasks_reject_foreign_milestones_and_invalid_dates(self):
+        foreign = await self.create_milestone(project_id=20, payload={
+            "title": "Private milestone",
+        }, user={"id": 8})
+        with self.assertRaises(HTTPException) as raised:
+            await self.create_task(project_id=10, payload={
+                "title": "Cross-project task", "milestone_id": foreign["id"],
+            }, user={"id": 7})
+        self.assertEqual(raised.exception.status_code, 404)
+        with self.assertRaises(HTTPException) as raised:
+            await self.create_task(project_id=10, payload={
+                "title": "Bad date", "due_date": "next Friday",
+            }, user={"id": 7})
+        self.assertEqual(raised.exception.status_code, 422)
+
+    async def test_task_update_is_owner_scoped(self):
+        task = await self.create_task(project_id=10, payload={"title": "Private task"},
+                                      user={"id": 7})
+        with self.assertRaises(HTTPException) as raised:
+            await self.update_task(project_id=20, task_id=task["id"],
+                                   payload={"status": "completed"}, user={"id": 8})
+        self.assertEqual(raised.exception.status_code, 404)
 
     async def test_malformed_audit_details_are_returned_as_empty_object(self):
         with self.engine.begin() as connection:
