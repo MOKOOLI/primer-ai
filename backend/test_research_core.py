@@ -287,6 +287,10 @@ class ProjectCockpitEndpointTests(unittest.IsolatedAsyncioTestCase):
             "artifact_id": "deviation-artifact", "owner_label": "Lab lead",
         }, user={"id": 7})
         self.assertEqual(created["status"], "open")
+        snapshot = await self.endpoint(project_id=10, user={"id": 7})
+        self.assertEqual(snapshot["health"]["quality"], "needs_attention")
+        self.assertEqual(snapshot["quality"]["active_deviations"], 1)
+        self.assertEqual(snapshot["quality"]["critical_active"], 0)
         with self.assertRaises(HTTPException) as raised:
             await self.update_deviation(project_id=10, deviation_id=created["id"], payload={
                 "status": "verified",
@@ -298,6 +302,9 @@ class ProjectCockpitEndpointTests(unittest.IsolatedAsyncioTestCase):
             "status": "verified",
         }, user={"id": 7})
         self.assertEqual(updated["status"], "verified")
+        snapshot = await self.endpoint(project_id=10, user={"id": 7})
+        self.assertEqual(snapshot["health"]["quality"], "recorded")
+        self.assertEqual(snapshot["quality"]["active_deviations"], 0)
         listing = await self.list_deviations(project_id=10, status="verified", user={"id": 7})
         self.assertEqual(listing["total"], 1)
         self.assertEqual(listing["items"][0]["artifact_id"], "deviation-artifact")
