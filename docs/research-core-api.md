@@ -104,6 +104,31 @@ Lineage relationships accept `derived`, `used`, `generated`, or `supports`. Both
 
 Artifact creation, version creation and lineage creation emit an audit event in the same database transaction. Audit events are readable but have no mutation endpoint. The existing account privacy export includes artifacts, versions, lineage and audit events. Project deletion and account deletion remove associated Research Core records in their existing transactional cleanup paths.
 
+## Claim and evidence traceability
+
+Claims are owner-scoped project records and can be linked only to Research Core artifacts already registered in the same project.
+
+- `GET /claims?limit=100&offset=0` lists claims and their linked evidence records.
+- `POST /claims` creates a claim with `claim_text` (1–8,000 characters), optional `claim_type` (up to 40 characters), optional `section_ref` (up to 200 characters), and status: `draft`, `under_review`, `revised` or `withdrawn`.
+- `PATCH /claims/{claim_id}` updates supplied claim fields.
+- `POST /claims/{claim_id}/evidence` links a registered project artifact using `artifact_id`, relationship (`supports`, `challenges`, `contextualizes`) and optional notes (up to 2,000 characters).
+
+Example:
+
+```json
+{ "claim_text": "The intervention increased marker expression.", "claim_type": "result", "section_ref": "Results" }
+```
+
+Then link an existing artifact:
+
+```json
+{ "artifact_id": "registered-artifact-id", "relationship": "supports", "notes": "Primary dataset for the comparison." }
+```
+
+Both the claim and artifact must belong to the authenticated user's requested project. Cross-project links return 404. Duplicate claim/artifact/relationship links return 409. Claim changes and evidence links emit audit events. Claims and evidence links are included in account privacy export and removed during project/account deletion.
+
+**Scientific boundary:** a relationship is a provenance annotation, not an evidence appraisal. Linking an artifact never marks a claim as true, verified, peer-reviewed or publication-ready. The API returns `validation: "not_assessed"`; users must assess study design, bias, statistical validity, reproducibility and contradictory evidence separately. External references are not treated as verified evidence unless represented by a registered project artifact.
+
 ## Current boundaries
 
 - The first release is **single-account project ownership**, reusing the existing authenticated BioAIFlow project model. The bilingual registry can restore saved artifacts, latest metadata, lineage edges and the reproducibility manifest when an account project is selected. It is not yet organization-level multi-tenant collaboration or role-based membership.
