@@ -124,3 +124,12 @@ Artifact creation, version creation and lineage creation emit an audit event in 
 6. Read the artifact and confirm the server reports `integrity_verified: true` for stored metadata.
 7. Read `/audit` and confirm the create/version/lineage events are present.
 8. Repeat the read with a different account and confirm the project is not accessible.
+
+
+## Project Cockpit snapshot
+
+`GET /bio/projects/{project_id}/research-core/cockpit` returns a read-only, owner-scoped summary assembled from persisted lifecycle, artifact, lineage, review and audit records.
+
+The endpoint intentionally reports progress as `not_measured` with a null percentage until persisted task and milestone records exist. It does not infer completion from artifact counts or review status. Execution, quality and publication health remain `unknown` until their respective evidence models are available. The next-action queue is deterministic and based on recorded review and artifact state; it is not an AI-generated scientific recommendation.
+
+Explicit gaps are returned through capability flags: persisted tasks/deadlines, evidence-to-claim links and formal quality/deviation records are not yet available in this snapshot.
