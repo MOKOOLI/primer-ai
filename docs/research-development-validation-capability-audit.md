@@ -7,7 +7,7 @@
 
 ## Executive assessment
 
-The hub currently provides a broad bilingual set of research-planning and documentation tools. Most interactive registers use React component state in the browser and export text or JSON. They are useful for structured planning, but they are not yet a multi-user research information system: there is no shared project database behind these components, no authenticated artifact storage, no server-enforced organization isolation, and no immutable audit trail for human approvals.
+The hub currently provides a broad bilingual set of research-planning and documentation tools. Most planning registers still use React component state in the browser. A first persistent Research Core vertical slice now reuses the authenticated BioAIFlow project store to persist typed artifact metadata, append-only versions, validated lineage edges and audit events. It is account/project scoped, not yet a multi-user organization workspace; it does not store binary files or provide a cryptographically tamper-evident audit ledger.
 
 The correct next architecture is a modular monolith with a shared project core, typed artifact registry, versioned metadata, explicit lineage, authorization, and auditable workflow transitions. Avoid introducing microservices or duplicating data before the core schema and access model are designed.
 
@@ -30,7 +30,7 @@ Status definitions:
 | Assay validation | Pre-validation planning checklist | Partial | Execution records, prespecified acceptance calculations, raw evidence, deviations and qualified approval |
 | Ethics/governance | Ethics-readiness checklist | Partial | Secure approval records, consent lifecycle, role enforcement, retention, privacy controls and institutional integration |
 | Project management | Task tracker, risk register and decision log | Partial | Shared database, memberships, notifications, dependencies, workload and portfolio views |
-| Reproducibility/lineage | New artifact registry, lineage graph validation and metadata manifest | Partial | Persistent immutable versions, server-side hashes, provenance validation and executable environment capture |
+| Reproducibility/lineage | Bilingual registry, authenticated artifact metadata storage, append-only version API, server-side metadata hashes, lineage validation and audit-event API | Partial | Organization-level memberships, binary object storage, tamper-evident audit, executable environment capture and stronger concurrency handling |
 | Manuscript/publication | Manuscript-readiness checklist and brief export | Partial | Manuscript version storage, figure/table registry, journal requirements, submission/review workflow and DOI sync |
 | Quality/integrity | Documentation checklist, risk register and graph checks | Partial | Formal review workflow, validated CAPA, tamper-evident audit, policy enforcement and independent evidence checks |
 | Collaboration/knowledge | Bilingual browser-side tools | Not implemented as a shared workspace | Authenticated users, organization membership, comments, notifications, shared documents and search |
@@ -57,7 +57,7 @@ The hub workspace composes the following components:
 - `ResearchProtocolSOPBuilder`
 - `ResearchLineageRegistry`
 
-The workspace passes metadata summaries to the research brief. The new lineage registry additionally exports a standalone JSON manifest and checks graph structure for missing references, self-links, duplicate relationships and directed cycles.
+The workspace passes metadata summaries to the research brief. The new lineage registry additionally exports a standalone JSON manifest and checks graph structure for missing references, self-links, duplicate relationships and directed cycles. The registry can explicitly persist artifact metadata and lineage into an existing authenticated account-owned BioAIFlow project. See `docs/research-core-api.md` for endpoint contracts and security boundaries.
 
 ## Research Core target architecture
 
