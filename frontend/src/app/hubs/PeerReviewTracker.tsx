@@ -6,7 +6,19 @@ import { buildPeerReviewMarkdown, buildPeerReviewCsv } from "./peer-review-expor
 
 type Language = "en" | "fa";
 type Review = { id: string; title: string; scope: string; status: string; created_at: string; updated_at: string };
-type ReviewEvent = { id: string; event_type: string; content: string; section_ref: string; severity: string; status_after: string; created_at: string };\n\nfunction downloadReviewExport(filename: string, content: string, mimeType: string) {\n  const blob = new Blob([content], { type: mimeType + ";charset=utf-8" });\n  const url = URL.createObjectURL(blob);\n  const anchor = document.createElement("a");\n  anchor.href = url;\n  anchor.download = filename;\n  document.body.appendChild(anchor);\n  anchor.click();\n  anchor.remove();\n  URL.revokeObjectURL(url);\n}
+type ReviewEvent = { id: string; event_type: string; content: string; section_ref: string; severity: string; status_after: string; created_at: string };
+
+function downloadReviewExport(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType + ";charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
 
 const copy = {
   en: {
@@ -163,7 +175,18 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
     }
   };
 
-  const statusLabel = (status: string) => status === "responded" ? t.responded : status === "revision_required" ? t.revision_required : status === "accepted" ? t.acceptedStatus : status === "closed" ? t.closedStatus : t.open;\n  const selectedReview = reviews.find((item) => item.id === selected);\n  const exportReview = (format: "markdown" | "csv") => {\n    if (!selectedReview) return;\n    const stamp = new Date().toISOString().slice(0, 10);\n    const safeTitle = selectedReview.title.trim().replace(/[^\\p{L}\\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "review";\n    if (format === "markdown") {\n      downloadReviewExport(`${safeTitle}-review-${stamp}.md`, buildPeerReviewMarkdown(selectedReview, events, language), "text/markdown");\n    } else {\n      downloadReviewExport(`${safeTitle}-review-${stamp}.csv`, buildPeerReviewCsv(selectedReview, events), "text/csv");\n    }\n  };
+  const statusLabel = (status: string) => status === "responded" ? t.responded : status === "revision_required" ? t.revision_required : status === "accepted" ? t.acceptedStatus : status === "closed" ? t.closedStatus : t.open;
+  const selectedReview = reviews.find((item) => item.id === selected);
+  const exportReview = (format: "markdown" | "csv") => {
+    if (!selectedReview) return;
+    const stamp = new Date().toISOString().slice(0, 10);
+    const safeTitle = selectedReview.title.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "review";
+    if (format === "markdown") {
+      downloadReviewExport(`${safeTitle}-review-${stamp}.md`, buildPeerReviewMarkdown(selectedReview, events, language), "text/markdown");
+    } else {
+      downloadReviewExport(`${safeTitle}-review-${stamp}.csv`, buildPeerReviewCsv(selectedReview, events), "text/csv");
+    }
+  };
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:p-7" dir={fa ? "rtl" : "ltr"}>
