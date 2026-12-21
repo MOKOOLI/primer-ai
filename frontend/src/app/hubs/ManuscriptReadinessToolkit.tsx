@@ -76,7 +76,7 @@ export function ManuscriptReadinessToolkit({ language = "en", onSummaryChange }:
   const [reviewed, setReviewed] = useState(false);
   const selected = guidance[type];
   const count = useMemo(() => selected.items.filter((item) => checked[`${type}:${item.id}`]).length, [selected, checked, type]);
-  const missing = selected.items.filter((item) => !checked[`${type}:${item.id}`]);
+  const missing = useMemo(() => selected.items.filter((item) => !checked[`${type}:${item.id}`]), [selected.items, checked, type]);
   useEffect(() => {
     onSummaryChange?.(JSON.stringify({ studyType: type, markedItems: count, totalItems: selected.items.length, unmarkedItems: missing.map((item) => item.id), reviewGenerated: reviewed, limitation: "Checklist selections are user-entered documentation status, not verified manuscript content or reporting-guideline compliance." }));
   }, [count, missing, onSummaryChange, reviewed, selected.items.length, type]);
