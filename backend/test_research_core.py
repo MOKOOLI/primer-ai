@@ -47,7 +47,7 @@ class _SyncSQLiteDatabaseAdapter:
 
     async def fetch_one(self, query):
         with self.engine.connect() as connection:
-            return connection.execute(query).mappings().first()
+            return connection.execute(query).first()
 
     async def fetch_all(self, query):
         with self.engine.connect() as connection:
