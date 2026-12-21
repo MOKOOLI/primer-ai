@@ -272,10 +272,25 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
       "|---|---|---|---|",
       ...(tasks.length ? tasks.map(task => `| ${safe(task.title)} | ${safe(task.status)} | ${safe(task.priority)} | ${safe(task.due_date || "—")} |`) : ["| No tasks recorded | — | — |"]),
       "",
+      "## Registered artifacts",
+      "| Artifact | Type | External reference |",
+      "|---|---|---|",
+      ...(artifacts.length ? artifacts.map(a => `| ${safe(a.title)} | ${safe(a.artifact_type)} | ${safe(a.external_ref || "—")} |`) : ["| No artifacts recorded | — | — |"]),
+      "",
+      "## Research claims and evidence traceability",
+      ...(claims.length ? claims.flatMap((claim, index) => [
+        `### Claim ${index + 1}: ${safe(claim.claim_text)}`,
+        `- Type: ${safe(claim.claim_type)}; status: ${safe(claim.status)}; section: ${safe(claim.section_ref || "—")}`,
+        ...(claim.evidence.length ? claim.evidence.map(e => {
+          const artifact = artifacts.find(a => a.id === e.artifact_id);
+          return `- Evidence: ${safe(artifact?.title || e.artifact_id)} (${safe(e.relationship)}); notes: ${safe(e.notes || "—")}; validation: ${safe(e.validation || "not assessed")}`;
+        }) : ["- Evidence: none linked"]),
+        "",
+      ]) : ["No research claims recorded.", ""]),
       "## Quality deviations",
-      "| Deviation | Severity | Status | Owner | Due date |",
-      "|---|---|---|---|---|",
-      ...(deviations.length ? deviations.map(d => `| ${safe(d.title)} | ${safe(d.severity)} | ${safe(d.status)} | ${safe(d.owner_label || "—")} | ${safe(d.due_date || "—")} |`) : ["| No deviations recorded | — | — | — | — |"]),
+      "| Deviation | Severity | Status | Owner | Due date | Root cause | Corrective action |",
+      "|---|---|---|---|---|---|---|",
+      ...(deviations.length ? deviations.map(d => `| ${safe(d.title)} | ${safe(d.severity)} | ${safe(d.status)} | ${safe(d.owner_label || "—")} | ${safe(d.due_date || "—")} | ${safe(d.root_cause || "—")} | ${safe(d.corrective_action || "—")} |`) : ["| No deviations recorded | — | — | — | — | — | — |"]),
       "",
       "## Data quality and readiness",
       "- Execution health: unknown until dedicated evidence is recorded.",
