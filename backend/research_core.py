@@ -204,6 +204,99 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             target_type=target_type, target_id=target_id, details_json=encoded,
             created_at=datetime.now(timezone.utc)))
 
+    @router.get("/cockpit")
+    async def get_project_cockpit(project_id: int, user=Depends(get_current_user)):
+        """Return an owner-scoped operational snapshot from persisted Research Core records."""
+        uid = await owned_project(project_id, user)
+
+        lifecycle_row = await database.fetch_one(lifecycle.select().where(
+            (lifecycle.c.project_id == project_id) & (lifecycle.c.user_id == uid)))
+        lifecycle_status = str(lifecycle_row["status"]) if lifecycle_row else "draft"
+
+        artifact_rows = await database.fetch_all(
+            sqlalchemy.select(artifacts.c.artifact_type, sqlalchemy.func.count().label("count"))
+            .where((artifacts.c.project_id == project_id) & (artifacts.c.user_id == uid))
+            .group_by(artifacts.c.artifact_type))
+        artifact_counts = {str(row["artifact_type"]): int(row["count"]) for row in artifact_rows}
+        artifact_total = sum(artifact_counts.values())
+
+        review_rows = await database.fetch_all(
+            sqlalchemy.select(reviews.c.status, sqlalchemy.func.count().label("count"))
+            .where((reviews.c.project_id == project_id) & (reviews.c.user_id == uid))
+            .group_by(reviews.c.status))
+        review_counts = {str(row["status"]): int(row["count"]) for row in review_rows}
+        needs_attention = review_counts.get("open", 0) + review_counts.get("revision_required", 0)
+        awaiting_decision = review_counts.get("responded", 0)
+
+        lineage_row = await database.fetch_one(
+            sqlalchemy.select(sqlalchemy.func.count()).select_from(lineage).where(
+                (lineage.c.project_id == project_id) & (lineage.c.user_id == uid)))
+        audit_total_row = await database.fetch_one(
+            sqlalchemy.select(sqlalchemy.func.count()).select_from(audit).where(
+                (audit.c.project_id == project_id) & (audit.c.user_id == uid)))
+        recent_rows = await database.fetch_all(audit.select().where(
+            (audit.c.project_id == project_id) & (audit.c.user_id == uid))
+            .order_by(audit.c.created_at.desc(), audit.c.id.desc()).limit(10))
+
+        next_actions = []
+        if needs_attention:
+            next_actions.append({"key": "review_attention", "priority": "high",
+                                 "count": needs_attention,
+                                 "reason": "Review cycles require author attention."})
+        if awaiting_decision:
+            next_actions.append({"key": "review_follow_up", "priority": "normal",
+                                 "count": awaiting_decision,
+                                 "reason": "Review responses are awaiting a decision."})
+        if artifact_total == 0:
+            next_actions.append({"key": "register_first_artifact", "priority": "normal",
+                                 "count": 0,
+                                 "reason": "No research artifacts have been registered yet."})
+
+        recent_activity = []
+        for row in recent_rows:
+            item = dict(row)
+            raw_details = item.pop("details_json", "{}")
+            try:
+                details = json.loads(raw_details) if isinstance(raw_details, str) else (raw_details or {})
+            except (TypeError, ValueError):
+                details = {}
+            recent_activity.append({
+                "id": str(item.get("id")),
+                "action": item.get("action"),
+                "target_type": item.get("target_type"),
+                "target_id": item.get("target_id"),
+                "details": details,
+                "created_at": str(item.get("created_at")) if item.get("created_at") else None,
+            })
+
+        lineage_count = int(lineage_row[0] or 0) if lineage_row else 0
+        audit_count = int(audit_total_row[0] or 0) if audit_total_row else 0
+        return {
+            "project_id": project_id,
+            "lifecycle": {
+                "status": lifecycle_status,
+                "updated_at": str(lifecycle_row["updated_at"]) if lifecycle_row else None,
+            },
+            "progress": {
+                "percentage": None, "completed": None, "total": None,
+                "state": "not_measured",
+                "reason": "Persisted task and milestone completion data is not available.",
+            },
+            "health": {"execution": "unknown", "quality": "unknown", "publication": "unknown"},
+            "artifacts": {"total": artifact_total, "by_type": artifact_counts},
+            "lineage": {"relationships": lineage_count},
+            "reviews": {
+                "total": sum(review_counts.values()), "by_status": review_counts,
+                "needs_attention": needs_attention, "awaiting_decision": awaiting_decision,
+            },
+            "audit": {"total": audit_count, "recent": recent_activity},
+            "next_actions": next_actions,
+            "capabilities": {
+                "tasks": "not_available", "deadlines": "not_available",
+                "evidence_claim_links": "not_available", "quality_deviations": "not_available",
+            },
+        }
+
     @router.get("/lifecycle")
     async def get_project_lifecycle(project_id: int, user=Depends(get_current_user)):
         uid = await owned_project(project_id, user)
