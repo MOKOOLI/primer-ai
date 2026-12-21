@@ -16,8 +16,10 @@ type Cockpit = {
   milestones?: { total: number; completed: number };
   artifacts?: { total: number };
   reviews?: { total: number; needs_attention: number; awaiting_decision: number };
-  audit?: { total: number };
+  audit?: { total: number; recent?: Array<{ id: string; action: string; target_type: string; created_at: string | null }> };
   lifecycle?: { status: string };
+  health?: { execution: string; quality: string; publication: string };
+  next_actions?: Array<{ key: string; priority: string; count: number; reason: string }>;
 };
 
 const taskStatuses: TaskStatus[] = ["todo", "in_progress", "blocked", "completed", "cancelled"];
@@ -176,6 +178,18 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
       {pct != null && <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-emerald-300" style={{ width: `${pct}%` }} /></div>}
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[.035] p-4">
+          <div className="flex items-center justify-between gap-2"><h4 className="font-extrabold">{t("Decision queue", "صف تصمیم‌ها و اقدامات")}</h4><span className="text-[10px] text-slate-500">{t("Derived from saved records", "مبتنی بر سوابق ذخیره‌شده")}</span></div>
+          {!snapshot?.next_actions?.length ? <p className="text-sm text-slate-400">{t("No pending system-generated actions from the records currently available.", "بر اساس سوابق فعلی، اقدام معوقی از سوی سامانه شناسایی نشده است.")}</p> : snapshot.next_actions.map(action => <article key={action.key} className="rounded-xl border border-amber-200/15 bg-amber-200/[.04] p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold text-amber-100">{action.key === "review_attention" ? t("Review attention required", "نیازمند رسیدگی به بازبینی") : action.key === "review_follow_up" ? t("Review decision pending", "در انتظار تصمیم بازبینی") : t("Register first research artifact", "ثبت نخستین مستند پژوهشی")}</p><span className="text-xs text-slate-400">{action.count > 0 ? action.count : t("Action", "اقدام")}</span></div><p className="mt-1 text-xs leading-5 text-slate-400">{action.reason}</p></article>)}
+        </div>
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[.035] p-4">
+          <h4 className="font-extrabold">{t("Project health signals", "شاخص‌های سلامت پروژه")}</h4>
+          {(["execution", "quality", "publication"] as const).map(key => <div key={key} className="flex items-center justify-between gap-3 border-b border-white/5 pb-2 last:border-0"><span className="text-sm text-slate-300">{t(key === "execution" ? "Execution" : key === "quality" ? "Quality" : "Publication", key === "execution" ? "اجرا" : key === "quality" ? "کیفیت" : "انتشار")}</span><span className="rounded-full border border-slate-400/20 px-2.5 py-1 text-[10px] font-bold text-slate-400">{t("Unknown — evidence model not yet connected", "نامشخص — مدل شواهد هنوز متصل نیست")}</span></div>)}
+          <p className="text-[11px] leading-5 text-slate-500">{t("Unknown is intentional: the platform does not infer health from missing evidence.", "نامشخص‌بودن عمدی است؛ سامانه از نبود شواهد، سلامت را استنباط نمی‌کند.")}</p>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
         <form onSubmit={addMilestone} className="space-y-3 rounded-2xl border border-white/10 bg-white/[.035] p-4">
           <h4 className="font-extrabold">{t("Add a milestone", "افزودن مرحله کلیدی")}</h4>
           <label className="block"><span className={label}>{t("Milestone title", "عنوان مرحله")}</span><input required maxLength={200} value={milestoneTitle} onChange={e => setMilestoneTitle(e.target.value)} className={field} /></label>
@@ -217,7 +231,11 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
           </article>
         ))}
       </div>
-      <p className="text-[11px] leading-5 text-slate-500">{t("Quality, execution and publication health remain unknown until their dedicated evidence and quality records exist. No completion is inferred from missing data.", "سلامت کیفیت، اجرا و انتشار تا زمان ثبت شواهد و داده‌های اختصاصی نامشخص باقی می‌ماند؛ داده مفقود به‌عنوان تکمیل‌شده فرض نمی‌شود.")}</p>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-extrabold">{t("Recent project activity", "فعالیت‌های اخیر پروژه")}</h4><span className="text-[10px] text-slate-500">{snapshot?.audit?.total ?? 0} {t("audit events", "رویداد ثبت‌شده")}</span></div>
+        {!snapshot?.audit?.recent?.length ? <p className="rounded-xl border border-dashed border-white/15 p-3 text-sm text-slate-400">{t("No audit activity recorded yet.", "هنوز فعالیتی در دفتر ثبت رویدادها وجود ندارد.")}</p> : snapshot.audit.recent.map(event => <article key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[.025] p-3"><div><p className="text-sm font-semibold text-slate-200">{event.action.replaceAll(".", " · ")}</p><p className="mt-1 text-[10px] text-slate-500">{event.target_type} · {event.target_type === "task" ? t("Task", "وظیفه") : event.target_type === "milestone" ? t("Milestone", "مرحله") : event.target_type}</p></div><time className="text-[10px] text-slate-500">{event.created_at ? new Date(event.created_at).toLocaleString(fa ? "fa-IR" : "en-US") : "—"}</time></article>)}
+      </div>
+      <p className="text-[11px] leading-5 text-slate-500">{t("Health and publication readiness remain unknown until their dedicated evidence and quality records exist. No completion is inferred from missing data.", "سلامت و آمادگی انتشار تا زمان ثبت شواهد و داده‌های اختصاصی نامشخص باقی می‌ماند؛ داده مفقود به‌عنوان تکمیل‌شده فرض نمی‌شود.")}</p>
     </section>
   );
 }
