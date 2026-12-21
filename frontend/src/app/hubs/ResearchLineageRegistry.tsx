@@ -1,0 +1,149 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { calculateReproducibilityCoverage, validateArtifactGraph, type LineageEdge } from "./research-lineage.mjs";
+
+type Language = "en" | "fa";
+type ArtifactKind = "dataset" | "protocol" | "analysis" | "result" | "figure" | "table" | "manuscript" | "other";
+type Artifact = { id: string; title: string; kind: ArtifactKind; version: string; source: string; reference: string; status: "recorded" | "reviewed" | "approved" };
+type Edge = LineageEdge & { id: string };
+const kinds: ArtifactKind[] = ["dataset", "protocol", "analysis", "result", "figure", "table", "manuscript", "other"];
+
+const copy = {
+  en: {
+    eyebrow: "PROJECT TRACEABILITY · REPRODUCIBILITY · LINEAGE",
+    title: "Research Lineage & Reproducibility Registry",
+    intro: "Register research artifacts, connect their provenance, and document the minimum metadata needed to understand how an output was produced.",
+    artifacts: "Research artifact registry", addArtifact: "Add artifact", empty: "No artifacts registered yet.",
+    artifactTitle: "Artifact title", kind: "Artifact type", version: "Version / release", source: "Source or origin", reference: "Stable reference / file hash", status: "Documentation status",
+    recorded: "Recorded", reviewed: "Reviewed", approved: "Human-approved", remove: "Remove",
+    lineage: "Lineage relationships", from: "Source artifact", to: "Derived / target artifact", relationship: "Relationship", addEdge: "Connect artifacts", noEdges: "No lineage relationships yet.",
+    derived: "derived from", used: "used by", generated: "generated", supports: "supports",
+    manifest: "Reproducibility manifest", datasetVersion: "Dataset version / identifier", protocolVersion: "Protocol / SOP version", analysisMethod: "Analysis method", software: "Software and version", parameters: "Key parameters / configuration", outputReference: "Output identifier / hash", limitations: "Limitations and deviations",
+    coverage: "Metadata coverage", documented: "documented", export: "Download manifest JSON", clear: "Clear registry",
+    checks: "Integrity checks", noErrors: "No structural issues detected in the current registry.", cycle: "Lineage cycle detected", duplicate: "Duplicate relationship detected", missing: "Relationship points to a missing artifact", self: "An artifact cannot reference itself",
+    note: "This is a browser-session planning registry, not a secure repository, immutable audit trail or validated electronic laboratory notebook. Metadata coverage measures documentation presence only; it does not prove scientific validity, data integrity or independent reproducibility. Do not enter patient identifiers, confidential data, credentials or sensitive unpublished content."
+  },
+  fa: {
+    eyebrow: "رهگیری پروژه · بازتولیدپذیری · منشأ نتایج",
+    title: "ثبت منشأ پژوهش و بازتولیدپذیری",
+    intro: "مستندات و خروجی‌های پژوهش را ثبت کنید، ارتباط منشأ آن‌ها را بسازید و حداقل فراداده لازم برای فهم مسیر تولید هر خروجی را مستند کنید.",
+    artifacts: "ثبت مستندات و خروجی‌های پژوهش", addArtifact: "افزودن مستند", empty: "هنوز مستندی ثبت نشده است.",
+    artifactTitle: "عنوان مستند یا خروجی", kind: "نوع مستند", version: "نسخه / انتشار", source: "منبع یا منشأ", reference: "شناسه پایدار / هش فایل", status: "وضعیت مستندسازی",
+    recorded: "ثبت‌شده", reviewed: "بازبینی‌شده", approved: "تأییدشده توسط انسان", remove: "حذف",
+    lineage: "ارتباطات منشأ پژوهش", from: "مستند مبدأ", to: "مستند مقصد / مشتق‌شده", relationship: "نوع ارتباط", addEdge: "اتصال مستندها", noEdges: "هنوز ارتباطی ثبت نشده است.",
+    derived: "مشتق‌شده از", used: "استفاده‌شده در", generated: "تولید کرده", supports: "پشتیبانی می‌کند از",
+    manifest: "شناسنامه بازتولیدپذیری", datasetVersion: "نسخه / شناسه مجموعه‌داده", protocolVersion: "نسخه پروتکل / SOP", analysisMethod: "روش تحلیل", software: "نرم‌افزار و نسخه", parameters: "پارامترها / تنظیمات کلیدی", outputReference: "شناسه خروجی / هش", limitations: "محدودیت‌ها و انحرافات",
+    coverage: "پوشش فراداده", documented: "مورد مستند", export: "دریافت شناسنامه JSON", clear: "پاک‌کردن ثبت",
+    checks: "کنترل‌های یکپارچگی", noErrors: "در ساختار فعلی ثبت، مشکل ساختاری شناسایی نشد.", cycle: "در گراف منشأ، چرخه شناسایی شد", duplicate: "ارتباط تکراری ثبت شده است", missing: "ارتباط به مستند ناموجود اشاره می‌کند", self: "یک مستند نمی‌تواند به خودش ارجاع دهد",
+    note: "این ابزار یک ثبت‌کننده موقت در نشست مرورگر است، نه مخزن امن، ردپای ممیزی تغییرناپذیر یا دفترچه آزمایشگاهی الکترونیکی معتبر. پوشش فراداده فقط وجود اطلاعات را می‌سنجد و اعتبار علمی، یکپارچگی داده یا بازتولید مستقل را اثبات نمی‌کند. شناسه بیمار، داده محرمانه، گذرواژه یا محتوای حساس منتشرنشده وارد نکنید."
+  }
+} as const;
+
+export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { language?: Language; onSummaryChange?: (value: string | null) => void }) {
+  const fa = language === "fa";
+  const t = copy[language];
+  const [artifacts, setArtifacts] = useState<Artifact[]>([]);
+  const [edges, setEdges] = useState<Edge[]>([]);
+  const [nextId, setNextId] = useState(1);
+  const [draft, setDraft] = useState({ datasetVersion: "", protocolVersion: "", analysisMethod: "", software: "", parameters: "", outputReference: "", limitations: "" });
+  const [sourceId, setSourceId] = useState("");
+  const [targetId, setTargetId] = useState("");
+  const [relationship, setRelationship] = useState<"derived" | "used" | "generated" | "supports">("derived");
+
+  const errors = useMemo(() => validateArtifactGraph(artifacts, edges), [artifacts, edges]);
+  const coverage = useMemo(() => calculateReproducibilityCoverage(draft), [draft]);
+  const summary = useMemo(() => JSON.stringify({
+    schemaVersion: "1.0",
+    artifactCount: artifacts.length,
+    relationshipCount: edges.length,
+    integrityIssueCount: errors.length,
+    reproducibilityMetadata: coverage,
+    artifactTypes: artifacts.reduce<Record<string, number>>((counts, item) => ({ ...counts, [item.kind]: (counts[item.kind] || 0) + 1 }), {}),
+    documentationStatuses: artifacts.reduce<Record<string, number>>((counts, item) => ({ ...counts, [item.status]: (counts[item.status] || 0) + 1 }), {}),
+    manifestFieldsDocumented: coverage.documented
+  }), [artifacts, edges, errors, coverage]);
+
+  useEffect(() => { onSummaryChange?.(artifacts.length || edges.length || coverage.documented ? summary : null); }, [summary, artifacts.length, edges.length, coverage.documented, onSummaryChange]);
+
+  const addArtifact = () => {
+    const id = `artifact-${nextId}`;
+    setArtifacts((current) => [...current, { id, title: "", kind: "dataset", version: "", source: "", reference: "", status: "recorded" }]);
+    setNextId((value) => value + 1);
+  };
+  const updateArtifact = (id: string, patch: Partial<Artifact>) => setArtifacts((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+  const addEdge = () => {
+    if (!sourceId || !targetId || sourceId === targetId) return;
+    const candidate: Edge = { id: `edge-${edges.length + 1}`, sourceId, targetId, relationship };
+    const next = [...edges, candidate];
+    if (validateArtifactGraph(artifacts, next).length) return;
+    setEdges(next);
+  };
+  const exportManifest = () => {
+    const payload = { schemaVersion: "1.0", documentType: "research-lineage-and-reproducibility-manifest", exportedAt: new Date().toISOString(), artifacts, relationships: edges, reproducibility: draft, metadataCoverage: coverage, integrityIssues: errors, limitations: ["Browser-session state only; not persisted to a server.", "Metadata coverage is not evidence of scientific validity or successful replication.", "Human approval labels are user-entered and are not authenticated signatures.", "Do not store patient identifiers or confidential records."] };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" }));
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "research-lineage-manifest.json"; anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const kindLabel = (kind: ArtifactKind) => ({ dataset: fa ? "مجموعه‌داده" : "Dataset", protocol: fa ? "پروتکل / SOP" : "Protocol / SOP", analysis: fa ? "تحلیل" : "Analysis", result: fa ? "نتیجه" : "Result", figure: fa ? "شکل" : "Figure", table: fa ? "جدول" : "Table", manuscript: fa ? "مقاله" : "Manuscript", other: fa ? "سایر" : "Other" })[kind];
+  const relationshipLabel = (value: typeof relationship) => t[value];
+
+  return (
+    <section dir={fa ? "rtl" : "ltr"} lang={fa ? "fa" : "en"} className="rounded-3xl border border-sky-200 bg-white p-5 shadow-sm md:p-8" aria-labelledby="research-lineage-title">
+      <p className="text-[10px] font-bold uppercase tracking-[.18em] text-sky-700">{t.eyebrow}</p>
+      <h2 id="research-lineage-title" className="mt-2 text-2xl font-black text-[#102b3b] md:text-3xl">{t.title}</h2>
+      <p className="mt-3 text-sm leading-8 text-slate-600">{t.intro}</p>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-lg font-extrabold text-[#102b3b]">{t.artifacts}</h3>
+        <button type="button" onClick={addArtifact} className="rounded-xl bg-sky-800 px-4 py-2.5 text-sm font-bold text-white">{t.addArtifact}</button>
+      </div>
+      {artifacts.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500">{t.empty}</p> : <div className="mt-4 space-y-3">
+        {artifacts.map((item, index) => <article key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="mb-3 flex items-center justify-between gap-3"><strong className="text-sm text-[#102b3b]">{fa ? "مستند" : "Artifact"} {index + 1}</strong><button type="button" onClick={() => { setArtifacts((current) => current.filter((entry) => entry.id !== item.id)); setEdges((current) => current.filter((edge) => edge.sourceId !== item.id && edge.targetId !== item.id)); }} className="text-xs font-semibold text-rose-700">{t.remove}</button></div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className="block text-xs font-bold text-slate-700">{t.artifactTitle}<input value={item.title} onChange={(event) => updateArtifact(item.id, { title: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal" /></label>
+            <label className="block text-xs font-bold text-slate-700">{t.kind}<select value={item.kind} onChange={(event) => updateArtifact(item.id, { kind: event.target.value as ArtifactKind })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal">{kinds.map((kind) => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}</select></label>
+            <label className="block text-xs font-bold text-slate-700">{t.version}<input value={item.version} onChange={(event) => updateArtifact(item.id, { version: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal" /></label>
+            <label className="block text-xs font-bold text-slate-700">{t.source}<input value={item.source} onChange={(event) => updateArtifact(item.id, { source: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal" /></label>
+            <label className="block text-xs font-bold text-slate-700">{t.reference}<input value={item.reference} onChange={(event) => updateArtifact(item.id, { reference: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal" /></label>
+            <label className="block text-xs font-bold text-slate-700">{t.status}<select value={item.status} onChange={(event) => updateArtifact(item.id, { status: event.target.value as Artifact["status"] })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal"><option value="recorded">{t.recorded}</option><option value="reviewed">{t.reviewed}</option><option value="approved">{t.approved}</option></select></label>
+          </div>
+        </article>)}
+      </div>}
+
+      <div className="mt-7 rounded-2xl border border-slate-200 p-4">
+        <h3 className="font-extrabold text-[#102b3b]">{t.lineage}</h3>
+        {artifacts.length >= 2 ? <div className="mt-3 grid gap-3 md:grid-cols-4">
+          <label className="text-xs font-bold text-slate-700">{t.from}<select value={sourceId} onChange={(event) => setSourceId(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-2 py-2 text-sm">{artifacts.map((item) => <option key={item.id} value={item.id}>{item.title || item.id}</option>)}</select></label>
+          <label className="text-xs font-bold text-slate-700">{t.to}<select value={targetId} onChange={(event) => setTargetId(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-2 py-2 text-sm">{artifacts.map((item) => <option key={item.id} value={item.id}>{item.title || item.id}</option>)}</select></label>
+          <label className="text-xs font-bold text-slate-700">{t.relationship}<select value={relationship} onChange={(event) => setRelationship(event.target.value as typeof relationship)} className="mt-1 w-full rounded-xl border border-slate-200 px-2 py-2 text-sm"><option value="derived">{t.derived}</option><option value="used">{t.used}</option><option value="generated">{t.generated}</option><option value="supports">{t.supports}</option></select></label>
+          <button type="button" onClick={addEdge} className="self-end rounded-xl bg-sky-800 px-4 py-2.5 text-sm font-bold text-white">{t.addEdge}</button>
+        </div> : <p className="mt-2 text-sm text-slate-500">{fa ? "برای ایجاد ارتباط، حداقل دو مستند ثبت کنید." : "Register at least two artifacts to create a relationship."}</p>}
+        {edges.length === 0 ? <p className="mt-3 text-sm text-slate-500">{t.noEdges}</p> : <ul className="mt-3 space-y-2">{edges.map((edge) => <li key={edge.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs"><span>{artifacts.find((item) => item.id === edge.sourceId)?.title || edge.sourceId} → {t[edge.relationship]} → {artifacts.find((item) => item.id === edge.targetId)?.title || edge.targetId}</span><button type="button" onClick={() => setEdges((current) => current.filter((item) => item.id !== edge.id))} className="font-semibold text-rose-700">{t.remove}</button></li>)}</ul>}
+      </div>
+
+      <div className="mt-7 rounded-2xl border border-slate-200 p-4">
+        <h3 className="font-extrabold text-[#102b3b]">{t.manifest}</h3>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {(["datasetVersion", "protocolVersion", "analysisMethod", "software", "parameters", "outputReference", "limitations"] as const).map((field) => <label key={field} className="block text-xs font-bold text-slate-700">{t[field]}<textarea rows={field === "limitations" || field === "parameters" ? 2 : 1} value={draft[field]} onChange={(event) => setDraft((current) => ({ ...current, [field]: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal" /></label>)}
+        </div>
+        <div className="mt-4 rounded-xl bg-sky-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-sky-950">{t.coverage}</strong><span className="text-sm font-black tabular-nums text-sky-900">{coverage.percentage}%</span></div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-sky-100"><div className="h-full rounded-full bg-sky-700" style={{ width: `${coverage.percentage}%` }} /></div>
+          <p className="mt-2 text-xs text-sky-900">{coverage.documented} / {coverage.total} {t.documented}</p>
+        </div>
+      </div>
+
+      <div className="mt-5 rounded-2xl border border-slate-200 p-4">
+        <h3 className="font-extrabold text-[#102b3b]">{t.checks}</h3>
+        {errors.length === 0 ? <p className="mt-2 text-sm text-emerald-800">{t.noErrors}</p> : <ul className="mt-2 list-disc space-y-1 ps-5 text-sm text-rose-800">{errors.map((error) => <li key={error}>{error === "cycle" ? t.cycle : error === "duplicate-edge" ? t.duplicate : error === "missing-artifact" ? t.missing : t.self}</li>)}</ul>}
+      </div>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button type="button" onClick={exportManifest} className="rounded-xl bg-sky-800 px-5 py-3 text-sm font-bold text-white">{t.export}</button>
+        <button type="button" onClick={() => { setArtifacts([]); setEdges([]); setDraft({ datasetVersion: "", protocolVersion: "", analysisMethod: "", software: "", parameters: "", outputReference: "", limitations: "" }); setSourceId(""); setTargetId(""); setNextId(1); }} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">{t.clear}</button>
+      </div>
+      <p className="mt-5 rounded-xl bg-amber-50 p-4 text-xs leading-7 text-amber-950">{t.note}</p>
+    </section>
+  );
+}
