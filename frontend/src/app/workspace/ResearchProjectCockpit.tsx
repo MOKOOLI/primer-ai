@@ -242,7 +242,11 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   };
   const updateDeviation = async (d: Deviation, patch: Record<string, unknown>) => {
     setBusy(true); setError(""); setNotice("");
-    try { await request(`/deviations/${d.id}`, "PATCH", patch); await load(); }
+    try {
+      await request(`/deviations/${d.id}`, "PATCH", patch);
+      setNotice(t("Quality investigation saved.", "بررسی کیفی ذخیره شد."));
+      await load();
+    }
     catch (e) { setError(e instanceof Error ? e.message : t("Could not update quality record.", "به‌روزرسانی رکورد کیفی ناموفق بود.")); }
     finally { setBusy(false); }
   };
