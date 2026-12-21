@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-type Props = { language?: "fa" | "en" };
+type Props = { language?: "fa" | "en"; sampleSizeSummary?: string | null; guidelineSummary?: string | null; decisionLogSummary?: string | null; projectTrackerSummary?: string | null; datasetCatalogSummary?: string | null; ethicsReadinessSummary?: string | null; riskRegisterSummary?: string | null; assayValidationSummary?: string | null; manuscriptReadinessSummary?: string | null; researchDesignSummary?: string | null; evidenceSummary?: string | null; protocolSummary?: string | null; lineageSummary?: string | null };
 
 const fields = {
   en: [
@@ -45,6 +45,8 @@ const labels = {
     reset: "Clear fields",
     output: "Generated project brief",
     copy: "Copy brief",
+    downloadMarkdown: "Download Markdown",
+    downloadJson: "Download JSON",
     copied: "Copied",
     copyError: "Clipboard access was unavailable. Select and copy the text below.",
     checklist: "Review checklist",
@@ -71,6 +73,8 @@ const labels = {
     reset: "پاک کردن فرم",
     output: "پیش‌نویس تولیدشده پروژه",
     copy: "کپی شرح پروژه",
+    downloadMarkdown: "دریافت فایل Markdown",
+    downloadJson: "دریافت فایل JSON",
     copied: "کپی شد",
     copyError: "دسترسی به کلیپ‌بورد ممکن نیست؛ متن زیر را انتخاب و کپی کنید.",
     checklist: "چک‌لیست بازبینی",
@@ -88,7 +92,7 @@ const labels = {
   },
 } as const;
 
-export function ResearchBriefBuilder({ language = "en" }: Props) {
+export function ResearchBriefBuilder({ language = "en", sampleSizeSummary = null, guidelineSummary = null, decisionLogSummary = null, projectTrackerSummary = null, datasetCatalogSummary = null, ethicsReadinessSummary = null, riskRegisterSummary = null, assayValidationSummary = null, manuscriptReadinessSummary = null, researchDesignSummary = null, evidenceSummary = null, protocolSummary = null, lineageSummary = null }: Props) {
   const fa = language === "fa";
   const t = labels[language];
   const list = fields[language];
@@ -107,6 +111,19 @@ export function ResearchBriefBuilder({ language = "en" }: Props) {
       `- **${t.design}:** ${design || t.missing}`,
       "",
       `## ${t.validation}`,
+      `- ${fa ? "خلاصه برآورد حجم نمونه" : "Sample-size estimate"}: ${sampleSizeSummary || t.missing}`,
+      `- ${fa ? "راهنمای گزارش‌دهی انتخاب‌شده" : "Selected reporting guideline"}: ${guidelineSummary || t.missing}`,
+      `- ${fa ? "خلاصه دفتر تصمیم‌ها" : "Decision log summary"}: ${decisionLogSummary || t.missing}`,
+      `- ${fa ? "خلاصه رهگیر پروژه" : "Project tracker summary"}: ${projectTrackerSummary || t.missing}`,
+      `- ${fa ? "خلاصه کاتالوگ داده" : "Dataset catalog summary"}: ${datasetCatalogSummary || t.missing}`,
+      `- ${fa ? "خلاصه آمادگی اخلاق و حکمرانی" : "Ethics and governance readiness summary"}: ${ethicsReadinessSummary || t.missing}`,
+      `- ${fa ? "خلاصه ثبت ریسک و اقدامات اصلاحی" : "Risk register and corrective-action summary"}: ${riskRegisterSummary || t.missing}`,
+      `- ${fa ? "خلاصه برنامه‌ریزی اعتبارسنجی آزمون" : "Assay validation planning summary"}: ${assayValidationSummary || t.missing}`,
+      `- ${fa ? "خلاصه آمادگی گزارش‌دهی مقاله" : "Manuscript readiness summary"}: ${manuscriptReadinessSummary || t.missing}`,
+      `- ${fa ? "خلاصه طراحی پژوهش" : "Research design review summary"}: ${researchDesignSummary || t.missing}`,
+      `- ${fa ? "خلاصه بررسی شواهد و استناد" : "Evidence and citation review summary"}: ${evidenceSummary || t.missing}`,
+      `- ${fa ? "خلاصه پیش‌نویس پروتکل و SOP" : "Protocol and SOP draft summary"}: ${protocolSummary || t.missing}`,
+      `- ${fa ? "خلاصه منشأ پژوهش و بازتولیدپذیری" : "Research lineage and reproducibility summary"}: ${lineageSummary || t.missing}`,
       ...t.checklistItems.map((item, index) => `- [ ] ${item}`),
       "",
       `## ${t.limitations}`,
@@ -116,7 +133,45 @@ export function ResearchBriefBuilder({ language = "en" }: Props) {
       `> ${t.note}`,
     ];
     return lines.join("\n");
-  }, [design, list, t, values]);
+  }, [design, list, t, values, sampleSizeSummary, guidelineSummary, decisionLogSummary, projectTrackerSummary, datasetCatalogSummary, ethicsReadinessSummary, riskRegisterSummary, assayValidationSummary, manuscriptReadinessSummary, researchDesignSummary, evidenceSummary, protocolSummary, lineageSummary, fa]);
+
+  function downloadFile(content: string, filename: string, type: string) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function downloadMarkdown() {
+    downloadFile(brief, "research-project-brief.md", "text/markdown;charset=utf-8");
+  }
+
+  function downloadJson() {
+    const record = {
+      schemaVersion: "1.0",
+      documentType: "research-project-brief",
+      language,
+      exportedAt: new Date().toISOString(),
+      project: Object.fromEntries(list.map((field) => [field.key, values[field.key]?.trim() || null])),
+      studyDesign: design || null,
+      integratedInputs: { sampleSizeSummary, guidelineSummary, decisionLogSummary, projectTrackerSummary, datasetCatalogSummary, ethicsReadinessSummary, riskRegisterSummary, assayValidationSummary, manuscriptReadinessSummary, researchDesignSummary, evidenceSummary, protocolSummary, lineageSummary },
+      reviewChecklist: t.checklistItems.map((label) => ({ label, status: "not_assessed" })),
+      missingFields: [
+        ...list.filter((field) => !values[field.key]?.trim()).map((field) => field.key),
+        ...(!design ? ["studyDesign"] : []),
+      ],
+      limitations: [
+        "This is a planning draft, not a statistical calculation, ethics review, regulatory assessment, laboratory validation or certification.",
+        "Checklist items are prompts for human review and are not marked as completed or verified.",
+      ],
+    };
+    downloadFile(JSON.stringify(record, null, 2), "research-project-brief.json", "application/json;charset=utf-8");
+  }
 
   async function copyBrief() {
     try {
@@ -165,7 +220,7 @@ export function ResearchBriefBuilder({ language = "en" }: Props) {
         <div className="mt-8 border-t border-slate-200 pt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-lg font-extrabold text-[#102b3b]">{t.output}</h3>
-            <button type="button" onClick={copyBrief} className="rounded-xl border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900 hover:bg-emerald-50">{copied ? t.copied : t.copy}</button>
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={copyBrief} className="rounded-xl border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900 hover:bg-emerald-50">{copied ? t.copied : t.copy}</button><button type="button" onClick={downloadMarkdown} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">{t.downloadMarkdown}</button><button type="button" onClick={downloadJson} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">{t.downloadJson}</button></div>
           </div>
           <p className="mt-2 text-xs leading-6 text-slate-500">{t.copyHint}</p>
           <pre className="mt-4 max-h-[34rem] overflow-auto whitespace-pre-wrap rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs leading-7 text-slate-700">{brief}</pre>

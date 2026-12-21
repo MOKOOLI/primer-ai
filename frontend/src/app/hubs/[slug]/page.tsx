@@ -1,18 +1,11 @@
 import type { Metadata } from "next";
+import { ResearchValidationWorkspace } from "../ResearchValidationWorkspace";
 import Link from "next/link";
 import { HubText } from "../HubText";
-import { ResearchBriefBuilder } from "../ResearchBriefBuilder";
-import { ResearchDesignAssistant } from "../ResearchDesignAssistant";
-import { AssayValidationPlanner } from "../AssayValidationPlanner";
-import { ResearchQualityToolkit } from "../ResearchQualityToolkit";
-import { ManuscriptReadinessToolkit } from "../ManuscriptReadinessToolkit";
-import { ScientificEvidenceChecker } from "../ScientificEvidenceChecker";
-import { ResearchProtocolSOPBuilder } from "../ResearchProtocolSOPBuilder";
-import { ResearchProjectTracker } from "../ResearchProjectTracker";
-import { ResearchDatasetCatalog } from "../ResearchDatasetCatalog";
-import { ResearchDecisionLog } from "../ResearchDecisionLog";
-import { ResearchRiskRegister } from "../ResearchRiskRegister";
-import { ResearchEthicsPlanner } from "../ResearchEthicsPlanner";
+
+
+
+
 import { getHub, hubs } from "../hub-data";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
@@ -108,18 +101,10 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
             </article>)}
           </div>
         </section>}
-        {hub.slug === "research-development-validation" && <ResearchBriefBuilder language="en" />}
-        {hub.slug === "research-development-validation" && <ResearchDesignAssistant language="en" />}
-        {hub.slug === "research-development-validation" && <AssayValidationPlanner language="en" />}
-        {hub.slug === "research-development-validation" && <ResearchQualityToolkit language="en" />}
-        {hub.slug === "research-development-validation" && <ManuscriptReadinessToolkit language="en" />}
-        {hub.slug === "research-development-validation" && <ScientificEvidenceChecker language="en" />}
-        {hub.slug === "research-development-validation" && <ResearchProtocolSOPBuilder language="en" />}
-        {hub.slug === "research-development-validation" && <ResearchProjectTracker language="en" />}
-        {hub.slug === "research-development-validation" && <ResearchDatasetCatalog language="en" />}
-        {hub.slug === "research-development-validation" && <ResearchDecisionLog language="en" />}
-        {hub.slug === "research-development-validation" && <ResearchRiskRegister language="en" />}
-        {hub.slug === "research-development-validation" && <ResearchEthicsPlanner language="en" />}
+        {hub.slug === "research-development-validation" && <ResearchValidationWorkspace language="en" />}
+
+
+
                 {hub.slug === "research-development-validation" && <section aria-labelledby="validation-boundaries-title" className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
           <div className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
             <p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-700"><HubText value="Validation is evidence, not a label" /></p>

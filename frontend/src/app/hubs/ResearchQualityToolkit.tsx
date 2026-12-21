@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 type Language = "en" | "fa";
 type CheckKey = "protocol" | "sampleIds" | "rawData" | "metadata" | "deviations" | "exclusions" | "analysis" | "environment" | "replicates" | "review";
 
-const checklist: Record<Language, { eyebrow: string; title: string; intro: string; items: Record<CheckKey, string>; notesTitle: string; notes: { key: string; label: string; hint: string }[]; review: string; reset: string; progress: string; complete: string; open: string; privacy: string; disclaimer: string }> = {
+const checklist: Record<Language, { eyebrow: string; title: string; intro: string; items: Record<CheckKey, string>; notesTitle: string; notes: { key: string; label: string; hint: string }[]; review: string; reset: string; exportReview: string; progress: string; complete: string; open: string; privacy: string; disclaimer: string }> = {
   en: {
     eyebrow: "Research quality & reproducibility",
     title: "Research Quality & Reproducibility Toolkit",
@@ -31,6 +31,7 @@ const checklist: Record<Language, { eyebrow: string; title: string; intro: strin
     ],
     review: "Review readiness",
     reset: "Clear review",
+    exportReview: "Download review record (JSON)",
     progress: "Documented controls",
     complete: "All checklist controls are marked. This indicates documentation coverage only—not scientific validity or successful independent replication.",
     open: "Controls still needing evidence",
@@ -62,6 +63,7 @@ const checklist: Record<Language, { eyebrow: string; title: string; intro: strin
     ],
     review: "بازبینی آمادگی",
     reset: "پاک‌کردن بازبینی",
+    exportReview: "دریافت فایل گزارش بازبینی (JSON)",
     progress: "کنترل‌های مستند",
     complete: "همه کنترل‌های چک‌لیست علامت خورده‌اند. این فقط پوشش مستندسازی را نشان می‌دهد، نه اعتبار علمی یا موفقیت تکرار مستقل را.",
     open: "کنترل‌های نیازمند شواهد",
@@ -84,6 +86,28 @@ export function ResearchQualityToolkit({ language = "en" }: { language?: Languag
   const [reviewed, setReviewed] = useState(false);
   const count = useMemo(() => keys.filter((key) => checked[key]).length, [checked]);
   const missing = keys.filter((key) => !checked[key]);
+
+  const exportReview = () => {
+    const record = {
+      reportType: "research-quality-documentation-review",
+      generatedAt: new Date().toISOString(),
+      language,
+      documentedControls: count,
+      totalControls: keys.length,
+      controls: keys.map((key) => ({ key, label: t.items[key], documented: checked[key] })),
+      traceabilityNotes: notes,
+      limitation: t.disclaimer,
+    };
+    const blob = new Blob([JSON.stringify(record, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `bioaiflow-research-quality-review-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   return (
     <section dir={fa ? "rtl" : "ltr"} lang={fa ? "fa" : "en"} className="rounded-3xl border border-teal-200 bg-white p-5 shadow-sm md:p-8" aria-labelledby="research-quality-toolkit-title">
@@ -113,6 +137,7 @@ export function ResearchQualityToolkit({ language = "en" }: { language?: Languag
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <button type="button" onClick={() => setReviewed(true)} className="rounded-xl bg-teal-800 px-5 py-3 text-sm font-bold text-white hover:bg-teal-900">{t.review}</button>
+        <button type="button" onClick={exportReview} className="rounded-xl border border-teal-200 px-5 py-3 text-sm font-semibold text-teal-900 hover:bg-teal-50">{t.exportReview}</button>
         <button type="button" onClick={() => { setChecked({ protocol: false, sampleIds: false, rawData: false, metadata: false, deviations: false, exclusions: false, analysis: false, environment: false, replicates: false, review: false }); setNotes(emptyNotes()); setReviewed(false); }} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700">{t.reset}</button>
       </div>
       {reviewed && (

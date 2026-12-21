@@ -1,0 +1,126 @@
+# Research Core API — first persistent vertical slice
+
+All endpoints require a valid BioAIFlow bearer token. The caller must own the parent `/bio/projects/{project_id}` record. A missing or non-owned project returns 404 so project existence is not disclosed across accounts.
+
+Base path: `/bio/projects/{project_id}/research-core`
+
+## Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/artifacts` | List project artifacts with filtering and pagination |
+| POST | `/artifacts` | Create an artifact and immutable version 1 |
+| GET | `/artifacts/{artifact_id}` | Read artifact and its version history, including metadata hash verification |
+| GET | `/artifacts/{artifact_id}/versions` | Read paginated immutable version history with hash checks |
+| POST | `/artifacts/{artifact_id}/versions` | Append a new metadata version |
+| GET | `/lineage` | List project provenance edges |
+| POST | `/lineage` | Add a validated provenance relationship |
+| GET | `/audit` | Read the current account's project audit events with pagination |
+| GET | `/lifecycle` | Read the project lifecycle status (defaults to `draft`) |
+| POST | `/lifecycle` | Apply a validated status transition with optimistic concurrency |
+| GET | `/reviews` | List project-scoped review cycles |
+| POST | `/reviews` | Create a review cycle |
+| GET | `/reviews/{review_id}` | Read a review cycle and its paginated event history |
+| POST | `/reviews/{review_id}/events` | Append a comment, author response or decision |
+
+## Listing and pagination
+
+```http
+GET /bio/projects/42/research-core/artifacts?artifact_type=dataset&q=RNA&limit=50&offset=0
+```
+
+Artifact listing supports optional `artifact_type` and title substring `q` filters. The `limit` is clamped to 1–200 and `offset` to 0–1,000,000. Responses include `total`, `limit`, `offset` and `has_more`; use these fields to fetch subsequent pages. Each artifact list item also includes `latest_version` with its metadata, server content hash and an `integrity_verified` check, avoiding one detail request per artifact. Version history has its own paginated endpoint with the same response shape. Audit listing supports pagination with a maximum page size of 500. Results are ordered newest-first, with stable ID tie-breakers where applicable.
+
+## Project lifecycle
+
+The project lifecycle is stored in the additive `research_project_lifecycle_v1` table, separate from the legacy project dossier so existing projects are not rewritten. Projects without a lifecycle row are treated as `draft`.
+
+Read the current state:
+
+```http
+GET /bio/projects/42/research-core/lifecycle
+```
+
+Apply a transition by sending both the state observed by the client and the requested state:
+
+```json
+{ "expected_status": "draft", "status": "active" }
+```
+
+Allowed states: `draft`, `active`, `completed`, `archived`. Allowed transitions are draft → active/archived, active → completed/archived, completed → active/archived, and archived → draft. The `expected_status` field prevents a stale client from silently overwriting a newer state; stale updates return HTTP 409. Invalid transitions return HTTP 422. Every successful transition emits a `project.status_changed` audit event with the previous and requested status in the same transaction.
+
+This is a single-owner lifecycle, not a team approval workflow. A project status is an organizational tracking label and does not certify scientific quality, ethics approval, or regulatory readiness.
+
+## Peer-review tracking (single-owner workflow)
+
+Create a review cycle for a manuscript, protocol, analysis, dataset or other project artifact:
+
+```http
+POST /bio/projects/42/research-core/reviews
+```
+
+```json
+{ "title": "Manuscript methods review", "scope": "Review the methods and statistical reporting sections." }
+```
+
+List cycles with bounded pagination using `GET /reviews?limit=50&offset=0`. Read a cycle and its chronological event history with `GET /reviews/{review_id}?limit=100&offset=0`.
+
+Append events to `POST /reviews/{review_id}/events`:
+
+- Reviewer comment: `{"event_type":"reviewer_comment","content":"Clarify the inclusion criteria.","section_ref":"Methods / Participants","severity":"medium"}`
+- Author response: `{"event_type":"author_response","content":"We added the prespecified inclusion criteria to Methods."}`
+- Decision: `{"event_type":"decision","decision":"revision_required","content":"Please address the outstanding methods comments."}`
+
+Event types are `reviewer_comment`, `author_response` and `decision`. Decisions are `revision_required`, `accepted` or `closed`. The status is derived server-side: `open`, `responded`, `revision_required`, `accepted` or `closed`. Accepted and closed cycles are terminal. Comments are limited to 8,000 characters; section references to 200 characters. Each event is append-only through the API and emits a project audit event in the same transaction. Concurrent stale updates return HTTP 409.
+
+**Important boundary:** this is an internal, single-account review log. It does not invite or authenticate external reviewers, provide blind review, enforce reviewer/author roles, send invitations or certify scientific quality. The current authenticated project owner is the actor recorded for all events. Do not store patient identifiers, confidential records or unpublished sensitive data.
+
+## Artifact creation
+
+```json
+{
+  "artifact_type": "dataset",
+  "title": "RNA-seq count matrix",
+  "external_ref": "dataset-release-2026-01",
+  "metadata": {
+    "version": "1.2",
+    "source": "internal analysis pipeline",
+    "license": "CC-BY-4.0"
+  }
+}
+```
+
+Allowed types: `dataset`, `protocol`, `analysis`, `result`, `figure`, `table`, `manuscript`, `other`.
+
+Metadata must be a JSON object no larger than 256 KB. The server canonicalizes JSON and computes SHA-256. This hash verifies the stored metadata bytes; it does not verify the truth of the metadata or the contents of a referenced external file.
+
+## Versioning and lineage
+
+Versions are append-only through the API. Each new version receives a server-generated ID, monotonically increasing version number, timestamp, actor ID and content hash. No update or delete endpoint is exposed for artifact versions.
+
+Lineage relationships accept `derived`, `used`, `generated`, or `supports`. Both endpoint artifacts must belong to the same caller-owned project. Self-links, duplicate relationships and directed cycles are rejected.
+
+## Audit and privacy
+
+Artifact creation, version creation and lineage creation emit an audit event in the same database transaction. Audit events are readable but have no mutation endpoint. The existing account privacy export includes artifacts, versions, lineage and audit events. Project deletion and account deletion remove associated Research Core records in their existing transactional cleanup paths.
+
+## Current boundaries
+
+- The first release is **single-account project ownership**, reusing the existing authenticated BioAIFlow project model. The bilingual registry can restore saved artifacts, latest metadata, lineage edges and the reproducibility manifest when an account project is selected. It is not yet organization-level multi-tenant collaboration or role-based membership.
+- Only structured metadata is stored. No binary uploads, raw sequencing files, patient records or confidential institutional files are supported.
+- The current schema uses additive SQLAlchemy `metadata.create_all` bootstrap, consistent with the existing application. It does not yet use a fully managed Alembic revision history.
+- Hashes are server-generated for metadata JSON, not uploaded files.
+- Audit events are append-only through application routes, not a cryptographically tamper-evident ledger. The current registry UI does not expose deletion for server-persisted artifacts or lineage edges; its remove controls apply only to unsaved local entries. Project/account deletion follows the existing privacy cleanup paths.
+- Concurrency on simultaneous version creation is guarded by a unique constraint. A uniqueness race returns HTTP 409 with a reload-and-retry instruction.
+- Human review/approval status is not a digital signature or regulatory approval.
+
+## Smoke-test sequence
+
+1. Authenticate and create a parent project through `POST /bio/projects`.
+2. Create a dataset artifact and retain its returned ID.
+3. Append a second version with `POST /artifacts/{id}/versions`.
+4. Create a protocol artifact.
+5. Add a `derived` lineage edge from dataset to analysis/protocol as appropriate.
+6. Read the artifact and confirm the server reports `integrity_verified: true` for stored metadata.
+7. Read `/audit` and confirm the create/version/lineage events are present.
+8. Repeat the read with a different account and confirm the project is not accessible.
