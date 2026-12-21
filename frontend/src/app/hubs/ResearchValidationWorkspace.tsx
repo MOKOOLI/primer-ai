@@ -10,6 +10,8 @@ import { ResearchProjectTracker } from "./ResearchProjectTracker";
 import { ResearchDatasetCatalog } from "./ResearchDatasetCatalog";
 import { ResearchEthicsPlanner } from "./ResearchEthicsPlanner";
 import { ResearchRiskRegister } from "./ResearchRiskRegister";
+import { AssayValidationPlanner } from "./AssayValidationPlanner";
+import { ManuscriptReadinessToolkit } from "./ManuscriptReadinessToolkit";
 
 type Language = "en" | "fa";
 
@@ -21,6 +23,8 @@ export function ResearchValidationWorkspace({ language = "en" }: { language?: La
   const [datasetCatalogSummary, setDatasetCatalogSummary] = useState<string | null>(null);
   const [ethicsReadinessSummary, setEthicsReadinessSummary] = useState<string | null>(null);
   const [riskRegisterSummary, setRiskRegisterSummary] = useState<string | null>(null);
+  const [assayValidationSummary, setAssayValidationSummary] = useState<string | null>(null);
+  const [manuscriptReadinessSummary, setManuscriptReadinessSummary] = useState<string | null>(null);
   const handleSampleSizeChange = useCallback((value: string | null) => setSampleSizeSummary(value), []);
   const handleGuidelineChange = useCallback((value: string | null) => setGuidelineSummary(value), []);
   const handleDecisionLogChange = useCallback((value: string | null) => setDecisionLogSummary(value), []);
@@ -28,10 +32,12 @@ export function ResearchValidationWorkspace({ language = "en" }: { language?: La
   const handleDatasetCatalogChange = useCallback((value: string | null) => setDatasetCatalogSummary(value), []);
   const handleEthicsReadinessChange = useCallback((value: string | null) => setEthicsReadinessSummary(value), []);
   const handleRiskRegisterChange = useCallback((value: string | null) => setRiskRegisterSummary(value), []);
+  const handleAssayValidationChange = useCallback((value: string | null) => setAssayValidationSummary(value), []);
+  const handleManuscriptReadinessChange = useCallback((value: string | null) => setManuscriptReadinessSummary(value), []);
 
   return (
     <div className="space-y-8">
-      <ResearchBriefBuilder language={language} sampleSizeSummary={sampleSizeSummary} guidelineSummary={guidelineSummary} decisionLogSummary={decisionLogSummary} projectTrackerSummary={projectTrackerSummary} datasetCatalogSummary={datasetCatalogSummary} ethicsReadinessSummary={ethicsReadinessSummary} riskRegisterSummary={riskRegisterSummary} />
+      <ResearchBriefBuilder language={language} sampleSizeSummary={sampleSizeSummary} guidelineSummary={guidelineSummary} decisionLogSummary={decisionLogSummary} projectTrackerSummary={projectTrackerSummary} datasetCatalogSummary={datasetCatalogSummary} ethicsReadinessSummary={ethicsReadinessSummary} riskRegisterSummary={riskRegisterSummary} assayValidationSummary={assayValidationSummary} manuscriptReadinessSummary={manuscriptReadinessSummary} />
       <SampleSizePlanner language={language} onSummaryChange={handleSampleSizeChange} />
       <ReportingGuidelineSelector language={language} onGuidelineChange={handleGuidelineChange} />
       <ResearchQualityToolkit language={language} />
@@ -40,6 +46,8 @@ export function ResearchValidationWorkspace({ language = "en" }: { language?: La
       <ResearchDatasetCatalog language={language} onSummaryChange={handleDatasetCatalogChange} />
       <ResearchEthicsPlanner language={language} onSummaryChange={handleEthicsReadinessChange} />
       <ResearchRiskRegister language={language} onSummaryChange={handleRiskRegisterChange} />
+      <AssayValidationPlanner language={language} onSummaryChange={handleAssayValidationChange} />
+      <ManuscriptReadinessToolkit language={language} onSummaryChange={handleManuscriptReadinessChange} />
     </div>
   );
 }
