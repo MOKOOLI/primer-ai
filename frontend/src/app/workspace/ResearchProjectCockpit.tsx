@@ -15,6 +15,7 @@ type Artifact = { id: string; title: string; artifact_type: string; external_ref
 type ClaimStatus = "draft" | "under_review" | "revised" | "withdrawn";
 type ClaimEvidence = { id: string; artifact_id: string; relationship: "supports" | "challenges" | "contextualizes"; notes: string; validation?: string };
 type Claim = { id: string; claim_text: string; claim_type: string; section_ref: string; status: ClaimStatus; evidence: ClaimEvidence[] };
+type Deviation = { id: string; title: string; category: string; severity: string; description: string; impact: string; root_cause: string; corrective_action: string; status: string; owner_label: string; due_date: string; artifact_id: string | null; claim_id: string | null };
 type Cockpit = {
   progress?: { percentage: number | null; completed: number | null; total: number | null; blocked: number; state: string };
   milestones?: { total: number; completed: number };
@@ -38,6 +39,12 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
+  const [deviations, setDeviations] = useState<Deviation[]>([]);
+  const [deviationTitle, setDeviationTitle] = useState("");
+  const [deviationDescription, setDeviationDescription] = useState("");
+  const [deviationCategory, setDeviationCategory] = useState("protocol");
+  const [deviationSeverity, setDeviationSeverity] = useState("medium");
+  const [deviationImpact, setDeviationImpact] = useState("");
   const [claimText, setClaimText] = useState("");
   const [claimType, setClaimType] = useState("general");
   const [claimSection, setClaimSection] = useState("");
@@ -73,31 +80,34 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
     setLoading(true);
     setError("");
     try {
-      const [taskRes, milestoneRes, cockpitRes, artifactRes, claimRes] = await Promise.all([
+      const [taskRes, milestoneRes, cockpitRes, artifactRes, claimRes, deviationRes] = await Promise.all([
         fetch(`${base}/tasks?limit=200&offset=0`, { headers: headers() }),
         fetch(`${base}/milestones`, { headers: headers() }),
         fetch(`${base}/cockpit`, { headers: headers() }),
         fetch(`${base}/artifacts?limit=200&offset=0`, { headers: headers() }),
         fetch(`${base}/claims?limit=200&offset=0`, { headers: headers() }),
+        fetch(`${base}/deviations?limit=200&offset=0`, { headers: headers() }),
       ]);
-      if ([taskRes, milestoneRes, cockpitRes, artifactRes, claimRes].some(r => r.status === 401)) {
+      if ([taskRes, milestoneRes, cockpitRes, artifactRes, claimRes, deviationRes].some(r => r.status === 401)) {
         throw new Error(t("Your session has expired. Please sign in again.", "نشست شما منقضی شده است؛ دوباره وارد شوید."));
       }
-      if (!taskRes.ok || !milestoneRes.ok || !cockpitRes.ok || !artifactRes.ok || !claimRes.ok) {
+      if (!taskRes.ok || !milestoneRes.ok || !cockpitRes.ok || !artifactRes.ok || !claimRes.ok || !deviationRes.ok) {
         throw new Error(t("Could not load the project cockpit. Please retry.", "بارگذاری میز کار پروژه ناموفق بود؛ دوباره تلاش کنید."));
       }
-      const [taskData, milestoneData, cockpitData, artifactData, claimData] = await Promise.all([
+      const [taskData, milestoneData, cockpitData, artifactData, claimData, deviationData] = await Promise.all([
         taskRes.json() as Promise<{ items?: Task[] }>,
         milestoneRes.json() as Promise<{ items?: Milestone[] }>,
         cockpitRes.json() as Promise<Cockpit>,
         artifactRes.json() as Promise<{ items?: Artifact[] }>,
         claimRes.json() as Promise<{ items?: Claim[] }>,
+        deviationRes.json() as Promise<{ items?: Deviation[] }>,
       ]);
       setTasks(Array.isArray(taskData.items) ? taskData.items : []);
       setMilestones(Array.isArray(milestoneData.items) ? milestoneData.items : []);
       setSnapshot(cockpitData);
       setArtifacts(Array.isArray(artifactData.items) ? artifactData.items : []);
       setClaims(Array.isArray(claimData.items) ? claimData.items : []);
+      setDeviations(Array.isArray(deviationData.items) ? deviationData.items : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Unexpected server error.", "خطای پیش‌بینی‌نشده سرور."));
     } finally {
@@ -185,6 +195,27 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
       setNotice(t("Claim status updated.", "وضعیت ادعا به‌روزرسانی شد."));
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : t("Could not update claim.", "به‌روزرسانی ادعا ناموفق بود.")); }
+    finally { setBusy(false); }
+  };
+
+  const addDeviation = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!deviationTitle.trim() || !deviationDescription.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request("/deviations", "POST", { title: deviationTitle.trim(),
+        description: deviationDescription.trim(), category: deviationCategory,
+        severity: deviationSeverity, impact: deviationImpact.trim() });
+      setDeviationTitle(""); setDeviationDescription(""); setDeviationImpact("");
+      setNotice(t("Quality deviation recorded.", "انحراف کیفی ثبت شد."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Could not save deviation.", "ثبت انحراف ناموفق بود.")); }
+    finally { setBusy(false); }
+  };
+  const updateDeviation = async (d: Deviation, patch: Record<string, unknown>) => {
+    setBusy(true); setError(""); setNotice("");
+    try { await request(`/deviations/${d.id}`, "PATCH", patch); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : t("Could not update quality record.", "به‌روزرسانی رکورد کیفی ناموفق بود.")); }
     finally { setBusy(false); }
   };
 
@@ -367,6 +398,20 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
             </div>}
           </article>
         ))}
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-amber-300/15 bg-amber-300/[.025] p-4">
+        <div className="flex items-center justify-between gap-2"><h4 className="font-extrabold">{t("Quality deviations & corrective actions", "انحرافات کیفی و اقدامات اصلاحی")}</h4><span className="text-[10px] text-slate-400">{deviations.length} {t("records", "رکورد")}</span></div>
+        <p className="text-xs text-slate-400">{t("Record protocol, data, quality, safety or ethics issues. Status is a workflow label, not regulatory certification.", "مشکلات پروتکل، داده، کیفیت، ایمنی یا اخلاق را ثبت کنید. وضعیت‌ها صرفاً برچسب گردش کار هستند، نه گواهی انطباق مقرراتی.")}</p>
+        <form onSubmit={addDeviation} className="grid gap-2 md:grid-cols-[1fr_140px_140px]">
+          <input value={deviationTitle} onChange={e => setDeviationTitle(e.target.value)} required maxLength={200} placeholder={t("Deviation title", "عنوان انحراف")} className={field} />
+          <select value={deviationCategory} onChange={e => setDeviationCategory(e.target.value)} className={field}><option value="protocol">{t("Protocol", "پروتکل")}</option><option value="data">{t("Data", "داده")}</option><option value="quality">{t("Quality", "کیفیت")}</option><option value="safety">{t("Safety", "ایمنی")}</option><option value="ethics">{t("Ethics", "اخلاق")}</option><option value="other">{t("Other", "سایر")}</option></select>
+          <select value={deviationSeverity} onChange={e => setDeviationSeverity(e.target.value)} className={field}><option value="low">{t("Low", "کم")}</option><option value="medium">{t("Medium", "متوسط")}</option><option value="high">{t("High", "زیاد")}</option><option value="critical">{t("Critical", "بحرانی")}</option></select>
+          <textarea value={deviationDescription} onChange={e => setDeviationDescription(e.target.value)} required maxLength={8000} rows={2} placeholder={t("Describe the observed issue…", "شرح مشکل مشاهده‌شده…")} className={field + " md:col-span-2"} />
+          <input value={deviationImpact} onChange={e => setDeviationImpact(e.target.value)} maxLength={4000} placeholder={t("Potential impact (optional)", "پیامد احتمالی (اختیاری)")} className={field} />
+          <button disabled={busy || !deviationTitle.trim() || !deviationDescription.trim()} className="rounded-xl bg-amber-200 px-4 py-2 text-xs font-black text-slate-950 disabled:opacity-40">{t("Record deviation", "ثبت انحراف")}</button>
+        </form>
+        {deviations.length === 0 ? <p className="text-xs text-slate-400">{t("No quality deviations recorded.", "هنوز انحراف کیفی ثبت نشده است.")}</p> : deviations.map(d => <article key={d.id} className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{d.title}</p><p className="text-[10px] text-slate-400">{d.category} · {d.severity} · {d.status}</p><p className="mt-1 text-xs text-slate-300">{d.description}</p>{d.root_cause && <p className="text-[11px] text-slate-400">{t("Root cause", "علت ریشه‌ای")}: {d.root_cause}</p>}{d.corrective_action && <p className="text-[11px] text-slate-400">{t("Corrective action", "اقدام اصلاحی")}: {d.corrective_action}</p>}</div><select aria-label={t("Deviation status", "وضعیت انحراف")} disabled={busy} value={d.status} onChange={e => void updateDeviation(d, { status: e.target.value })} className={field}><option value="open">{t("Open", "باز")}</option><option value="investigating">{t("Investigating", "در حال بررسی")}</option><option value="corrective_action">{t("Corrective action", "اقدام اصلاحی")}</option><option value="implemented">{t("Implemented", "اجراشده")}</option><option value="verified">{t("Verified", "تأییدشده")}</option><option value="closed">{t("Closed", "بسته")}</option></select></div><div className="grid gap-2 md:grid-cols-2"><input defaultValue={d.root_cause} aria-label={t("Root cause", "علت ریشه‌ای")} placeholder={t("Document root cause", "ثبت علت ریشه‌ای")} className={field} onBlur={e => { if(e.target.value !== d.root_cause) void updateDeviation(d,{root_cause:e.target.value}); }} /><input defaultValue={d.corrective_action} aria-label={t("Corrective action", "اقدام اصلاحی")} placeholder={t("Document corrective action", "ثبت اقدام اصلاحی")} className={field} onBlur={e => { if(e.target.value !== d.corrective_action) void updateDeviation(d,{corrective_action:e.target.value}); }} /></div><p className="text-[10px] text-amber-200">{t("Verification is a human quality decision, not GMP/GCP certification.", "تأیید یک تصمیم انسانی در کیفیت است، نه گواهی GMP/GCP.")}</p></article>)}
       </section>
 
       <div className="space-y-3">
