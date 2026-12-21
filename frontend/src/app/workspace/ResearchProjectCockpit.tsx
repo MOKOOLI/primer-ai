@@ -152,6 +152,47 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
 
   const progress = snapshot?.progress;
   const pct = progress?.percentage;
+
+  const exportReport = () => {
+    const safe = (value: unknown) => String(value ?? "").replaceAll("|", "\\|").replaceAll("\\n", " ");
+    const lines = [
+      "# Research Project Report",
+      "",
+      `Generated: ${new Date().toISOString()}`,
+      `Project ID: ${projectId}`,
+      "",
+      "## Executive snapshot",
+      `- Lifecycle: ${safe(snapshot?.lifecycle?.status || "unknown")}`,
+      `- Progress: ${pct == null ? "Not measured" : `${pct}% (${progress?.completed}/${progress?.total} tasks)`}`,
+      `- Blocked tasks: ${safe(progress?.blocked ?? 0)}`,
+      `- Milestones: ${safe(snapshot?.milestones?.completed ?? 0)}/${safe(snapshot?.milestones?.total ?? 0)} completed`,
+      `- Registered artifacts: ${safe(snapshot?.artifacts?.total ?? 0)}`,
+      `- Review cycles: ${safe(snapshot?.reviews?.total ?? 0)}; attention required: ${safe(snapshot?.reviews?.needs_attention ?? 0)}; awaiting decision: ${safe(snapshot?.reviews?.awaiting_decision ?? 0)}`,
+      "",
+      "## Project milestones",
+      "| Milestone | Status | Due date |",
+      "|---|---|---|",
+      ...(milestones.length ? milestones.map(m => `| ${safe(m.title)} | ${safe(m.status)} | ${safe(m.due_date || "—")} |`) : ["| No milestones recorded | — | — |"]),
+      "",
+      "## Project tasks",
+      "| Task | Status | Priority | Due date |",
+      "|---|---|---|---|",
+      ...(tasks.length ? tasks.map(task => `| ${safe(task.title)} | ${safe(task.status)} | ${safe(task.priority)} | ${safe(task.due_date || "—")} |`) : ["| No tasks recorded | — | — |"]),
+      "",
+      "## Data quality and readiness",
+      "- Execution health: unknown until dedicated evidence is recorded.",
+      "- Quality health: unknown until formal quality/deviation records exist.",
+      "- Publication readiness: unknown until publication evidence is recorded.",
+      "- This report reflects persisted project records available at export time; it is not a scientific, regulatory or ethics approval.",
+      "",
+    ];
+    const blob = new Blob([lines.join("\\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `research-project-${projectId}-report.md`;
+    document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+  };
   const field = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800";
   const label = "mb-1 block text-xs font-bold text-slate-700";
 
@@ -163,7 +204,7 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
           <h3 className="mt-2 text-2xl font-black">{t("Research Project Cockpit", "میز فرمان پروژه پژوهشی")}</h3>
           <p className="mt-2 text-sm leading-6 text-slate-300">{t("Tasks, milestones and progress are saved to your authenticated project record.", "وظایف، مراحل کلیدی و پیشرفت در پرونده احراز هویت‌شده پروژه ذخیره می‌شوند.")}</p>
         </div>
-        <button type="button" onClick={() => void load()} disabled={loading || busy} className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">{t("Refresh", "به‌روزرسانی")}</button>
+        <div className="flex flex-wrap gap-2"><button type="button" onClick={exportReport} disabled={loading || !snapshot} className="rounded-xl border border-emerald-200/25 px-4 py-2 text-xs font-bold text-emerald-100 disabled:opacity-40">{t("Export report", "خروجی گزارش")}</button><button type="button" onClick={() => void load()} disabled={loading || busy} className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">{t("Refresh", "به‌روزرسانی")}</button></div>
       </div>
 
       {error && <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/10 p-3 text-sm text-rose-100">{error}</p>}
