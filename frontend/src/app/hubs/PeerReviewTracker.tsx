@@ -165,7 +165,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       const response = await fetch(base + "/reviews/" + encodeURIComponent(selected) + "/events", { method: "POST", headers: headers(), body: JSON.stringify(payload) });
       if (!response.ok) throw new Error("append");
       setContent(""); setSection("");
-      await loadReviews();
+      await loadReviews(projectId);
       await loadDetail(selected);
     } catch {
       setMessage(t.failed);
