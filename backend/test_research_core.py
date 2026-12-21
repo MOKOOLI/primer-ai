@@ -1,5 +1,6 @@
 """Research Core integrity helpers: canonical hashes and lineage graph rules."""
 import unittest
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import sqlalchemy
@@ -52,16 +53,37 @@ class _SQLiteRowCompat:
 
 
 class _SyncSQLiteDatabaseAdapter:
-    """Small async-shaped adapter for exercising read-only router handlers on SQLite."""
+    """Async-shaped SQLite adapter with transaction support for router tests."""
     def __init__(self, engine):
         self.engine = engine
+        self._connection = None
+
+    @asynccontextmanager
+    async def transaction(self):
+        with self.engine.begin() as connection:
+            self._connection = connection
+            try:
+                yield
+            finally:
+                self._connection = None
+
+    async def execute(self, query):
+        if self._connection is not None:
+            return self._connection.execute(query)
+        with self.engine.begin() as connection:
+            return connection.execute(query)
 
     async def fetch_one(self, query):
-        with self.engine.connect() as connection:
-            row = connection.execute(query).mappings().first()
-            return _SQLiteRowCompat(row) if row is not None else None
+        if self._connection is not None:
+            row = self._connection.execute(query).mappings().first()
+        else:
+            with self.engine.connect() as connection:
+                row = connection.execute(query).mappings().first()
+        return _SQLiteRowCompat(row) if row is not None else None
 
     async def fetch_all(self, query):
+        if self._connection is not None:
+            return self._connection.execute(query).mappings().all()
         with self.engine.connect() as connection:
             return connection.execute(query).mappings().all()
 
