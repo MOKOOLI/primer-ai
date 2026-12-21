@@ -49,9 +49,6 @@ def next_review_status(current: str, event_type: str, decision: str | None = Non
     raise ValueError("Unsupported review event.")
 
 
-def define_research_core_tables(metadata: sqlalchemy.MetaData) -> dict[str, sqlalchemy.Table]:
-
-
 def validate_project_status_transition(current: str, requested: str) -> str:
     """Validate an explicit project lifecycle transition."""
     if requested not in PROJECT_STATUSES:
