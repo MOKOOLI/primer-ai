@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test:sample-size": "node --test src/app/hubs/sample-size-calculations.test.mjs",
-    "test:research-lineage": "node --test src/app/hubs/research-lineage.test.mjs"
+    "test:research-lineage": "node --test src/app/hubs/research-lineage.test.mjs",
+    "test:peer-review-export": "node --test src/app/hubs/peer-review-export.test.mjs"
   },
   "dependencies": {
     "next": "16.4.5",
