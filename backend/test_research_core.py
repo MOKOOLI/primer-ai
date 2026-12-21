@@ -1,7 +1,9 @@
 """Research Core integrity helpers: canonical hashes and lineage graph rules."""
 import unittest
 
-from research_core import MAX_METADATA_BYTES, _canonical_json, _would_cycle
+import sqlalchemy
+
+from research_core import MAX_METADATA_BYTES, _canonical_json, _would_cycle, define_research_core_tables
 
 
 class ResearchCoreTests(unittest.TestCase):
@@ -18,6 +20,19 @@ class ResearchCoreTests(unittest.TestCase):
                 _canonical_json(value)
         with self.assertRaisesRegex(ValueError, "256 KB"):
             _canonical_json({"payload": "x" * MAX_METADATA_BYTES})
+
+    def test_research_core_schema_is_additive_and_has_version_uniqueness(self):
+        metadata = sqlalchemy.MetaData()
+        tables = define_research_core_tables(metadata)
+        engine = sqlalchemy.create_engine("sqlite:///:memory:")
+        metadata.create_all(engine)
+        self.assertEqual(set(tables), {"artifacts", "versions", "lineage", "audit"})
+        self.assertTrue({"research_artifacts_v1", "research_artifact_versions_v1",
+                         "research_lineage_edges_v1", "research_audit_events_v1"}.issubset(
+                             set(sqlalchemy.inspect(engine).get_table_names())))
+        constraints = sqlalchemy.inspect(engine).get_unique_constraints("research_artifact_versions_v1")
+        self.assertTrue(any(set(item["column_names"]) == {"artifact_id", "version_number"} for item in constraints))
+        engine.dispose()
 
     def test_lineage_cycle_detection(self):
         acyclic = [
