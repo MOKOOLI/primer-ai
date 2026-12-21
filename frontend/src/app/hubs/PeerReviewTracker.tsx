@@ -95,12 +95,13 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
     return () => { cancelled = true; };
   }, [apiBase, t.failed]);
 
-  const loadReviews = useCallback(async () => {
-    if (!token || !projectId) return;
+  const loadReviews = useCallback(async (targetProjectId: string) => {
+    if (!token || !targetProjectId) return;
     await Promise.resolve();
     setLoading(true);
     try {
-      const response = await fetch(base + "/reviews?limit=100&offset=0", { headers: headers() });
+      const projectBase = apiBase + "/bio/projects/" + Number(targetProjectId) + "/research-core";
+      const response = await fetch(projectBase + "/reviews?limit=100&offset=0", { headers: headers() });
       if (!response.ok) throw new Error("reviews");
       const data = await response.json() as { items?: Review[] };
       setReviews(data.items || []);
@@ -113,9 +114,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
     } finally {
       setLoading(false);
     }
-  }, [token, projectId, base, headers, selected, t.failed]);
-
-  useEffect(() => { void loadReviews(); }, [loadReviews]);
+  }, [token, apiBase, headers, selected, t.failed]);
 
   const loadDetail = async (id: string) => {
     setSelected(id);
@@ -143,7 +142,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       if (!response.ok) throw new Error("create");
       const data = await response.json() as { id: string };
       setTitle(""); setScope(""); setMessage(t.created);
-      await loadReviews();
+      await loadReviews(projectId);
       await loadDetail(data.id);
     } catch {
       setMessage(t.failed);
@@ -198,7 +197,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       {!token ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{t.noToken}</p> : (
         <div className="space-y-5">
           <label className="block text-sm font-semibold text-slate-700">{t.project}
-            <select value={projectId} onChange={(e) => { setProjectId(e.target.value); setSelected(""); setEvents([]); setReviews([]); }} className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
+            <select value={projectId} onChange={(e) => { const nextProjectId = e.target.value; setProjectId(nextProjectId); setSelected(""); setEvents([]); setReviews([]); if (nextProjectId) void loadReviews(nextProjectId); }} className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
               <option value="">{t.choose}</option>
               {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
             </select>
