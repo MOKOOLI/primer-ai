@@ -79,7 +79,7 @@ export default function Page() {
                     {classification === "external-annotation" ? "External annotation" : classification === "ai-assisted" ? "AI-assisted" : classification === "planning-only" ? "Planning only" : classification[0].toUpperCase() + classification.slice(1)}
                   </span>
                 ))}
-                <span className="rounded-full border border-white/10 bg-white/[.04] px-2.5 py-1 text-[10px] font-bold text-slate-300">{validationStatusLabels[workflow.validationState]}</span>
+                <span className="rounded-full border border-white/10 bg-white/[.04] px-2.5 py-1 text-[10px] font-bold text-slate-300">{validationStatusLabels[workflow.validationState as keyof typeof validationStatusLabels]}</span>
               </div>
               <div className="mt-4 grid gap-2 sm:grid-cols-3">
                 {(["valid", "boundary", "invalid"] as const).map((kind) => (
