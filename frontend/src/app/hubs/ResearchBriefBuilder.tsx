@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-type Props = { language?: "fa" | "en"; sampleSizeSummary?: string | null; guidelineSummary?: string | null; decisionLogSummary?: string | null; projectTrackerSummary?: string | null; datasetCatalogSummary?: string | null; ethicsReadinessSummary?: string | null; riskRegisterSummary?: string | null; assayValidationSummary?: string | null; manuscriptReadinessSummary?: string | null };
+type Props = { language?: "fa" | "en"; sampleSizeSummary?: string | null; guidelineSummary?: string | null; decisionLogSummary?: string | null; projectTrackerSummary?: string | null; datasetCatalogSummary?: string | null; ethicsReadinessSummary?: string | null; riskRegisterSummary?: string | null; assayValidationSummary?: string | null; manuscriptReadinessSummary?: string | null; researchDesignSummary?: string | null; evidenceSummary?: string | null; protocolSummary?: string | null };
 
 const fields = {
   en: [
@@ -92,7 +92,7 @@ const labels = {
   },
 } as const;
 
-export function ResearchBriefBuilder({ language = "en", sampleSizeSummary = null, guidelineSummary = null, decisionLogSummary = null, projectTrackerSummary = null, datasetCatalogSummary = null, ethicsReadinessSummary = null, riskRegisterSummary = null, assayValidationSummary = null, manuscriptReadinessSummary = null }: Props) {
+export function ResearchBriefBuilder({ language = "en", sampleSizeSummary = null, guidelineSummary = null, decisionLogSummary = null, projectTrackerSummary = null, datasetCatalogSummary = null, ethicsReadinessSummary = null, riskRegisterSummary = null, assayValidationSummary = null, manuscriptReadinessSummary = null, researchDesignSummary = null, evidenceSummary = null, protocolSummary = null }: Props) {
   const fa = language === "fa";
   const t = labels[language];
   const list = fields[language];
@@ -120,6 +120,9 @@ export function ResearchBriefBuilder({ language = "en", sampleSizeSummary = null
       `- ${fa ? "خلاصه ثبت ریسک و اقدامات اصلاحی" : "Risk register and corrective-action summary"}: ${riskRegisterSummary || t.missing}`,
       `- ${fa ? "خلاصه برنامه‌ریزی اعتبارسنجی آزمون" : "Assay validation planning summary"}: ${assayValidationSummary || t.missing}`,
       `- ${fa ? "خلاصه آمادگی گزارش‌دهی مقاله" : "Manuscript readiness summary"}: ${manuscriptReadinessSummary || t.missing}`,
+      `- ${fa ? "خلاصه طراحی پژوهش" : "Research design review summary"}: ${researchDesignSummary || t.missing}`,
+      `- ${fa ? "خلاصه بررسی شواهد و استناد" : "Evidence and citation review summary"}: ${evidenceSummary || t.missing}`,
+      `- ${fa ? "خلاصه پیش‌نویس پروتکل و SOP" : "Protocol and SOP draft summary"}: ${protocolSummary || t.missing}`,
       ...t.checklistItems.map((item, index) => `- [ ] ${item}`),
       "",
       `## ${t.limitations}`,
@@ -129,7 +132,7 @@ export function ResearchBriefBuilder({ language = "en", sampleSizeSummary = null
       `> ${t.note}`,
     ];
     return lines.join("\n");
-  }, [design, list, t, values, sampleSizeSummary, guidelineSummary, decisionLogSummary, projectTrackerSummary, datasetCatalogSummary, ethicsReadinessSummary, riskRegisterSummary, assayValidationSummary, manuscriptReadinessSummary, fa]);
+  }, [design, list, t, values, sampleSizeSummary, guidelineSummary, decisionLogSummary, projectTrackerSummary, datasetCatalogSummary, ethicsReadinessSummary, riskRegisterSummary, assayValidationSummary, manuscriptReadinessSummary, researchDesignSummary, evidenceSummary, protocolSummary, fa]);
 
   function downloadFile(content: string, filename: string, type: string) {
     const blob = new Blob([content], { type });
@@ -155,7 +158,7 @@ export function ResearchBriefBuilder({ language = "en", sampleSizeSummary = null
       exportedAt: new Date().toISOString(),
       project: Object.fromEntries(list.map((field) => [field.key, values[field.key]?.trim() || null])),
       studyDesign: design || null,
-      integratedInputs: { sampleSizeSummary, guidelineSummary, decisionLogSummary, projectTrackerSummary, datasetCatalogSummary, ethicsReadinessSummary, riskRegisterSummary, assayValidationSummary, manuscriptReadinessSummary },
+      integratedInputs: { sampleSizeSummary, guidelineSummary, decisionLogSummary, projectTrackerSummary, datasetCatalogSummary, ethicsReadinessSummary, riskRegisterSummary, assayValidationSummary, manuscriptReadinessSummary, researchDesignSummary, evidenceSummary, protocolSummary },
       reviewChecklist: t.checklistItems.map((label) => ({ label, status: "not_assessed" })),
       missingFields: [
         ...list.filter((field) => !values[field.key]?.trim()).map((field) => field.key),
