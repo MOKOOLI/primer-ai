@@ -1,0 +1,223 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Language = "en" | "fa";
+type TaskStatus = "todo" | "in_progress" | "blocked" | "completed" | "cancelled";
+type Priority = "low" | "normal" | "high";
+type MilestoneStatus = "planned" | "in_progress" | "completed" | "at_risk";
+type Task = {
+  id: string; title: string; description: string; status: TaskStatus;
+  priority: Priority; due_date: string; milestone_id: string | null;
+};
+type Milestone = { id: string; title: string; description: string; due_date: string; status: MilestoneStatus };
+type Cockpit = {
+  progress?: { percentage: number | null; completed: number | null; total: number | null; blocked: number; state: string };
+  milestones?: { total: number; completed: number };
+  artifacts?: { total: number };
+  reviews?: { total: number; needs_attention: number; awaiting_decision: number };
+  audit?: { total: number };
+  lifecycle?: { status: string };
+};
+
+const taskStatuses: TaskStatus[] = ["todo", "in_progress", "blocked", "completed", "cancelled"];
+const priorities: Priority[] = ["low", "normal", "high"];
+const milestoneStatuses: MilestoneStatus[] = ["planned", "in_progress", "completed", "at_risk"];
+
+export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
+  projectId: number; token: string; apiUrl: string;
+}) {
+  const [language, setLanguage] = useState<Language>("en");
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [snapshot, setSnapshot] = useState<Cockpit | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [priority, setPriority] = useState<Priority>("normal");
+  const [milestoneId, setMilestoneId] = useState("");
+  const [milestoneTitle, setMilestoneTitle] = useState("");
+  const [milestoneDue, setMilestoneDue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const fa = language === "fa";
+  const t = (en: string, faText: string) => fa ? faText : en;
+  const headers = useCallback((json = false): HeadersInit => ({
+    Authorization: `Bearer ${token}`,
+    ...(json ? { "Content-Type": "application/json" } : {}),
+  }), [token]);
+  const base = `${apiUrl}/bio/projects/${projectId}/research-core`;
+
+  useEffect(() => {
+    const lang = document.documentElement.lang.toLowerCase();
+    setLanguage(lang.startsWith("fa") ? "fa" : "en");
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [taskRes, milestoneRes, cockpitRes] = await Promise.all([
+        fetch(`${base}/tasks?limit=200&offset=0`, { headers: headers() }),
+        fetch(`${base}/milestones`, { headers: headers() }),
+        fetch(`${base}/cockpit`, { headers: headers() }),
+      ]);
+      if ([taskRes, milestoneRes, cockpitRes].some(r => r.status === 401)) {
+        throw new Error(t("Your session has expired. Please sign in again.", "نشست شما منقضی شده است؛ دوباره وارد شوید."));
+      }
+      if (!taskRes.ok || !milestoneRes.ok || !cockpitRes.ok) {
+        throw new Error(t("Could not load the project cockpit. Please retry.", "بارگذاری میز کار پروژه ناموفق بود؛ دوباره تلاش کنید."));
+      }
+      const [taskData, milestoneData, cockpitData] = await Promise.all([
+        taskRes.json() as Promise<{ items?: Task[] }>,
+        milestoneRes.json() as Promise<{ items?: Milestone[] }>,
+        cockpitRes.json() as Promise<Cockpit>,
+      ]);
+      setTasks(Array.isArray(taskData.items) ? taskData.items : []);
+      setMilestones(Array.isArray(milestoneData.items) ? milestoneData.items : []);
+      setSnapshot(cockpitData);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("Unexpected server error.", "خطای پیش‌بینی‌نشده سرور."));
+    } finally {
+      setLoading(false);
+    }
+  }, [base, headers, t]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const request = async (path: string, method: "POST" | "PATCH", body: Record<string, unknown>) => {
+    const response = await fetch(`${base}${path}`, {
+      method, headers: headers(true), body: JSON.stringify(body),
+    });
+    if (response.status === 401) throw new Error(t("Your session has expired. Please sign in again.", "نشست شما منقضی شده است؛ دوباره وارد شوید."));
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({})) as { detail?: string };
+      throw new Error(data.detail || t("The change could not be saved.", "ذخیره تغییرات ناموفق بود."));
+    }
+  };
+
+  const addTask = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!title.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request("/tasks", "POST", {
+        title: title.trim(), description: description.trim(), due_date: dueDate,
+        priority, milestone_id: milestoneId || null,
+      });
+      setTitle(""); setDescription(""); setDueDate(""); setPriority("normal"); setMilestoneId("");
+      setNotice(t("Task saved to this project.", "وظیفه در این پروژه ذخیره شد."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Could not save task.", "ذخیره وظیفه ناموفق بود.")); }
+    finally { setBusy(false); }
+  };
+
+  const addMilestone = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!milestoneTitle.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request("/milestones", "POST", { title: milestoneTitle.trim(), due_date: milestoneDue });
+      setMilestoneTitle(""); setMilestoneDue("");
+      setNotice(t("Milestone saved to this project.", "مرحله کلیدی در پروژه ذخیره شد."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Could not save milestone.", "ذخیره مرحله ناموفق بود.")); }
+    finally { setBusy(false); }
+  };
+
+  const updateTask = async (task: Task, patch: Partial<Task>) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request(`/tasks/${task.id}`, "PATCH", patch as Record<string, unknown>);
+      setNotice(t("Task updated.", "وظیفه به‌روزرسانی شد."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Could not update task.", "به‌روزرسانی وظیفه ناموفق بود.")); }
+    finally { setBusy(false); }
+  };
+
+  const updateMilestone = async (milestone: Milestone, status: MilestoneStatus) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request(`/milestones/${milestone.id}`, "PATCH", { status });
+      setNotice(t("Milestone updated.", "وضعیت مرحله به‌روزرسانی شد."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Could not update milestone.", "به‌روزرسانی مرحله ناموفق بود.")); }
+    finally { setBusy(false); }
+  };
+
+  const progress = snapshot?.progress;
+  const pct = progress?.percentage;
+  const field = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800";
+  const label = "mb-1 block text-xs font-bold text-slate-700";
+
+  return (
+    <section dir={fa ? "rtl" : "ltr"} lang={language} className="space-y-5 rounded-3xl border border-cyan-200/20 bg-slate-950/[.96] p-5 text-white shadow-xl md:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[.2em] text-cyan-300">{t("PERSISTENT RESEARCH OPERATIONS", "مدیریت پایدار عملیات پژوهش")}</p>
+          <h3 className="mt-2 text-2xl font-black">{t("Research Project Cockpit", "میز فرمان پروژه پژوهشی")}</h3>
+          <p className="mt-2 text-sm leading-6 text-slate-300">{t("Tasks, milestones and progress are saved to your authenticated project record.", "وظایف، مراحل کلیدی و پیشرفت در پرونده احراز هویت‌شده پروژه ذخیره می‌شوند.")}</p>
+        </div>
+        <button type="button" onClick={() => void load()} disabled={loading || busy} className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">{t("Refresh", "به‌روزرسانی")}</button>
+      </div>
+
+      {error && <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/10 p-3 text-sm text-rose-100">{error}</p>}
+      {notice && <p role="status" className="rounded-xl border border-emerald-300/20 bg-emerald-300/10 p-3 text-sm text-emerald-100">{notice}</p>}
+
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div className="rounded-2xl border border-white/10 bg-white/[.04] p-4"><p className="text-xs text-slate-400">{t("Measured progress", "پیشرفت اندازه‌گیری‌شده")}</p><p className="mt-2 text-2xl font-black text-cyan-200">{pct == null ? "—" : `${pct}%`}</p><p className="mt-1 text-[11px] text-slate-500">{pct == null ? t("Not measured yet", "هنوز قابل اندازه‌گیری نیست") : `${progress?.completed}/${progress?.total} ${t("completed", "انجام‌شده")}`}</p></div>
+        <div className="rounded-2xl border border-white/10 bg-white/[.04] p-4"><p className="text-xs text-slate-400">{t("Blocked tasks", "وظایف مسدود")}</p><p className="mt-2 text-2xl font-black text-rose-200">{progress?.blocked ?? "—"}</p></div>
+        <div className="rounded-2xl border border-white/10 bg-white/[.04] p-4"><p className="text-xs text-slate-400">{t("Milestones", "مراحل کلیدی")}</p><p className="mt-2 text-2xl font-black text-emerald-200">{snapshot?.milestones?.completed ?? 0}/{snapshot?.milestones?.total ?? 0}</p></div>
+        <div className="rounded-2xl border border-white/10 bg-white/[.04] p-4"><p className="text-xs text-slate-400">{t("Registered artifacts", "مستندات ثبت‌شده")}</p><p className="mt-2 text-2xl font-black text-white">{snapshot?.artifacts?.total ?? 0}</p></div>
+      </div>
+      {pct != null && <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-emerald-300" style={{ width: `${pct}%` }} /></div>}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <form onSubmit={addMilestone} className="space-y-3 rounded-2xl border border-white/10 bg-white/[.035] p-4">
+          <h4 className="font-extrabold">{t("Add a milestone", "افزودن مرحله کلیدی")}</h4>
+          <label className="block"><span className={label}>{t("Milestone title", "عنوان مرحله")}</span><input required maxLength={200} value={milestoneTitle} onChange={e => setMilestoneTitle(e.target.value)} className={field} /></label>
+          <label className="block"><span className={label}>{t("Target date", "تاریخ هدف")}</span><input type="date" value={milestoneDue} onChange={e => setMilestoneDue(e.target.value)} className={field} /></label>
+          <button disabled={busy || !milestoneTitle.trim()} className="rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-black text-slate-950 disabled:opacity-40">{t("Save milestone", "ذخیره مرحله")}</button>
+        </form>
+
+        <form onSubmit={addTask} className="space-y-3 rounded-2xl border border-white/10 bg-white/[.035] p-4">
+          <h4 className="font-extrabold">{t("Add a project task", "افزودن وظیفه پروژه")}</h4>
+          <label className="block"><span className={label}>{t("Task title", "عنوان وظیفه")}</span><input required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} className={field} /></label>
+          <label className="block"><span className={label}>{t("Description", "شرح")}</span><textarea maxLength={4000} rows={2} value={description} onChange={e => setDescription(e.target.value)} className={field} /></label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block"><span className={label}>{t("Due date", "موعد")}</span><input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className={field} /></label>
+            <label className="block"><span className={label}>{t("Priority", "اولویت")}</span><select value={priority} onChange={e => setPriority(e.target.value as Priority)} className={field}>{priorities.map(p => <option key={p} value={p}>{t(p[0].toUpperCase()+p.slice(1), p==="low"?"کم":p==="high"?"زیاد":"معمولی")}</option>)}</select></label>
+          </div>
+          <label className="block"><span className={label}>{t("Milestone", "مرحله کلیدی")}</span><select value={milestoneId} onChange={e => setMilestoneId(e.target.value)} className={field}><option value="">{t("No milestone", "بدون مرحله")}</option>{milestones.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
+          <button disabled={busy || !title.trim()} className="rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-black text-slate-950 disabled:opacity-40">{t("Save task", "ذخیره وظیفه")}</button>
+        </form>
+      </div>
+
+      <div className="space-y-3">
+        <h4 className="font-extrabold">{t("Milestone timeline", "خط زمانی مراحل کلیدی")}</h4>
+        {loading ? <p className="text-sm text-slate-400">{t("Loading saved records…", "در حال بارگذاری اطلاعات ذخیره‌شده…")}</p> : milestones.length === 0 ? <p className="rounded-xl border border-dashed border-white/15 p-4 text-sm text-slate-400">{t("No milestones recorded yet.", "هنوز مرحله کلیدی ثبت نشده است.")}</p> : milestones.map(m => (
+          <article key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[.035] p-3">
+            <div><p className="font-bold">{m.title}</p><p className="mt-1 text-xs text-slate-400">{m.due_date || t("No target date", "بدون تاریخ هدف")}</p></div>
+            <select aria-label={t("Milestone status", "وضعیت مرحله")} disabled={busy} value={m.status} onChange={e => void updateMilestone(m, e.target.value as MilestoneStatus)} className="rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-xs text-white">{milestoneStatuses.map(s => <option key={s} value={s}>{t(s==="planned"?"Planned":s==="in_progress"?"In progress":s==="completed"?"Completed":"At risk", s==="planned"?"برنامه‌ریزی‌شده":s==="in_progress"?"در حال انجام":s==="completed"?"تکمیل‌شده":"در معرض خطر")}</option>)}</select>
+          </article>
+        ))}
+      </div>
+
+      <div className="space-y-3">
+        <h4 className="font-extrabold">{t("Task register", "فهرست وظایف")}</h4>
+        {!loading && tasks.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-4 text-sm text-slate-400">{t("No tasks yet. Add the first task above; progress will be measured from saved non-cancelled tasks.", "هنوز وظیفه‌ای ثبت نشده است. اولین وظیفه را اضافه کنید؛ پیشرفت بر اساس وظایف ذخیره‌شده و لغونشده محاسبه می‌شود.")}</p>}
+        {tasks.map(task => (
+          <article key={task.id} className="grid gap-3 rounded-xl border border-white/10 bg-white/[.035] p-3 md:grid-cols-[1fr_auto_auto] md:items-center">
+            <div><p className="font-bold">{task.title}</p><p className="mt-1 text-xs text-slate-400">{task.description || t("No description", "بدون شرح")} · {task.due_date || t("No due date", "بدون موعد")} · {milestones.find(m => m.id === task.milestone_id)?.title || t("Unassigned milestone", "بدون مرحله")}</p></div>
+            <select aria-label={t("Task status", "وضعیت وظیفه")} disabled={busy} value={task.status} onChange={e => void updateTask(task, { status: e.target.value as TaskStatus })} className="rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-xs text-white">{taskStatuses.map(s => <option key={s} value={s}>{t(s==="todo"?"To do":s==="in_progress"?"In progress":s==="blocked"?"Blocked":s==="completed"?"Completed":"Cancelled", s==="todo"?"برای انجام":s==="in_progress"?"در حال انجام":s==="blocked"?"مسدود":s==="completed"?"انجام‌شده":"لغوشده")}</option>)}</select>
+            <select aria-label={t("Task priority", "اولویت وظیفه")} disabled={busy} value={task.priority} onChange={e => void updateTask(task, { priority: e.target.value as Priority })} className="rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-xs text-white">{priorities.map(p => <option key={p} value={p}>{t(p[0].toUpperCase()+p.slice(1), p==="low"?"کم":p==="high"?"زیاد":"معمولی")}</option>)}</select>
+          </article>
+        ))}
+      </div>
+      <p className="text-[11px] leading-5 text-slate-500">{t("Quality, execution and publication health remain unknown until their dedicated evidence and quality records exist. No completion is inferred from missing data.", "سلامت کیفیت، اجرا و انتشار تا زمان ثبت شواهد و داده‌های اختصاصی نامشخص باقی می‌ماند؛ داده مفقود به‌عنوان تکمیل‌شده فرض نمی‌شود.")}</p>
+    </section>
+  );
+}
