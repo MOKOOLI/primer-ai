@@ -5,9 +5,7 @@ import Link from "next/link";
 import { ResearchDesignAssistant } from "../../../hubs/ResearchDesignAssistant";
 
 
-import { AssayValidationPlanner } from "../../../hubs/AssayValidationPlanner";
 
-import { ManuscriptReadinessToolkit } from "../../../hubs/ManuscriptReadinessToolkit";
 import { ScientificEvidenceChecker } from "../../../hubs/ScientificEvidenceChecker";
 import { ResearchProtocolSOPBuilder } from "../../../hubs/ResearchProtocolSOPBuilder";
 import { getHub,hubs } from "../../../hubs/hub-data";
@@ -39,9 +37,7 @@ export default async function PersianHubDetail({params}:{params:Promise<{slug:st
 {slug==="research-development-validation"&&<ResearchDesignAssistant language="fa" />}
 
 
-{slug==="research-development-validation"&&<AssayValidationPlanner language="fa" />}
 
-{slug==="research-development-validation"&&<ManuscriptReadinessToolkit language="fa" />}
 {slug==="research-development-validation"&&<ScientificEvidenceChecker language="fa" />}
 {slug==="research-development-validation"&&<ResearchProtocolSOPBuilder language="fa" />}
 {slug==="research-development-validation"&&<section className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
