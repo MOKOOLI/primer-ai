@@ -330,6 +330,45 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
           </article>
         ))}
       </div>
+      <section className="space-y-3 rounded-2xl border border-cyan-300/15 bg-cyan-300/[.035] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-extrabold">{t("Claim & evidence traceability", "ردیابی ادعا و شواهد")}</h4>
+          <span className="text-[10px] text-slate-400">{claims.length} {t("registered claims", "ادعای ثبت‌شده")}</span>
+        </div>
+        <p className="text-xs leading-5 text-slate-400">{t("Connect a research statement to a registered project artifact. A link records provenance; it does not validate the claim.", "هر ادعای پژوهشی را به یک سند ثبت‌شده در پروژه وصل کنید. این پیوند منشأ شواهد را ثبت می‌کند و به‌معنای تأیید ادعا نیست.")}</p>
+        <form onSubmit={addClaim} className="grid gap-2 md:grid-cols-[1fr_150px_180px_auto]">
+          <input value={claimText} onChange={e => setClaimText(e.target.value)} required maxLength={8000} placeholder={t("Write a research claim…", "ادعای پژوهشی را بنویسید…")} className={field} />
+          <input value={claimType} onChange={e => setClaimType(e.target.value)} maxLength={40} placeholder={t("Claim type", "نوع ادعا")} className={field} />
+          <input value={claimSection} onChange={e => setClaimSection(e.target.value)} maxLength={200} placeholder={t("Section reference", "ارجاع به بخش")} className={field} />
+          <button disabled={busy || !claimText.trim()} className="rounded-xl bg-cyan-300 px-4 py-2 text-xs font-black text-slate-950 disabled:opacity-40">{t("Add claim", "ثبت ادعا")}</button>
+        </form>
+        {claims.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 p-3 text-xs text-slate-400">{t("No claims recorded yet.", "هنوز ادعایی ثبت نشده است.")}</p> : claims.map(claim => (
+          <article key={claim.id} className="space-y-3 rounded-xl border border-white/10 bg-slate-900/70 p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{claim.claim_text}</p><p className="mt-1 text-[10px] text-slate-500">{claim.claim_type} · {claim.section_ref || t("No section reference", "بدون ارجاع بخش")}</p></div>
+              <select aria-label={t("Claim status", "وضعیت ادعا")} disabled={busy} value={claim.status} onChange={e => void updateClaimStatus(claim, e.target.value as ClaimStatus)} className="rounded-lg border border-white/15 bg-slate-950 px-2 py-2 text-[10px] text-white">
+                <option value="draft">{t("Draft", "پیش‌نویس")}</option><option value="under_review">{t("Under review", "در حال بررسی")}</option><option value="revised">{t("Revised", "بازنگری‌شده")}</option><option value="withdrawn">{t("Withdrawn", "کنارگذاشته‌شده")}</option>
+              </select>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] text-slate-400">{claim.evidence.length} {t("linked artifacts", "سند پیوندخورده")}</span>
+              <span className="text-[10px] text-amber-200">{t("Scientific assessment: not assessed", "ارزیابی علمی: انجام‌نشده")}</span>
+            </div>
+            {claim.evidence.map(e => <p key={e.id} className="text-[11px] text-slate-300">{artifacts.find(a => a.id === e.artifact_id)?.title || e.artifact_id} · {e.relationship} · {t("not independently validated", "بدون اعتبارسنجی مستقل")}</p>)}
+            {artifacts.length > 0 && <div className="flex flex-wrap gap-2">
+              <select aria-label={t("Select evidence artifact", "انتخاب سند شاهد")} value={evidenceSelection[claim.id] || ""} onChange={e => setEvidenceSelection(v => ({ ...v, [claim.id]: e.target.value }))} className={field + " min-w-[180px] flex-1"}>
+                <option value="">{t("Choose registered artifact…", "یک سند ثبت‌شده انتخاب کنید…")}</option>
+                {artifacts.filter(a => !claim.evidence.some(e => e.artifact_id === a.id)).map(a => <option key={a.id} value={a.id}>{a.title} ({a.artifact_type})</option>)}
+              </select>
+              <select aria-label={t("Evidence relationship", "نوع رابطه شاهد")} value={evidenceRelation[claim.id] || "supports"} onChange={e => setEvidenceRelation(v => ({ ...v, [claim.id]: e.target.value as "supports" | "challenges" | "contextualizes" }))} className={field}>
+                <option value="supports">{t("Supports", "پشتیبان")}</option><option value="challenges">{t("Challenges", "متناقض")}</option><option value="contextualizes">{t("Contextualizes", "زمینه‌ای")}</option>
+              </select>
+              <button type="button" disabled={busy || !evidenceSelection[claim.id]} onClick={() => void linkEvidence(claim)} className="rounded-xl border border-cyan-200/20 px-3 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">{t("Link evidence", "اتصال شاهد")}</button>
+            </div>}
+          </article>
+        ))}
+      </section>
+
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-extrabold">{t("Recent project activity", "فعالیت‌های اخیر پروژه")}</h4><span className="text-[10px] text-slate-500">{snapshot?.audit?.total ?? 0} {t("audit events", "رویداد ثبت‌شده")}</span></div>
         {!snapshot?.audit?.recent?.length ? <p className="rounded-xl border border-dashed border-white/15 p-3 text-sm text-slate-400">{t("No audit activity recorded yet.", "هنوز فعالیتی در دفتر ثبت رویدادها وجود ندارد.")}</p> : snapshot.audit.recent.map(event => <article key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[.025] p-3"><div><p className="text-sm font-semibold text-slate-200">{event.action.replaceAll(".", " · ")}</p><p className="mt-1 text-[10px] text-slate-500">{event.target_type} · {event.target_type === "task" ? t("Task", "وظیفه") : event.target_type === "milestone" ? t("Milestone", "مرحله") : event.target_type}</p></div><time className="text-[10px] text-slate-500">{event.created_at ? new Date(event.created_at).toLocaleString(fa ? "fa-IR" : "en-US") : "—"}</time></article>)}
