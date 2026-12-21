@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Language = "en" | "fa";
 type Design = "experimental" | "observational" | "review" | "computational" | "assay" | "other";
@@ -82,7 +82,7 @@ const copy = {
 
 const fieldKeys = ["question", "groups", "sampling", "bias", "analysis"] as const;
 
-export function ResearchDesignAssistant({ language = "en" }: { language?: Language }) {
+export function ResearchDesignAssistant({ language = "en", onSummaryChange }: { language?: Language; onSummaryChange?: (value: string | null) => void }) {
   const fa = language === "fa";
   const t = copy[language];
   const [design, setDesign] = useState<Design>("experimental");
@@ -93,6 +93,9 @@ export function ResearchDesignAssistant({ language = "en" }: { language?: Langua
 
   const missing = useMemo(() => fieldKeys.filter((key) => !values[key].trim()), [values]);
   const questions = t.questions[design];
+  useEffect(() => {
+    onSummaryChange?.(JSON.stringify({ studyDesign: design, completedCoreFields: fieldKeys.length - missing.length, totalCoreFields: fieldKeys.length, missingFields: missing, reviewGenerated: reviewed, limitation: "Rule-based completeness review only; no scientific or statistical validity is established." }));
+  }, [design, missing, onSummaryChange, reviewed]);
 
   return (
     <section dir={fa ? "rtl" : "ltr"} lang={fa ? "fa" : "en"} className="rounded-3xl border border-sky-200 bg-white p-5 shadow-sm md:p-8" aria-labelledby="research-design-assistant-title">
