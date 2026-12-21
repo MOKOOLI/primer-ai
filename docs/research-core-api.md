@@ -126,10 +126,25 @@ Artifact creation, version creation and lineage creation emit an audit event in 
 8. Repeat the read with a different account and confirm the project is not accessible.
 
 
+## Project planning: milestones and tasks
+
+The project planning API stores owner-scoped milestones and tasks alongside the existing Research Core records.
+
+- `GET /bio/projects/{project_id}/research-core/milestones` lists milestones in configured order.
+- `POST /bio/projects/{project_id}/research-core/milestones` creates a milestone with title, optional description, ISO `due_date`, status (`planned`, `in_progress`, `completed`, `at_risk`) and optional position.
+- `PATCH /bio/projects/{project_id}/research-core/milestones/{milestone_id}` updates supplied milestone fields.
+- `GET /bio/projects/{project_id}/research-core/tasks` lists tasks with bounded pagination and optional status/milestone filters.
+- `POST /bio/projects/{project_id}/research-core/tasks` creates a task with optional milestone, ISO due date, priority (`low`, `normal`, `high`) and status (`todo`, `in_progress`, `blocked`, `completed`, `cancelled`).
+- `PATCH /bio/projects/{project_id}/research-core/tasks/{task_id}` updates supplied task fields.
+
+Dates must use `YYYY-MM-DD`. Tasks may only reference milestones in the same caller-owned project. Cancelled tasks are excluded from the progress denominator. Project progress is calculated from persisted non-cancelled tasks; it remains `not_measured` until at least one such task exists. Blocked task counts are reported separately. Milestone completion is tracked explicitly and is not silently inferred from task status.
+
+Task and milestone create/update actions emit audit events. Both tables are included in account privacy export and removed during project or account deletion. The schema is additive and uses the application's existing SQLAlchemy metadata bootstrap.
+
 ## Project Cockpit snapshot
 
 `GET /bio/projects/{project_id}/research-core/cockpit` returns a read-only, owner-scoped summary assembled from persisted lifecycle, artifact, lineage, review and audit records.
 
-The endpoint intentionally reports progress as `not_measured` with a null percentage until persisted task and milestone records exist. It does not infer completion from artifact counts or review status. Execution, quality and publication health remain `unknown` until their respective evidence models are available. The next-action queue is deterministic and based on recorded review and artifact state; it is not an AI-generated scientific recommendation.
+The endpoint calculates progress from persisted non-cancelled task records. If no eligible task exists, progress remains `not_measured` with a null percentage; completion is never inferred from artifact counts or review status. Blocked tasks and milestone completion counts are exposed separately. Execution, quality and publication health remain `unknown` until their respective evidence models are available. The next-action queue is deterministic and based on recorded review and artifact state; it is not an AI-generated scientific recommendation.
 
-Explicit gaps are returned through capability flags: persisted tasks/deadlines, evidence-to-claim links and formal quality/deviation records are not yet available in this snapshot.
+Explicit gaps remain for evidence-to-claim links and formal quality/deviation records.
