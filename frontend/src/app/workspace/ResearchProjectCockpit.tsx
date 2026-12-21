@@ -24,6 +24,7 @@ type Cockpit = {
   audit?: { total: number; recent?: Array<{ id: string; action: string; target_type: string; created_at: string | null }> };
   lifecycle?: { status: string };
   health?: { execution: string; quality: string; publication: string };
+  quality?: { total_deviations: number; active_deviations: number; critical_active: number; overdue_active: number };
   next_actions?: Array<{ key: string; priority: string; count: number; reason: string }>;
 };
 
@@ -314,8 +315,16 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
         </div>
         <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[.035] p-4">
           <h4 className="font-extrabold">{t("Project health signals", "شاخص‌های سلامت پروژه")}</h4>
-          {(["execution", "quality", "publication"] as const).map(key => <div key={key} className="flex items-center justify-between gap-3 border-b border-white/5 pb-2 last:border-0"><span className="text-sm text-slate-300">{t(key === "execution" ? "Execution" : key === "quality" ? "Quality" : "Publication", key === "execution" ? "اجرا" : key === "quality" ? "کیفیت" : "انتشار")}</span><span className="rounded-full border border-slate-400/20 px-2.5 py-1 text-[10px] font-bold text-slate-400">{t("Unknown — evidence model not yet connected", "نامشخص — مدل شواهد هنوز متصل نیست")}</span></div>)}
-          <p className="text-[11px] leading-5 text-slate-500">{t("Unknown is intentional: the platform does not infer health from missing evidence.", "نامشخص‌بودن عمدی است؛ سامانه از نبود شواهد، سلامت را استنباط نمی‌کند.")}</p>
+          {(["execution", "quality", "publication"] as const).map(key => {
+            const status = snapshot?.health?.[key] ?? "unknown";
+            const label = status === "needs_attention" ? t("Needs attention", "نیازمند رسیدگی") : status === "recorded" ? t("Recorded; no active critical/overdue items", "ثبت‌شده؛ بدون مورد بحرانی/معوق فعال") : status === "not_assessed" ? t("Not assessed", "ارزیابی‌نشده") : t("Unknown — evidence not available", "نامشخص — شواهد در دسترس نیست");
+            return <div key={key} className="flex items-center justify-between gap-3 border-b border-white/5 pb-2 last:border-0"><span className="text-sm text-slate-300">{t(key === "execution" ? "Execution" : key === "quality" ? "Quality" : "Publication", key === "execution" ? "اجرا" : key === "quality" ? "کیفیت" : "انتشار")}</span><span className="rounded-full border border-slate-400/20 px-2.5 py-1 text-[10px] font-bold text-slate-300">{label}</span></div>;
+          })}
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="rounded-xl bg-white/[.04] p-3"><p className="text-[10px] text-slate-400">{t("Active deviations", "انحرافات فعال")}</p><p className="mt-1 text-lg font-black">{snapshot?.quality?.active_deviations ?? 0}</p></div>
+            <div className="rounded-xl bg-white/[.04] p-3"><p className="text-[10px] text-slate-400">{t("Critical / overdue", "بحرانی / معوق")}</p><p className="mt-1 text-lg font-black text-amber-200">{(snapshot?.quality?.critical_active ?? 0) + (snapshot?.quality?.overdue_active ?? 0)}</p></div>
+          </div>
+          <p className="text-[11px] leading-5 text-slate-500">{t("Quality status reflects recorded deviations only; it is not a compliance certification or a general quality rating.", "وضعیت کیفیت فقط بر پایه انحرافات ثبت‌شده است و گواهی انطباق یا ارزیابی جامع کیفیت محسوب نمی‌شود.")}</p>
         </div>
       </div>
 
