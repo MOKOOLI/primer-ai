@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Language = "en" | "fa";
 const fields = ["intendedUse", "analyte", "matrix", "controls", "criteria", "precision", "accuracy", "range", "robustness", "records"] as const;
@@ -79,12 +79,16 @@ const emptyValues = (): Values => ({
   precision: "", accuracy: "", range: "", robustness: "", records: "",
 });
 
-export function AssayValidationPlanner({ language = "en" }: { language?: Language }) {
+export function AssayValidationPlanner({ language = "en", onSummaryChange }: { language?: Language; onSummaryChange?: (value: string | null) => void }) {
   const fa = language === "fa";
   const t = copy[language];
   const [values, setValues] = useState<Values>(emptyValues);
   const [reviewed, setReviewed] = useState(false);
   const missing = useMemo(() => fields.filter((field) => !values[field].trim()), [values]);
+  useEffect(() => {
+    const enteredCount = fields.length - missing.length;
+    onSummaryChange?.(JSON.stringify({ status: reviewed ? "reviewed_as_planning_checklist" : "draft", enteredTopics: enteredCount, totalTopics: fields.length, missingTopics: missing.map((field) => field), allTopicsEntered: missing.length === 0, limitation: "User-entered planning completeness only; no assay validation evidence or performance result is assessed." }));
+  }, [missing, onSummaryChange, reviewed]);
 
   return (
     <section dir={fa ? "rtl" : "ltr"} lang={fa ? "fa" : "en"} className="rounded-3xl border border-violet-200 bg-white p-5 shadow-sm md:p-8" aria-labelledby="assay-validation-planner-title">
