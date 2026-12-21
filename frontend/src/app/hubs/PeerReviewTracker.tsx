@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { buildPeerReviewMarkdown, buildPeerReviewCsv } from "./peer-review-export.mjs";
 
 type Language = "en" | "fa";
 type Review = { id: string; title: string; scope: string; status: string; created_at: string; updated_at: string };
-type ReviewEvent = { id: string; event_type: string; content: string; section_ref: string; severity: string; status_after: string; created_at: string };
+type ReviewEvent = { id: string; event_type: string; content: string; section_ref: string; severity: string; status_after: string; created_at: string };\n\nfunction downloadReviewExport(filename: string, content: string, mimeType: string) {\n  const blob = new Blob([content], { type: mimeType + ";charset=utf-8" });\n  const url = URL.createObjectURL(blob);\n  const anchor = document.createElement("a");\n  anchor.href = url;\n  anchor.download = filename;\n  document.body.appendChild(anchor);\n  anchor.click();\n  anchor.remove();\n  URL.revokeObjectURL(url);\n}
 
 const copy = {
   en: {
@@ -19,7 +20,7 @@ const copy = {
     revision: "Revision required", accepted: "Accepted", closed: "Closed", add: "Add to history",
     loading: "Loading…", saving: "Saving…", failed: "Could not load or save review data.",
     status: "Status", open: "Open", responded: "Author responded", revision_required: "Revision required",
-    acceptedStatus: "Accepted", closedStatus: "Closed", created: "Review cycle created.",
+    acceptedStatus: "Accepted", closedStatus: "Closed", created: "Review cycle created.", exportMarkdown: "Export review report", exportCsv: "Export CSV",
     note: "Single-account project log only. This does not invite external reviewers, enforce reviewer/author roles, provide blind review or certify scientific quality. Do not enter patient identifiers or confidential material."
   },
   fa: {
@@ -33,7 +34,7 @@ const copy = {
     revision: "نیازمند اصلاح", accepted: "پذیرفته شد", closed: "بسته شد", add: "ثبت در تاریخچه",
     loading: "در حال بارگذاری…", saving: "در حال ذخیره…", failed: "دریافت یا ذخیره اطلاعات بازبینی ناموفق بود.",
     status: "وضعیت", open: "باز", responded: "پاسخ نویسنده", revision_required: "نیازمند اصلاح",
-    acceptedStatus: "پذیرفته‌شده", closedStatus: "بسته‌شده", created: "چرخه بازبینی ایجاد شد.",
+    acceptedStatus: "پذیرفته‌شده", closedStatus: "بسته‌شده", created: "چرخه بازبینی ایجاد شد.", exportMarkdown: "خروجی گزارش بازبینی", exportCsv: "خروجی CSV",
     note: "این ابزار فقط دفتر ثبت بازبینی در پروژه یک حساب کاربری است؛ داور خارجی دعوت نمی‌کند، نقش‌های داور و نویسنده را اعمال نمی‌کند، داوری دوسوکور یا تأیید علمی رسمی نیست. اطلاعات بیمار یا محرمانه وارد نکنید."
   }
 } as const;
@@ -162,7 +163,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
     }
   };
 
-  const statusLabel = (status: string) => status === "responded" ? t.responded : status === "revision_required" ? t.revision_required : status === "accepted" ? t.acceptedStatus : status === "closed" ? t.closedStatus : t.open;
+  const statusLabel = (status: string) => status === "responded" ? t.responded : status === "revision_required" ? t.revision_required : status === "accepted" ? t.acceptedStatus : status === "closed" ? t.closedStatus : t.open;\n  const selectedReview = reviews.find((item) => item.id === selected);\n  const exportReview = (format: "markdown" | "csv") => {\n    if (!selectedReview) return;\n    const stamp = new Date().toISOString().slice(0, 10);\n    const safeTitle = selectedReview.title.trim().replace(/[^\\p{L}\\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "review";\n    if (format === "markdown") {\n      downloadReviewExport(`${safeTitle}-review-${stamp}.md`, buildPeerReviewMarkdown(selectedReview, events, language), "text/markdown");\n    } else {\n      downloadReviewExport(`${safeTitle}-review-${stamp}.csv`, buildPeerReviewCsv(selectedReview, events), "text/csv");\n    }\n  };
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:p-7" dir={fa ? "rtl" : "ltr"}>
@@ -199,7 +200,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
                 </div>
               </div>
               <div className="space-y-4 rounded-2xl border border-slate-200 p-4">
-                <h3 className="font-bold text-slate-900">{t.history}</h3>
+                <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-bold text-slate-900">{t.history}</h3>{selectedReview && <div className="flex flex-wrap gap-2"><button type="button" onClick={() => exportReview("markdown")} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">{t.exportMarkdown}</button><button type="button" onClick={() => exportReview("csv")} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">{t.exportCsv}</button></div>}</div>
                 {!selected && <p className="text-sm text-slate-500">{t.noEvents}</p>}
                 {selected && <>
                   <div className="space-y-3">
