@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:sample-size": "node --test src/app/hubs/sample-size-calculations.test.mjs"
+    "test:sample-size": "node --test src/app/hubs/sample-size-calculations.test.mjs",
+    "test:research-lineage": "node --test src/app/hubs/research-lineage.test.mjs"
   },
   "dependencies": {
     "next": "16.4.5",
