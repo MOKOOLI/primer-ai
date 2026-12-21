@@ -8,6 +8,7 @@ type ArtifactKind = "dataset" | "protocol" | "analysis" | "result" | "figure" | 
 type Artifact = { id: string; serverId?: string; title: string; kind: ArtifactKind; version: string; source: string; reference: string; status: "recorded" | "reviewed" | "approved" };
 type Edge = Omit<LineageEdge, "relationship"> & { id: string; serverId?: string; relationship: "derived" | "used" | "generated" | "supports" };
 type AuditEvent = { id: string; action: string; target_type: string; target_id: string; details?: Record<string, unknown>; created_at: string };
+type ProjectStatus = "draft" | "active" | "completed" | "archived";
 const kinds: ArtifactKind[] = ["dataset", "protocol", "analysis", "result", "figure", "table", "manuscript", "other"];
 
 const copy = {
@@ -24,7 +25,7 @@ const copy = {
     coverage: "Metadata coverage", documented: "documented", export: "Download manifest JSON", clear: "Clear local editor", removeSavedHint: "Saved server records are append-only here; this control removes only unsaved local records.",
     checks: "Integrity checks", noErrors: "No structural issues detected in the current registry.", cycle: "Lineage cycle detected", duplicate: "Duplicate relationship detected", missing: "Relationship points to a missing artifact", self: "An artifact cannot reference itself",
     project: "Save to an existing account project", chooseProject: "Choose a project", signIn: "Sign in to enable server storage.", loadError: "Could not load your projects.", loadDataError: "Could not load saved research records for this project.", loadingProject: "Loading saved project records…", saveServer: "Save to project database", savedServer: "Saved to your account project", saving: "Saving…", serverError: "Server save failed.", noProject: "Create a project first in your BioAIFlow workspace.", serverHint: "Server storage creates versioned records and audit events. This sends the metadata shown above; do not include patient identifiers or confidential information.",
-    auditTitle: "Project audit history", auditEmpty: "No audit events recorded yet.", auditLoading: "Audit history is loaded with the project.", auditTarget: "Target",
+    auditTitle: "Project audit history", auditEmpty: "No audit events recorded yet.", auditLoading: "Audit history is loaded with the project.", auditTarget: "Target", lifecycleTitle: "Project lifecycle", lifecycleStatus: "Current status", lifecycleUpdate: "Update status", lifecycleSaving: "Updating…", lifecycleConflict: "Status changed elsewhere. Reload the project.", lifecycleError: "Could not update project status.", statusDraft: "Draft", statusActive: "Active", statusCompleted: "Completed", statusArchived: "Archived",
     note: "The server registry stores structured metadata in your authenticated BioAIFlow project. Binary files are not uploaded. Artifact versions are append-only through this API; approval labels remain user-entered and are not authenticated signatures. Metadata coverage does not prove scientific validity or independent reproducibility. Do not enter patient identifiers, confidential data, credentials or sensitive unpublished content."
   },
   fa: {
@@ -40,7 +41,7 @@ const copy = {
     coverage: "پوشش فراداده", documented: "مورد مستند", export: "دریافت شناسنامه JSON", clear: "پاک‌کردن ویرایشگر محلی", removeSavedHint: "مستندهای ذخیره‌شده در سرور در این بخش فقط افزایشی هستند؛ این کنترل فقط موارد ذخیره‌نشده محلی را حذف می‌کند.",
     checks: "کنترل‌های یکپارچگی", noErrors: "در ساختار فعلی ثبت، مشکل ساختاری شناسایی نشد.", cycle: "در گراف منشأ، چرخه شناسایی شد", duplicate: "ارتباط تکراری ثبت شده است", missing: "ارتباط به مستند ناموجود اشاره می‌کند", self: "یک مستند نمی‌تواند به خودش ارجاع دهد",
     project: "ذخیره در پرونده موجود حساب کاربری", chooseProject: "انتخاب پرونده", signIn: "برای ذخیره‌سازی پایدار وارد حساب شوید.", loadError: "دریافت فهرست پرونده‌ها ناموفق بود.", loadDataError: "بازیابی اطلاعات پژوهشی ذخیره‌شده در این پرونده ناموفق بود.", loadingProject: "در حال بازیابی اطلاعات ذخیره‌شده…", saveServer: "ذخیره در پایگاه داده پرونده", savedServer: "در پرونده حساب شما ذخیره شد", saving: "در حال ذخیره…", serverError: "ذخیره‌سازی روی سرور ناموفق بود.", noProject: "ابتدا در فضای کار BioAIFlow یک پرونده ایجاد کنید.", serverHint: "ذخیره‌سازی سرور، مستندات نسخه‌بندی‌شده و رویدادهای ممیزی ایجاد می‌کند. فقط فراداده نمایش‌داده‌شده ارسال می‌شود؛ شناسه بیمار یا اطلاعات محرمانه وارد نکنید.",
-    auditTitle: "تاریخچه ممیزی پرونده", auditEmpty: "هنوز رویداد ممیزی ثبت نشده است.", auditLoading: "تاریخچه ممیزی همراه پرونده بازیابی می‌شود.", auditTarget: "موضوع",
+    auditTitle: "تاریخچه ممیزی پرونده", auditEmpty: "هنوز رویداد ممیزی ثبت نشده است.", auditLoading: "تاریخچه ممیزی همراه پرونده بازیابی می‌شود.", auditTarget: "موضوع", lifecycleTitle: "چرخه عمر پروژه", lifecycleStatus: "وضعیت فعلی", lifecycleUpdate: "به‌روزرسانی وضعیت", lifecycleSaving: "در حال به‌روزرسانی…", lifecycleConflict: "وضعیت در جای دیگری تغییر کرده است؛ پرونده را دوباره بارگذاری کنید.", lifecycleError: "به‌روزرسانی وضعیت پروژه ناموفق بود.", statusDraft: "پیش‌نویس", statusActive: "فعال", statusCompleted: "تکمیل‌شده", statusArchived: "بایگانی‌شده",
     note: "ثبت سرور، فراداده ساختاریافته را در پرونده احراز هویت‌شده BioAIFlow ذخیره می‌کند؛ فایل باینری بارگذاری نمی‌شود. نسخه‌های مستندات از طریق این API فقط افزایشی هستند؛ برچسب تأیید همچنان ورودی کاربر است و امضای معتبر محسوب نمی‌شود. پوشش فراداده اعتبار علمی یا بازتولید مستقل را اثبات نمی‌کند. شناسه بیمار، داده محرمانه، گذرواژه یا محتوای حساس منتشرنشده وارد نکنید."
   }
 } as const;
@@ -64,6 +65,9 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
   const [manifestServerId, setManifestServerId] = useState("");
   const [serverMessage, setServerMessage] = useState("");
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [projectStatus, setProjectStatus] = useState<ProjectStatus>("draft");
+  const [lifecycleTarget, setLifecycleTarget] = useState<ProjectStatus>("active");
+  const [lifecycleBusy, setLifecycleBusy] = useState(false);
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
   useEffect(() => {
@@ -108,6 +112,9 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
         const lineageResponse = await fetch(`${base}/lineage`, { headers });
         if (!lineageResponse.ok) throw new Error(t.loadDataError);
         const lineageData = await lineageResponse.json() as { items?: Array<{ id: string; source_artifact_id: string; target_artifact_id: string; relationship: Edge["relationship"] }> };
+        const lifecycleResponse = await fetch(`${base}/lifecycle`, { headers });
+        if (!lifecycleResponse.ok) throw new Error(t.loadDataError);
+        const lifecycleData = await lifecycleResponse.json() as { status?: ProjectStatus };
         const auditResponse = await fetch(`${base}/audit?limit=50&offset=0`, { headers });
         if (!auditResponse.ok) throw new Error(t.loadDataError);
         const auditData = await auditResponse.json() as { items?: AuditEvent[] };
@@ -141,6 +148,9 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
         }
         setArtifacts(restored);
         setAuditEvents(auditData.items || []);
+        const restoredStatus = lifecycleData.status || "draft";
+        setProjectStatus(restoredStatus);
+        setLifecycleTarget(restoredStatus === "draft" ? "active" : restoredStatus === "active" ? "completed" : "draft");
         setEdges((lineageData.items || []).map((edge) => ({
           id: edge.id, serverId: edge.id, sourceId: edge.source_artifact_id,
           targetId: edge.target_artifact_id, relationship: edge.relationship
@@ -254,6 +264,28 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       setServerMessage(error instanceof Error ? error.message : t.serverError);
     } finally { setServerBusy(false); }
   };
+  const updateProjectLifecycle = async () => {
+    if (!accessToken || !selectedProject || lifecycleBusy || lifecycleTarget === projectStatus) return;
+    setLifecycleBusy(true);
+    setServerMessage("");
+    try {
+      const base = `${apiBase}/bio/projects/${Number(selectedProject)}/research-core`;
+      const headers = { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" };
+      const response = await fetch(`${base}/lifecycle`, { method: "POST", headers,
+        body: JSON.stringify({ expected_status: projectStatus, status: lifecycleTarget }) });
+      const data = await response.json().catch(() => ({})) as { status?: ProjectStatus; detail?: string };
+      if (!response.ok || !data.status) throw new Error(response.status === 409 ? t.lifecycleConflict : data.detail || t.lifecycleError);
+      setProjectStatus(data.status);
+      setLifecycleTarget(data.status === "draft" ? "active" : data.status === "active" ? "completed" : "draft");
+      const auditResponse = await fetch(`${base}/audit?limit=50&offset=0`, { headers });
+      if (auditResponse.ok) {
+        const auditData = await auditResponse.json() as { items?: AuditEvent[] };
+        setAuditEvents(auditData.items || []);
+      }
+    } catch (error) {
+      setServerMessage(error instanceof Error ? error.message : t.lifecycleError);
+    } finally { setLifecycleBusy(false); }
+  };
   const exportManifest = () => {
     const payload = { schemaVersion: "1.0", documentType: "research-lineage-and-reproducibility-manifest", exportedAt: new Date().toISOString(), artifacts, relationships: edges, reproducibility: draft, metadataCoverage: coverage, integrityIssues: errors, limitations: ["Server persistence is available only when explicitly saved to an authenticated account project; unsaved edits remain in browser memory.", "Metadata coverage is not evidence of scientific validity or successful replication.", "Human approval labels are user-entered and are not authenticated signatures.", "Do not store patient identifiers or confidential records."] };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" }));
@@ -282,6 +314,17 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
         </div>}
         {projectLoading && <p role="status" className="mt-2 text-sm text-sky-950">{t.loadingProject}</p>}
         {serverMessage && <p role="status" className="mt-2 text-sm text-sky-950">{serverMessage}</p>}
+        {selectedProject && <div className="mt-4 rounded-xl border border-sky-100 bg-white p-3">
+          <h4 className="text-sm font-extrabold text-[#102b3b]">{t.lifecycleTitle}</h4>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-slate-600">{t.lifecycleStatus}:</span>
+            <strong className="rounded-lg bg-sky-50 px-2 py-1 text-xs text-sky-900">{t[({ draft: "statusDraft", active: "statusActive", completed: "statusCompleted", archived: "statusArchived" } as const)[projectStatus]]}</strong>
+            <select aria-label={t.lifecycleTitle} value={lifecycleTarget} onChange={(event) => setLifecycleTarget(event.target.value as ProjectStatus)} className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2 py-2 text-xs">
+              {(["draft", "active", "completed", "archived"] as ProjectStatus[]).filter((status) => status !== projectStatus && ({ draft: ["active", "archived"], active: ["completed", "archived"], completed: ["active", "archived"], archived: ["draft"] } as Record<ProjectStatus, ProjectStatus[]>)[projectStatus].includes(status)).map((status) => <option key={status} value={status}>{t[({ draft: "statusDraft", active: "statusActive", completed: "statusCompleted", archived: "statusArchived" } as const)[status]]}</option>)}
+            </select>
+            <button type="button" disabled={lifecycleBusy || projectLoading} onClick={updateProjectLifecycle} className="rounded-lg bg-sky-900 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{lifecycleBusy ? t.lifecycleSaving : t.lifecycleUpdate}</button>
+          </div>
+        </div>}
         <p className="mt-2 text-xs leading-6 text-slate-600">{t.serverHint}</p>
       </div>
 
