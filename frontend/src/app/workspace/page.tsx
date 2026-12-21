@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ResearchPageShell, SectionHeading, GlassCard, Metric } from "../components/ResearchPageShell";
+import { ResearchProjectCockpit } from "./ResearchProjectCockpit";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
@@ -292,6 +293,8 @@ export default function Page() {
           <p className="text-xs leading-5 text-slate-500">The server verifies the dossier hash when opening it. Exports are generated in your browser. Dataset uploads, analysis-run orchestration and collaborator sharing are separate roadmap items and are not enabled yet.</p>
         </GlassCard>
       </section>}
+
+      {selectedProject && token && <ResearchProjectCockpit projectId={selectedProject.id} token={token} apiUrl={API} />}
 
       <section className="space-y-5"><SectionHeading kicker="Research library" title="Saved primer designs" description="Records retrieved from the existing private /my-primers endpoint."/>
         {loading ? <p className="text-sm text-slate-400">Loading account records…</p> : primers.length === 0 ? <GlassCard><p className="text-sm text-slate-300">No saved primer records were found. Design and save a primer in the research workbench to see it here.</p><Link href="/?tool=design" className="mt-4 inline-flex text-sm font-bold text-cyan-200 underline underline-offset-4">Go to primer design ↗</Link></GlassCard> :

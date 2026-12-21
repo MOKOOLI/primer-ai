@@ -104,6 +104,44 @@ Lineage relationships accept `derived`, `used`, `generated`, or `supports`. Both
 
 Artifact creation, version creation and lineage creation emit an audit event in the same database transaction. Audit events are readable but have no mutation endpoint. The existing account privacy export includes artifacts, versions, lineage and audit events. Project deletion and account deletion remove associated Research Core records in their existing transactional cleanup paths.
 
+## Claim and evidence traceability
+
+Claims are owner-scoped project records and can be linked only to Research Core artifacts already registered in the same project.
+
+- `GET /claims?limit=100&offset=0` lists claims and their linked evidence records.
+- `POST /claims` creates a claim with `claim_text` (1–8,000 characters), optional `claim_type` (up to 40 characters), optional `section_ref` (up to 200 characters), and status: `draft`, `under_review`, `revised` or `withdrawn`.
+- `PATCH /claims/{claim_id}` updates supplied claim fields.
+- `POST /claims/{claim_id}/evidence` links a registered project artifact using `artifact_id`, relationship (`supports`, `challenges`, `contextualizes`) and optional notes (up to 2,000 characters).
+
+Example:
+
+```json
+{ "claim_text": "The intervention increased marker expression.", "claim_type": "result", "section_ref": "Results" }
+```
+
+Then link an existing artifact:
+
+```json
+{ "artifact_id": "registered-artifact-id", "relationship": "supports", "notes": "Primary dataset for the comparison." }
+```
+
+Both the claim and artifact must belong to the authenticated user's requested project. Cross-project links return 404. Duplicate claim/artifact/relationship links return 409. Claim changes and evidence links emit audit events. Claims and evidence links are included in account privacy export and removed during project/account deletion.
+
+**Scientific boundary:** a relationship is a provenance annotation, not an evidence appraisal. Linking an artifact never marks a claim as true, verified, peer-reviewed or publication-ready. The API returns `validation: "not_assessed"`; users must assess study design, bias, statistical validity, reproducibility and contradictory evidence separately. External references are not treated as verified evidence unless represented by a registered project artifact.
+
+## Quality deviations and corrective actions
+
+Project quality records capture protocol deviations, data-quality concerns, safety/ethics issues and other documented problems. These are project records, not regulatory CAPA certification.
+
+- `GET /deviations?limit=100&offset=0&status=open` lists records; status is optional.
+- `POST /deviations` creates a record with required `title` and `description`; optional `category` (`protocol`, `data`, `quality`, `safety`, `ethics`, `other`), `severity` (`low`, `medium`, `high`, `critical`), `impact`, `owner_label`, `due_date`, and project-local `artifact_id` / `claim_id`.
+- `PATCH /deviations/{deviation_id}` updates the description, impact, root cause, corrective action, owner, due date, severity and status.
+- Status flow values: `open`, `investigating`, `corrective_action`, `implemented`, `verified`, `closed`. Moving to `verified` requires a documented corrective action.
+
+Every route enforces project ownership. Linked artifacts and claims must belong to the same project. Updates and creation emit audit events. Deviation records are included in account privacy export and removed during project/account deletion.
+
+**Quality boundary:** status labels do not prove that a deviation has been resolved or that a corrective action is effective. Verification remains a human quality decision; the system records the decision and its documented rationale but does not certify compliance with GMP, GCP, ISO or other standards.
+
 ## Current boundaries
 
 - The first release is **single-account project ownership**, reusing the existing authenticated BioAIFlow project model. The bilingual registry can restore saved artifacts, latest metadata, lineage edges and the reproducibility manifest when an account project is selected. It is not yet organization-level multi-tenant collaboration or role-based membership.
@@ -124,3 +162,27 @@ Artifact creation, version creation and lineage creation emit an audit event in 
 6. Read the artifact and confirm the server reports `integrity_verified: true` for stored metadata.
 7. Read `/audit` and confirm the create/version/lineage events are present.
 8. Repeat the read with a different account and confirm the project is not accessible.
+
+
+## Project planning: milestones and tasks
+
+The project planning API stores owner-scoped milestones and tasks alongside the existing Research Core records.
+
+- `GET /bio/projects/{project_id}/research-core/milestones` lists milestones in configured order.
+- `POST /bio/projects/{project_id}/research-core/milestones` creates a milestone with title, optional description, ISO `due_date`, status (`planned`, `in_progress`, `completed`, `at_risk`) and optional position.
+- `PATCH /bio/projects/{project_id}/research-core/milestones/{milestone_id}` updates supplied milestone fields.
+- `GET /bio/projects/{project_id}/research-core/tasks` lists tasks with bounded pagination and optional status/milestone filters.
+- `POST /bio/projects/{project_id}/research-core/tasks` creates a task with optional milestone, ISO due date, priority (`low`, `normal`, `high`) and status (`todo`, `in_progress`, `blocked`, `completed`, `cancelled`).
+- `PATCH /bio/projects/{project_id}/research-core/tasks/{task_id}` updates supplied task fields.
+
+Dates must use `YYYY-MM-DD`. Tasks may only reference milestones in the same caller-owned project. Cancelled tasks are excluded from the progress denominator. Project progress is calculated from persisted non-cancelled tasks; it remains `not_measured` until at least one such task exists. Blocked task counts are reported separately. Milestone completion is tracked explicitly and is not silently inferred from task status.
+
+Task and milestone create/update actions emit audit events. Both tables are included in account privacy export and removed during project or account deletion. The schema is additive and uses the application's existing SQLAlchemy metadata bootstrap.
+
+## Project Cockpit snapshot
+
+`GET /bio/projects/{project_id}/research-core/cockpit` returns a read-only, owner-scoped summary assembled from persisted lifecycle, artifact, lineage, review and audit records.
+
+The endpoint calculates progress from persisted non-cancelled task records. If no eligible task exists, progress remains `not_measured` with a null percentage; completion is never inferred from artifact counts or review status. Blocked tasks and milestone completion counts are exposed separately. Execution and publication health remain `unknown`. Quality signals summarize recorded deviations only: active, high-or-critical-active and overdue-active counts are returned; quality is `needs_attention` when an active high/critical or overdue deviation exists, `recorded` when deviation records exist without those flags, and `not_assessed` when none exist. This is not a general quality rating or regulatory certification. The next-action queue is deterministic and based on recorded review and artifact state; it is not an AI-generated scientific recommendation.
+
+Evidence-to-claim links and quality/deviation records are now available as owner-scoped APIs. Their presence does not automatically validate a scientific claim or certify a corrective action.
