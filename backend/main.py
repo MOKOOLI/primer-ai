@@ -2795,10 +2795,16 @@ async def update_bio_project(request: Request, project_id: int, payload: dict,
 @app.delete("/bio/projects/{project_id}")
 @limiter.limit("20/minute")
 async def delete_bio_project(request: Request, project_id: int, current_user: dict = Depends(get_current_user)):
-    result = await database.execute(bio_projects_table.delete().where(
+    owned = await database.fetch_one(bio_projects_table.select(bio_projects_table.c.id).where(
         (bio_projects_table.c.id == project_id) & (bio_projects_table.c.user_id == current_user["id"])))
-    if not result:
+    if not owned:
         raise HTTPException(404, "Research project not found.")
+    async with database.transaction():
+        # Project deletion removes all account-owned Research Core descendants atomically.
+        for research_table in (research_core_tables["versions"], research_core_tables["lineage"], research_core_tables["audit"], research_core_tables["artifacts"]):
+            await database.execute(research_table.delete().where(research_table.c.project_id == project_id))
+        await database.execute(bio_projects_table.delete().where(
+            (bio_projects_table.c.id == project_id) & (bio_projects_table.c.user_id == current_user["id"])))
     return {"deleted": True, "id": project_id}
 
 
