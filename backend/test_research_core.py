@@ -3,7 +3,7 @@ import unittest
 
 import sqlalchemy
 
-from research_core import validate_project_status_transition, next_review_status, MAX_METADATA_BYTES, _bounded_page, _canonical_json, _would_cycle, define_research_core_tables
+from research_core import (validate_project_status_transition, next_review_status, MAX_METADATA_BYTES, _bounded_page, _canonical_json, _would_cycle, define_research_core_tables, _cockpit_next_actions, _record_to_dict)
 
 
 class ProjectLifecycleTransitionTests(unittest.TestCase):
@@ -37,6 +37,31 @@ class PeerReviewWorkflowTests(unittest.TestCase):
             with self.subTest(current=current, event_type=event_type, decision=decision):
                 with self.assertRaises(ValueError):
                     next_review_status(current, event_type, decision)
+
+class ProjectCockpitHelperTests(unittest.TestCase):
+    def test_next_actions_are_deterministic_and_count_only_open_work(self):
+        actions = _cockpit_next_actions(2, {
+            "open": 2, "revision_required": 1, "responded": 4,
+            "accepted": 7, "closed": 3,
+        })
+        self.assertEqual([item["key"] for item in actions],
+                         ["review_attention", "review_follow_up"])
+        self.assertEqual(actions[0]["count"], 3)
+        self.assertEqual(actions[1]["count"], 4)
+
+    def test_empty_project_gets_first_artifact_action(self):
+        actions = _cockpit_next_actions(0, {})
+        self.assertEqual([item["key"] for item in actions], ["register_first_artifact"])
+        self.assertEqual(actions[0]["count"], 0)
+
+    def test_no_action_is_created_when_all_reviews_are_terminal_and_artifacts_exist(self):
+        self.assertEqual(_cockpit_next_actions(1, {"accepted": 2, "closed": 1}), [])
+
+    def test_record_conversion_supports_mapping_rows(self):
+        class Row:
+            _mapping = {"id": "event-1", "action": "artifact.created"}
+        self.assertEqual(_record_to_dict(Row()), {"id": "event-1", "action": "artifact.created"})
+
 
 class ResearchCoreTests(unittest.TestCase):
     def test_canonical_json_is_order_independent_and_hashes_content(self):
