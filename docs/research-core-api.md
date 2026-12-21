@@ -60,7 +60,7 @@ Artifact creation, version creation and lineage creation emit an audit event in 
 - Only structured metadata is stored. No binary uploads, raw sequencing files, patient records or confidential institutional files are supported.
 - The current schema uses additive SQLAlchemy `metadata.create_all` bootstrap, consistent with the existing application. It does not yet use a fully managed Alembic revision history.
 - Hashes are server-generated for metadata JSON, not uploaded files.
-- Audit events are append-only through application routes, not a cryptographically tamper-evident ledger.
+- Audit events are append-only through application routes, not a cryptographically tamper-evident ledger. The current registry UI does not expose deletion for server-persisted artifacts or lineage edges; its remove controls apply only to unsaved local entries. Project/account deletion follows the existing privacy cleanup paths.
 - Concurrency on simultaneous version creation is guarded by a unique constraint. A uniqueness race returns HTTP 409 with a reload-and-retry instruction.
 - Human review/approval status is not a digital signature or regulatory approval.
 
