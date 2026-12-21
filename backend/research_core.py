@@ -216,7 +216,8 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
         item = dict(row)
         item["created_at"] = str(item["created_at"])
         version_rows = await database.fetch_all(versions.select().where(
-            (versions.c.artifact_id == artifact_id) & (versions.c.project_id == project_id)
+            (versions.c.artifact_id == artifact_id) & (versions.c.project_id == project_id) &
+            (versions.c.user_id == uid)
         ).order_by(versions.c.version_number.desc()).limit(100))
         item["versions"] = []
         for version in version_rows:
@@ -270,16 +271,21 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
         except (ValueError, TypeError) as exc:
             raise HTTPException(422, str(exc)) from exc
         now, version_id = datetime.now(timezone.utc), str(uuid.uuid4())
-        async with database.transaction():
-            latest = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.max(versions.c.version_number)).where(
-                versions.c.artifact_id == artifact_id))
-            number = int(latest[0] or 0) + 1
-            await database.execute(versions.insert().values(
-                id=version_id, artifact_id=artifact_id, project_id=project_id, user_id=uid,
-                version_number=number, metadata_json=encoded, content_hash=digest,
-                created_at=now, created_by=uid))
-            await record_event(project_id, uid, "artifact.version_created", "artifact_version", version_id,
-                               {"artifact_id": artifact_id, "version": number, "content_hash": digest})
+        try:
+            async with database.transaction():
+                latest = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.max(versions.c.version_number)).where(
+                    (versions.c.artifact_id == artifact_id) & (versions.c.project_id == project_id) &
+                    (versions.c.user_id == uid)))
+                number = int(latest[0] or 0) + 1
+                await database.execute(versions.insert().values(
+                    id=version_id, artifact_id=artifact_id, project_id=project_id, user_id=uid,
+                    version_number=number, metadata_json=encoded, content_hash=digest,
+                    created_at=now, created_by=uid))
+                await record_event(project_id, uid, "artifact.version_created", "artifact_version", version_id,
+                                   {"artifact_id": artifact_id, "version": number, "content_hash": digest})
+    
+        except sqlalchemy.exc.IntegrityError as exc:
+            raise HTTPException(409, "A concurrent version was added. Reload the artifact and retry.") from exc
         return {"id": version_id, "artifact_id": artifact_id, "version": number,
                 "content_hash": digest, "created_at": now.isoformat()}
 
