@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 
 type Language = "en" | "fa";
 type Review = { id: string; title: string; scope: string; status: string; created_at: string; updated_at: string };
@@ -62,22 +63,28 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
   const headers = useCallback(() => ({ Authorization: "Bearer " + token, "Content-Type": "application/json" }), [token]);
 
   useEffect(() => {
-    const saved = window.sessionStorage.getItem("token") || "";
-    setToken(saved);
-    if (!saved) return;
     let cancelled = false;
-    fetch(apiBase + "/bio/projects", { headers: { Authorization: "Bearer " + saved } })
+    const initialize = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      const saved = window.sessionStorage.getItem("token") || "";
+      setToken(saved);
+      if (!saved) return;
+      fetch(apiBase + "/bio/projects", { headers: { Authorization: "Bearer " + saved } })
       .then(async (response) => {
         if (!response.ok) throw new Error("projects");
         return response.json() as Promise<{ projects?: Array<{ id: number; title: string }> }>;
       })
       .then((data) => { if (!cancelled) setProjects(Array.isArray(data.projects) ? data.projects : []); })
-      .catch(() => { if (!cancelled) setMessage(t.failed); });
+        .catch(() => { if (!cancelled) setMessage(t.failed); });
+    };
+    void initialize();
     return () => { cancelled = true; };
   }, [apiBase, t.failed]);
 
   const loadReviews = useCallback(async () => {
     if (!token || !projectId) return;
+    await Promise.resolve();
     setLoading(true);
     try {
       const response = await fetch(base + "/reviews?limit=100&offset=0", { headers: headers() });
@@ -114,7 +121,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
     }
   };
 
-  const createReview = async (event: React.FormEvent<HTMLFormElement>) => {
+  const createReview = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!title.trim() || !projectId) return;
     setBusy(true); setMessage("");
