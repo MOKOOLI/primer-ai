@@ -111,6 +111,14 @@ class ProjectCockpitEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.endpoints = {route.path.rsplit("/", 1)[-1]: route.endpoint
                           for route in router.routes if hasattr(route, "endpoint")}
         self.endpoint = next(route.endpoint for route in router.routes if route.path.endswith("/cockpit"))
+        self.create_claim = next(route.endpoint for route in router.routes
+                                 if route.path.endswith("/claims") and "POST" in route.methods)
+        self.update_claim = next(route.endpoint for route in router.routes
+                                 if route.path.endswith("/claims/{claim_id}"))
+        self.link_claim_evidence = next(route.endpoint for route in router.routes
+                                        if route.path.endswith("/claims/{claim_id}/evidence"))
+        self.list_claims = next(route.endpoint for route in router.routes
+                                if route.path.endswith("/claims") and "GET" in route.methods)
         self.create_milestone = next(route.endpoint for route in router.routes
                                      if route.path.endswith("/milestones") and "POST" in route.methods)
         self.update_milestone = next(route.endpoint for route in router.routes
@@ -221,6 +229,44 @@ class ProjectCockpitEndpointTests(unittest.IsolatedAsyncioTestCase):
                                    payload={"status": "completed"}, user={"id": 8})
         self.assertEqual(raised.exception.status_code, 404)
 
+    async def test_claims_link_only_same_project_artifacts_and_never_self_certify(self):
+        now = datetime(2026, 12, 21, tzinfo=timezone.utc)
+        with self.engine.begin() as connection:
+            connection.execute(self.tables["artifacts"].insert(), [
+                {"id": "evidence-own", "project_id": 10, "user_id": 7,
+                 "artifact_type": "dataset", "title": "Assay dataset",
+                 "external_ref": "", "created_at": now},
+                {"id": "evidence-foreign", "project_id": 20, "user_id": 8,
+                 "artifact_type": "result", "title": "Private result",
+                 "external_ref": "", "created_at": now},
+            ])
+        claim = await self.create_claim(project_id=10, payload={
+            "claim_text": "Treatment increased marker expression.",
+            "claim_type": "result", "section_ref": "Results",
+        }, user={"id": 7})
+        linked = await self.link_claim_evidence(project_id=10, claim_id=claim["id"], payload={
+            "artifact_id": "evidence-own", "relationship": "supports",
+            "notes": "Primary dataset for this comparison.",
+        }, user={"id": 7})
+        self.assertEqual(linked["validation"], "not_assessed")
+        listing = await self.list_claims(project_id=10, user={"id": 7})
+        self.assertEqual(listing["total"], 1)
+        self.assertEqual(listing["items"][0]["evidence"][0]["artifact_id"], "evidence-own")
+        self.assertIn("do not independently validate", listing["traceability_note"])
+        with self.assertRaises(HTTPException) as raised:
+            await self.link_claim_evidence(project_id=10, claim_id=claim["id"], payload={
+                "artifact_id": "evidence-foreign", "relationship": "supports",
+            }, user={"id": 7})
+        self.assertEqual(raised.exception.status_code, 404)
+        await self.update_claim(project_id=10, claim_id=claim["id"], payload={
+            "status": "under_review",
+        }, user={"id": 7})
+        with self.assertRaises(HTTPException) as raised:
+            await self.update_claim(project_id=20, claim_id=claim["id"], payload={
+                "status": "revised",
+            }, user={"id": 8})
+        self.assertEqual(raised.exception.status_code, 404)
+
     async def test_malformed_audit_details_are_returned_as_empty_object(self):
         with self.engine.begin() as connection:
             connection.execute(self.tables["audit"].insert().values(
@@ -276,11 +322,12 @@ class ResearchCoreTests(unittest.TestCase):
         tables = define_research_core_tables(metadata)
         engine = sqlalchemy.create_engine("sqlite:///:memory:")
         metadata.create_all(engine)
-        self.assertEqual(set(tables), {"artifacts", "versions", "lineage", "audit", "lifecycle", "reviews", "review_events", "tasks", "milestones"})
+        self.assertEqual(set(tables), {"artifacts", "versions", "lineage", "audit", "lifecycle", "reviews", "review_events", "tasks", "milestones", "claims", "claim_evidence"})
         self.assertTrue({"research_artifacts_v1", "research_artifact_versions_v1",
                          "research_lineage_edges_v1", "research_audit_events_v1",
                          "research_project_lifecycle_v1", "research_review_cycles_v1", "research_review_events_v1",
-                         "research_project_tasks_v1", "research_project_milestones_v1"}.issubset(
+                         "research_project_tasks_v1", "research_project_milestones_v1",
+                         "research_project_claims_v1", "research_claim_evidence_v1"}.issubset(
                              set(sqlalchemy.inspect(engine).get_table_names())))
         constraints = sqlalchemy.inspect(engine).get_unique_constraints("research_artifact_versions_v1")
         self.assertTrue(any(set(item["column_names"]) == {"artifact_id", "version_number"} for item in constraints))
