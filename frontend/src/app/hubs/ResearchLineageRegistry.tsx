@@ -258,7 +258,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       <div className="mt-6 rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
         <h3 className="font-extrabold text-[#102b3b]">{t.project}</h3>
         {!accessToken ? <p className="mt-2 text-sm text-slate-600">{t.signIn}</p> : projects.length === 0 ? <p className="mt-2 text-sm text-slate-600">{t.noProject}</p> : <div className="mt-3 flex flex-wrap gap-3">
-          <select aria-label={t.chooseProject} value={selectedProject} onChange={(event) => { setSelectedProject(event.target.value); setServerSaved(false); }} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+          <select aria-label={t.chooseProject} value={selectedProject} onChange={(event) => { setSelectedProject(event.target.value); setServerSaved(false); setProjectLoading(false); setServerMessage(""); }} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
             <option value="">{t.chooseProject}</option>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
           </select>
