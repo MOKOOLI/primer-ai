@@ -157,6 +157,7 @@ export default function ResearchOrdersPage() {
   const isResearchValidationRequest = useSyncExternalStore(subscribeToLocation, getResearchValidationRequest, getServerResearchValidationRequest);
   const [loading,setLoading] = useState(false);
   const [result,setResult] = useState<{code?:string;trackUrl?:string;error?:string}|null>(null);
+  const [attachments,setAttachments] = useState<{file:File;token?:string}[]>([]);
 
   function field(key:keyof typeof form,value:string|boolean){setForm(old=>({...old,[key]:value}));}
   function pharmaField(key:keyof typeof initialPharmaDetails,value:string){setPharmaDetails(old=>({...old,[key]:value}));}
@@ -170,13 +171,37 @@ export default function ResearchOrdersPage() {
   const visibleGroups = useMemo(()=>groups.map(g=>({...g,items:g.items.filter(item=>(g.title+" "+g.en+" "+item).toLowerCase().includes(search.toLowerCase()))})).filter(g=>!search||g.items.length||g.title.toLowerCase().includes(search.toLowerCase())||g.en.toLowerCase().includes(search.toLowerCase())),[search]);
   const progress = (Number(!!form.full_name)+Number(!!form.email)+Number(!!form.project_title)+Number(form.project_summary.length>=30)+Number(services.length>0)+Number(selectedDeliverables.length>0))/6*100;
 
+  async function uploadAttachments():Promise<string[]> {
+    const ready = [...attachments];
+    for (let index = 0; index < ready.length; index += 1) {
+      if (ready[index].token) continue;
+      const file = ready[index].file;
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error("حجم هر فایل حداکثر ۱۰ مگابایت است: " + file.name);
+      }
+      const formData = new FormData();
+      formData.append("file", file);
+      const uploadResponse = await fetch(API + "/orders/uploads", {
+        method: "POST",
+        body: formData,
+      });
+      const uploadData = await uploadResponse.json().catch(()=>({}));
+      if (!uploadResponse.ok) {
+        throw new Error(uploadData.detail || "بارگذاری فایل «" + file.name + "» ناموفق بود.");
+      }
+      ready[index] = {...ready[index], token: uploadData.upload_token};
+      setAttachments([...ready]);
+    }
+    return ready.map(item=>item.token).filter((token):token is string=>!!token);
+  }
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setResult(null);
     if(!selectedGroups.length||!services.length||!selectedDeliverables.length){setResult({error:"حداقل یک حوزه، یک خدمت و یک خروجی انتخاب کن."});return;}
     if(!form.consent){setResult({error:"تأیید اطلاعیه محرمانگی برای ثبت درخواست الزامی است."});return;}
     setLoading(true);
     try{
-      const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,additional_notes:(isPharmaRequest?[`اطلاعات تکمیلی درخواست سازمانی:`,`واحد درخواست‌کننده: ${pharmaDetails.department||"اعلام نشده"}`,`سمت متقاضی: ${pharmaDetails.requester_role||"اعلام نشده"}`,`وضعیت NDA: ${pharmaDetails.nda_status}`,`روش خرید/تأمین: ${pharmaDetails.procurement_mode}`,`طبقه‌بندی اطلاعات: ${pharmaDetails.data_classification}`,(form.additional_notes||"").slice(0,1800)].filter(Boolean).join("\n"):form.additional_notes).slice(0,3000),service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
+      const uploadTokens = await uploadAttachments();
+      const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,upload_tokens:uploadTokens,additional_notes:(isPharmaRequest?[`اطلاعات تکمیلی درخواست سازمانی:`,`واحد درخواست‌کننده: ${pharmaDetails.department||"اعلام نشده"}`,`سمت متقاضی: ${pharmaDetails.requester_role||"اعلام نشده"}`,`وضعیت NDA: ${pharmaDetails.nda_status}`,`روش خرید/تأمین: ${pharmaDetails.procurement_mode}`,`طبقه‌بندی اطلاعات: ${pharmaDetails.data_classification}`,(form.additional_notes||"").slice(0,1800)].filter(Boolean).join("\n"):form.additional_notes).slice(0,3000),service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok){
         const detail=data?.detail;
@@ -199,7 +224,7 @@ export default function ResearchOrdersPage() {
         throw new Error(message);
       }
       setResult({code:data.order_code||"ثبت شد",trackUrl:typeof data.tracking_token==="string"?`/orders/track?token=${encodeURIComponent(data.tracking_token)}`:undefined});
-      setForm(initialForm);setPharmaDetails(initialPharmaDetails);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
+      setForm(initialForm);setPharmaDetails(initialPharmaDetails);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);setAttachments([]);
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){setResult({error:err instanceof Error?err.message:"خطای ارتباط با سرور."});}
     finally{setLoading(false);}
@@ -280,7 +305,7 @@ export default function ResearchOrdersPage() {
               <label className={labelClass}>نرم‌افزار یا روش مدنظر<input maxLength={1500} className={inputClass} value={form.methods_software} onChange={e=>field("methods_software",e.target.value)} placeholder="مثلاً R، GraphPad، DESeq2، GROMACS"/></label>
             </div>
             <label className={labelClass+" mt-5"}>شرح مسئله، سؤال پژوهش و وضعیت فعلی پروژه *<textarea required minLength={30} maxLength={6000} rows={5} className={inputClass+" resize-y"} value={form.project_summary} onChange={e=>field("project_summary",e.target.value)} placeholder="هدف پژوهش چیست؟ چه فرضیه یا مقایسه‌ای دارید؟ داده‌ها در چه مرحله‌ای هستند؟ چه خروجی‌ای انتظار دارید؟"/></label>
-            <label className={labelClass+" mt-5"}>لینک امن فایل‌ها (اختیاری)<input type="url" maxLength={1000} className={inputClass} value={form.file_link} onChange={e=>field("file_link",e.target.value)} placeholder="https://..." dir="ltr"/><span className="mt-2 block text-[10px] font-normal leading-6 text-slate-500">در حال حاضر بارگذاری مستقیم فایل فعال نیست. لینک فضای ابری با دسترسی محدود ارائه کن و داده‌های انسانی را پیش از اشتراک‌گذاری ناشناس‌سازی کن.</span></label>
+            <div className={labelClass+" mt-5"}>  <label>پیوست فایل‌های پروژه (حداکثر ۵ فایل؛ هر فایل تا ۱۰ مگابایت<input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.txt,.zip,.gz,.fastq,.fq,.fasta,.fa,.vcf,.bam,.bai,.sam,.cram,.bed,.gtf,.gff,.rds,.rdata,.h5,.h5ad,.mtx,.json,.xml,.png,.jpg,.jpeg" disabled={loading} onChange={e=>{const incoming=Array.from(e.target.files||[]);setAttachments(old=>[...old,...incoming].slice(0,5).map(file=>({file})));e.currentTarget.value="";}} className={inputClass+" file:ml-3 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-teal-800"}/>  </label>  {attachments.length>0&&<ul className="mt-3 space-y-2">{attachments.map((item,index)=><li key={item.file.name+"-"+index} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"><span className="min-w-0 flex-1 truncate">{item.file.name}<small className="mr-2 text-slate-400">{(item.file.size/1024/1024).toFixed(1)} MB {item.token?"· بارگذاری شد":""}</small></span><button type="button" disabled={loading} onClick={()=>setAttachments(old=>old.filter((_,i)=>i!==index))} className="text-rose-600">حذف</button></li>)}</ul>}  <span className="mt-2 block text-[10px] font-normal leading-6 text-slate-500">فایل‌ها در پایگاه داده خصوصی ذخیره می‌شوند و فقط مدیر مجاز از طریق پنل امن مدیریت می‌تواند آن‌ها را دریافت کند. داده‌های انسانی را پیش از ارسال ناشناس‌سازی کن.</span></div><label className={labelClass+" mt-5"}>لینک امن فایل‌ها (اختیاری)<input type="url" maxLength={1000} className={inputClass} value={form.file_link} onChange={e=>field("file_link",e.target.value)} placeholder="https://..." dir="ltr"/><span className="mt-2 block text-[10px] font-normal leading-6 text-slate-500">در صورت نیاز می‌توانی لینک فضای ابری با دسترسی محدود را هم اضافه کنی.</span></label>
           </section>
 
           <section id="deliverables" className="scroll-mt-24 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">

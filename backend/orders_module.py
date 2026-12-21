@@ -11,8 +11,9 @@ from typing import List, Optional
 
 import requests
 import sqlalchemy
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
+from fastapi.responses import RedirectResponse, Response
+from urllib.parse import quote
 from pydantic import BaseModel, Field, validator
 
 
@@ -248,6 +249,46 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
     )
     tracking_tokens_table.create(engine, checkfirst=True)
 
+    # Customer attachments are stored privately in the existing PostgreSQL database.
+    # Keep the per-file cap conservative so uploads do not exhaust the database storage quota.
+    MAX_ORDER_FILE_BYTES = 10 * 1024 * 1024
+    ALLOWED_UPLOAD_EXTENSIONS = {
+        ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".tsv", ".txt",
+        ".zip", ".gz", ".fastq", ".fq", ".fasta", ".fa", ".vcf", ".bam",
+        ".bai", ".sam", ".cram", ".bed", ".gtf", ".gff", ".rds", ".rdata",
+        ".h5", ".h5ad", ".mtx", ".json", ".xml", ".png", ".jpg", ".jpeg",
+    }
+    ALLOWED_UPLOAD_CONTENT_TYPES = {
+        "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/msword", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-excel", "text/csv", "text/plain", "text/tab-separated-values",
+        "application/zip", "application/gzip", "application/x-gzip",
+        "image/png", "image/jpeg", "application/octet-stream",
+    }
+
+    order_files_table = sqlalchemy.Table(
+        "research_order_files", metadata,
+        sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("order_code", sqlalchemy.String(20), nullable=True, index=True),
+        sqlalchemy.Column("token_hash", sqlalchemy.String(64), nullable=False, unique=True),
+        sqlalchemy.Column("file_name", sqlalchemy.String(255), nullable=False),
+        sqlalchemy.Column("content_type", sqlalchemy.String(120), nullable=False),
+        sqlalchemy.Column("file_size", sqlalchemy.BigInteger, nullable=False),
+        sqlalchemy.Column("file_data", sqlalchemy.LargeBinary, nullable=False),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
+    order_files_table.create(engine, checkfirst=True)
+
+    def clean_upload_name(raw_name: str) -> str:
+        value = (raw_name or "").replace(chr(92), "/").split("/")[-1].strip()
+        value = re.sub(r"[^a-zA-Z0-9._() آ-یءئؤإأًٌٍَُِّْ-]+", "_", value)
+        if not value or value in {".", ".."}:
+            raise HTTPException(status_code=400, detail="نام فایل معتبر نیست.")
+        if os.path.splitext(value)[1].lower() not in ALLOWED_UPLOAD_EXTENSIONS:
+            raise HTTPException(status_code=400, detail="پسوند این فایل پشتیبانی نمی‌شود.")
+        return value[:255]
+
+
     class OrderCreate(BaseModel):
         full_name: str = Field(min_length=2, max_length=120)
         email: str = Field(min_length=5, max_length=254)
@@ -266,6 +307,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         budget_range: str = "to_be_discussed"
         target_journal: str = Field("", max_length=180)
         file_link: str = Field("", max_length=1000)
+        upload_tokens: List[str] = Field(default_factory=list, max_items=5)
         additional_notes: str = Field("", max_length=3000)
         consent: bool
         website: str = Field("", max_length=200)
@@ -311,6 +353,34 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
 
     router = APIRouter(tags=["research-orders"])
 
+    @router.post("/orders/uploads")
+    @limiter.limit("10/hour")
+    async def upload_order_file(request: Request, file: UploadFile = File(...)):
+        # Remove abandoned uploads after 24 hours to keep database usage bounded.
+        await database.execute(order_files_table.delete().where(
+            (order_files_table.c.order_code.is_(None)) &
+            (order_files_table.c.created_at < (_utcnow() - timedelta(hours=24)))
+        ))
+        file_name = clean_upload_name(file.filename or "")
+        content_type = (file.content_type or "application/octet-stream").lower().split(";")[0].strip()
+        if content_type not in ALLOWED_UPLOAD_CONTENT_TYPES:
+            raise HTTPException(status_code=400, detail="نوع این فایل پشتیبانی نمی‌شود.")
+        content = await file.read(MAX_ORDER_FILE_BYTES + 1)
+        if not content:
+            raise HTTPException(status_code=400, detail="فایل خالی است.")
+        if len(content) > MAX_ORDER_FILE_BYTES:
+            raise HTTPException(status_code=413, detail="حجم هر فایل حداکثر ۱۰ مگابایت است.")
+        upload_token = secrets.token_urlsafe(32)
+        await database.execute(order_files_table.insert().values(
+            order_code=None, token_hash=_hash_token(upload_token),
+            file_name=file_name, content_type=content_type,
+            file_size=len(content), file_data=content, created_at=_utcnow(),
+        ))
+        return {"upload_token": upload_token, "file_name": file_name, "file_size": len(content)}
+
+
+
+
     @router.post("/orders")
     @limiter.limit("5/hour")
     async def create_order(request: Request, payload: OrderCreate,
@@ -321,8 +391,20 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             raise HTTPException(status_code=400, detail="Consent is required.")
         if payload.file_link and not re.match(r"^https://", payload.file_link.strip(), re.I):
             raise HTTPException(status_code=400, detail="File links must use HTTPS.")
+
+        upload_rows = []
+        if len(payload.upload_tokens) > 5 or len(set(payload.upload_tokens)) != len(payload.upload_tokens):
+            raise HTTPException(status_code=400, detail="حداکثر ۵ فایل مجاز است و شناسه تکراری پذیرفته نمی‌شود.")
+        for token in payload.upload_tokens:
+            upload_row = await database.fetch_one(order_files_table.select().where(
+                (order_files_table.c.token_hash == _hash_token(token)) &
+                (order_files_table.c.order_code.is_(None))
+            ))
+            if not upload_row:
+                raise HTTPException(status_code=400, detail="یکی از فایل‌ها معتبر نیست یا قبلاً استفاده شده است.")
+            upload_rows.append(upload_row)
         code = "BF-" + secrets.token_hex(5).upper()
-        values = payload.dict(exclude={"website"})
+        values = payload.dict(exclude={"website", "upload_tokens"})
         values.update({
             "order_code": code,
             "user_id": user.get("id") if user else None,
@@ -333,6 +415,10 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "status": "received",
         })
         await database.execute(orders_table.insert().values(**values))
+        for upload_row in upload_rows:
+            await database.execute(order_files_table.update().where(
+                order_files_table.c.id == upload_row["id"]
+            ).values(order_code=code))
         tracking_token = secrets.token_urlsafe(32)
         tracking_now = _utcnow()
         await database.execute(tracking_tokens_table.insert().values(
@@ -447,7 +533,34 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         item["quote"] = dict(quote) if quote else None
         if item["quote"]: item["quote"].pop("payment_token_hash", None)
         item["payments"] = [dict(p) for p in payment]
+        file_rows = await database.fetch_all(order_files_table.select().where(
+            order_files_table.c.order_code == order_code
+        ).order_by(order_files_table.c.created_at.asc()))
+        item["files"] = [{
+            "id": file_row["id"], "file_name": file_row["file_name"],
+            "content_type": file_row["content_type"], "file_size": file_row["file_size"],
+        } for file_row in file_rows]
         return item
+
+    @router.get("/admin/orders/{order_code}/files/{file_id}")
+    async def admin_download_order_file(order_code: str, file_id: int,
+                                        admin: dict = Depends(get_admin_user)):
+        file_row = await database.fetch_one(order_files_table.select().where(
+            (order_files_table.c.order_code == order_code) &
+            (order_files_table.c.id == file_id)
+        ))
+        if not file_row:
+            raise HTTPException(status_code=404, detail="فایل سفارش پیدا نشد.")
+        safe_name = quote(file_row["file_name"], safe="")
+        return Response(
+            content=bytes(file_row["file_data"]),
+            media_type=file_row["content_type"],
+            headers={
+                "Content-Disposition": "attachment; filename*=UTF-8''" + safe_name,
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     @router.patch("/admin/orders/{order_code}/status")
     async def admin_update_status(order_code: str, payload: StatusUpdate,
