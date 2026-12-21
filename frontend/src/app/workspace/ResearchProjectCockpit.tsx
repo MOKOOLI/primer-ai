@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Language = "en" | "fa";
 type TaskStatus = "todo" | "in_progress" | "blocked" | "completed" | "cancelled";
@@ -41,6 +41,9 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [deviations, setDeviations] = useState<Deviation[]>([]);
+  const [deviationRootCauseDrafts, setDeviationRootCauseDrafts] = useState<Record<string, string>>({});
+  const [deviationActionDrafts, setDeviationActionDrafts] = useState<Record<string, string>>({});
+  const deviationPersistedRef = useRef<Record<string, { root_cause: string; corrective_action: string }>>({});
   const [deviationTitle, setDeviationTitle] = useState("");
   const [deviationDescription, setDeviationDescription] = useState("");
   const [deviationCategory, setDeviationCategory] = useState("protocol");
@@ -74,6 +77,30 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   }), [token]);
   const base = `${apiUrl}/bio/projects/${projectId}/research-core`;
 
+  // The API caps each page at 200 records. Fetch every page so the cockpit
+  // does not silently present a partial task/artifact/claim/deviation list.
+  const fetchAllPages = useCallback(async <T,>(path: string): Promise<T[]> => {
+    const pageSize = 200;
+    const fetchPage = async (offset: number) => {
+      const response = await fetch(`${base}${path}?limit=${pageSize}&offset=${offset}`, { headers: headers() });
+      if (response.status === 401) {
+        throw new Error(t("Your session has expired. Please sign in again.", "نشست شما منقضی شده است؛ دوباره وارد شوید."));
+      }
+      if (!response.ok) {
+        throw new Error(t("Could not load all project records. Please retry.", "بارگذاری کامل سوابق پروژه ناموفق بود؛ دوباره تلاش کنید."));
+      }
+      return response.json() as Promise<{ items?: T[]; total?: number }>;
+    };
+    const firstPage = await fetchPage(0);
+    const items = Array.isArray(firstPage.items) ? [...firstPage.items] : [];
+    const total = Number.isFinite(firstPage.total) ? Math.max(0, Number(firstPage.total)) : items.length;
+    for (let offset = pageSize; offset < total; offset += pageSize) {
+      const page = await fetchPage(offset);
+      if (Array.isArray(page.items)) items.push(...page.items);
+    }
+    return items;
+  }, [base, headers, t]);
+
   useEffect(() => {
     const lang = document.documentElement.lang.toLowerCase();
     setLanguage(lang.startsWith("fa") ? "fa" : "en");
@@ -83,40 +110,54 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
     setLoading(true);
     setError("");
     try {
-      const [taskRes, milestoneRes, cockpitRes, artifactRes, claimRes, deviationRes] = await Promise.all([
-        fetch(`${base}/tasks?limit=200&offset=0`, { headers: headers() }),
+      const [taskItems, milestoneRes, cockpitRes, artifactItems, claimItems, deviationItems] = await Promise.all([
+        fetchAllPages<Task>("/tasks"),
         fetch(`${base}/milestones`, { headers: headers() }),
         fetch(`${base}/cockpit`, { headers: headers() }),
-        fetch(`${base}/artifacts?limit=200&offset=0`, { headers: headers() }),
-        fetch(`${base}/claims?limit=200&offset=0`, { headers: headers() }),
-        fetch(`${base}/deviations?limit=200&offset=0`, { headers: headers() }),
+        fetchAllPages<Artifact>("/artifacts"),
+        fetchAllPages<Claim>("/claims"),
+        fetchAllPages<Deviation>("/deviations"),
       ]);
-      if ([taskRes, milestoneRes, cockpitRes, artifactRes, claimRes, deviationRes].some(r => r.status === 401)) {
+      if (milestoneRes.status === 401 || cockpitRes.status === 401) {
         throw new Error(t("Your session has expired. Please sign in again.", "نشست شما منقضی شده است؛ دوباره وارد شوید."));
       }
-      if (!taskRes.ok || !milestoneRes.ok || !cockpitRes.ok || !artifactRes.ok || !claimRes.ok || !deviationRes.ok) {
+      if (!milestoneRes.ok || !cockpitRes.ok) {
         throw new Error(t("Could not load the project cockpit. Please retry.", "بارگذاری میز کار پروژه ناموفق بود؛ دوباره تلاش کنید."));
       }
-      const [taskData, milestoneData, cockpitData, artifactData, claimData, deviationData] = await Promise.all([
-        taskRes.json() as Promise<{ items?: Task[] }>,
+      const [milestoneData, cockpitData] = await Promise.all([
         milestoneRes.json() as Promise<{ items?: Milestone[] }>,
         cockpitRes.json() as Promise<Cockpit>,
-        artifactRes.json() as Promise<{ items?: Artifact[] }>,
-        claimRes.json() as Promise<{ items?: Claim[] }>,
-        deviationRes.json() as Promise<{ items?: Deviation[] }>,
       ]);
-      setTasks(Array.isArray(taskData.items) ? taskData.items : []);
+      setTasks(taskItems);
       setMilestones(Array.isArray(milestoneData.items) ? milestoneData.items : []);
       setSnapshot(cockpitData);
-      setArtifacts(Array.isArray(artifactData.items) ? artifactData.items : []);
-      setClaims(Array.isArray(claimData.items) ? claimData.items : []);
-      setDeviations(Array.isArray(deviationData.items) ? deviationData.items : []);
+      setArtifacts(artifactItems);
+      setClaims(claimItems);
+      setDeviations(deviationItems);
+      // Keep unsaved investigation edits across refreshes and unrelated saves.
+      // Drafts are considered clean only when they still match the last persisted value.
+      const previousPersisted = deviationPersistedRef.current;
+      const nextPersisted = Object.fromEntries(deviationItems.map(d => [d.id, {
+        root_cause: d.root_cause || "",
+        corrective_action: d.corrective_action || "",
+      }]));
+      setDeviationRootCauseDrafts(previous => Object.fromEntries(deviationItems.map(d => {
+        const draft = previous[d.id];
+        const wasDirty = draft !== undefined && draft !== (previousPersisted[d.id]?.root_cause || "");
+        return [d.id, wasDirty ? draft : d.root_cause || ""];
+      })));
+      setDeviationActionDrafts(previous => Object.fromEntries(deviationItems.map(d => {
+        const draft = previous[d.id];
+        const wasDirty = draft !== undefined && draft !== (previousPersisted[d.id]?.corrective_action || "");
+        return [d.id, wasDirty ? draft : d.corrective_action || ""];
+      })));
+      deviationPersistedRef.current = nextPersisted;
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Unexpected server error.", "خطای پیش‌بینی‌نشده سرور."));
     } finally {
       setLoading(false);
     }
-  }, [base, headers, t]);
+  }, [base, fetchAllPages, headers, t]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -218,9 +259,19 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   };
   const updateDeviation = async (d: Deviation, patch: Record<string, unknown>) => {
     setBusy(true); setError(""); setNotice("");
-    try { await request(`/deviations/${d.id}`, "PATCH", patch); await load(); }
+    try {
+      await request(`/deviations/${d.id}`, "PATCH", patch);
+      setNotice(t("Quality investigation saved.", "بررسی کیفی ذخیره شد."));
+      await load();
+    }
     catch (e) { setError(e instanceof Error ? e.message : t("Could not update quality record.", "به‌روزرسانی رکورد کیفی ناموفق بود.")); }
     finally { setBusy(false); }
+  };
+  const saveDeviationInvestigation = async (d: Deviation) => {
+    await updateDeviation(d, {
+      root_cause: deviationRootCauseDrafts[d.id] ?? d.root_cause,
+      corrective_action: deviationActionDrafts[d.id] ?? d.corrective_action,
+    });
   };
 
   const updateTask = async (task: Task, patch: Partial<Task>) => {
@@ -277,9 +328,36 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
       "|---|---|---|---|---|",
       ...(deviations.length ? deviations.map(d => `| ${safe(d.title)} | ${safe(d.severity)} | ${safe(d.status)} | ${safe(d.owner_label || "—")} | ${safe(d.due_date || "—")} |`) : ["| No deviations recorded | — | — | — | — |"]),
       "",
+      "### Investigation records",
+      ...(deviations.length ? deviations.flatMap(d => [
+        `#### ${safe(d.title)}`,
+        `- Root cause: ${safe(d.root_cause || "Not documented")}`,
+        `- Corrective action: ${safe(d.corrective_action || "Not documented")}`,
+      ]) : ["No investigation records."]),
+      "",
+      "## Research claims and evidence links",
+      ...(claims.length ? claims.flatMap(claim => [
+        `### ${safe(claim.claim_text)}`,
+        `- Type: ${safe(claim.claim_type)}; section: ${safe(claim.section_ref || "—")}; status: ${safe(claim.status)}`,
+        ...(claim.evidence?.length ? claim.evidence.map(e => {
+          const artifact = artifacts.find(a => a.id === e.artifact_id);
+          return `- ${safe(e.relationship)}: ${safe(artifact?.title || e.artifact_id)}${e.validation ? `; validation: ${safe(e.validation)}` : ""}${e.notes ? `; notes: ${safe(e.notes)}` : ""}`;
+        }) : ["- No evidence linked."]),
+      ]) : ["No research claims recorded."]),
+      "",
+      "## Artifact register",
+      ...(artifacts.length ? artifacts.map(a => `- ${safe(a.title)} (${safe(a.artifact_type)})${a.external_ref ? ` — ${safe(a.external_ref)}` : ""}`) : ["No artifacts recorded."]),
+      "",
+      "## Recent audit events",
+      ...(snapshot?.audit?.recent?.length ? snapshot.audit.recent.map(event => `- ${safe(event.created_at || "Date unavailable")}: ${safe(event.action)} — ${safe(event.target_type)} (${safe(event.id)})`) : ["No recent audit events available in the cockpit snapshot."]),
+      "",
+      "## Recommended next actions",
+      ...(snapshot?.next_actions?.length ? snapshot.next_actions.map(action => `- ${safe(action.priority)}: ${safe(action.reason)} (${safe(action.count)}; ${safe(action.key)})`) : ["No next actions reported."]),
+      "",
       "## Data quality and readiness",
       "- Execution health: unknown until dedicated evidence is recorded.",
       `- Quality signal: ${safe(snapshot?.health?.quality || "unknown")}; active deviations: ${safe(snapshot?.quality?.active_deviations ?? 0)}; high/critical active: ${safe(snapshot?.quality?.high_or_critical_active ?? 0)}; overdue active: ${safe(snapshot?.quality?.overdue_active ?? 0)}.`,
+      `- Traceability coverage: ${claims.length} claims, ${claims.reduce((n, claim) => n + (claim.evidence?.length || 0), 0)} claim-evidence links, ${artifacts.length} artifacts.`,
       "- Publication readiness: unknown until publication evidence is recorded.",
       "- This report reflects persisted project records available at export time; it is not a scientific, regulatory or ethics approval.",
       "",
@@ -431,7 +509,7 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
           <label className="grid gap-1 text-[10px] text-slate-400">{t("Target date (optional)", "موعد هدف (اختیاری)")}<input type="date" value={deviationDueDate} onChange={e => setDeviationDueDate(e.target.value)} className={field} /></label>
           <button disabled={busy || !deviationTitle.trim() || !deviationDescription.trim()} className="rounded-xl bg-amber-200 px-4 py-2 text-xs font-black text-slate-950 disabled:opacity-40">{t("Record deviation", "ثبت انحراف")}</button>
         </form>
-        {deviations.length === 0 ? <p className="text-xs text-slate-400">{t("No quality deviations recorded.", "هنوز انحراف کیفی ثبت نشده است.")}</p> : deviations.map(d => <article key={d.id} className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{d.title}</p><p className="text-[10px] text-slate-400">{d.category} · {d.severity} · {d.status}</p><p className="mt-1 text-xs text-slate-300">{d.description}</p>{d.impact && <p className="text-[11px] text-amber-100/80">{t("Potential impact", "پیامد احتمالی")}: {d.impact}</p>}<p className="text-[10px] text-slate-400">{d.owner_label ? `${t("Owner", "مسئول")}: ${d.owner_label}` : t("No owner assigned", "مسئولی تعیین نشده")} · {d.due_date || t("No target date", "بدون موعد هدف")}</p>{d.root_cause && <p className="text-[11px] text-slate-400">{t("Root cause", "علت ریشه‌ای")}: {d.root_cause}</p>}{d.corrective_action && <p className="text-[11px] text-slate-400">{t("Corrective action", "اقدام اصلاحی")}: {d.corrective_action}</p>}</div><select aria-label={t("Deviation status", "وضعیت انحراف")} disabled={busy} value={d.status} onChange={e => void updateDeviation(d, { status: e.target.value })} className={field}><option value="open">{t("Open", "باز")}</option><option value="investigating">{t("Investigating", "در حال بررسی")}</option><option value="corrective_action">{t("Corrective action", "اقدام اصلاحی")}</option><option value="implemented">{t("Implemented", "اجراشده")}</option><option value="verified">{t("Verified", "تأییدشده")}</option><option value="closed">{t("Closed", "بسته")}</option></select></div><div className="grid gap-2 md:grid-cols-2"><input defaultValue={d.root_cause} aria-label={t("Root cause", "علت ریشه‌ای")} placeholder={t("Document root cause", "ثبت علت ریشه‌ای")} className={field} onBlur={e => { if(e.target.value !== d.root_cause) void updateDeviation(d,{root_cause:e.target.value}); }} /><input defaultValue={d.corrective_action} aria-label={t("Corrective action", "اقدام اصلاحی")} placeholder={t("Document corrective action", "ثبت اقدام اصلاحی")} className={field} onBlur={e => { if(e.target.value !== d.corrective_action) void updateDeviation(d,{corrective_action:e.target.value}); }} /></div><p className="text-[10px] text-amber-200">{t("Verification is a human quality decision, not GMP/GCP certification.", "تأیید یک تصمیم انسانی در کیفیت است، نه گواهی GMP/GCP.")}</p></article>)}
+        {deviations.length === 0 ? <p className="text-xs text-slate-400">{t("No quality deviations recorded.", "هنوز انحراف کیفی ثبت نشده است.")}</p> : deviations.map(d => <article key={d.id} className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{d.title}</p><p className="text-[10px] text-slate-400">{d.category} · {d.severity} · {d.status}</p><p className="mt-1 text-xs text-slate-300">{d.description}</p>{d.impact && <p className="text-[11px] text-amber-100/80">{t("Potential impact", "پیامد احتمالی")}: {d.impact}</p>}<p className="text-[10px] text-slate-400">{d.owner_label ? `${t("Owner", "مسئول")}: ${d.owner_label}` : t("No owner assigned", "مسئولی تعیین نشده")} · {d.due_date || t("No target date", "بدون موعد هدف")}</p>{d.root_cause && <p className="text-[11px] text-slate-400">{t("Root cause", "علت ریشه‌ای")}: {d.root_cause}</p>}{d.corrective_action && <p className="text-[11px] text-slate-400">{t("Corrective action", "اقدام اصلاحی")}: {d.corrective_action}</p>}</div><select aria-label={t("Deviation status", "وضعیت انحراف")} disabled={busy} value={d.status} onChange={e => void updateDeviation(d, { status: e.target.value })} className={field}><option value="open">{t("Open", "باز")}</option><option value="investigating">{t("Investigating", "در حال بررسی")}</option><option value="corrective_action">{t("Corrective action", "اقدام اصلاحی")}</option><option value="implemented">{t("Implemented", "اجراشده")}</option><option value="verified" disabled={!d.corrective_action?.trim()}>{t("Verified", "تأییدشده")}</option><option value="closed">{t("Closed", "بسته")}</option></select></div><div className="grid gap-2 md:grid-cols-[1fr_1fr_auto]"><input value={deviationRootCauseDrafts[d.id] ?? d.root_cause} onChange={e => setDeviationRootCauseDrafts(v => ({ ...v, [d.id]: e.target.value }))} aria-label={t("Root cause", "علت ریشه‌ای")} placeholder={t("Document root cause", "ثبت علت ریشه‌ای")} className={field} /><input value={deviationActionDrafts[d.id] ?? d.corrective_action} onChange={e => setDeviationActionDrafts(v => ({ ...v, [d.id]: e.target.value }))} aria-label={t("Corrective action", "اقدام اصلاحی")} placeholder={t("Document corrective action", "ثبت اقدام اصلاحی")} className={field} /><button type="button" disabled={busy || ((deviationRootCauseDrafts[d.id] ?? d.root_cause) === d.root_cause && (deviationActionDrafts[d.id] ?? d.corrective_action) === d.corrective_action)} onClick={() => void saveDeviationInvestigation(d)} className="rounded-xl border border-cyan-200/20 px-3 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">{t("Save investigation", "ذخیره بررسی")}</button></div><p className="text-[10px] text-amber-200">{t("Verification is a human quality decision, not GMP/GCP certification.", "تأیید یک تصمیم انسانی در کیفیت است، نه گواهی GMP/GCP.")}</p></article>)}
       </section>
 
       <div className="space-y-3">
