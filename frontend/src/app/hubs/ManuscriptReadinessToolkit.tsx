@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Language = "en" | "fa";
 type StudyType = "experimental" | "observational" | "review" | "animal" | "diagnostic" | "computational";
@@ -69,7 +69,7 @@ const guidance: Record<StudyType, { en: string; fa: string; standard: string; it
 };
 const types: StudyType[] = ["experimental", "observational", "review", "animal", "diagnostic", "computational"];
 
-export function ManuscriptReadinessToolkit({ language = "en" }: { language?: Language }) {
+export function ManuscriptReadinessToolkit({ language = "en", onSummaryChange }: { language?: Language; onSummaryChange?: (value: string | null) => void }) {
   const fa = language === "fa";
   const [type, setType] = useState<StudyType>("experimental");
   const [checked, setChecked] = useState<Record<string, boolean>>({});
@@ -77,6 +77,9 @@ export function ManuscriptReadinessToolkit({ language = "en" }: { language?: Lan
   const selected = guidance[type];
   const count = useMemo(() => selected.items.filter((item) => checked[`${type}:${item.id}`]).length, [selected, checked, type]);
   const missing = selected.items.filter((item) => !checked[`${type}:${item.id}`]);
+  useEffect(() => {
+    onSummaryChange?.(JSON.stringify({ studyType: type, markedItems: count, totalItems: selected.items.length, unmarkedItems: missing.map((item) => item.id), reviewGenerated: reviewed, limitation: "Checklist selections are user-entered documentation status, not verified manuscript content or reporting-guideline compliance." }));
+  }, [count, missing, onSummaryChange, reviewed, selected.items.length, type]);
   const title = fa ? "ابزار آمادگی مقاله و گزارش‌دهی پژوهش" : "Manuscript Readiness & Reporting Toolkit";
   return (
     <section dir={fa ? "rtl" : "ltr"} lang={fa ? "fa" : "en"} className="rounded-3xl border border-sky-200 bg-white p-5 shadow-sm md:p-8" aria-labelledby="manuscript-readiness-title">
