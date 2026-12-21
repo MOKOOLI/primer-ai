@@ -126,7 +126,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
           restored.push({
             id: row.id, serverId: row.id, title: row.title, kind: row.artifact_type,
             version: String(metadata.local_version || latest?.version_number || ""),
-            source: String(metadata.source || ""), reference: row.external_ref || "",
+            source: String(metadata.source || ""), reference: String(metadata.external_ref || row.external_ref || ""),
             status: metadata.documentation_status === "approved" || metadata.documentation_status === "reviewed"
               ? metadata.documentation_status : "recorded"
           });
@@ -191,7 +191,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       const newArtifactIds = new Map<string, string>();
       for (const item of artifacts) {
         if (!item.title.trim()) continue;
-        const metadata = { local_version: item.version, source: item.source, documentation_status: item.status };
+        const metadata = { title: item.title.trim(), artifact_type: item.kind, external_ref: item.reference, local_version: item.version, source: item.source, documentation_status: item.status };
         const response = item.serverId
           ? await fetch(`${apiBase}/bio/projects/${projectId}/research-core/artifacts/${encodeURIComponent(item.serverId)}/versions`, { method: "POST", headers, body: JSON.stringify({ metadata }) })
           : await fetch(`${apiBase}/bio/projects/${projectId}/research-core/artifacts`, {
