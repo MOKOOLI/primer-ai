@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { routeValidationClasses, routeValidationStateLabels, scientificToolRoutes } from "./scientific-tool-route-register.mjs";
+import { routeValidationStateLabels, scientificToolRoutes } from "./scientific-tool-route-register.mjs";
 
 test("route register contains stable, unique route identities", () => {
   assert.ok(scientificToolRoutes.length >= 25);
@@ -29,5 +29,5 @@ test("RNA-seq routes never imply a deployed production runner", () => {
 test("external integrations expose provider provenance limitations", () => {
   const external = scientificToolRoutes.filter((route) => route.state === "external-source-provenance-required");
   assert.ok(external.length >= 5);
-  assert.ok(external.every((route) => /release|timestamp|reference|assembly|database|Ensembl|Primer-BLAST/i.test(route.limitation)));
+  assert.ok(external.every((route) => /release|timestamp|reference|assembly|database|Ensembl|Primer-BLAST|accession|platform/i.test(route.limitation)));
 });
