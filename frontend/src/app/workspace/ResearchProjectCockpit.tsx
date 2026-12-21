@@ -76,6 +76,30 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   }), [token]);
   const base = `${apiUrl}/bio/projects/${projectId}/research-core`;
 
+  // The API caps each page at 200 records. Fetch every page so the cockpit
+  // does not silently present a partial task/artifact/claim/deviation list.
+  const fetchAllPages = useCallback(async <T,>(path: string): Promise<T[]> => {
+    const pageSize = 200;
+    const fetchPage = async (offset: number) => {
+      const response = await fetch(`${base}${path}?limit=${pageSize}&offset=${offset}`, { headers: headers() });
+      if (response.status === 401) {
+        throw new Error(t("Your session has expired. Please sign in again.", "نشست شما منقضی شده است؛ دوباره وارد شوید."));
+      }
+      if (!response.ok) {
+        throw new Error(t("Could not load all project records. Please retry.", "بارگذاری کامل سوابق پروژه ناموفق بود؛ دوباره تلاش کنید."));
+      }
+      return response.json() as Promise<{ items?: T[]; total?: number }>;
+    };
+    const firstPage = await fetchPage(0);
+    const items = Array.isArray(firstPage.items) ? [...firstPage.items] : [];
+    const total = Number.isFinite(firstPage.total) ? Math.max(0, Number(firstPage.total)) : items.length;
+    for (let offset = pageSize; offset < total; offset += pageSize) {
+      const page = await fetchPage(offset);
+      if (Array.isArray(page.items)) items.push(...page.items);
+    }
+    return items;
+  }, [base, headers, t]);
+
   useEffect(() => {
     const lang = document.documentElement.lang.toLowerCase();
     setLanguage(lang.startsWith("fa") ? "fa" : "en");
@@ -85,34 +109,29 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
     setLoading(true);
     setError("");
     try {
-      const [taskRes, milestoneRes, cockpitRes, artifactRes, claimRes, deviationRes] = await Promise.all([
-        fetch(`${base}/tasks?limit=200&offset=0`, { headers: headers() }),
+      const [taskItems, milestoneRes, cockpitRes, artifactItems, claimItems, deviationItems] = await Promise.all([
+        fetchAllPages<Task>("/tasks"),
         fetch(`${base}/milestones`, { headers: headers() }),
         fetch(`${base}/cockpit`, { headers: headers() }),
-        fetch(`${base}/artifacts?limit=200&offset=0`, { headers: headers() }),
-        fetch(`${base}/claims?limit=200&offset=0`, { headers: headers() }),
-        fetch(`${base}/deviations?limit=200&offset=0`, { headers: headers() }),
+        fetchAllPages<Artifact>("/artifacts"),
+        fetchAllPages<Claim>("/claims"),
+        fetchAllPages<Deviation>("/deviations"),
       ]);
-      if ([taskRes, milestoneRes, cockpitRes, artifactRes, claimRes, deviationRes].some(r => r.status === 401)) {
+      if (milestoneRes.status === 401 || cockpitRes.status === 401) {
         throw new Error(t("Your session has expired. Please sign in again.", "نشست شما منقضی شده است؛ دوباره وارد شوید."));
       }
-      if (!taskRes.ok || !milestoneRes.ok || !cockpitRes.ok || !artifactRes.ok || !claimRes.ok || !deviationRes.ok) {
+      if (!milestoneRes.ok || !cockpitRes.ok) {
         throw new Error(t("Could not load the project cockpit. Please retry.", "بارگذاری میز کار پروژه ناموفق بود؛ دوباره تلاش کنید."));
       }
-      const [taskData, milestoneData, cockpitData, artifactData, claimData, deviationData] = await Promise.all([
-        taskRes.json() as Promise<{ items?: Task[] }>,
+      const [milestoneData, cockpitData] = await Promise.all([
         milestoneRes.json() as Promise<{ items?: Milestone[] }>,
         cockpitRes.json() as Promise<Cockpit>,
-        artifactRes.json() as Promise<{ items?: Artifact[] }>,
-        claimRes.json() as Promise<{ items?: Claim[] }>,
-        deviationRes.json() as Promise<{ items?: Deviation[] }>,
       ]);
-      setTasks(Array.isArray(taskData.items) ? taskData.items : []);
+      setTasks(taskItems);
       setMilestones(Array.isArray(milestoneData.items) ? milestoneData.items : []);
       setSnapshot(cockpitData);
-      setArtifacts(Array.isArray(artifactData.items) ? artifactData.items : []);
-      setClaims(Array.isArray(claimData.items) ? claimData.items : []);
-      const deviationItems = Array.isArray(deviationData.items) ? deviationData.items : [];
+      setArtifacts(artifactItems);
+      setClaims(claimItems);
       setDeviations(deviationItems);
       setDeviationRootCauseDrafts(Object.fromEntries(deviationItems.map(d => [d.id, d.root_cause || ""])));
       setDeviationActionDrafts(Object.fromEntries(deviationItems.map(d => [d.id, d.corrective_action || ""])));
@@ -121,7 +140,7 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
     } finally {
       setLoading(false);
     }
-  }, [base, headers, t]);
+  }, [base, fetchAllPages, headers, t]);
 
   useEffect(() => { void load(); }, [load]);
 
