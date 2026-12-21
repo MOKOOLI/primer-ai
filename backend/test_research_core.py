@@ -119,6 +119,12 @@ class ProjectCockpitEndpointTests(unittest.IsolatedAsyncioTestCase):
                                         if route.path.endswith("/claims/{claim_id}/evidence"))
         self.list_claims = next(route.endpoint for route in router.routes
                                 if route.path.endswith("/claims") and "GET" in route.methods)
+        self.create_deviation = next(route.endpoint for route in router.routes
+                                     if route.path.endswith("/deviations") and "POST" in route.methods)
+        self.update_deviation = next(route.endpoint for route in router.routes
+                                     if route.path.endswith("/deviations/{deviation_id}"))
+        self.list_deviations = next(route.endpoint for route in router.routes
+                                    if route.path.endswith("/deviations") and "GET" in route.methods)
         self.create_milestone = next(route.endpoint for route in router.routes
                                      if route.path.endswith("/milestones") and "POST" in route.methods)
         self.update_milestone = next(route.endpoint for route in router.routes
@@ -267,6 +273,46 @@ class ProjectCockpitEndpointTests(unittest.IsolatedAsyncioTestCase):
             }, user={"id": 8})
         self.assertEqual(raised.exception.status_code, 404)
 
+    async def test_quality_deviations_track_corrective_action_and_project_scope(self):
+        now = datetime(2026, 12, 21, tzinfo=timezone.utc)
+        with self.engine.begin() as connection:
+            connection.execute(self.tables["artifacts"].insert().values(
+                id="deviation-artifact", project_id=10, user_id=7,
+                artifact_type="protocol", title="Approved protocol",
+                external_ref="", created_at=now))
+        created = await self.create_deviation(project_id=10, payload={
+            "title": "Temperature excursion", "category": "protocol",
+            "severity": "high", "description": "Recorded temperature exceeded the protocol range.",
+            "impact": "Potential sample integrity impact.",
+            "artifact_id": "deviation-artifact", "owner_label": "Lab lead",
+        }, user={"id": 7})
+        self.assertEqual(created["status"], "open")
+        with self.assertRaises(HTTPException) as raised:
+            await self.update_deviation(project_id=10, deviation_id=created["id"], payload={
+                "status": "verified",
+            }, user={"id": 7})
+        self.assertEqual(raised.exception.status_code, 422)
+        updated = await self.update_deviation(project_id=10, deviation_id=created["id"], payload={
+            "root_cause": "Alarm response was delayed.",
+            "corrective_action": "Update escalation and alarm response procedure.",
+            "status": "verified",
+        }, user={"id": 7})
+        self.assertEqual(updated["status"], "verified")
+        listing = await self.list_deviations(project_id=10, status="verified", user={"id": 7})
+        self.assertEqual(listing["total"], 1)
+        self.assertEqual(listing["items"][0]["artifact_id"], "deviation-artifact")
+        with self.assertRaises(HTTPException) as raised:
+            await self.update_deviation(project_id=20, deviation_id=created["id"], payload={
+                "status": "closed",
+            }, user={"id": 8})
+        self.assertEqual(raised.exception.status_code, 404)
+        with self.assertRaises(HTTPException) as raised:
+            await self.create_deviation(project_id=10, payload={
+                "title": "Foreign link", "description": "Cross-project artifact should be rejected.",
+                "artifact_id": "not-in-this-project",
+            }, user={"id": 7})
+        self.assertEqual(raised.exception.status_code, 404)
+
     async def test_malformed_audit_details_are_returned_as_empty_object(self):
         with self.engine.begin() as connection:
             connection.execute(self.tables["audit"].insert().values(
@@ -322,12 +368,13 @@ class ResearchCoreTests(unittest.TestCase):
         tables = define_research_core_tables(metadata)
         engine = sqlalchemy.create_engine("sqlite:///:memory:")
         metadata.create_all(engine)
-        self.assertEqual(set(tables), {"artifacts", "versions", "lineage", "audit", "lifecycle", "reviews", "review_events", "tasks", "milestones", "claims", "claim_evidence"})
+        self.assertEqual(set(tables), {"artifacts", "versions", "lineage", "audit", "lifecycle", "reviews", "review_events", "tasks", "milestones", "claims", "claim_evidence", "deviations"})
         self.assertTrue({"research_artifacts_v1", "research_artifact_versions_v1",
                          "research_lineage_edges_v1", "research_audit_events_v1",
                          "research_project_lifecycle_v1", "research_review_cycles_v1", "research_review_events_v1",
                          "research_project_tasks_v1", "research_project_milestones_v1",
-                         "research_project_claims_v1", "research_claim_evidence_v1"}.issubset(
+                         "research_project_claims_v1", "research_claim_evidence_v1",
+                         "research_quality_deviations_v1"}.issubset(
                              set(sqlalchemy.inspect(engine).get_table_names())))
         constraints = sqlalchemy.inspect(engine).get_unique_constraints("research_artifact_versions_v1")
         self.assertTrue(any(set(item["column_names"]) == {"artifact_id", "version_number"} for item in constraints))
