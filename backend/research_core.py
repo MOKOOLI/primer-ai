@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 import sqlalchemy
@@ -30,6 +30,9 @@ PROJECT_TRANSITIONS = {
 REVIEW_EVENT_TYPES = {"reviewer_comment", "author_response", "decision"}
 REVIEW_DECISIONS = {"revision_required", "accepted", "closed"}
 REVIEW_STATUSES = {"open", "responded", "revision_required", "accepted", "closed"}
+TASK_STATUSES = {"todo", "in_progress", "blocked", "completed", "cancelled"}
+TASK_PRIORITIES = {"low", "normal", "high"}
+MILESTONE_STATUSES = {"planned", "in_progress", "completed", "at_risk"}
 
 
 def next_review_status(current: str, event_type: str, decision: str | None = None) -> str:
@@ -141,8 +144,37 @@ def define_research_core_tables(metadata: sqlalchemy.MetaData) -> dict[str, sqla
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
         sqlalchemy.Column("created_by", sqlalchemy.Integer, nullable=False),
     )
+    milestones = sqlalchemy.Table(
+        "research_project_milestones_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("title", sqlalchemy.String(200), nullable=False),
+        sqlalchemy.Column("description", sqlalchemy.Text, nullable=False, default=""),
+        sqlalchemy.Column("due_date", sqlalchemy.String(10), nullable=False, default=""),
+        sqlalchemy.Column("status", sqlalchemy.String(24), nullable=False, default="planned"),
+        sqlalchemy.Column("position", sqlalchemy.Integer, nullable=False, default=0),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
+    tasks = sqlalchemy.Table(
+        "research_project_tasks_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("milestone_id", sqlalchemy.String(36), index=True, nullable=True),
+        sqlalchemy.Column("title", sqlalchemy.String(200), nullable=False),
+        sqlalchemy.Column("description", sqlalchemy.Text, nullable=False, default=""),
+        sqlalchemy.Column("status", sqlalchemy.String(24), nullable=False, default="todo"),
+        sqlalchemy.Column("priority", sqlalchemy.String(12), nullable=False, default="normal"),
+        sqlalchemy.Column("due_date", sqlalchemy.String(10), nullable=False, default=""),
+        sqlalchemy.Column("position", sqlalchemy.Integer, nullable=False, default=0),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
     return {"artifacts": artifacts, "versions": versions, "lineage": lineage, "audit": audit,
-            "lifecycle": lifecycle, "reviews": reviews, "review_events": review_events}
+            "lifecycle": lifecycle, "reviews": reviews, "review_events": review_events,
+            "tasks": tasks, "milestones": milestones}
 
 
 def _canonical_json(value: Any) -> tuple[str, str]:
@@ -211,6 +243,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
     router = APIRouter(prefix="/bio/projects/{project_id}/research-core", tags=["Research Core"])
     artifacts, versions, lineage, audit, lifecycle = (tables[k] for k in ("artifacts", "versions", "lineage", "audit", "lifecycle"))
     reviews, review_events = tables["reviews"], tables["review_events"]
+    tasks, milestones = tables["tasks"], tables["milestones"]
 
     async def owned_project(project_id: int, user: dict):
         row = await database.fetch_one(sqlalchemy.select(projects_table.c.id).where(
@@ -226,6 +259,210 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             id=str(uuid.uuid4()), project_id=project_id, user_id=user_id, action=action,
             target_type=target_type, target_id=target_id, details_json=encoded,
             created_at=datetime.now(timezone.utc)))
+
+    def _validated_due_date(value: Any) -> str:
+        raw = str(value or "").strip()
+        if not raw:
+            return ""
+        try:
+            date.fromisoformat(raw)
+        except ValueError as exc:
+            raise HTTPException(422, "due_date must be an ISO date (YYYY-MM-DD).") from exc
+        if len(raw) != 10:
+            raise HTTPException(422, "due_date must use YYYY-MM-DD format.")
+        return raw
+
+    async def _owned_milestone(project_id: int, uid: int, milestone_id: str):
+        row = await database.fetch_one(milestones.select().where(
+            (milestones.c.id == milestone_id) & (milestones.c.project_id == project_id) &
+            (milestones.c.user_id == uid)))
+        if not row:
+            raise HTTPException(404, "Project milestone not found.")
+        return row
+
+    @router.get("/milestones")
+    async def list_milestones(project_id: int, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        rows = await database.fetch_all(milestones.select().where(
+            (milestones.c.project_id == project_id) & (milestones.c.user_id == uid)
+        ).order_by(milestones.c.position.asc(), milestones.c.created_at.asc(), milestones.c.id.asc()))
+        return {"items": [{**dict(row), "created_at": str(row["created_at"]),
+                           "updated_at": str(row["updated_at"])} for row in rows]}
+
+    @router.post("/milestones", status_code=201)
+    async def create_milestone(project_id: int, payload: dict, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        title = str(payload.get("title") or "").strip()
+        description = str(payload.get("description") or "").strip()
+        status = str(payload.get("status") or "planned").strip()
+        if not title or len(title) > 200 or len(description) > 4000 or status not in MILESTONE_STATUSES:
+            raise HTTPException(422, "Provide a milestone title (1–200 chars), description (up to 4000 chars), and supported status.")
+        due_date = _validated_due_date(payload.get("due_date"))
+        try:
+            position = max(0, min(int(payload.get("position", 0)), 100000))
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(422, "position must be an integer.") from exc
+        now, milestone_id = datetime.now(timezone.utc), str(uuid.uuid4())
+        async with database.transaction():
+            await database.execute(milestones.insert().values(
+                id=milestone_id, project_id=project_id, user_id=uid, title=title,
+                description=description, due_date=due_date, status=status,
+                position=position, created_at=now, updated_at=now))
+            await record_event(project_id, uid, "milestone.created", "milestone", milestone_id,
+                               {"title": title, "status": status, "due_date": due_date})
+        return {"id": milestone_id, "status": status, "created_at": now.isoformat()}
+
+    @router.patch("/milestones/{milestone_id}")
+    async def update_milestone(project_id: int, milestone_id: str, payload: dict,
+                               user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        current = await _owned_milestone(project_id, uid, milestone_id)
+        updates = {}
+        if "title" in payload:
+            title = str(payload.get("title") or "").strip()
+            if not title or len(title) > 200:
+                raise HTTPException(422, "title must contain 1–200 characters.")
+            updates["title"] = title
+        if "description" in payload:
+            description = str(payload.get("description") or "").strip()
+            if len(description) > 4000:
+                raise HTTPException(422, "description must be at most 4000 characters.")
+            updates["description"] = description
+        if "due_date" in payload:
+            updates["due_date"] = _validated_due_date(payload.get("due_date"))
+        if "status" in payload:
+            status = str(payload.get("status") or "").strip()
+            if status not in MILESTONE_STATUSES:
+                raise HTTPException(422, "Unsupported milestone status.")
+            updates["status"] = status
+        if "position" in payload:
+            try:
+                updates["position"] = max(0, min(int(payload["position"]), 100000))
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(422, "position must be an integer.") from exc
+        if not updates:
+            raise HTTPException(422, "Provide at least one milestone field to update.")
+        now = datetime.now(timezone.utc)
+        updates["updated_at"] = now
+        async with database.transaction():
+            result = await database.execute(milestones.update().where(
+                (milestones.c.id == milestone_id) & (milestones.c.project_id == project_id) &
+                (milestones.c.user_id == uid)).values(**updates))
+            if result == 0:
+                raise HTTPException(409, "Milestone changed. Reload and retry.")
+            await record_event(project_id, uid, "milestone.updated", "milestone", milestone_id,
+                               {"fields": sorted(k for k in updates if k != "updated_at")})
+        return {"id": milestone_id, "updated_at": now.isoformat(), **{k: v for k, v in updates.items() if k != "updated_at"}}
+
+    @router.get("/tasks")
+    async def list_tasks(project_id: int, limit: int = 100, offset: int = 0,
+                         status: str | None = None, milestone_id: str | None = None,
+                         user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        limit, offset = _bounded_page(limit, offset)
+        conditions = [tasks.c.project_id == project_id, tasks.c.user_id == uid]
+        if status:
+            if status not in TASK_STATUSES:
+                raise HTTPException(422, "Unsupported task status filter.")
+            conditions.append(tasks.c.status == status)
+        if milestone_id:
+            await _owned_milestone(project_id, uid, milestone_id)
+            conditions.append(tasks.c.milestone_id == milestone_id)
+        where = sqlalchemy.and_(*conditions)
+        total_row = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.count()).select_from(tasks).where(where))
+        rows = await database.fetch_all(tasks.select().where(where)
+            .order_by(tasks.c.position.asc(), tasks.c.created_at.asc(), tasks.c.id.asc())
+            .limit(limit).offset(offset))
+        total = int(total_row[0] or 0)
+        return {"items": [{**dict(row), "created_at": str(row["created_at"]),
+                           "updated_at": str(row["updated_at"])} for row in rows],
+                "total": total, "limit": limit, "offset": offset, "has_more": offset + len(rows) < total}
+
+    @router.post("/tasks", status_code=201)
+    async def create_task(project_id: int, payload: dict, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        title = str(payload.get("title") or "").strip()
+        description = str(payload.get("description") or "").strip()
+        status = str(payload.get("status") or "todo").strip()
+        priority = str(payload.get("priority") or "normal").strip()
+        milestone_id = str(payload.get("milestone_id") or "").strip() or None
+        if not title or len(title) > 200 or len(description) > 4000:
+            raise HTTPException(422, "Provide a task title (1–200 characters) and description (up to 4000 characters).")
+        if status not in TASK_STATUSES or priority not in TASK_PRIORITIES:
+            raise HTTPException(422, "Unsupported task status or priority.")
+        if milestone_id:
+            await _owned_milestone(project_id, uid, milestone_id)
+        due_date = _validated_due_date(payload.get("due_date"))
+        try:
+            position = max(0, min(int(payload.get("position", 0)), 100000))
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(422, "position must be an integer.") from exc
+        now, task_id = datetime.now(timezone.utc), str(uuid.uuid4())
+        async with database.transaction():
+            await database.execute(tasks.insert().values(
+                id=task_id, project_id=project_id, user_id=uid, milestone_id=milestone_id,
+                title=title, description=description, status=status, priority=priority,
+                due_date=due_date, position=position, created_at=now, updated_at=now))
+            await record_event(project_id, uid, "task.created", "task", task_id,
+                               {"title": title, "status": status, "priority": priority, "due_date": due_date})
+        return {"id": task_id, "status": status, "created_at": now.isoformat()}
+
+    @router.patch("/tasks/{task_id}")
+    async def update_task(project_id: int, task_id: str, payload: dict,
+                          user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        current = await database.fetch_one(tasks.select().where(
+            (tasks.c.id == task_id) & (tasks.c.project_id == project_id) &
+            (tasks.c.user_id == uid)))
+        if not current:
+            raise HTTPException(404, "Project task not found.")
+        updates = {}
+        if "title" in payload:
+            title = str(payload.get("title") or "").strip()
+            if not title or len(title) > 200:
+                raise HTTPException(422, "title must contain 1–200 characters.")
+            updates["title"] = title
+        if "description" in payload:
+            description = str(payload.get("description") or "").strip()
+            if len(description) > 4000:
+                raise HTTPException(422, "description must be at most 4000 characters.")
+            updates["description"] = description
+        if "status" in payload:
+            status = str(payload.get("status") or "").strip()
+            if status not in TASK_STATUSES:
+                raise HTTPException(422, "Unsupported task status.")
+            updates["status"] = status
+        if "priority" in payload:
+            priority = str(payload.get("priority") or "").strip()
+            if priority not in TASK_PRIORITIES:
+                raise HTTPException(422, "Unsupported task priority.")
+            updates["priority"] = priority
+        if "due_date" in payload:
+            updates["due_date"] = _validated_due_date(payload.get("due_date"))
+        if "milestone_id" in payload:
+            milestone_id = str(payload.get("milestone_id") or "").strip() or None
+            if milestone_id:
+                await _owned_milestone(project_id, uid, milestone_id)
+            updates["milestone_id"] = milestone_id
+        if "position" in payload:
+            try:
+                updates["position"] = max(0, min(int(payload["position"]), 100000))
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(422, "position must be an integer.") from exc
+        if not updates:
+            raise HTTPException(422, "Provide at least one task field to update.")
+        now = datetime.now(timezone.utc)
+        updates["updated_at"] = now
+        async with database.transaction():
+            result = await database.execute(tasks.update().where(
+                (tasks.c.id == task_id) & (tasks.c.project_id == project_id) &
+                (tasks.c.user_id == uid)).values(**updates))
+            if result == 0:
+                raise HTTPException(409, "Task changed. Reload and retry.")
+            await record_event(project_id, uid, "task.updated", "task", task_id,
+                               {"fields": sorted(k for k in updates if k != "updated_at"),
+                                "status": updates.get("status", current["status"])})
+        return {"id": task_id, "updated_at": now.isoformat(), **{k: v for k, v in updates.items() if k != "updated_at"}}
 
     @router.get("/cockpit")
     async def get_project_cockpit(project_id: int, user=Depends(get_current_user)):
@@ -261,6 +498,16 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             (audit.c.project_id == project_id) & (audit.c.user_id == uid))
             .order_by(audit.c.created_at.desc(), audit.c.id.desc()).limit(10))
 
+        task_rows = await database.fetch_all(tasks.select().where(
+            (tasks.c.project_id == project_id) & (tasks.c.user_id == uid) &
+            (tasks.c.status != "cancelled")))
+        task_total = len(task_rows)
+        task_completed = sum(1 for row in task_rows if row["status"] == "completed")
+        task_blocked = sum(1 for row in task_rows if row["status"] == "blocked")
+        milestone_rows = await database.fetch_all(milestones.select().where(
+            (milestones.c.project_id == project_id) & (milestones.c.user_id == uid)))
+        milestone_total = len(milestone_rows)
+        milestone_completed = sum(1 for row in milestone_rows if row["status"] == "completed")
         next_actions = _cockpit_next_actions(artifact_total, review_counts)
 
         recent_activity = []
@@ -291,13 +538,16 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
                 "updated_at": str(lifecycle_row["updated_at"]) if lifecycle_row else None,
             },
             "progress": {
-                "percentage": None, "completed": None, "total": None,
-                "state": "not_measured",
-                "reason": "Persisted task and milestone completion data is not available.",
+                "percentage": round(task_completed * 100 / task_total) if task_total else None,
+                "completed": task_completed if task_total else None,
+                "total": task_total if task_total else None,
+                "blocked": task_blocked, "state": "measured" if task_total else "not_measured",
+                "reason": None if task_total else "No non-cancelled project tasks have been recorded.",
             },
             "health": {"execution": "unknown", "quality": "unknown", "publication": "unknown"},
             "artifacts": {"total": artifact_total, "by_type": artifact_counts},
             "lineage": {"relationships": lineage_count},
+            "milestones": {"total": milestone_total, "completed": milestone_completed},
             "reviews": {
                 "total": sum(review_counts.values()), "by_status": review_counts,
                 "needs_attention": needs_attention, "awaiting_decision": awaiting_decision,
@@ -305,7 +555,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             "audit": {"total": audit_count, "recent": recent_activity},
             "next_actions": next_actions,
             "capabilities": {
-                "tasks": "not_available", "deadlines": "not_available",
+                "tasks": "available", "milestones": "available", "deadlines": "available",
                 "evidence_claim_links": "not_available", "quality_deviations": "not_available",
             },
         }
