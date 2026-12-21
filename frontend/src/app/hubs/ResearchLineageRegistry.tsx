@@ -229,7 +229,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
         });
         const data = await response.json().catch(() => ({})) as { id?: string; detail?: string };
         if (!response.ok || !data.id) throw new Error(data.detail || t.serverError);
-        newEdgeIds.set(edge.id, data.id);
+        newEdgeIds.set(edge.id, data.id);\n        setEdges((current) => current.map((entry) => entry.id === edge.id ? { ...entry, serverId: data.id } : entry));
       }
       setArtifacts((current) => current.map((item) => newArtifactIds.has(item.id) ? { ...item, serverId: newArtifactIds.get(item.id) } : item));
       setEdges((current) => current.map((edge) => newEdgeIds.has(edge.id) ? { ...edge, serverId: newEdgeIds.get(edge.id) } : edge));
