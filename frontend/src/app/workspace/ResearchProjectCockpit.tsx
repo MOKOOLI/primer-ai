@@ -41,6 +41,8 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [deviations, setDeviations] = useState<Deviation[]>([]);
+  const [deviationRootCauseDrafts, setDeviationRootCauseDrafts] = useState<Record<string, string>>({});
+  const [deviationActionDrafts, setDeviationActionDrafts] = useState<Record<string, string>>({});
   const [deviationTitle, setDeviationTitle] = useState("");
   const [deviationDescription, setDeviationDescription] = useState("");
   const [deviationCategory, setDeviationCategory] = useState("protocol");
@@ -110,7 +112,10 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
       setSnapshot(cockpitData);
       setArtifacts(Array.isArray(artifactData.items) ? artifactData.items : []);
       setClaims(Array.isArray(claimData.items) ? claimData.items : []);
-      setDeviations(Array.isArray(deviationData.items) ? deviationData.items : []);
+      const deviationItems = Array.isArray(deviationData.items) ? deviationData.items : [];
+      setDeviations(deviationItems);
+      setDeviationRootCauseDrafts(Object.fromEntries(deviationItems.map(d => [d.id, d.root_cause || ""])));
+      setDeviationActionDrafts(Object.fromEntries(deviationItems.map(d => [d.id, d.corrective_action || ""])));
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Unexpected server error.", "خطای پیش‌بینی‌نشده سرور."));
     } finally {
@@ -221,6 +226,12 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
     try { await request(`/deviations/${d.id}`, "PATCH", patch); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : t("Could not update quality record.", "به‌روزرسانی رکورد کیفی ناموفق بود.")); }
     finally { setBusy(false); }
+  };
+  const saveDeviationInvestigation = async (d: Deviation) => {
+    await updateDeviation(d, {
+      root_cause: deviationRootCauseDrafts[d.id] ?? d.root_cause,
+      corrective_action: deviationActionDrafts[d.id] ?? d.corrective_action,
+    });
   };
 
   const updateTask = async (task: Task, patch: Partial<Task>) => {
@@ -431,7 +442,7 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
           <label className="grid gap-1 text-[10px] text-slate-400">{t("Target date (optional)", "موعد هدف (اختیاری)")}<input type="date" value={deviationDueDate} onChange={e => setDeviationDueDate(e.target.value)} className={field} /></label>
           <button disabled={busy || !deviationTitle.trim() || !deviationDescription.trim()} className="rounded-xl bg-amber-200 px-4 py-2 text-xs font-black text-slate-950 disabled:opacity-40">{t("Record deviation", "ثبت انحراف")}</button>
         </form>
-        {deviations.length === 0 ? <p className="text-xs text-slate-400">{t("No quality deviations recorded.", "هنوز انحراف کیفی ثبت نشده است.")}</p> : deviations.map(d => <article key={d.id} className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{d.title}</p><p className="text-[10px] text-slate-400">{d.category} · {d.severity} · {d.status}</p><p className="mt-1 text-xs text-slate-300">{d.description}</p>{d.impact && <p className="text-[11px] text-amber-100/80">{t("Potential impact", "پیامد احتمالی")}: {d.impact}</p>}<p className="text-[10px] text-slate-400">{d.owner_label ? `${t("Owner", "مسئول")}: ${d.owner_label}` : t("No owner assigned", "مسئولی تعیین نشده")} · {d.due_date || t("No target date", "بدون موعد هدف")}</p>{d.root_cause && <p className="text-[11px] text-slate-400">{t("Root cause", "علت ریشه‌ای")}: {d.root_cause}</p>}{d.corrective_action && <p className="text-[11px] text-slate-400">{t("Corrective action", "اقدام اصلاحی")}: {d.corrective_action}</p>}</div><select aria-label={t("Deviation status", "وضعیت انحراف")} disabled={busy} value={d.status} onChange={e => void updateDeviation(d, { status: e.target.value })} className={field}><option value="open">{t("Open", "باز")}</option><option value="investigating">{t("Investigating", "در حال بررسی")}</option><option value="corrective_action">{t("Corrective action", "اقدام اصلاحی")}</option><option value="implemented">{t("Implemented", "اجراشده")}</option><option value="verified">{t("Verified", "تأییدشده")}</option><option value="closed">{t("Closed", "بسته")}</option></select></div><div className="grid gap-2 md:grid-cols-2"><input defaultValue={d.root_cause} aria-label={t("Root cause", "علت ریشه‌ای")} placeholder={t("Document root cause", "ثبت علت ریشه‌ای")} className={field} onBlur={e => { if(e.target.value !== d.root_cause) void updateDeviation(d,{root_cause:e.target.value}); }} /><input defaultValue={d.corrective_action} aria-label={t("Corrective action", "اقدام اصلاحی")} placeholder={t("Document corrective action", "ثبت اقدام اصلاحی")} className={field} onBlur={e => { if(e.target.value !== d.corrective_action) void updateDeviation(d,{corrective_action:e.target.value}); }} /></div><p className="text-[10px] text-amber-200">{t("Verification is a human quality decision, not GMP/GCP certification.", "تأیید یک تصمیم انسانی در کیفیت است، نه گواهی GMP/GCP.")}</p></article>)}
+        {deviations.length === 0 ? <p className="text-xs text-slate-400">{t("No quality deviations recorded.", "هنوز انحراف کیفی ثبت نشده است.")}</p> : deviations.map(d => <article key={d.id} className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{d.title}</p><p className="text-[10px] text-slate-400">{d.category} · {d.severity} · {d.status}</p><p className="mt-1 text-xs text-slate-300">{d.description}</p>{d.impact && <p className="text-[11px] text-amber-100/80">{t("Potential impact", "پیامد احتمالی")}: {d.impact}</p>}<p className="text-[10px] text-slate-400">{d.owner_label ? `${t("Owner", "مسئول")}: ${d.owner_label}` : t("No owner assigned", "مسئولی تعیین نشده")} · {d.due_date || t("No target date", "بدون موعد هدف")}</p>{d.root_cause && <p className="text-[11px] text-slate-400">{t("Root cause", "علت ریشه‌ای")}: {d.root_cause}</p>}{d.corrective_action && <p className="text-[11px] text-slate-400">{t("Corrective action", "اقدام اصلاحی")}: {d.corrective_action}</p>}</div><select aria-label={t("Deviation status", "وضعیت انحراف")} disabled={busy} value={d.status} onChange={e => void updateDeviation(d, { status: e.target.value })} className={field}><option value="open">{t("Open", "باز")}</option><option value="investigating">{t("Investigating", "در حال بررسی")}</option><option value="corrective_action">{t("Corrective action", "اقدام اصلاحی")}</option><option value="implemented">{t("Implemented", "اجراشده")}</option><option value="verified" disabled={!d.corrective_action?.trim()}>{t("Verified", "تأییدشده")}</option><option value="closed">{t("Closed", "بسته")}</option></select></div><div className="grid gap-2 md:grid-cols-[1fr_1fr_auto]"><input value={deviationRootCauseDrafts[d.id] ?? d.root_cause} onChange={e => setDeviationRootCauseDrafts(v => ({ ...v, [d.id]: e.target.value }))} aria-label={t("Root cause", "علت ریشه‌ای")} placeholder={t("Document root cause", "ثبت علت ریشه‌ای")} className={field} /><input value={deviationActionDrafts[d.id] ?? d.corrective_action} onChange={e => setDeviationActionDrafts(v => ({ ...v, [d.id]: e.target.value }))} aria-label={t("Corrective action", "اقدام اصلاحی")} placeholder={t("Document corrective action", "ثبت اقدام اصلاحی")} className={field} /><button type="button" disabled={busy || ((deviationRootCauseDrafts[d.id] ?? d.root_cause) === d.root_cause && (deviationActionDrafts[d.id] ?? d.corrective_action) === d.corrective_action)} onClick={() => void saveDeviationInvestigation(d)} className="rounded-xl border border-cyan-200/20 px-3 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">{t("Save investigation", "ذخیره بررسی")}</button></div><p className="text-[10px] text-amber-200">{t("Verification is a human quality decision, not GMP/GCP certification.", "تأیید یک تصمیم انسانی در کیفیت است، نه گواهی GMP/GCP.")}</p></article>)}
       </section>
 
       <div className="space-y-3">
