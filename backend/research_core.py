@@ -81,6 +81,11 @@ def _canonical_json(value: Any) -> tuple[str, str]:
     return encoded, hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
+def _bounded_page(limit: int, offset: int, maximum: int = 200) -> tuple[int, int]:
+    """Clamp untrusted pagination inputs to predictable database work."""
+    return max(1, min(int(limit), maximum)), max(0, min(int(offset), 1_000_000))
+
+
 def _would_cycle(edges: list[dict], source: str, target: str) -> bool:
     graph: dict[str, list[str]] = {}
     for edge in edges:
@@ -126,12 +131,28 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             created_at=datetime.now(timezone.utc)))
 
     @router.get("/artifacts")
-    async def list_artifacts(project_id: int, user=Depends(get_current_user)):
+    async def list_artifacts(project_id: int, limit: int = 100, offset: int = 0,
+                             artifact_type: str | None = None, q: str | None = None,
+                             user=Depends(get_current_user)):
         uid = await owned_project(project_id, user)
-        rows = await database.fetch_all(artifacts.select().where(
-            (artifacts.c.project_id == project_id) & (artifacts.c.user_id == uid)
-        ).order_by(artifacts.c.created_at.desc()).limit(500))
-        return {"items": [{**dict(row), "created_at": str(row["created_at"])} for row in rows]}
+        limit, offset = _bounded_page(limit, offset)
+        conditions = [artifacts.c.project_id == project_id, artifacts.c.user_id == uid]
+        if artifact_type:
+            if artifact_type not in ARTIFACT_TYPES:
+                raise HTTPException(422, "Unsupported artifact_type filter.")
+            conditions.append(artifacts.c.artifact_type == artifact_type)
+        if q and q.strip():
+            term = q.strip()[:100]
+            conditions.append(artifacts.c.title.ilike(f"%{term}%"))
+        where = sqlalchemy.and_(*conditions)
+        total_row = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.count()).select_from(
+            artifacts).where(where))
+        rows = await database.fetch_all(artifacts.select().where(where)
+            .order_by(artifacts.c.created_at.desc(), artifacts.c.id.desc())
+            .limit(limit).offset(offset))
+        return {"items": [{**dict(row), "created_at": str(row["created_at"])} for row in rows],
+                "total": int(total_row[0] or 0), "limit": limit, "offset": offset,
+                "has_more": offset + len(rows) < int(total_row[0] or 0)}
 
     @router.post("/artifacts", status_code=201)
     async def create_artifact(project_id: int, payload: dict, user=Depends(get_current_user)):
@@ -183,6 +204,34 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             entry["created_at"] = str(entry["created_at"])
             item["versions"].append(entry)
         return item
+
+    @router.get("/artifacts/{artifact_id}/versions")
+    async def list_artifact_versions(project_id: int, artifact_id: str, limit: int = 100,
+                                     offset: int = 0, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        artifact = await database.fetch_one(artifacts.select(artifacts.c.id).where(
+            (artifacts.c.id == artifact_id) & (artifacts.c.project_id == project_id) &
+            (artifacts.c.user_id == uid)))
+        if not artifact:
+            raise HTTPException(404, "Research artifact not found.")
+        limit, offset = _bounded_page(limit, offset, maximum=200)
+        where = sqlalchemy.and_(versions.c.artifact_id == artifact_id,
+                                versions.c.project_id == project_id, versions.c.user_id == uid)
+        total_row = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.count()).select_from(
+            versions).where(where))
+        rows = await database.fetch_all(versions.select().where(where)
+            .order_by(versions.c.version_number.desc()).limit(limit).offset(offset))
+        items = []
+        for row in rows:
+            entry = dict(row)
+            encoded = entry.pop("metadata_json")
+            entry["metadata"] = json.loads(encoded)
+            entry["integrity_verified"] = hashlib.sha256(encoded.encode("utf-8")).hexdigest() == entry["content_hash"]
+            entry["created_at"] = str(entry["created_at"])
+            items.append(entry)
+        total = int(total_row[0] or 0)
+        return {"items": items, "total": total, "limit": limit, "offset": offset,
+                "has_more": offset + len(items) < total}
 
     @router.post("/artifacts/{artifact_id}/versions", status_code=201)
     async def add_artifact_version(project_id: int, artifact_id: str, payload: dict,
@@ -247,14 +296,20 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
         return {"id": edge_id, "created_at": now.isoformat()}
 
     @router.get("/audit")
-    async def list_audit_events(project_id: int, limit: int = 100, user=Depends(get_current_user)):
+    async def list_audit_events(project_id: int, limit: int = 100, offset: int = 0,
+                                user=Depends(get_current_user)):
         uid = await owned_project(project_id, user)
-        limit = max(1, min(limit, 500))
-        rows = await database.fetch_all(audit.select().where(
-            (audit.c.project_id == project_id) & (audit.c.user_id == uid)
-        ).order_by(audit.c.created_at.desc()).limit(limit))
+        limit, offset = _bounded_page(limit, offset, maximum=500)
+        where = sqlalchemy.and_(audit.c.project_id == project_id, audit.c.user_id == uid)
+        total_row = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.count()).select_from(
+            audit).where(where))
+        rows = await database.fetch_all(audit.select().where(where)
+            .order_by(audit.c.created_at.desc(), audit.c.id.desc()).limit(limit).offset(offset))
+        total = int(total_row[0] or 0)
         return {"items": [{**{k: v for k, v in dict(row).items() if k != "details_json"},
                            "details": json.loads(row["details_json"]),
-                           "created_at": str(row["created_at"])} for row in rows]}
+                           "created_at": str(row["created_at"])} for row in rows],
+                "total": total, "limit": limit, "offset": offset,
+                "has_more": offset + len(rows) < total}
 
     return router
