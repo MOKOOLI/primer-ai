@@ -17,6 +17,7 @@ import { ScientificEvidenceChecker } from "./ScientificEvidenceChecker";
 import { ResearchProtocolSOPBuilder } from "./ResearchProtocolSOPBuilder";
 import { ResearchLineageRegistry } from "./ResearchLineageRegistry";
 import { PeerReviewTracker } from "./PeerReviewTracker";
+import { ResearchWorkspaceNavigator } from "./ResearchWorkspaceNavigator";
 
 type Language = "en" | "fa";
 
@@ -50,22 +51,23 @@ export function ResearchValidationWorkspace({ language = "en" }: { language?: La
 
   return (
     <div className="space-y-8">
-      <ResearchBriefBuilder language={language} sampleSizeSummary={sampleSizeSummary} guidelineSummary={guidelineSummary} decisionLogSummary={decisionLogSummary} projectTrackerSummary={projectTrackerSummary} datasetCatalogSummary={datasetCatalogSummary} ethicsReadinessSummary={ethicsReadinessSummary} riskRegisterSummary={riskRegisterSummary} assayValidationSummary={assayValidationSummary} manuscriptReadinessSummary={manuscriptReadinessSummary} researchDesignSummary={researchDesignSummary} evidenceSummary={evidenceSummary} protocolSummary={protocolSummary} lineageSummary={lineageSummary} />
-      <SampleSizePlanner language={language} onSummaryChange={handleSampleSizeChange} />
-      <ReportingGuidelineSelector language={language} onGuidelineChange={handleGuidelineChange} />
-      <ResearchQualityToolkit language={language} />
-      <ResearchDecisionLog language={language} onSummaryChange={handleDecisionLogChange} />
-      <ResearchProjectTracker language={language} onSummaryChange={handleProjectTrackerChange} />
-      <ResearchDatasetCatalog language={language} onSummaryChange={handleDatasetCatalogChange} />
-      <ResearchEthicsPlanner language={language} onSummaryChange={handleEthicsReadinessChange} />
-      <ResearchRiskRegister language={language} onSummaryChange={handleRiskRegisterChange} />
-      <AssayValidationPlanner language={language} onSummaryChange={handleAssayValidationChange} />
-      <ManuscriptReadinessToolkit language={language} onSummaryChange={handleManuscriptReadinessChange} />
-      <ResearchDesignAssistant language={language} onSummaryChange={handleResearchDesignChange} />
-      <ScientificEvidenceChecker language={language} onSummaryChange={handleEvidenceChange} />
-      <ResearchProtocolSOPBuilder language={language} onSummaryChange={handleProtocolChange} />
-      <ResearchLineageRegistry language={language} onSummaryChange={handleLineageChange} />
-      <PeerReviewTracker language={language} />
+      <ResearchWorkspaceNavigator language={language} />
+      <div id="research-brief" className="scroll-mt-24"><ResearchBriefBuilder language={language} sampleSizeSummary={sampleSizeSummary} guidelineSummary={guidelineSummary} decisionLogSummary={decisionLogSummary} projectTrackerSummary={projectTrackerSummary} datasetCatalogSummary={datasetCatalogSummary} ethicsReadinessSummary={ethicsReadinessSummary} riskRegisterSummary={riskRegisterSummary} assayValidationSummary={assayValidationSummary} manuscriptReadinessSummary={manuscriptReadinessSummary} researchDesignSummary={researchDesignSummary} evidenceSummary={evidenceSummary} protocolSummary={protocolSummary} lineageSummary={lineageSummary} /></div>
+      <div id="research-sample-size" className="scroll-mt-24"><SampleSizePlanner language={language} onSummaryChange={handleSampleSizeChange} /></div>
+      <div id="research-guidelines" className="scroll-mt-24"><ReportingGuidelineSelector language={language} onGuidelineChange={handleGuidelineChange} /></div>
+      <div id="research-quality" className="scroll-mt-24"><ResearchQualityToolkit language={language} /></div>
+      <div id="research-decisions" className="scroll-mt-24"><ResearchDecisionLog language={language} onSummaryChange={handleDecisionLogChange} /></div>
+      <div id="research-projects" className="scroll-mt-24"><ResearchProjectTracker language={language} onSummaryChange={handleProjectTrackerChange} /></div>
+      <div id="research-datasets" className="scroll-mt-24"><ResearchDatasetCatalog language={language} onSummaryChange={handleDatasetCatalogChange} /></div>
+      <div id="research-ethics" className="scroll-mt-24"><ResearchEthicsPlanner language={language} onSummaryChange={handleEthicsReadinessChange} /></div>
+      <div id="research-risks" className="scroll-mt-24"><ResearchRiskRegister language={language} onSummaryChange={handleRiskRegisterChange} /></div>
+      <div id="research-assays" className="scroll-mt-24"><AssayValidationPlanner language={language} onSummaryChange={handleAssayValidationChange} /></div>
+      <div id="research-manuscript" className="scroll-mt-24"><ManuscriptReadinessToolkit language={language} onSummaryChange={handleManuscriptReadinessChange} /></div>
+      <div id="research-design" className="scroll-mt-24"><ResearchDesignAssistant language={language} onSummaryChange={handleResearchDesignChange} /></div>
+      <div id="research-evidence" className="scroll-mt-24"><ScientificEvidenceChecker language={language} onSummaryChange={handleEvidenceChange} /></div>
+      <div id="research-protocols" className="scroll-mt-24"><ResearchProtocolSOPBuilder language={language} onSummaryChange={handleProtocolChange} /></div>
+      <div id="research-lineage" className="scroll-mt-24"><ResearchLineageRegistry language={language} onSummaryChange={handleLineageChange} /></div>
+      <div id="research-peer-review" className="scroll-mt-24"><PeerReviewTracker language={language} /></div>
     </div>
   );
 }
