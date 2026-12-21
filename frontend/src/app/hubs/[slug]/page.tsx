@@ -6,9 +6,7 @@ import { HubText } from "../HubText";
 import { ResearchDesignAssistant } from "../ResearchDesignAssistant";
 
 
-import { AssayValidationPlanner } from "../AssayValidationPlanner";
 
-import { ManuscriptReadinessToolkit } from "../ManuscriptReadinessToolkit";
 import { ScientificEvidenceChecker } from "../ScientificEvidenceChecker";
 import { ResearchProtocolSOPBuilder } from "../ResearchProtocolSOPBuilder";
 import { getHub, hubs } from "../hub-data";
@@ -110,9 +108,7 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
         {hub.slug === "research-development-validation" && <ResearchDesignAssistant language="en" />}
 
 
-        {hub.slug === "research-development-validation" && <AssayValidationPlanner language="en" />}
 
-        {hub.slug === "research-development-validation" && <ManuscriptReadinessToolkit language="en" />}
         {hub.slug === "research-development-validation" && <ScientificEvidenceChecker language="en" />}
         {hub.slug === "research-development-validation" && <ResearchProtocolSOPBuilder language="en" />}
                 {hub.slug === "research-development-validation" && <section aria-labelledby="validation-boundaries-title" className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
