@@ -5,8 +5,8 @@ import { calculateReproducibilityCoverage, validateArtifactGraph, type LineageEd
 
 type Language = "en" | "fa";
 type ArtifactKind = "dataset" | "protocol" | "analysis" | "result" | "figure" | "table" | "manuscript" | "other";
-type Artifact = { id: string; title: string; kind: ArtifactKind; version: string; source: string; reference: string; status: "recorded" | "reviewed" | "approved" };
-type Edge = Omit<LineageEdge, "relationship"> & { id: string; relationship: "derived" | "used" | "generated" | "supports" };
+type Artifact = { id: string; serverId?: string; title: string; kind: ArtifactKind; version: string; source: string; reference: string; status: "recorded" | "reviewed" | "approved" };
+type Edge = Omit<LineageEdge, "relationship"> & { id: string; serverId?: string; relationship: "derived" | "used" | "generated" | "supports" };
 const kinds: ArtifactKind[] = ["dataset", "protocol", "analysis", "result", "figure", "table", "manuscript", "other"];
 
 const copy = {
@@ -22,7 +22,7 @@ const copy = {
     manifest: "Reproducibility manifest", datasetVersion: "Dataset version / identifier", protocolVersion: "Protocol / SOP version", analysisMethod: "Analysis method", software: "Software and version", parameters: "Key parameters / configuration", outputReference: "Output identifier / hash", limitations: "Limitations and deviations",
     coverage: "Metadata coverage", documented: "documented", export: "Download manifest JSON", clear: "Clear registry",
     checks: "Integrity checks", noErrors: "No structural issues detected in the current registry.", cycle: "Lineage cycle detected", duplicate: "Duplicate relationship detected", missing: "Relationship points to a missing artifact", self: "An artifact cannot reference itself",
-    project: "Save to an existing account project", chooseProject: "Choose a project", signIn: "Sign in to enable server storage.", loadError: "Could not load your projects.", saveServer: "Save to project database", savedServer: "Saved to your account project", saving: "Saving…", serverError: "Server save failed.", noProject: "Create a project first in your BioAIFlow workspace.", serverHint: "Server storage creates versioned records and audit events. This sends the metadata shown above; do not include patient identifiers or confidential information.",
+    project: "Save to an existing account project", chooseProject: "Choose a project", signIn: "Sign in to enable server storage.", loadError: "Could not load your projects.", loadDataError: "Could not load saved research records for this project.", loadingProject: "Loading saved project records…", saveServer: "Save to project database", savedServer: "Saved to your account project", saving: "Saving…", serverError: "Server save failed.", noProject: "Create a project first in your BioAIFlow workspace.", serverHint: "Server storage creates versioned records and audit events. This sends the metadata shown above; do not include patient identifiers or confidential information.",
     note: "The server registry stores structured metadata in your authenticated BioAIFlow project. Binary files are not uploaded. Artifact versions are append-only through this API; approval labels remain user-entered and are not authenticated signatures. Metadata coverage does not prove scientific validity or independent reproducibility. Do not enter patient identifiers, confidential data, credentials or sensitive unpublished content."
   },
   fa: {
@@ -37,7 +37,7 @@ const copy = {
     manifest: "شناسنامه بازتولیدپذیری", datasetVersion: "نسخه / شناسه مجموعه‌داده", protocolVersion: "نسخه پروتکل / SOP", analysisMethod: "روش تحلیل", software: "نرم‌افزار و نسخه", parameters: "پارامترها / تنظیمات کلیدی", outputReference: "شناسه خروجی / هش", limitations: "محدودیت‌ها و انحرافات",
     coverage: "پوشش فراداده", documented: "مورد مستند", export: "دریافت شناسنامه JSON", clear: "پاک‌کردن ثبت",
     checks: "کنترل‌های یکپارچگی", noErrors: "در ساختار فعلی ثبت، مشکل ساختاری شناسایی نشد.", cycle: "در گراف منشأ، چرخه شناسایی شد", duplicate: "ارتباط تکراری ثبت شده است", missing: "ارتباط به مستند ناموجود اشاره می‌کند", self: "یک مستند نمی‌تواند به خودش ارجاع دهد",
-    project: "ذخیره در پرونده موجود حساب کاربری", chooseProject: "انتخاب پرونده", signIn: "برای ذخیره‌سازی پایدار وارد حساب شوید.", loadError: "دریافت فهرست پرونده‌ها ناموفق بود.", saveServer: "ذخیره در پایگاه داده پرونده", savedServer: "در پرونده حساب شما ذخیره شد", saving: "در حال ذخیره…", serverError: "ذخیره‌سازی روی سرور ناموفق بود.", noProject: "ابتدا در فضای کار BioAIFlow یک پرونده ایجاد کنید.", serverHint: "ذخیره‌سازی سرور، مستندات نسخه‌بندی‌شده و رویدادهای ممیزی ایجاد می‌کند. فقط فراداده نمایش‌داده‌شده ارسال می‌شود؛ شناسه بیمار یا اطلاعات محرمانه وارد نکنید.",
+    project: "ذخیره در پرونده موجود حساب کاربری", chooseProject: "انتخاب پرونده", signIn: "برای ذخیره‌سازی پایدار وارد حساب شوید.", loadError: "دریافت فهرست پرونده‌ها ناموفق بود.", loadDataError: "بازیابی اطلاعات پژوهشی ذخیره‌شده در این پرونده ناموفق بود.", loadingProject: "در حال بازیابی اطلاعات ذخیره‌شده…", saveServer: "ذخیره در پایگاه داده پرونده", savedServer: "در پرونده حساب شما ذخیره شد", saving: "در حال ذخیره…", serverError: "ذخیره‌سازی روی سرور ناموفق بود.", noProject: "ابتدا در فضای کار BioAIFlow یک پرونده ایجاد کنید.", serverHint: "ذخیره‌سازی سرور، مستندات نسخه‌بندی‌شده و رویدادهای ممیزی ایجاد می‌کند. فقط فراداده نمایش‌داده‌شده ارسال می‌شود؛ شناسه بیمار یا اطلاعات محرمانه وارد نکنید.",
     note: "ثبت سرور، فراداده ساختاریافته را در پرونده احراز هویت‌شده BioAIFlow ذخیره می‌کند؛ فایل باینری بارگذاری نمی‌شود. نسخه‌های مستندات از طریق این API فقط افزایشی هستند؛ برچسب تأیید همچنان ورودی کاربر است و امضای معتبر محسوب نمی‌شود. پوشش فراداده اعتبار علمی یا بازتولید مستقل را اثبات نمی‌کند. شناسه بیمار، داده محرمانه، گذرواژه یا محتوای حساس منتشرنشده وارد نکنید."
   }
 } as const;
@@ -56,7 +56,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
   const [selectedProject, setSelectedProject] = useState("");
   const [accessToken, setAccessToken] = useState("");
   const [serverBusy, setServerBusy] = useState(false);
-  const [serverSaved, setServerSaved] = useState(false);
+  const [serverSaved, setServerSaved] = useState(false);\n  const [projectLoading, setProjectLoading] = useState(false);\n  const [manifestServerId, setManifestServerId] = useState("");
   const [serverMessage, setServerMessage] = useState("");
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
@@ -80,6 +80,75 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
     void loadProjects();
     return () => { cancelled = true; };
   }, [apiBase, t.loadError]);
+
+  useEffect(() => {
+    if (!accessToken || !selectedProject) return;
+    let cancelled = false;
+    const loadSavedProject = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setProjectLoading(true);
+      setServerMessage("");
+      try {
+        const headers = { Authorization: `Bearer ${accessToken}` };
+        const base = `${apiBase}/bio/projects/${Number(selectedProject)}/research-core`;
+        const listResponse = await fetch(`${base}/artifacts?limit=200&offset=0`, { headers });
+        if (!listResponse.ok) throw new Error(t.loadDataError);
+        const listData = await listResponse.json() as { items?: Array<{ id: string }> };
+        const detailRows = await Promise.all((listData.items || []).map(async (item) => {
+          const response = await fetch(`${base}/artifacts/${encodeURIComponent(item.id)}`, { headers });
+          if (!response.ok) throw new Error(t.loadDataError);
+          return response.json() as Promise<{ id: string; title: string; artifact_type: ArtifactKind; external_ref?: string; versions?: Array<{ metadata?: Record<string, unknown>; version_number?: number }> }>;
+        }));
+        const lineageResponse = await fetch(`${base}/lineage`, { headers });
+        if (!lineageResponse.ok) throw new Error(t.loadDataError);
+        const lineageData = await lineageResponse.json() as { items?: Array<{ id: string; source_artifact_id: string; target_artifact_id: string; relationship: Edge["relationship"] }> };
+        if (cancelled) return;
+        const restored: Artifact[] = [];
+        let restoredManifest = { datasetVersion: "", protocolVersion: "", analysisMethod: "", software: "", parameters: "", outputReference: "", limitations: "" };
+        let restoredManifestId = "";
+        for (const row of detailRows) {
+          const latest = row.versions?.[0];
+          const metadata = latest?.metadata || {};
+          if (metadata.document_type === "reproducibility-manifest") {
+            restoredManifest = {
+              datasetVersion: String(metadata.datasetVersion || ""),
+              protocolVersion: String(metadata.protocolVersion || ""),
+              analysisMethod: String(metadata.analysisMethod || ""),
+              software: String(metadata.software || ""),
+              parameters: String(metadata.parameters || ""),
+              outputReference: String(metadata.outputReference || ""),
+              limitations: String(metadata.limitations || "")
+            };
+            restoredManifestId = row.id;
+            continue;
+          }
+          restored.push({
+            id: row.id, serverId: row.id, title: row.title, kind: row.artifact_type,
+            version: String(metadata.local_version || latest?.version_number || ""),
+            source: String(metadata.source || ""), reference: row.external_ref || "",
+            status: metadata.documentation_status === "approved" || metadata.documentation_status === "reviewed"
+              ? metadata.documentation_status : "recorded"
+          });
+        }
+        setArtifacts(restored);
+        setEdges((lineageData.items || []).map((edge) => ({
+          id: edge.id, serverId: edge.id, sourceId: edge.source_artifact_id,
+          targetId: edge.target_artifact_id, relationship: edge.relationship
+        })));
+        setDraft(restoredManifest);
+        setManifestServerId(restoredManifestId);
+        setNextId(restored.length + 1);
+        setServerSaved(true);
+      } catch (error) {
+        if (!cancelled) setServerMessage(error instanceof Error ? error.message : t.loadDataError);
+      } finally {
+        if (!cancelled) setProjectLoading(false);
+      }
+    };
+    void loadSavedProject();
+    return () => { cancelled = true; };
+  }, [accessToken, selectedProject, apiBase, t.loadDataError]);
 
   const errors = useMemo(() => validateArtifactGraph(artifacts, edges), [artifacts, edges]);
   const coverage = useMemo(() => calculateReproducibilityCoverage(draft), [draft]);
@@ -112,45 +181,58 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
     setEdges(next);
   };
   const persistToServer = async () => {
-    if (!accessToken || !selectedProject || errors.length || serverSaved) return;
+    if (!accessToken || !selectedProject || errors.length || serverSaved || projectLoading) return;
     const projectId = Number(selectedProject);
     if (!Number.isInteger(projectId) || projectId <= 0) return;
     setServerBusy(true); setServerMessage("");
     try {
       const headers = { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" };
-      const idMap = new Map<string, string>();
+      const idMap = new Map<string, string>(artifacts.filter((item) => item.serverId).map((item) => [item.id, item.serverId as string]));
+      const newArtifactIds = new Map<string, string>();
       for (const item of artifacts) {
         if (!item.title.trim()) continue;
-        const response = await fetch(`${apiBase}/bio/projects/${projectId}/research-core/artifacts`, {
-          method: "POST", headers,
-          body: JSON.stringify({
-            artifact_type: item.kind, title: item.title.trim(), external_ref: item.reference,
-            metadata: { local_version: item.version, source: item.source, documentation_status: item.status }
-          })
-        });
-        const data = await response.json().catch(() => ({})) as { id?: string; detail?: string };
-        if (!response.ok || !data.id) throw new Error(data.detail || t.serverError);
-        idMap.set(item.id, data.id);
+        const metadata = { local_version: item.version, source: item.source, documentation_status: item.status };
+        const response = item.serverId
+          ? await fetch(`${apiBase}/bio/projects/${projectId}/research-core/artifacts/${encodeURIComponent(item.serverId)}/versions`, { method: "POST", headers, body: JSON.stringify({ metadata }) })
+          : await fetch(`${apiBase}/bio/projects/${projectId}/research-core/artifacts`, {
+              method: "POST", headers,
+              body: JSON.stringify({ artifact_type: item.kind, title: item.title.trim(), external_ref: item.reference, metadata })
+            });
+        const data = await response.json().catch(() => ({})) as { id?: string; artifact_id?: string; detail?: string };
+        if (!response.ok) throw new Error(data.detail || t.serverError);
+        if (!item.serverId) {
+          if (!data.id) throw new Error(t.serverError);
+          idMap.set(item.id, data.id);
+          newArtifactIds.set(item.id, data.id);
+        }
       }
       if (coverage.documented > 0) {
-        const response = await fetch(`${apiBase}/bio/projects/${projectId}/research-core/artifacts`, {
-          method: "POST", headers,
-          body: JSON.stringify({ artifact_type: "analysis", title: fa ? "شناسنامه بازتولیدپذیری" : "Reproducibility manifest",
-            metadata: { ...draft, metadata_coverage: coverage, document_type: "reproducibility-manifest" } })
-        });
-        const data = await response.json().catch(() => ({})) as { detail?: string };
+        const metadata = { ...draft, metadata_coverage: coverage, document_type: "reproducibility-manifest" };
+        const response = manifestServerId
+          ? await fetch(`${apiBase}/bio/projects/${projectId}/research-core/artifacts/${encodeURIComponent(manifestServerId)}/versions`, { method: "POST", headers, body: JSON.stringify({ metadata }) })
+          : await fetch(`${apiBase}/bio/projects/${projectId}/research-core/artifacts`, {
+              method: "POST", headers,
+              body: JSON.stringify({ artifact_type: "analysis", title: fa ? "شناسنامه بازتولیدپذیری" : "Reproducibility manifest", metadata })
+            });
+        const data = await response.json().catch(() => ({})) as { id?: string; detail?: string };
         if (!response.ok) throw new Error(data.detail || t.serverError);
+        if (!manifestServerId) setManifestServerId(data.id || "");
       }
+      const newEdgeIds = new Map<string, string>();
       for (const edge of edges) {
+        if (edge.serverId) continue;
         const source = idMap.get(edge.sourceId), target = idMap.get(edge.targetId);
         if (!source || !target) continue;
         const response = await fetch(`${apiBase}/bio/projects/${projectId}/research-core/lineage`, {
           method: "POST", headers,
           body: JSON.stringify({ source_artifact_id: source, target_artifact_id: target, relationship: edge.relationship })
         });
-        const data = await response.json().catch(() => ({})) as { detail?: string };
-        if (!response.ok) throw new Error(data.detail || t.serverError);
+        const data = await response.json().catch(() => ({})) as { id?: string; detail?: string };
+        if (!response.ok || !data.id) throw new Error(data.detail || t.serverError);
+        newEdgeIds.set(edge.id, data.id);
       }
+      setArtifacts((current) => current.map((item) => newArtifactIds.has(item.id) ? { ...item, serverId: newArtifactIds.get(item.id) } : item));
+      setEdges((current) => current.map((edge) => newEdgeIds.has(edge.id) ? { ...edge, serverId: newEdgeIds.get(edge.id) } : edge));
       setServerSaved(true);
       setServerMessage(t.savedServer);
     } catch (error) {
@@ -158,7 +240,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
     } finally { setServerBusy(false); }
   };
   const exportManifest = () => {
-    const payload = { schemaVersion: "1.0", documentType: "research-lineage-and-reproducibility-manifest", exportedAt: new Date().toISOString(), artifacts, relationships: edges, reproducibility: draft, metadataCoverage: coverage, integrityIssues: errors, limitations: ["Browser-session state only; not persisted to a server.", "Metadata coverage is not evidence of scientific validity or successful replication.", "Human approval labels are user-entered and are not authenticated signatures.", "Do not store patient identifiers or confidential records."] };
+    const payload = { schemaVersion: "1.0", documentType: "research-lineage-and-reproducibility-manifest", exportedAt: new Date().toISOString(), artifacts, relationships: edges, reproducibility: draft, metadataCoverage: coverage, integrityIssues: errors, limitations: ["Server persistence is available only when explicitly saved to an authenticated account project; unsaved edits remain in browser memory.", "Metadata coverage is not evidence of scientific validity or successful replication.", "Human approval labels are user-entered and are not authenticated signatures.", "Do not store patient identifiers or confidential records."] };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" }));
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = "research-lineage-manifest.json"; anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -178,12 +260,12 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
             <option value="">{t.chooseProject}</option>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
           </select>
-          <button type="button" disabled={!selectedProject || serverBusy || serverSaved || errors.length > 0 || artifacts.every((item) => !item.title.trim()) && coverage.documented === 0}
+          <button type="button" disabled={!selectedProject || serverBusy || projectLoading || serverSaved || errors.length > 0 || artifacts.every((item) => !item.title.trim()) && coverage.documented === 0}
             onClick={persistToServer} className="rounded-xl bg-sky-900 px-4 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
             {serverBusy ? t.saving : serverSaved ? t.savedServer : t.saveServer}
           </button>
         </div>}
-        {serverMessage && <p role="status" className="mt-2 text-sm text-sky-950">{serverMessage}</p>}
+        {projectLoading && <p role="status" className="mt-2 text-sm text-sky-950">{t.loadingProject}</p>}\n        {serverMessage && <p role="status" className="mt-2 text-sm text-sky-950">{serverMessage}</p>}
         <p className="mt-2 text-xs leading-6 text-slate-600">{t.serverHint}</p>
       </div>
 
