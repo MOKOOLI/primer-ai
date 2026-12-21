@@ -555,6 +555,19 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             (milestones.c.project_id == project_id) & (milestones.c.user_id == uid)))
         milestone_total = len(milestone_rows)
         milestone_completed = sum(1 for row in milestone_rows if row["status"] == "completed")
+        deviation_rows = await database.fetch_all(deviations.select().where(
+            (deviations.c.project_id == project_id) & (deviations.c.user_id == uid)))
+        active_deviations = [row for row in deviation_rows if row["status"] not in {"verified", "closed"}]
+        critical_deviations = sum(1 for row in active_deviations if row["severity"] == "critical")
+        today = datetime.now(timezone.utc).date().isoformat()
+        overdue_deviations = sum(
+            1 for row in active_deviations
+            if row["due_date"] and str(row["due_date"]) < today
+        )
+        quality_state = (
+            "not_assessed" if not deviation_rows else
+            "needs_attention" if critical_deviations or overdue_deviations else "recorded"
+        )
         next_actions = _cockpit_next_actions(artifact_total, review_counts)
 
         recent_activity = []
@@ -591,7 +604,13 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
                 "blocked": task_blocked, "state": "measured" if task_total else "not_measured",
                 "reason": None if task_total else "No non-cancelled project tasks have been recorded.",
             },
-            "health": {"execution": "unknown", "quality": "unknown", "publication": "unknown"},
+            "health": {"execution": "unknown", "quality": quality_state, "publication": "unknown"},
+            "quality": {
+                "total_deviations": len(deviation_rows),
+                "active_deviations": len(active_deviations),
+                "critical_active": critical_deviations,
+                "overdue_active": overdue_deviations,
+            },
             "artifacts": {"total": artifact_total, "by_type": artifact_counts},
             "lineage": {"relationships": lineage_count},
             "milestones": {"total": milestone_total, "completed": milestone_completed},
@@ -603,7 +622,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             "next_actions": next_actions,
             "capabilities": {
                 "tasks": "available", "milestones": "available", "deadlines": "available",
-                "evidence_claim_links": "not_available", "quality_deviations": "not_available",
+                "evidence_claim_links": "available", "quality_deviations": "available",
             },
         }
 
