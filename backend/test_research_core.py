@@ -40,6 +40,17 @@ class PeerReviewWorkflowTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     next_review_status(current, event_type, decision)
 
+class _SQLiteRowCompat:
+    """Mapping row with the positional access used by the production database adapter."""
+    def __init__(self, mapping):
+        self._mapping = mapping
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return tuple(self._mapping.values())[key]
+        return self._mapping[key]
+
+
 class _SyncSQLiteDatabaseAdapter:
     """Small async-shaped adapter for exercising read-only router handlers on SQLite."""
     def __init__(self, engine):
@@ -47,7 +58,8 @@ class _SyncSQLiteDatabaseAdapter:
 
     async def fetch_one(self, query):
         with self.engine.connect() as connection:
-            return connection.execute(query).first()
+            row = connection.execute(query).mappings().first()
+            return _SQLiteRowCompat(row) if row is not None else None
 
     async def fetch_all(self, query):
         with self.engine.connect() as connection:
