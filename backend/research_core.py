@@ -159,6 +159,29 @@ def _bounded_page(limit: int, offset: int, maximum: int = 200) -> tuple[int, int
     return max(1, min(int(limit), maximum)), max(0, min(int(offset), 1_000_000))
 
 
+def _record_to_dict(row: Any) -> dict[str, Any]:
+    """Convert database rows across SQLAlchemy/databases result implementations."""
+    mapping = getattr(row, "_mapping", None)
+    return dict(mapping if mapping is not None else row)
+
+
+def _cockpit_next_actions(artifact_total: int, review_counts: dict[str, int]) -> list[dict[str, Any]]:
+    """Build deterministic actions only from persisted artifact and review counts."""
+    needs_attention = int(review_counts.get("open", 0)) + int(review_counts.get("revision_required", 0))
+    awaiting_decision = int(review_counts.get("responded", 0))
+    actions = []
+    if needs_attention:
+        actions.append({"key": "review_attention", "priority": "high", "count": needs_attention,
+                        "reason": "Review cycles require author attention."})
+    if awaiting_decision:
+        actions.append({"key": "review_follow_up", "priority": "normal", "count": awaiting_decision,
+                        "reason": "Review responses are awaiting a decision."})
+    if artifact_total == 0:
+        actions.append({"key": "register_first_artifact", "priority": "normal", "count": 0,
+                        "reason": "No research artifacts have been registered yet."})
+    return actions
+
+
 def _would_cycle(edges: list[dict], source: str, target: str) -> bool:
     graph: dict[str, list[str]] = {}
     for edge in edges:
@@ -238,27 +261,17 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             (audit.c.project_id == project_id) & (audit.c.user_id == uid))
             .order_by(audit.c.created_at.desc(), audit.c.id.desc()).limit(10))
 
-        next_actions = []
-        if needs_attention:
-            next_actions.append({"key": "review_attention", "priority": "high",
-                                 "count": needs_attention,
-                                 "reason": "Review cycles require author attention."})
-        if awaiting_decision:
-            next_actions.append({"key": "review_follow_up", "priority": "normal",
-                                 "count": awaiting_decision,
-                                 "reason": "Review responses are awaiting a decision."})
-        if artifact_total == 0:
-            next_actions.append({"key": "register_first_artifact", "priority": "normal",
-                                 "count": 0,
-                                 "reason": "No research artifacts have been registered yet."})
+        next_actions = _cockpit_next_actions(artifact_total, review_counts)
 
         recent_activity = []
         for row in recent_rows:
-            item = dict(row)
+            item = _record_to_dict(row)
             raw_details = item.pop("details_json", "{}")
             try:
                 details = json.loads(raw_details) if isinstance(raw_details, str) else (raw_details or {})
             except (TypeError, ValueError):
+                details = {}
+            if not isinstance(details, dict):
                 details = {}
             recent_activity.append({
                 "id": str(item.get("id")),
