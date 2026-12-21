@@ -15,6 +15,7 @@ const guides = [
   { href: "/learn/multiplex-pcr-guide", tag: "Multiplex PCR", title: "Multiplex PCR primer design and optimization", desc: "Plan primer panels by considering cross-dimers, amplicon spacing, assay balance and experimental validation.", tool: "/tools/multiplex-pcr" },
   { href: "/learn/gibson-assembly-guide", tag: "Cloning · Gibson assembly", title: "Gibson assembly primer and overlap design", desc: "Review fragment order, overlap orientation, junction sequence and construct verification.", tool: "/tools/gibson-assembly" },
   { href: "/learn/crispr-guide-selection", tag: "CRISPR · gRNA", title: "Selecting CRISPR guide RNA candidates", desc: "Interpret PAM context, strand, transcript choice, heuristic scores and off-target evidence.", tool: "/tools/crispr-guide-design" },
+  { href: "/learn/rna-seq-analysis-guide", tag: "Transcriptomics · RNA-seq", title: "RNA-seq data analysis: a practical bioinformatics workflow", desc: "Understand experimental design, FASTQ quality control, quantification, differential expression, pathway analysis and reproducible reporting.", tool: "/research/bioinformatics-suite" },
 ];
 const jsonLd = { "@context": "https://schema.org", "@type": "CollectionPage", name: "BioAIFlow Molecular Biology Learning Hub", url: SITE_URL + "/learn", description: "Practical molecular biology and bioinformatics guides.", mainEntity: { "@type": "ItemList", itemListElement: guides.map((g, i) => ({ "@type": "ListItem", position: i + 1, name: g.title, url: SITE_URL + g.href })) } };
 export default function LearnPage() {
