@@ -57,7 +57,8 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
   const [accessToken, setAccessToken] = useState("");
   const [serverBusy, setServerBusy] = useState(false);
   const [serverSaved, setServerSaved] = useState(false);
-  const [projectLoading, setProjectLoading] = useState(false);\n  const [manifestServerId, setManifestServerId] = useState("");
+  const [projectLoading, setProjectLoading] = useState(false);
+  const [manifestServerId, setManifestServerId] = useState("");
   const [serverMessage, setServerMessage] = useState("");
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
@@ -229,7 +230,8 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
         });
         const data = await response.json().catch(() => ({})) as { id?: string; detail?: string };
         if (!response.ok || !data.id) throw new Error(data.detail || t.serverError);
-        newEdgeIds.set(edge.id, data.id);\n        setEdges((current) => current.map((entry) => entry.id === edge.id ? { ...entry, serverId: data.id } : entry));
+        newEdgeIds.set(edge.id, data.id);
+        setEdges((current) => current.map((entry) => entry.id === edge.id ? { ...entry, serverId: data.id } : entry));
       }
       setArtifacts((current) => current.map((item) => newArtifactIds.has(item.id) ? { ...item, serverId: newArtifactIds.get(item.id) } : item));
       setEdges((current) => current.map((edge) => newEdgeIds.has(edge.id) ? { ...edge, serverId: newEdgeIds.get(edge.id) } : edge));
