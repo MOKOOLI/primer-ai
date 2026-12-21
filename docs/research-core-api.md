@@ -61,7 +61,7 @@ Artifact creation, version creation and lineage creation emit an audit event in 
 - The current schema uses additive SQLAlchemy `metadata.create_all` bootstrap, consistent with the existing application. It does not yet use a fully managed Alembic revision history.
 - Hashes are server-generated for metadata JSON, not uploaded files.
 - Audit events are append-only through application routes, not a cryptographically tamper-evident ledger.
-- Concurrency on simultaneous version creation is guarded by a unique constraint; callers should retry a conflict.
+- Concurrency on simultaneous version creation is guarded by a unique constraint. A uniqueness race returns HTTP 409 with a reload-and-retry instruction.
 - Human review/approval status is not a digital signature or regulatory approval.
 
 ## Smoke-test sequence
