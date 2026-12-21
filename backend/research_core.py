@@ -19,6 +19,24 @@ from fastapi import APIRouter, Depends, HTTPException
 ARTIFACT_TYPES = {"dataset", "protocol", "analysis", "result", "figure", "table", "manuscript", "other"}
 RELATIONSHIPS = {"derived", "used", "generated", "supports"}
 MAX_METADATA_BYTES = 256_000
+PROJECT_STATUSES = {"draft", "active", "completed", "archived"}
+PROJECT_TRANSITIONS = {
+    "draft": {"active", "archived"},
+    "active": {"completed", "archived"},
+    "completed": {"active", "archived"},
+    "archived": {"draft"},
+}
+
+
+def validate_project_status_transition(current: str, requested: str) -> str:
+    """Validate an explicit project lifecycle transition."""
+    if requested not in PROJECT_STATUSES:
+        raise ValueError("Unsupported project status.")
+    if requested == current:
+        raise ValueError("Project is already in that status.")
+    if requested not in PROJECT_TRANSITIONS.get(current, set()):
+        raise ValueError(f"Transition from {current} to {requested} is not allowed.")
+    return requested
 
 
 def define_research_core_tables(metadata: sqlalchemy.MetaData) -> dict[str, sqlalchemy.Table]:
@@ -58,6 +76,14 @@ def define_research_core_tables(metadata: sqlalchemy.MetaData) -> dict[str, sqla
         sqlalchemy.UniqueConstraint("project_id", "source_artifact_id", "target_artifact_id", "relationship",
                                     name="uq_research_lineage_edge"),
     )
+    lifecycle = sqlalchemy.Table(
+        "research_project_lifecycle_v1", metadata,
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, primary_key=True),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("status", sqlalchemy.String(16), nullable=False, default="draft"),
+        sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("updated_by", sqlalchemy.Integer, nullable=False),
+    )
     audit = sqlalchemy.Table(
         "research_audit_events_v1", metadata,
         sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
@@ -69,7 +95,8 @@ def define_research_core_tables(metadata: sqlalchemy.MetaData) -> dict[str, sqla
         sqlalchemy.Column("details_json", sqlalchemy.Text, nullable=False, default="{}"),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
     )
-    return {"artifacts": artifacts, "versions": versions, "lineage": lineage, "audit": audit}
+    return {"artifacts": artifacts, "versions": versions, "lineage": lineage, "audit": audit,
+            "lifecycle": lifecycle}
 
 
 def _canonical_json(value: Any) -> tuple[str, str]:
@@ -113,7 +140,7 @@ def _would_cycle(edges: list[dict], source: str, target: str) -> bool:
 def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table],
                                 projects_table: sqlalchemy.Table, get_current_user) -> APIRouter:
     router = APIRouter(prefix="/bio/projects/{project_id}/research-core", tags=["Research Core"])
-    artifacts, versions, lineage, audit = (tables[k] for k in ("artifacts", "versions", "lineage", "audit"))
+    artifacts, versions, lineage, audit, lifecycle = (tables[k] for k in ("artifacts", "versions", "lineage", "audit", "lifecycle"))
 
     async def owned_project(project_id: int, user: dict):
         row = await database.fetch_one(sqlalchemy.select(projects_table.c.id).where(
@@ -129,6 +156,47 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             id=str(uuid.uuid4()), project_id=project_id, user_id=user_id, action=action,
             target_type=target_type, target_id=target_id, details_json=encoded,
             created_at=datetime.now(timezone.utc)))
+
+    @router.get("/lifecycle")
+    async def get_project_lifecycle(project_id: int, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        row = await database.fetch_one(lifecycle.select().where(
+            (lifecycle.c.project_id == project_id) & (lifecycle.c.user_id == uid)))
+        if not row:
+            return {"project_id": project_id, "status": "draft", "updated_at": None}
+        return {"project_id": project_id, "status": row["status"],
+                "updated_at": str(row["updated_at"]), "updated_by": row["updated_by"]}
+
+    @router.post("/lifecycle")
+    async def update_project_lifecycle(project_id: int, payload: dict, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        expected = str(payload.get("expected_status") or "").strip()
+        requested = str(payload.get("status") or "").strip()
+        current_row = await database.fetch_one(lifecycle.select().where(
+            (lifecycle.c.project_id == project_id) & (lifecycle.c.user_id == uid)))
+        current = str(current_row["status"]) if current_row else "draft"
+        if expected != current:
+            raise HTTPException(409, "Project status changed. Reload and retry.")
+        try:
+            validate_project_status_transition(current, requested)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        now = datetime.now(timezone.utc)
+        async with database.transaction():
+            if current_row:
+                result = await database.execute(lifecycle.update().where(
+                    (lifecycle.c.project_id == project_id) & (lifecycle.c.user_id == uid) &
+                    (lifecycle.c.status == expected)).values(
+                        status=requested, updated_at=now, updated_by=uid))
+                if result == 0:
+                    raise HTTPException(409, "Project status changed. Reload and retry.")
+            else:
+                await database.execute(lifecycle.insert().values(
+                    project_id=project_id, user_id=uid, status=requested,
+                    updated_at=now, updated_by=uid))
+            await record_event(project_id, uid, "project.status_changed", "project", str(project_id),
+                               {"from": current, "to": requested})
+        return {"project_id": project_id, "status": requested, "updated_at": now.isoformat()}
 
     @router.get("/artifacts")
     async def list_artifacts(project_id: int, limit: int = 100, offset: int = 0,
