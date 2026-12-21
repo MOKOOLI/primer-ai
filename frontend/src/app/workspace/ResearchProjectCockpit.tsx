@@ -154,7 +154,7 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   const pct = progress?.percentage;
 
   const exportReport = () => {
-    const safe = (value: unknown) => String(value ?? "").replaceAll("|", "\\|").replaceAll("\\n", " ");
+    const safe = (value: unknown) => String(value ?? "").replaceAll("|", "\\|").replaceAll("\n", " ");
     const lines = [
       "# Research Project Report",
       "",
@@ -186,7 +186,7 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
       "- This report reflects persisted project records available at export time; it is not a scientific, regulatory or ethics approval.",
       "",
     ];
-    const blob = new Blob([lines.join("\\n")], { type: "text/markdown;charset=utf-8" });
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
