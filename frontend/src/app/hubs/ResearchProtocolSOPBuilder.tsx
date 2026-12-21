@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Language = "en" | "fa";
 type FieldKey = "purpose" | "scope" | "materials" | "equipment" | "procedure" | "quality" | "deviations" | "records" | "safety" | "references";
@@ -19,7 +19,7 @@ const fields: Field[] = [
 ];
 type Draft = Record<FieldKey, string>;
 const emptyDraft = (): Draft => Object.fromEntries(fields.map((field) => [field.key, ""])) as Draft;
-export function ResearchProtocolSOPBuilder({ language = "en" }: { language?: Language }) {
+export function ResearchProtocolSOPBuilder({ language = "en", onSummaryChange }: { language?: Language; onSummaryChange?: (value: string | null) => void }) {
   const fa = language === "fa";
   const [name, setName] = useState("");
   const [docId, setDocId] = useState("");
@@ -29,6 +29,9 @@ export function ResearchProtocolSOPBuilder({ language = "en" }: { language?: Lan
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [reviewed, setReviewed] = useState(false);
   const completed = useMemo(() => fields.filter((field) => draft[field.key].trim().length > 0), [draft]);
+  useEffect(() => {
+    onSummaryChange?.(JSON.stringify({ completedSections: completed.length, totalSections: fields.length, missingSections: fields.filter((field) => !draft[field.key].trim()).map((field) => field.key), reviewGenerated: reviewed, hasDocumentTitle: Boolean(name.trim()), hasDocumentId: Boolean(docId.trim()), limitation: "Draft completeness only; this document is not an approved SOP or authorized operational instruction." }));
+  }, [completed.length, docId, draft, name, onSummaryChange, reviewed]);
   const title = fa ? "سازنده پروتکل پژوهشی و دستورالعمل اجرایی استاندارد (SOP)" : "Research Protocol & SOP Builder";
   const update = (key: FieldKey, value: string) => { setDraft((current) => ({ ...current, [key]: value })); setReviewed(false); };
   const preview = [
