@@ -3,7 +3,23 @@ import unittest
 
 import sqlalchemy
 
-from research_core import MAX_METADATA_BYTES, _bounded_page, _canonical_json, _would_cycle, define_research_core_tables
+from research_core import validate_project_status_transition, MAX_METADATA_BYTES, _bounded_page, _canonical_json, _would_cycle, define_research_core_tables
+
+
+class ProjectLifecycleTransitionTests(unittest.TestCase):
+    def test_supported_lifecycle_transitions(self):
+        self.assertEqual(validate_project_status_transition("draft", "active"), "active")
+        self.assertEqual(validate_project_status_transition("active", "completed"), "completed")
+        self.assertEqual(validate_project_status_transition("completed", "active"), "active")
+        self.assertEqual(validate_project_status_transition("active", "archived"), "archived")
+        self.assertEqual(validate_project_status_transition("archived", "draft"), "draft")
+
+    def test_rejects_invalid_or_redundant_transitions(self):
+        for current, requested in (("draft", "completed"), ("archived", "active"),
+                                   ("active", "active"), ("draft", "unknown")):
+            with self.subTest(current=current, requested=requested):
+                with self.assertRaises(ValueError):
+                    validate_project_status_transition(current, requested)
 
 
 class ResearchCoreTests(unittest.TestCase):
