@@ -2815,10 +2815,20 @@ async def export_personal_data(current_user: dict = Depends(get_current_user)):
     consents = await database.fetch_all(consent_events_table.select().where(consent_events_table.c.user_id == uid))
     jobs = await database.fetch_all(background_jobs_table.select().where(background_jobs_table.c.user_id == uid))
     bio_projects = await database.fetch_all(bio_projects_table.select().where(bio_projects_table.c.user_id == uid))
+    research_artifacts = await database.fetch_all(research_core_tables["artifacts"].select().where(research_core_tables["artifacts"].c.user_id == uid))
+    research_versions = await database.fetch_all(research_core_tables["versions"].select().where(research_core_tables["versions"].c.user_id == uid))
+    research_lineage = await database.fetch_all(research_core_tables["lineage"].select().where(research_core_tables["lineage"].c.user_id == uid))
+    research_audit = await database.fetch_all(research_core_tables["audit"].select().where(research_core_tables["audit"].c.user_id == uid))
     return {"exported_at": datetime.now(timezone.utc).isoformat(), "account": {"email": current_user["email"], "created_at": str(current_user.get("created_at") or "")},
             "saved_primers": [row_to_dict(r) for r in primers], "legacy_saved_primers": [row_to_dict(r) for r in legacy_primers],
             "experimental_feedback": [row_to_dict(r) for r in feedback],
             "bioinformatics_projects": [{**row_to_dict(r), "dossier": json.loads(row_to_dict(r)["dossier_json"])} for r in bio_projects],
+            "research_core": {
+                "artifacts": [row_to_dict(r) for r in research_artifacts],
+                "versions": [{**row_to_dict(r), "metadata": json.loads(row_to_dict(r)["metadata_json"])} for r in research_versions],
+                "lineage": [row_to_dict(r) for r in research_lineage],
+                "audit_events": [{**row_to_dict(r), "details": json.loads(row_to_dict(r)["details_json"])} for r in research_audit],
+            },
             "classroom_memberships": [row_to_dict(r) for r in memberships],
             "owned_classrooms": [{"id": row_to_dict(r)["id"], "name": row_to_dict(r)["name"], "created_at": str(row_to_dict(r).get("created_at") or "")} for r in owned_rooms],
             "created_assignments": [row_to_dict(r) for r in created_assignments],
@@ -2900,6 +2910,9 @@ async def delete_account(request: Request, current_user: dict = Depends(get_curr
         await database.execute(google_identities.delete().where(google_identities.c.user_id == uid))
         await database.execute(consent_events_table.delete().where(consent_events_table.c.user_id == uid))
         await database.execute(background_jobs_table.delete().where(background_jobs_table.c.user_id == uid))
+        # Remove account-scoped Research Core records before deleting their parent projects.
+        for research_table in (research_core_tables["versions"], research_core_tables["lineage"], research_core_tables["audit"], research_core_tables["artifacts"]):
+            await database.execute(research_table.delete().where(research_table.c.user_id == uid))
         await database.execute(saved_primers_v2.delete().where(saved_primers_v2.c.user_id == uid))
         await database.execute(experimental_feedback_v2.delete().where(experimental_feedback_v2.c.user_id == uid))
         await database.execute(bio_projects_table.delete().where(bio_projects_table.c.user_id == uid))
