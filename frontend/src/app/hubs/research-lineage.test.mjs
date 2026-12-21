@@ -10,7 +10,7 @@ test("accepts an acyclic lineage graph", () => {
 });
 test("reports missing references, self-links and duplicate edges", () => {
   const errors=validateArtifactGraph([{id:"a"},{id:"b"}],[{sourceId:"a",targetId:"b",relationship:"derived-from"},{sourceId:"a",targetId:"b",relationship:"derived-from"},{sourceId:"b",targetId:"b",relationship:"uses"},{sourceId:"x",targetId:"a",relationship:"uses"}]);
-  assert.deepEqual(errors.sort(),["duplicate-edge","missing-artifact","self-reference"]);
+  assert.deepEqual(errors.sort(),["cycle","duplicate-edge","missing-artifact","self-reference"]);
 });
 test("reproducibility coverage counts documented metadata only", () => {
   assert.deepEqual(calculateReproducibilityCoverage({datasetVersion:"v1",protocolVersion:"p2",software:"R"}),{documented:3,total:7,percentage:43});
