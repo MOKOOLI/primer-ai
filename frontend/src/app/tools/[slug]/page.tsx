@@ -349,6 +349,8 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
         {slug === "gene-protein-explorer" && (
           <section className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
             <h2 className="text-2xl font-bold text-[#101a30]">Gene, protein and structure reference databases</h2>
+            <p className="mt-3 leading-7 text-slate-700">Follow a reproducible gene-to-protein workflow: resolve stable identifiers, verify transcript isoforms, inspect protein domains, interpret structure confidence and trace functional claims to primary literature.</p>
+            <div className="mt-4"><Link href="/learn/gene-protein-function-guide" className="text-emerald-800 underline font-semibold">Read the gene function and protein analysis guide</Link></div>
             <p className="mt-3 leading-7 text-slate-700">Cross-check gene identifiers, protein accessions, isoform sequences and structure confidence before using an annotation or model in downstream research.</p>
             <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
               <a href="https://www.ncbi.nlm.nih.gov/gene/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">NCBI Gene</a>
