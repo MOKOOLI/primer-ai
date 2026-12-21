@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Language = "en" | "fa";
 type TaskStatus = "todo" | "in_progress" | "blocked" | "completed" | "cancelled";
@@ -43,6 +43,7 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   const [deviations, setDeviations] = useState<Deviation[]>([]);
   const [deviationRootCauseDrafts, setDeviationRootCauseDrafts] = useState<Record<string, string>>({});
   const [deviationActionDrafts, setDeviationActionDrafts] = useState<Record<string, string>>({});
+  const deviationPersistedRef = useRef<Record<string, { root_cause: string; corrective_action: string }>>({});
   const [deviationTitle, setDeviationTitle] = useState("");
   const [deviationDescription, setDeviationDescription] = useState("");
   const [deviationCategory, setDeviationCategory] = useState("protocol");
@@ -133,8 +134,24 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
       setArtifacts(artifactItems);
       setClaims(claimItems);
       setDeviations(deviationItems);
-      setDeviationRootCauseDrafts(Object.fromEntries(deviationItems.map(d => [d.id, d.root_cause || ""])));
-      setDeviationActionDrafts(Object.fromEntries(deviationItems.map(d => [d.id, d.corrective_action || ""])));
+      // Keep unsaved investigation edits across refreshes and unrelated saves.
+      // Drafts are considered clean only when they still match the last persisted value.
+      const previousPersisted = deviationPersistedRef.current;
+      const nextPersisted = Object.fromEntries(deviationItems.map(d => [d.id, {
+        root_cause: d.root_cause || "",
+        corrective_action: d.corrective_action || "",
+      }]));
+      setDeviationRootCauseDrafts(previous => Object.fromEntries(deviationItems.map(d => {
+        const draft = previous[d.id];
+        const wasDirty = draft !== undefined && draft !== (previousPersisted[d.id]?.root_cause || "");
+        return [d.id, wasDirty ? draft : d.root_cause || ""];
+      })));
+      setDeviationActionDrafts(previous => Object.fromEntries(deviationItems.map(d => {
+        const draft = previous[d.id];
+        const wasDirty = draft !== undefined && draft !== (previousPersisted[d.id]?.corrective_action || "");
+        return [d.id, wasDirty ? draft : d.corrective_action || ""];
+      })));
+      deviationPersistedRef.current = nextPersisted;
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Unexpected server error.", "خطای پیش‌بینی‌نشده سرور."));
     } finally {
