@@ -11,6 +11,10 @@ type Task = {
   priority: Priority; due_date: string; milestone_id: string | null;
 };
 type Milestone = { id: string; title: string; description: string; due_date: string; status: MilestoneStatus };
+type Artifact = { id: string; title: string; artifact_type: string; external_ref?: string };
+type ClaimStatus = "draft" | "under_review" | "revised" | "withdrawn";
+type ClaimEvidence = { id: string; artifact_id: string; relationship: "supports" | "challenges" | "contextualizes"; notes: string; validation?: string };
+type Claim = { id: string; claim_text: string; claim_type: string; section_ref: string; status: ClaimStatus; evidence: ClaimEvidence[] };
 type Cockpit = {
   progress?: { percentage: number | null; completed: number | null; total: number | null; blocked: number; state: string };
   milestones?: { total: number; completed: number };
@@ -32,6 +36,13 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   const [language, setLanguage] = useState<Language>("en");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [artifacts, setArtifacts] = useState<Artifact[]>([]);
+  const [claims, setClaims] = useState<Claim[]>([]);
+  const [claimText, setClaimText] = useState("");
+  const [claimType, setClaimType] = useState("general");
+  const [claimSection, setClaimSection] = useState("");
+  const [evidenceSelection, setEvidenceSelection] = useState<Record<string, string>>({});
+  const [evidenceRelation, setEvidenceRelation] = useState<Record<string, "supports" | "challenges" | "contextualizes">>({});
   const [snapshot, setSnapshot] = useState<Cockpit | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -62,25 +73,31 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
     setLoading(true);
     setError("");
     try {
-      const [taskRes, milestoneRes, cockpitRes] = await Promise.all([
+      const [taskRes, milestoneRes, cockpitRes, artifactRes, claimRes] = await Promise.all([
         fetch(`${base}/tasks?limit=200&offset=0`, { headers: headers() }),
         fetch(`${base}/milestones`, { headers: headers() }),
         fetch(`${base}/cockpit`, { headers: headers() }),
+        fetch(`${base}/artifacts?limit=200&offset=0`, { headers: headers() }),
+        fetch(`${base}/claims?limit=200&offset=0`, { headers: headers() }),
       ]);
-      if ([taskRes, milestoneRes, cockpitRes].some(r => r.status === 401)) {
+      if ([taskRes, milestoneRes, cockpitRes, artifactRes, claimRes].some(r => r.status === 401)) {
         throw new Error(t("Your session has expired. Please sign in again.", "نشست شما منقضی شده است؛ دوباره وارد شوید."));
       }
-      if (!taskRes.ok || !milestoneRes.ok || !cockpitRes.ok) {
+      if (!taskRes.ok || !milestoneRes.ok || !cockpitRes.ok || !artifactRes.ok || !claimRes.ok) {
         throw new Error(t("Could not load the project cockpit. Please retry.", "بارگذاری میز کار پروژه ناموفق بود؛ دوباره تلاش کنید."));
       }
-      const [taskData, milestoneData, cockpitData] = await Promise.all([
+      const [taskData, milestoneData, cockpitData, artifactData, claimData] = await Promise.all([
         taskRes.json() as Promise<{ items?: Task[] }>,
         milestoneRes.json() as Promise<{ items?: Milestone[] }>,
         cockpitRes.json() as Promise<Cockpit>,
+        artifactRes.json() as Promise<{ items?: Artifact[] }>,
+        claimRes.json() as Promise<{ items?: Claim[] }>,
       ]);
       setTasks(Array.isArray(taskData.items) ? taskData.items : []);
       setMilestones(Array.isArray(milestoneData.items) ? milestoneData.items : []);
       setSnapshot(cockpitData);
+      setArtifacts(Array.isArray(artifactData.items) ? artifactData.items : []);
+      setClaims(Array.isArray(claimData.items) ? claimData.items : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Unexpected server error.", "خطای پیش‌بینی‌نشده سرور."));
     } finally {
@@ -127,6 +144,47 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
       setNotice(t("Milestone saved to this project.", "مرحله کلیدی در پروژه ذخیره شد."));
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : t("Could not save milestone.", "ذخیره مرحله ناموفق بود.")); }
+    finally { setBusy(false); }
+  };
+
+  const addClaim = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!claimText.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request("/claims", "POST", {
+        claim_text: claimText.trim(), claim_type: claimType.trim() || "general",
+        section_ref: claimSection.trim(), status: "draft",
+      });
+      setClaimText(""); setClaimSection(""); setClaimType("general");
+      setNotice(t("Research claim saved.", "ادعای پژوهشی ذخیره شد."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Could not save claim.", "ذخیره ادعا ناموفق بود.")); }
+    finally { setBusy(false); }
+  };
+
+  const linkEvidence = async (claim: Claim) => {
+    const artifactId = evidenceSelection[claim.id];
+    if (!artifactId) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request(`/claims/${claim.id}/evidence`, "POST", {
+        artifact_id: artifactId,
+        relationship: evidenceRelation[claim.id] || "supports",
+      });
+      setNotice(t("Evidence link saved; scientific validity remains unassessed.", "پیوند شاهد ذخیره شد؛ اعتبار علمی هنوز ارزیابی نشده است."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Could not link evidence.", "اتصال شاهد ناموفق بود.")); }
+    finally { setBusy(false); }
+  };
+
+  const updateClaimStatus = async (claim: Claim, status: ClaimStatus) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request(`/claims/${claim.id}`, "PATCH", { status });
+      setNotice(t("Claim status updated.", "وضعیت ادعا به‌روزرسانی شد."));
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : t("Could not update claim.", "به‌روزرسانی ادعا ناموفق بود.")); }
     finally { setBusy(false); }
   };
 
