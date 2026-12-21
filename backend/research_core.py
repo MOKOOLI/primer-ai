@@ -559,6 +559,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             (deviations.c.project_id == project_id) & (deviations.c.user_id == uid)))
         active_deviations = [row for row in deviation_rows if row["status"] not in {"verified", "closed"}]
         critical_deviations = sum(1 for row in active_deviations if row["severity"] == "critical")
+        elevated_deviations = sum(1 for row in active_deviations if row["severity"] in {"high", "critical"})
         today = datetime.now(timezone.utc).date().isoformat()
         overdue_deviations = sum(
             1 for row in active_deviations
@@ -566,7 +567,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
         )
         quality_state = (
             "not_assessed" if not deviation_rows else
-            "needs_attention" if critical_deviations or overdue_deviations else "recorded"
+            "needs_attention" if elevated_deviations or overdue_deviations else "recorded"
         )
         next_actions = _cockpit_next_actions(artifact_total, review_counts)
 
@@ -608,6 +609,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             "quality": {
                 "total_deviations": len(deviation_rows),
                 "active_deviations": len(active_deviations),
+                "high_or_critical_active": elevated_deviations,
                 "critical_active": critical_deviations,
                 "overdue_active": overdue_deviations,
             },
