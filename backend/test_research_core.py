@@ -58,10 +58,10 @@ class ResearchCoreTests(unittest.TestCase):
         tables = define_research_core_tables(metadata)
         engine = sqlalchemy.create_engine("sqlite:///:memory:")
         metadata.create_all(engine)
-        self.assertEqual(set(tables), {"artifacts", "versions", "lineage", "audit", "lifecycle"})
+        self.assertEqual(set(tables), {"artifacts", "versions", "lineage", "audit", "lifecycle", "reviews", "review_events"})
         self.assertTrue({"research_artifacts_v1", "research_artifact_versions_v1",
                          "research_lineage_edges_v1", "research_audit_events_v1",
-                         "research_project_lifecycle_v1"}.issubset(
+                         "research_project_lifecycle_v1", "research_review_cycles_v1", "research_review_events_v1"}.issubset(
                              set(sqlalchemy.inspect(engine).get_table_names())))
         constraints = sqlalchemy.inspect(engine).get_unique_constraints("research_artifact_versions_v1")
         self.assertTrue(any(set(item["column_names"]) == {"artifact_id", "version_number"} for item in constraints))
