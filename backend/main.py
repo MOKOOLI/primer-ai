@@ -2801,7 +2801,7 @@ async def delete_bio_project(request: Request, project_id: int, current_user: di
         raise HTTPException(404, "Research project not found.")
     async with database.transaction():
         # Project deletion removes all account-owned Research Core descendants atomically.
-        for research_table in (research_core_tables["versions"], research_core_tables["lineage"], research_core_tables["audit"], research_core_tables["artifacts"]):
+        for research_table in (research_core_tables["review_events"], research_core_tables["reviews"], research_core_tables["versions"], research_core_tables["lineage"], research_core_tables["audit"], research_core_tables["artifacts"]):
             await database.execute(research_table.delete().where(research_table.c.project_id == project_id))
         await database.execute(bio_projects_table.delete().where(
             (bio_projects_table.c.id == project_id) & (bio_projects_table.c.user_id == current_user["id"])))
@@ -2825,6 +2825,8 @@ async def export_personal_data(current_user: dict = Depends(get_current_user)):
     research_versions = await database.fetch_all(research_core_tables["versions"].select().where(research_core_tables["versions"].c.user_id == uid))
     research_lineage = await database.fetch_all(research_core_tables["lineage"].select().where(research_core_tables["lineage"].c.user_id == uid))
     research_audit = await database.fetch_all(research_core_tables["audit"].select().where(research_core_tables["audit"].c.user_id == uid))
+    research_reviews = await database.fetch_all(research_core_tables["reviews"].select().where(research_core_tables["reviews"].c.user_id == uid))
+    research_review_events = await database.fetch_all(research_core_tables["review_events"].select().where(research_core_tables["review_events"].c.user_id == uid))
     return {"exported_at": datetime.now(timezone.utc).isoformat(), "account": {"email": current_user["email"], "created_at": str(current_user.get("created_at") or "")},
             "saved_primers": [row_to_dict(r) for r in primers], "legacy_saved_primers": [row_to_dict(r) for r in legacy_primers],
             "experimental_feedback": [row_to_dict(r) for r in feedback],
@@ -2834,6 +2836,8 @@ async def export_personal_data(current_user: dict = Depends(get_current_user)):
                 "versions": [{**row_to_dict(r), "metadata": json.loads(row_to_dict(r)["metadata_json"])} for r in research_versions],
                 "lineage": [row_to_dict(r) for r in research_lineage],
                 "audit_events": [{**row_to_dict(r), "details": json.loads(row_to_dict(r)["details_json"])} for r in research_audit],
+                "review_cycles": [row_to_dict(r) for r in research_reviews],
+                "review_events": [row_to_dict(r) for r in research_review_events],
             },
             "classroom_memberships": [row_to_dict(r) for r in memberships],
             "owned_classrooms": [{"id": row_to_dict(r)["id"], "name": row_to_dict(r)["name"], "created_at": str(row_to_dict(r).get("created_at") or "")} for r in owned_rooms],
@@ -2917,7 +2921,7 @@ async def delete_account(request: Request, current_user: dict = Depends(get_curr
         await database.execute(consent_events_table.delete().where(consent_events_table.c.user_id == uid))
         await database.execute(background_jobs_table.delete().where(background_jobs_table.c.user_id == uid))
         # Remove account-scoped Research Core records before deleting their parent projects.
-        for research_table in (research_core_tables["versions"], research_core_tables["lineage"], research_core_tables["audit"], research_core_tables["artifacts"]):
+        for research_table in (research_core_tables["review_events"], research_core_tables["reviews"], research_core_tables["versions"], research_core_tables["lineage"], research_core_tables["audit"], research_core_tables["artifacts"]):
             await database.execute(research_table.delete().where(research_table.c.user_id == uid))
         await database.execute(saved_primers_v2.delete().where(saved_primers_v2.c.user_id == uid))
         await database.execute(experimental_feedback_v2.delete().where(experimental_feedback_v2.c.user_id == uid))
