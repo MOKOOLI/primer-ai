@@ -38,6 +38,6 @@ test("AI-assisted workflow separates assistance from scientific validation", () 
 test("external annotation claims are limited to mocked parser evidence", () => {
   const integrations = validationWorkflows.find((workflow) => workflow.id === "07");
   assert.equal(integrations.validationState, "mocked-integration-only");
-  assert.match(integrations.evidence, /do not certify source uptime/i);
+  assert.match(integrations.evidence, /Live source availability/i);
   assert.match(integrations.fixturePlan.referenceCheck, /retrieval timestamp/i);
 });
