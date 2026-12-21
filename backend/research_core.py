@@ -150,9 +150,32 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
         rows = await database.fetch_all(artifacts.select().where(where)
             .order_by(artifacts.c.created_at.desc(), artifacts.c.id.desc())
             .limit(limit).offset(offset))
-        return {"items": [{**dict(row), "created_at": str(row["created_at"])} for row in rows],
-                "total": int(total_row[0] or 0), "limit": limit, "offset": offset,
-                "has_more": offset + len(rows) < int(total_row[0] or 0)}
+        latest_by_artifact: dict[str, dict] = {}
+        artifact_ids = [str(row["id"]) for row in rows]
+        if artifact_ids:
+            latest_rows = await database.fetch_all(versions.select().where(
+                versions.c.project_id == project_id, versions.c.user_id == uid,
+                versions.c.artifact_id.in_(artifact_ids)
+            ).order_by(versions.c.version_number.desc()))
+            for version in latest_rows:
+                artifact_id = str(version["artifact_id"])
+                if artifact_id in latest_by_artifact:
+                    continue
+                encoded = version["metadata_json"]
+                latest_by_artifact[artifact_id] = {
+                    "version_number": version["version_number"],
+                    "metadata": json.loads(encoded),
+                    "content_hash": version["content_hash"],
+                    "integrity_verified": hashlib.sha256(encoded.encode("utf-8")).hexdigest() == version["content_hash"],
+                }
+        items = []
+        for row in rows:
+            item = {**dict(row), "created_at": str(row["created_at"])}
+            item["latest_version"] = latest_by_artifact.get(str(row["id"]))
+            items.append(item)
+        total = int(total_row[0] or 0)
+        return {"items": items, "total": total, "limit": limit, "offset": offset,
+                "has_more": offset + len(rows) < total}
 
     @router.post("/artifacts", status_code=201)
     async def create_artifact(project_id: int, payload: dict, user=Depends(get_current_user)):
