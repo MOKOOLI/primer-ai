@@ -15,6 +15,7 @@ import { ManuscriptReadinessToolkit } from "./ManuscriptReadinessToolkit";
 import { ResearchDesignAssistant } from "./ResearchDesignAssistant";
 import { ScientificEvidenceChecker } from "./ScientificEvidenceChecker";
 import { ResearchProtocolSOPBuilder } from "./ResearchProtocolSOPBuilder";
+import { ResearchLineageRegistry } from "./ResearchLineageRegistry";
 
 type Language = "en" | "fa";
 
@@ -31,6 +32,7 @@ export function ResearchValidationWorkspace({ language = "en" }: { language?: La
   const [researchDesignSummary, setResearchDesignSummary] = useState<string | null>(null);
   const [evidenceSummary, setEvidenceSummary] = useState<string | null>(null);
   const [protocolSummary, setProtocolSummary] = useState<string | null>(null);
+  const [lineageSummary, setLineageSummary] = useState<string | null>(null);
   const handleSampleSizeChange = useCallback((value: string | null) => setSampleSizeSummary(value), []);
   const handleGuidelineChange = useCallback((value: string | null) => setGuidelineSummary(value), []);
   const handleDecisionLogChange = useCallback((value: string | null) => setDecisionLogSummary(value), []);
@@ -43,10 +45,11 @@ export function ResearchValidationWorkspace({ language = "en" }: { language?: La
   const handleResearchDesignChange = useCallback((value: string | null) => setResearchDesignSummary(value), []);
   const handleEvidenceChange = useCallback((value: string | null) => setEvidenceSummary(value), []);
   const handleProtocolChange = useCallback((value: string | null) => setProtocolSummary(value), []);
+  const handleLineageChange = useCallback((value: string | null) => setLineageSummary(value), []);
 
   return (
     <div className="space-y-8">
-      <ResearchBriefBuilder language={language} sampleSizeSummary={sampleSizeSummary} guidelineSummary={guidelineSummary} decisionLogSummary={decisionLogSummary} projectTrackerSummary={projectTrackerSummary} datasetCatalogSummary={datasetCatalogSummary} ethicsReadinessSummary={ethicsReadinessSummary} riskRegisterSummary={riskRegisterSummary} assayValidationSummary={assayValidationSummary} manuscriptReadinessSummary={manuscriptReadinessSummary} researchDesignSummary={researchDesignSummary} evidenceSummary={evidenceSummary} protocolSummary={protocolSummary} />
+      <ResearchBriefBuilder language={language} sampleSizeSummary={sampleSizeSummary} guidelineSummary={guidelineSummary} decisionLogSummary={decisionLogSummary} projectTrackerSummary={projectTrackerSummary} datasetCatalogSummary={datasetCatalogSummary} ethicsReadinessSummary={ethicsReadinessSummary} riskRegisterSummary={riskRegisterSummary} assayValidationSummary={assayValidationSummary} manuscriptReadinessSummary={manuscriptReadinessSummary} researchDesignSummary={researchDesignSummary} evidenceSummary={evidenceSummary} protocolSummary={protocolSummary} lineageSummary={lineageSummary} />
       <SampleSizePlanner language={language} onSummaryChange={handleSampleSizeChange} />
       <ReportingGuidelineSelector language={language} onGuidelineChange={handleGuidelineChange} />
       <ResearchQualityToolkit language={language} />
@@ -60,6 +63,7 @@ export function ResearchValidationWorkspace({ language = "en" }: { language?: La
       <ResearchDesignAssistant language={language} onSummaryChange={handleResearchDesignChange} />
       <ScientificEvidenceChecker language={language} onSummaryChange={handleEvidenceChange} />
       <ResearchProtocolSOPBuilder language={language} onSummaryChange={handleProtocolChange} />
+      <ResearchLineageRegistry language={language} onSummaryChange={handleLineageChange} />
     </div>
   );
 }
