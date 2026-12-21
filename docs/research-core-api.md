@@ -124,3 +124,8 @@ Artifact creation, version creation and lineage creation emit an audit event in 
 6. Read the artifact and confirm the server reports `integrity_verified: true` for stored metadata.
 7. Read `/audit` and confirm the create/version/lineage events are present.
 8. Repeat the read with a different account and confirm the project is not accessible.
+
+
+## Peer-review exports
+
+The bilingual Peer Review Tracker can export the currently loaded review cycle as a Markdown report or UTF-8 CSV. Exports include the cycle title, scope, status, timestamps and each loaded event's type, content, section reference, severity and resulting status. CSV fields are quoted and spreadsheet-formula prefixes are neutralized to reduce formula-injection risk. The export is a portable copy of the displayed history; it is not a signed report, external reviewer attestation, or evidence of scientific approval. The interface currently loads up to 200 events per review-cycle detail request, so very long histories may require pagination support before a complete export can be guaranteed.
