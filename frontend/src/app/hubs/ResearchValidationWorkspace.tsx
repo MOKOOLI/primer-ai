@@ -16,6 +16,7 @@ import { ResearchDesignAssistant } from "./ResearchDesignAssistant";
 import { ScientificEvidenceChecker } from "./ScientificEvidenceChecker";
 import { ResearchProtocolSOPBuilder } from "./ResearchProtocolSOPBuilder";
 import { ResearchLineageRegistry } from "./ResearchLineageRegistry";
+import { PeerReviewTracker } from "./PeerReviewTracker";
 
 type Language = "en" | "fa";
 
@@ -64,6 +65,7 @@ export function ResearchValidationWorkspace({ language = "en" }: { language?: La
       <ScientificEvidenceChecker language={language} onSummaryChange={handleEvidenceChange} />
       <ResearchProtocolSOPBuilder language={language} onSummaryChange={handleProtocolChange} />
       <ResearchLineageRegistry language={language} onSummaryChange={handleLineageChange} />
+      <PeerReviewTracker language={language} />
     </div>
   );
 }
