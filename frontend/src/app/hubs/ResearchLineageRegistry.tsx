@@ -9,7 +9,7 @@ type Artifact = { id: string; serverId?: string; title: string; kind: ArtifactKi
 type Edge = Omit<LineageEdge, "relationship"> & { id: string; serverId?: string; relationship: "derived" | "used" | "generated" | "supports" };
 type AuditEvent = { id: string; action: string; target_type: string; target_id: string; details?: Record<string, unknown>; created_at: string };
 type ProjectStatus = "draft" | "active" | "completed" | "archived";
-const nextLifecycleTarget = (status: ProjectStatus): ProjectStatus => ({ draft: "active", active: "completed", completed: "active", archived: "draft" })[status];
+const nextLifecycleTarget = (status: ProjectStatus): ProjectStatus => ({ draft: "active", active: "completed", completed: "active", archived: "draft" } satisfies Record<ProjectStatus, ProjectStatus>)[status];
 const kinds: ArtifactKind[] = ["dataset", "protocol", "analysis", "result", "figure", "table", "manuscript", "other"];
 
 const copy = {
