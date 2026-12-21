@@ -3,7 +3,7 @@ import unittest
 
 import sqlalchemy
 
-from research_core import MAX_METADATA_BYTES, _canonical_json, _would_cycle, define_research_core_tables
+from research_core import MAX_METADATA_BYTES, _bounded_page, _canonical_json, _would_cycle, define_research_core_tables
 
 
 class ResearchCoreTests(unittest.TestCase):
@@ -33,6 +33,12 @@ class ResearchCoreTests(unittest.TestCase):
         constraints = sqlalchemy.inspect(engine).get_unique_constraints("research_artifact_versions_v1")
         self.assertTrue(any(set(item["column_names"]) == {"artifact_id", "version_number"} for item in constraints))
         engine.dispose()
+
+    def test_pagination_is_bounded_and_never_negative(self):
+        self.assertEqual(_bounded_page(50, 25), (50, 25))
+        self.assertEqual(_bounded_page(0, -10), (1, 0))
+        self.assertEqual(_bounded_page(9999, 2_000_000), (200, 1_000_000))
+        self.assertEqual(_bounded_page(9999, 2_000_000, maximum=500), (500, 1_000_000))
 
     def test_lineage_cycle_detection(self):
         acyclic = [
