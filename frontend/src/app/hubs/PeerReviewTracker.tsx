@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { buildPeerReviewMarkdown, buildPeerReviewCsv } from "./peer-review-export.mjs";
 
@@ -64,6 +64,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
   const [totalEvents, setTotalEvents] = useState(0);
   const [hasMoreEvents, setHasMoreEvents] = useState(false);
   const [loadingMoreEvents, setLoadingMoreEvents] = useState(false);
+  const detailRequestId = useRef(0);
   const [title, setTitle] = useState("");
   const [scope, setScope] = useState("");
   const [eventType, setEventType] = useState<"reviewer_comment" | "author_response" | "decision">("reviewer_comment");
@@ -111,6 +112,8 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       if (selected && !(data.items || []).some((item) => item.id === selected)) {
         setSelected("");
         setEvents([]);
+        setTotalEvents(0);
+        setHasMoreEvents(false);
       }
     } catch {
       setMessage(t.failed);
@@ -120,6 +123,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
   }, [token, apiBase, headers, selected, t.failed]);
 
   const loadDetail = async (id: string) => {
+    const requestId = ++detailRequestId.current;
     setSelected(id);
     setEvents([]);
     setTotalEvents(0);
@@ -130,6 +134,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       const response = await fetch(base + "/reviews/" + encodeURIComponent(id) + "?limit=200&offset=0", { headers: headers() });
       if (!response.ok) throw new Error("detail");
       const data = await response.json() as { events?: ReviewEvent[]; total_events?: number; has_more?: boolean };
+      if (requestId !== detailRequestId.current) return;
       const loaded = data.events || [];
       setEvents(loaded);
       setTotalEvents(Number(data.total_events ?? loaded.length));
@@ -137,19 +142,20 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
     } catch {
       setMessage(t.failed);
     } finally {
-      setLoading(false);
+      if (requestId === detailRequestId.current) setLoading(false);
     }
   };
 
   const loadMoreEvents = async () => {
     const reviewId = selected;
+    const requestId = detailRequestId.current;
     if (!reviewId || !hasMoreEvents || loadingMoreEvents) return;
     setLoadingMoreEvents(true);
     try {
       const response = await fetch(base + "/reviews/" + encodeURIComponent(reviewId) + "?limit=200&offset=" + events.length, { headers: headers() });
       if (!response.ok) throw new Error("more-events");
       const data = await response.json() as { events?: ReviewEvent[]; total_events?: number; has_more?: boolean };
-      if (selected !== reviewId) return;
+      if (requestId !== detailRequestId.current) return;
       const next = data.events || [];
       setEvents((current) => current.concat(next.filter((item) => !current.some((existing) => existing.id === item.id))));
       setTotalEvents(Number(data.total_events ?? events.length + next.length));
@@ -157,7 +163,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
     } catch {
       setMessage(t.failed);
     } finally {
-      setLoadingMoreEvents(false);
+      if (requestId === detailRequestId.current) setLoadingMoreEvents(false);
     }
   };
 
@@ -225,7 +231,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       {!token ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{t.noToken}</p> : (
         <div className="space-y-5">
           <label className="block text-sm font-semibold text-slate-700">{t.project}
-            <select value={projectId} onChange={(e) => { const nextProjectId = e.target.value; setProjectId(nextProjectId); setSelected(""); setEvents([]); setTotalEvents(0); setHasMoreEvents(false); setReviews([]); if (nextProjectId) void loadReviews(nextProjectId); }} className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
+            <select value={projectId} onChange={(e) => { const nextProjectId = e.target.value; detailRequestId.current += 1; setProjectId(nextProjectId); setSelected(""); setEvents([]); setTotalEvents(0); setHasMoreEvents(false); setReviews([]); if (nextProjectId) void loadReviews(nextProjectId); }} className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
               <option value="">{t.choose}</option>
               {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
             </select>
