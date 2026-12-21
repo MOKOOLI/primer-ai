@@ -269,6 +269,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
     artifacts, versions, lineage, audit, lifecycle = (tables[k] for k in ("artifacts", "versions", "lineage", "audit", "lifecycle"))
     reviews, review_events = tables["reviews"], tables["review_events"]
     tasks, milestones = tables["tasks"], tables["milestones"]
+    claims, claim_evidence = tables["claims"], tables["claim_evidence"]
 
     async def owned_project(project_id: int, user: dict):
         row = await database.fetch_one(sqlalchemy.select(projects_table.c.id).where(
