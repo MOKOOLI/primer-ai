@@ -7,6 +7,7 @@ type Language = "en" | "fa";
 type ArtifactKind = "dataset" | "protocol" | "analysis" | "result" | "figure" | "table" | "manuscript" | "other";
 type Artifact = { id: string; serverId?: string; title: string; kind: ArtifactKind; version: string; source: string; reference: string; status: "recorded" | "reviewed" | "approved" };
 type Edge = Omit<LineageEdge, "relationship"> & { id: string; serverId?: string; relationship: "derived" | "used" | "generated" | "supports" };
+type AuditEvent = { id: string; action: string; target_type: string; target_id: string; details?: Record<string, unknown>; created_at: string };
 const kinds: ArtifactKind[] = ["dataset", "protocol", "analysis", "result", "figure", "table", "manuscript", "other"];
 
 const copy = {
@@ -23,6 +24,7 @@ const copy = {
     coverage: "Metadata coverage", documented: "documented", export: "Download manifest JSON", clear: "Clear local editor", removeSavedHint: "Saved server records are append-only here; this control removes only unsaved local records.",
     checks: "Integrity checks", noErrors: "No structural issues detected in the current registry.", cycle: "Lineage cycle detected", duplicate: "Duplicate relationship detected", missing: "Relationship points to a missing artifact", self: "An artifact cannot reference itself",
     project: "Save to an existing account project", chooseProject: "Choose a project", signIn: "Sign in to enable server storage.", loadError: "Could not load your projects.", loadDataError: "Could not load saved research records for this project.", loadingProject: "Loading saved project records…", saveServer: "Save to project database", savedServer: "Saved to your account project", saving: "Saving…", serverError: "Server save failed.", noProject: "Create a project first in your BioAIFlow workspace.", serverHint: "Server storage creates versioned records and audit events. This sends the metadata shown above; do not include patient identifiers or confidential information.",
+    auditTitle: "Project audit history", auditEmpty: "No audit events recorded yet.", auditLoading: "Audit history is loaded with the project.", auditTarget: "Target",
     note: "The server registry stores structured metadata in your authenticated BioAIFlow project. Binary files are not uploaded. Artifact versions are append-only through this API; approval labels remain user-entered and are not authenticated signatures. Metadata coverage does not prove scientific validity or independent reproducibility. Do not enter patient identifiers, confidential data, credentials or sensitive unpublished content."
   },
   fa: {
@@ -38,6 +40,7 @@ const copy = {
     coverage: "پوشش فراداده", documented: "مورد مستند", export: "دریافت شناسنامه JSON", clear: "پاک‌کردن ویرایشگر محلی", removeSavedHint: "مستندهای ذخیره‌شده در سرور در این بخش فقط افزایشی هستند؛ این کنترل فقط موارد ذخیره‌نشده محلی را حذف می‌کند.",
     checks: "کنترل‌های یکپارچگی", noErrors: "در ساختار فعلی ثبت، مشکل ساختاری شناسایی نشد.", cycle: "در گراف منشأ، چرخه شناسایی شد", duplicate: "ارتباط تکراری ثبت شده است", missing: "ارتباط به مستند ناموجود اشاره می‌کند", self: "یک مستند نمی‌تواند به خودش ارجاع دهد",
     project: "ذخیره در پرونده موجود حساب کاربری", chooseProject: "انتخاب پرونده", signIn: "برای ذخیره‌سازی پایدار وارد حساب شوید.", loadError: "دریافت فهرست پرونده‌ها ناموفق بود.", loadDataError: "بازیابی اطلاعات پژوهشی ذخیره‌شده در این پرونده ناموفق بود.", loadingProject: "در حال بازیابی اطلاعات ذخیره‌شده…", saveServer: "ذخیره در پایگاه داده پرونده", savedServer: "در پرونده حساب شما ذخیره شد", saving: "در حال ذخیره…", serverError: "ذخیره‌سازی روی سرور ناموفق بود.", noProject: "ابتدا در فضای کار BioAIFlow یک پرونده ایجاد کنید.", serverHint: "ذخیره‌سازی سرور، مستندات نسخه‌بندی‌شده و رویدادهای ممیزی ایجاد می‌کند. فقط فراداده نمایش‌داده‌شده ارسال می‌شود؛ شناسه بیمار یا اطلاعات محرمانه وارد نکنید.",
+    auditTitle: "تاریخچه ممیزی پرونده", auditEmpty: "هنوز رویداد ممیزی ثبت نشده است.", auditLoading: "تاریخچه ممیزی همراه پرونده بازیابی می‌شود.", auditTarget: "موضوع",
     note: "ثبت سرور، فراداده ساختاریافته را در پرونده احراز هویت‌شده BioAIFlow ذخیره می‌کند؛ فایل باینری بارگذاری نمی‌شود. نسخه‌های مستندات از طریق این API فقط افزایشی هستند؛ برچسب تأیید همچنان ورودی کاربر است و امضای معتبر محسوب نمی‌شود. پوشش فراداده اعتبار علمی یا بازتولید مستقل را اثبات نمی‌کند. شناسه بیمار، داده محرمانه، گذرواژه یا محتوای حساس منتشرنشده وارد نکنید."
   }
 } as const;
@@ -60,6 +63,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
   const [projectLoading, setProjectLoading] = useState(false);
   const [manifestServerId, setManifestServerId] = useState("");
   const [serverMessage, setServerMessage] = useState("");
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
   useEffect(() => {
@@ -104,6 +108,9 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
         const lineageResponse = await fetch(`${base}/lineage`, { headers });
         if (!lineageResponse.ok) throw new Error(t.loadDataError);
         const lineageData = await lineageResponse.json() as { items?: Array<{ id: string; source_artifact_id: string; target_artifact_id: string; relationship: Edge["relationship"] }> };
+        const auditResponse = await fetch(`${base}/audit?limit=50&offset=0`, { headers });
+        if (!auditResponse.ok) throw new Error(t.loadDataError);
+        const auditData = await auditResponse.json() as { items?: AuditEvent[] };
         if (cancelled) return;
         const restored: Artifact[] = [];
         let restoredManifest = { datasetVersion: "", protocolVersion: "", analysisMethod: "", software: "", parameters: "", outputReference: "", limitations: "" };
@@ -133,6 +140,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
           });
         }
         setArtifacts(restored);
+        setAuditEvents(auditData.items || []);
         setEdges((lineageData.items || []).map((edge) => ({
           id: edge.id, serverId: edge.id, sourceId: edge.source_artifact_id,
           targetId: edge.target_artifact_id, relationship: edge.relationship
@@ -235,6 +243,11 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       }
       setArtifacts((current) => current.map((item) => newArtifactIds.has(item.id) ? { ...item, serverId: newArtifactIds.get(item.id) } : item));
       setEdges((current) => current.map((edge) => newEdgeIds.has(edge.id) ? { ...edge, serverId: newEdgeIds.get(edge.id) } : edge));
+      const auditResponse = await fetch(`${apiBase}/bio/projects/${projectId}/research-core/audit?limit=50&offset=0`, { headers });
+      if (auditResponse.ok) {
+        const auditData = await auditResponse.json() as { items?: AuditEvent[] };
+        setAuditEvents(auditData.items || []);
+      }
       setServerSaved(true);
       setServerMessage(t.savedServer);
     } catch (error) {
@@ -258,7 +271,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       <div className="mt-6 rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
         <h3 className="font-extrabold text-[#102b3b]">{t.project}</h3>
         {!accessToken ? <p className="mt-2 text-sm text-slate-600">{t.signIn}</p> : projects.length === 0 ? <p className="mt-2 text-sm text-slate-600">{t.noProject}</p> : <div className="mt-3 flex flex-wrap gap-3">
-          <select aria-label={t.chooseProject} value={selectedProject} onChange={(event) => { setSelectedProject(event.target.value); setServerSaved(false); setProjectLoading(false); setServerMessage(""); }} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+          <select aria-label={t.chooseProject} value={selectedProject} onChange={(event) => { setSelectedProject(event.target.value); setAuditEvents([]); setServerSaved(false); setProjectLoading(false); setServerMessage(""); }} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
             <option value="">{t.chooseProject}</option>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
           </select>
@@ -321,6 +334,22 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
         <button type="button" onClick={exportManifest} className="rounded-xl bg-sky-800 px-5 py-3 text-sm font-bold text-white">{t.export}</button>
         <button type="button" onClick={() => { setServerSaved(false); setArtifacts([]); setEdges([]); setDraft({ datasetVersion: "", protocolVersion: "", analysisMethod: "", software: "", parameters: "", outputReference: "", limitations: "" }); setSourceId(""); setTargetId(""); setNextId(1); }} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">{t.clear}</button>
       </div>
+      {selectedProject && <div className="mt-5 rounded-2xl border border-slate-200 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-extrabold text-[#102b3b]">{t.auditTitle}</h3>
+          <span className="text-xs tabular-nums text-slate-500">{auditEvents.length} / 50</span>
+        </div>
+        {auditEvents.length === 0 ? <p className="mt-3 text-sm text-slate-500">{t.auditEmpty}</p> : <ol className="mt-3 space-y-2">
+          {auditEvents.map((event) => <li key={event.id} className="rounded-xl bg-slate-50 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-xs text-slate-800">{event.action.replace(/[._]/g, " ")}</strong>
+              <time dateTime={event.created_at} className="text-[11px] text-slate-500">{new Date(event.created_at).toLocaleString(fa ? "fa-IR" : "en-US")}</time>
+            </div>
+            <p className="mt-1 break-all text-[11px] text-slate-600">{t.auditTarget}: {event.target_type} · {event.target_id}</p>
+          </li>)}
+        </ol>}
+        <p className="mt-2 text-[11px] leading-5 text-slate-500">{t.auditLoading}</p>
+      </div>}
       <p className="mt-5 rounded-xl bg-amber-50 p-4 text-xs leading-7 text-amber-950">{t.note}</p>
     </section>
   );
