@@ -14,83 +14,7 @@ export const metadata: Metadata = {
   },
 };
 
-const workflows = [
-  {
-    id: "01",
-    name: "PCR primer design",
-    status: "Workflow available · specificity review required",
-    tone: "text-cyan-200",
-    level: "workflow",
-    items: [
-      "Primer3-based candidate generation and thermodynamic checks",
-      "Transcript-aware exon-junction context when annotation is available",
-      "Candidate ranking is not proof of genome-wide specificity",
-    ],
-    evidence: "Use NCBI Primer-BLAST or an equivalent independent in-silico specificity check, then verify experimentally.",
-    href: "/",
-    label: "Open primer design",
-  },
-  {
-    id: "02",
-    name: "RT-qPCR analysis",
-    status: "Automated calculations · regression-tested",
-    tone: "text-emerald-200",
-    level: "tested",
-    items: [
-      "ΔΔCt and Pfaffl analysis paths",
-      "Standard-curve slope, intercept, efficiency and R²",
-      "Biological-replicate statistics, reference-gene stability and QC flags",
-    ],
-    evidence: "Unit fixtures cover standard curves, efficiency correction, replicate handling and geNorm. Experimental controls and assay validation remain the researcher's responsibility.",
-    href: "/",
-    label: "Open RT-qPCR",
-  },
-  {
-    id: "03",
-    name: "Sequence analysis & utilities",
-    status: "Deterministic utilities · regression-tested",
-    tone: "text-emerald-200",
-    level: "tested",
-    items: [
-      "ORF detection on both strands and restriction digest calculations",
-      "Pairwise alignment, multiple-sequence alignment and conservancy",
-      "FASTA / GenBank parsing, export and round-trip checks",
-    ],
-    evidence: "Curated unit fixtures verify coordinate handling, sequence preservation, output formatting and invalid-input rejection.",
-    href: "/",
-    label: "Open toolbox",
-  },
-  {
-    id: "04",
-    name: "CRISPR guide exploration",
-    status: "Candidate exploration · not experimentally validated",
-    tone: "text-amber-200",
-    level: "exploratory",
-    items: [
-      "Nuclease and PAM context",
-      "Transcript and genome-build context where supplied",
-      "Score provenance and search limitations must accompany candidates",
-    ],
-    evidence: "Heuristic scores rank candidates; they are not probabilities of editing success. Confirm genome build, off-target risk and experimental performance independently.",
-    href: "/",
-    label: "Open CRISPR tools",
-  },
-  {
-    id: "05",
-    name: "RNA-seq & multi-omics",
-    status: "Expert-assisted · production execution not enabled",
-    tone: "text-violet-200",
-    level: "limited",
-    items: [
-      "Metadata and study-design readiness review",
-      "Batch-effect and covariate assessment",
-      "Pipeline and reporting scope definition",
-    ],
-    evidence: "The repository contains workflow and job contracts, but a fully deployed isolated runner, private output publishing and a verified end-to-end production run are still required.",
-    href: "/research/bioinformatics-suite",
-    label: "View Bioinformatics Suite",
-  },
-];
+import { validationWorkflows as workflows, validationStatusLabels } from "./scientific-validation-register.mjs";
 
 const testEvidence = [
   {
@@ -138,8 +62,9 @@ export default function Page() {
         <SectionHeading
           kicker="Tool-level validation register"
           title="A clear status for every workflow"
-          description="A working interface, an automated test and an experimentally validated assay are three different things. The register keeps those claims separate."
+          description="This first version tracks seven workflow families, their method class, fixture design and independent reference checks. It is not yet an exhaustive inventory of every public route or tool."
         />
+        <p className="rounded-xl border border-amber-300/20 bg-amber-300/[.05] p-4 text-xs leading-6 text-amber-100/80">Coverage note: this is a family-level validation register. Individual public routes, tool-specific software/database versions, retrieval timestamps and completed independent reference comparisons still need to be inventoried and evidenced before any workflow can be described as fully validated.</p>
         <div className="grid gap-4 lg:grid-cols-2">
           {workflows.map((workflow) => (
             <GlassCard key={workflow.id}>
@@ -148,6 +73,24 @@ export default function Page() {
                 <span className={`rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold ${workflow.tone}`}>{workflow.status}</span>
               </div>
               <h3 className="mt-5 text-xl font-black text-white">{workflow.name}</h3>
+              <div className="mt-3 flex flex-wrap gap-2" aria-label="Method classification">
+                {workflow.classification.map((classification) => (
+                  <span key={classification} className="rounded-full border border-cyan-300/15 bg-cyan-300/[.06] px-2.5 py-1 text-[10px] font-bold text-cyan-100">
+                    {classification === "external-annotation" ? "External annotation" : classification === "ai-assisted" ? "AI-assisted" : classification === "planning-only" ? "Planning only" : classification[0].toUpperCase() + classification.slice(1)}
+                  </span>
+                ))}
+                <span className="rounded-full border border-white/10 bg-white/[.04] px-2.5 py-1 text-[10px] font-bold text-slate-300">{validationStatusLabels[workflow.validationState]}</span>
+              </div>
+              <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                {(["valid", "boundary", "invalid"] as const).map((kind) => (
+                  <div key={kind} className="rounded-lg border border-white/10 bg-black/15 p-3">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{kind} fixture</p>
+                    <p className="mt-1 text-xs leading-5 text-slate-300">{workflow.fixturePlan[kind]}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs leading-5 text-slate-400"><span className="font-bold text-slate-300">Independent reference check:</span> {workflow.fixturePlan.referenceCheck}</p>
+              <p className="mt-1 text-[10px] text-slate-500">Fixture coverage: {workflow.fixturePlan.status}</p>
               <ul className="mt-4 space-y-3">
                 {workflow.items.map((item) => (
                   <li key={item} className="flex gap-3 text-sm leading-6 text-slate-300">
