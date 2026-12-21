@@ -30,7 +30,7 @@ const copy = {
     content: "Comment or response", section: "Section reference (optional)", severity: "Severity",
     low: "Low", medium: "Medium", high: "High", decisionValue: "Decision outcome",
     revision: "Revision required", accepted: "Accepted", closed: "Closed", add: "Add to history",
-    loading: "Loading…", saving: "Saving…", failed: "Could not load or save review data.",
+    loading: "Loading…", saving: "Saving…", failed: "Could not load or save review data.", loadMore: "Load more history", showing: "Showing", of: "of",
     status: "Status", open: "Open", responded: "Author responded", revision_required: "Revision required",
     acceptedStatus: "Accepted", closedStatus: "Closed", created: "Review cycle created.", exportMarkdown: "Export loaded review report", exportCsv: "Export loaded CSV",
     note: "Single-account project log only. This does not invite external reviewers, enforce reviewer/author roles, provide blind review or certify scientific quality. Do not enter patient identifiers or confidential material."
@@ -44,7 +44,7 @@ const copy = {
     content: "متن نظر یا پاسخ", section: "بخش مرتبط (اختیاری)", severity: "شدت",
     low: "کم", medium: "متوسط", high: "زیاد", decisionValue: "نتیجه تصمیم",
     revision: "نیازمند اصلاح", accepted: "پذیرفته شد", closed: "بسته شد", add: "ثبت در تاریخچه",
-    loading: "در حال بارگذاری…", saving: "در حال ذخیره…", failed: "دریافت یا ذخیره اطلاعات بازبینی ناموفق بود.",
+    loading: "در حال بارگذاری…", saving: "در حال ذخیره…", failed: "دریافت یا ذخیره اطلاعات بازبینی ناموفق بود.", loadMore: "نمایش ادامه تاریخچه", showing: "نمایش", of: "از",
     status: "وضعیت", open: "باز", responded: "پاسخ نویسنده", revision_required: "نیازمند اصلاح",
     acceptedStatus: "پذیرفته‌شده", closedStatus: "بسته‌شده", created: "چرخه بازبینی ایجاد شد.", exportMarkdown: "خروجی گزارش بارگذاری‌شده", exportCsv: "خروجی CSV بارگذاری‌شده",
     note: "این ابزار فقط دفتر ثبت بازبینی در پروژه یک حساب کاربری است؛ داور خارجی دعوت نمی‌کند، نقش‌های داور و نویسنده را اعمال نمی‌کند، داوری دوسوکور یا تأیید علمی رسمی نیست. اطلاعات بیمار یا محرمانه وارد نکنید."
@@ -61,6 +61,9 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
   const [reviews, setReviews] = useState<Review[]>([]);
   const [selected, setSelected] = useState("");
   const [events, setEvents] = useState<ReviewEvent[]>([]);
+  const [totalEvents, setTotalEvents] = useState(0);
+  const [hasMoreEvents, setHasMoreEvents] = useState(false);
+  const [loadingMoreEvents, setLoadingMoreEvents] = useState(false);
   const [title, setTitle] = useState("");
   const [scope, setScope] = useState("");
   const [eventType, setEventType] = useState<"reviewer_comment" | "author_response" | "decision">("reviewer_comment");
@@ -119,17 +122,42 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
   const loadDetail = async (id: string) => {
     setSelected(id);
     setEvents([]);
+    setTotalEvents(0);
+    setHasMoreEvents(false);
     if (!id) return;
     setLoading(true);
     try {
       const response = await fetch(base + "/reviews/" + encodeURIComponent(id) + "?limit=200&offset=0", { headers: headers() });
       if (!response.ok) throw new Error("detail");
-      const data = await response.json() as { events?: ReviewEvent[] };
-      setEvents(data.events || []);
+      const data = await response.json() as { events?: ReviewEvent[]; total_events?: number; has_more?: boolean };
+      const loaded = data.events || [];
+      setEvents(loaded);
+      setTotalEvents(Number(data.total_events ?? loaded.length));
+      setHasMoreEvents(Boolean(data.has_more));
     } catch {
       setMessage(t.failed);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadMoreEvents = async () => {
+    const reviewId = selected;
+    if (!reviewId || !hasMoreEvents || loadingMoreEvents) return;
+    setLoadingMoreEvents(true);
+    try {
+      const response = await fetch(base + "/reviews/" + encodeURIComponent(reviewId) + "?limit=200&offset=" + events.length, { headers: headers() });
+      if (!response.ok) throw new Error("more-events");
+      const data = await response.json() as { events?: ReviewEvent[]; total_events?: number; has_more?: boolean };
+      if (selected !== reviewId) return;
+      const next = data.events || [];
+      setEvents((current) => current.concat(next.filter((item) => !current.some((existing) => existing.id === item.id))));
+      setTotalEvents(Number(data.total_events ?? events.length + next.length));
+      setHasMoreEvents(Boolean(data.has_more));
+    } catch {
+      setMessage(t.failed);
+    } finally {
+      setLoadingMoreEvents(false);
     }
   };
 
@@ -197,7 +225,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       {!token ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{t.noToken}</p> : (
         <div className="space-y-5">
           <label className="block text-sm font-semibold text-slate-700">{t.project}
-            <select value={projectId} onChange={(e) => { const nextProjectId = e.target.value; setProjectId(nextProjectId); setSelected(""); setEvents([]); setReviews([]); if (nextProjectId) void loadReviews(nextProjectId); }} className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
+            <select value={projectId} onChange={(e) => { const nextProjectId = e.target.value; setProjectId(nextProjectId); setSelected(""); setEvents([]); setTotalEvents(0); setHasMoreEvents(false); setReviews([]); if (nextProjectId) void loadReviews(nextProjectId); }} className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
               <option value="">{t.choose}</option>
               {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
             </select>
@@ -236,6 +264,8 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
                       <p className="mt-2 text-xs text-slate-500">{t.status}: {statusLabel(item.status_after)}</p>
                     </article>)}
                     {!events.length && <p className="text-sm text-slate-500">{t.noEvents}</p>}
+                    {totalEvents > 0 && <p className="text-xs text-slate-500">{t.showing} {events.length} {t.of} {totalEvents}</p>}
+                    {hasMoreEvents && <button type="button" onClick={() => void loadMoreEvents()} disabled={loadingMoreEvents || loading} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{loadingMoreEvents ? t.loading : t.loadMore}</button>}
                   </div>
                   <form onSubmit={appendEvent} className="space-y-3 border-t border-slate-200 pt-4">
                     <h4 className="font-semibold text-slate-900">{t.add}</h4>
