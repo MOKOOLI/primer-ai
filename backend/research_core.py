@@ -197,9 +197,29 @@ def define_research_core_tables(metadata: sqlalchemy.MetaData) -> dict[str, sqla
         sqlalchemy.UniqueConstraint("claim_id", "artifact_id", "relationship",
                                     name="uq_research_claim_evidence"),
     )
+    deviations = sqlalchemy.Table(
+        "research_quality_deviations_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("title", sqlalchemy.String(200), nullable=False),
+        sqlalchemy.Column("category", sqlalchemy.String(24), nullable=False),
+        sqlalchemy.Column("severity", sqlalchemy.String(12), nullable=False),
+        sqlalchemy.Column("description", sqlalchemy.Text, nullable=False),
+        sqlalchemy.Column("impact", sqlalchemy.Text, nullable=False, default=""),
+        sqlalchemy.Column("root_cause", sqlalchemy.Text, nullable=False, default=""),
+        sqlalchemy.Column("corrective_action", sqlalchemy.Text, nullable=False, default=""),
+        sqlalchemy.Column("status", sqlalchemy.String(24), nullable=False, default="open"),
+        sqlalchemy.Column("owner_label", sqlalchemy.String(120), nullable=False, default=""),
+        sqlalchemy.Column("due_date", sqlalchemy.String(10), nullable=False, default=""),
+        sqlalchemy.Column("artifact_id", sqlalchemy.String(36), nullable=True),
+        sqlalchemy.Column("claim_id", sqlalchemy.String(36), nullable=True),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
     return {"artifacts": artifacts, "versions": versions, "lineage": lineage, "audit": audit,
             "lifecycle": lifecycle, "reviews": reviews, "review_events": review_events,
-            "tasks": tasks, "milestones": milestones, "claims": claims, "claim_evidence": claim_evidence}
+            "tasks": tasks, "milestones": milestones, "claims": claims, "claim_evidence": claim_evidence, "deviations": deviations}
 
 
 def _canonical_json(value: Any) -> tuple[str, str]:
@@ -270,6 +290,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
     reviews, review_events = tables["reviews"], tables["review_events"]
     tasks, milestones = tables["tasks"], tables["milestones"]
     claims, claim_evidence = tables["claims"], tables["claim_evidence"]
+    deviations = tables["deviations"]
 
     async def owned_project(project_id: int, user: dict):
         row = await database.fetch_one(sqlalchemy.select(projects_table.c.id).where(
@@ -1066,5 +1087,115 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
         return {"id": evidence_id, "claim_id": claim_id, "artifact_id": artifact_id,
                 "relationship": relationship, "created_at": now.isoformat(),
                 "validation": "not_assessed"}
+
+    @router.get("/deviations")
+    async def list_deviations(project_id: int, limit: int = 100, offset: int = 0,
+                              status: str | None = None, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        limit, offset = _bounded_page(limit, offset, maximum=200)
+        conditions = [deviations.c.project_id == project_id, deviations.c.user_id == uid]
+        if status:
+            if status not in {"open", "investigating", "corrective_action", "implemented", "verified", "closed"}:
+                raise HTTPException(422, "Unsupported deviation status.")
+            conditions.append(deviations.c.status == status)
+        where = sqlalchemy.and_(*conditions)
+        total_row = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.count()).select_from(deviations).where(where))
+        rows = await database.fetch_all(deviations.select().where(where)
+            .order_by(deviations.c.updated_at.desc(), deviations.c.id.desc()).limit(limit).offset(offset))
+        items = [{**dict(row), "created_at": str(row["created_at"]),
+                  "updated_at": str(row["updated_at"])} for row in rows]
+        total = int(total_row[0] or 0)
+        return {"items": items, "total": total, "limit": limit, "offset": offset,
+                "has_more": offset + len(items) < total}
+
+    @router.post("/deviations", status_code=201)
+    async def create_deviation(project_id: int, payload: dict, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        title = str(payload.get("title") or "").strip()
+        category = str(payload.get("category") or "other").strip()
+        severity = str(payload.get("severity") or "medium").strip()
+        description = str(payload.get("description") or "").strip()
+        impact = str(payload.get("impact") or "").strip()
+        artifact_id = str(payload.get("artifact_id") or "").strip() or None
+        claim_id = str(payload.get("claim_id") or "").strip() or None
+        owner_label = str(payload.get("owner_label") or "").strip()
+        due_date = _validated_due_date(payload.get("due_date"))
+        if not title or len(title) > 200 or not description or len(description) > 8000:
+            raise HTTPException(422, "Provide a title (1–200 chars) and description (1–8000 chars).")
+        if category not in {"protocol", "data", "quality", "safety", "ethics", "other"}:
+            raise HTTPException(422, "Unsupported deviation category.")
+        if severity not in {"low", "medium", "high", "critical"}:
+            raise HTTPException(422, "Unsupported deviation severity.")
+        if len(impact) > 4000 or len(owner_label) > 120:
+            raise HTTPException(422, "Impact or owner label exceeds the allowed length.")
+        if artifact_id and not await database.fetch_one(artifacts.select(artifacts.c.id).where(
+            (artifacts.c.id == artifact_id) & (artifacts.c.project_id == project_id) &
+            (artifacts.c.user_id == uid))):
+            raise HTTPException(404, "Linked artifact not found in this project.")
+        if claim_id and not await database.fetch_one(claims.select(claims.c.id).where(
+            (claims.c.id == claim_id) & (claims.c.project_id == project_id) &
+            (claims.c.user_id == uid))):
+            raise HTTPException(404, "Linked claim not found in this project.")
+        now, deviation_id = datetime.now(timezone.utc), str(uuid.uuid4())
+        async with database.transaction():
+            await database.execute(deviations.insert().values(
+                id=deviation_id, project_id=project_id, user_id=uid, title=title,
+                category=category, severity=severity, description=description, impact=impact,
+                root_cause="", corrective_action="", status="open", owner_label=owner_label,
+                due_date=due_date, artifact_id=artifact_id, claim_id=claim_id,
+                created_at=now, updated_at=now))
+            await record_event(project_id, uid, "quality.deviation_created", "quality_deviation",
+                               deviation_id, {"category": category, "severity": severity,
+                                              "artifact_id": artifact_id, "claim_id": claim_id})
+        return {"id": deviation_id, "status": "open", "created_at": now.isoformat()}
+
+    @router.patch("/deviations/{deviation_id}")
+    async def update_deviation(project_id: int, deviation_id: str, payload: dict,
+                               user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        current = await database.fetch_one(deviations.select().where(
+            (deviations.c.id == deviation_id) & (deviations.c.project_id == project_id) &
+            (deviations.c.user_id == uid)))
+        if not current:
+            raise HTTPException(404, "Quality deviation not found.")
+        updates = {}
+        limits = {"title": 200, "description": 8000, "impact": 4000,
+                  "root_cause": 4000, "corrective_action": 4000, "owner_label": 120}
+        for field, maximum in limits.items():
+            if field in payload:
+                value = str(payload.get(field) or "").strip()
+                if field in {"title", "description"} and not value:
+                    raise HTTPException(422, f"{field} cannot be empty.")
+                if len(value) > maximum:
+                    raise HTTPException(422, f"{field} exceeds {maximum} characters.")
+                updates[field] = value
+        if "status" in payload:
+            value = str(payload.get("status") or "").strip()
+            if value not in {"open", "investigating", "corrective_action", "implemented", "verified", "closed"}:
+                raise HTTPException(422, "Unsupported deviation status.")
+            if value == "verified" and not str(payload.get("corrective_action", current["corrective_action"]) or "").strip():
+                raise HTTPException(422, "A corrective action must be documented before verification.")
+            updates["status"] = value
+        if "severity" in payload:
+            value = str(payload.get("severity") or "").strip()
+            if value not in {"low", "medium", "high", "critical"}:
+                raise HTTPException(422, "Unsupported deviation severity.")
+            updates["severity"] = value
+        if "due_date" in payload:
+            updates["due_date"] = _validated_due_date(payload.get("due_date"))
+        if not updates:
+            raise HTTPException(422, "Provide at least one supported deviation field.")
+        now = datetime.now(timezone.utc)
+        updates["updated_at"] = now
+        async with database.transaction():
+            result = await database.execute(deviations.update().where(
+                (deviations.c.id == deviation_id) & (deviations.c.project_id == project_id) &
+                (deviations.c.user_id == uid)).values(**updates))
+            if result == 0:
+                raise HTTPException(409, "Deviation changed concurrently. Reload and retry.")
+            await record_event(project_id, uid, "quality.deviation_updated", "quality_deviation",
+                               deviation_id, {"fields": sorted(k for k in updates if k != "updated_at")})
+        return {"id": deviation_id, "updated_at": now.isoformat(),
+                **{k: v for k, v in updates.items() if k != "updated_at"}}
 
     return router
