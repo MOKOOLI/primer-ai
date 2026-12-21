@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Language = "en" | "fa";
 type EvidenceType = "systematic" | "trial" | "observational" | "preclinical" | "invitro" | "review" | "guideline" | "other";
@@ -11,7 +11,7 @@ const evidenceLabels: Record<Language, Record<EvidenceType, string>> = {
 };
 const evidenceTypes: EvidenceType[] = ["systematic", "trial", "observational", "preclinical", "invitro", "review", "guideline", "other"];
 const makeCitation = (id: number): Citation => ({ id, reference: "", doi: "", year: "", evidence: "other", supports: "" });
-export function ScientificEvidenceChecker({ language = "en" }: { language?: Language }) {
+export function ScientificEvidenceChecker({ language = "en", onSummaryChange }: { language?: Language; onSummaryChange?: (value: string | null) => void }) {
   const fa = language === "fa";
   const [citations, setCitations] = useState<Citation[]>([makeCitation(1)]);
   const [reviewed, setReviewed] = useState(false);
@@ -31,6 +31,9 @@ export function ScientificEvidenceChecker({ language = "en" }: { language?: Lang
     return { id: item.id, missing, doiValid, yearValid };
   }), [citations, fa]);
   const ready = summary.filter((item) => item.missing.length === 0).length;
+  useEffect(() => {
+    onSummaryChange?.(JSON.stringify({ sourceRecords: citations.length, recordsWithCompleteBasicFields: ready, recordsNeedingAttention: citations.length - ready, reviewGenerated: reviewed, limitation: "Metadata and DOI/year format checks only; references, DOI existence, claim support and evidence quality are not verified." }));
+  }, [citations.length, onSummaryChange, ready, reviewed]);
   const update = (id: number, field: keyof Citation, value: string) => {
     setCitations((current) => current.map((item) => item.id === id ? { ...item, [field]: value } : item));
     setReviewed(false);
