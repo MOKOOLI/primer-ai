@@ -95,12 +95,11 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
         const base = `${apiBase}/bio/projects/${Number(selectedProject)}/research-core`;
         const listResponse = await fetch(`${base}/artifacts?limit=200&offset=0`, { headers });
         if (!listResponse.ok) throw new Error(t.loadDataError);
-        const listData = await listResponse.json() as { items?: Array<{ id: string }> };
-        const detailRows = await Promise.all((listData.items || []).map(async (item) => {
-          const response = await fetch(`${base}/artifacts/${encodeURIComponent(item.id)}`, { headers });
-          if (!response.ok) throw new Error(t.loadDataError);
-          return response.json() as Promise<{ id: string; title: string; artifact_type: ArtifactKind; external_ref?: string; versions?: Array<{ metadata?: Record<string, unknown>; version_number?: number }> }>;
-        }));
+        const listData = await listResponse.json() as { items?: Array<{
+          id: string; title: string; artifact_type: ArtifactKind; external_ref?: string;
+          latest_version?: { metadata?: Record<string, unknown>; version_number?: number };
+        }> };
+        const detailRows = listData.items || [];
         const lineageResponse = await fetch(`${base}/lineage`, { headers });
         if (!lineageResponse.ok) throw new Error(t.loadDataError);
         const lineageData = await lineageResponse.json() as { items?: Array<{ id: string; source_artifact_id: string; target_artifact_id: string; relationship: Edge["relationship"] }> };
@@ -109,7 +108,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
         let restoredManifest = { datasetVersion: "", protocolVersion: "", analysisMethod: "", software: "", parameters: "", outputReference: "", limitations: "" };
         let restoredManifestId = "";
         for (const row of detailRows) {
-          const latest = row.versions?.[0];
+          const latest = row.latest_version;
           const metadata = latest?.metadata || {};
           if (metadata.document_type === "reproducibility-manifest") {
             restoredManifest = {
