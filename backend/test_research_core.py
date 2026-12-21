@@ -1,9 +1,11 @@
 """Research Core integrity helpers: canonical hashes and lineage graph rules."""
 import unittest
+from datetime import datetime, timezone
 
 import sqlalchemy
+from fastapi import HTTPException
 
-from research_core import (validate_project_status_transition, next_review_status, MAX_METADATA_BYTES, _bounded_page, _canonical_json, _would_cycle, define_research_core_tables, _cockpit_next_actions, _record_to_dict)
+from research_core import (validate_project_status_transition, next_review_status, MAX_METADATA_BYTES, _bounded_page, _canonical_json, _would_cycle, define_research_core_tables, _cockpit_next_actions, _record_to_dict, create_research_core_router)
 
 
 class ProjectLifecycleTransitionTests(unittest.TestCase):
@@ -37,6 +39,107 @@ class PeerReviewWorkflowTests(unittest.TestCase):
             with self.subTest(current=current, event_type=event_type, decision=decision):
                 with self.assertRaises(ValueError):
                     next_review_status(current, event_type, decision)
+
+class _SyncSQLiteDatabaseAdapter:
+    """Small async-shaped adapter for exercising read-only router handlers on SQLite."""
+    def __init__(self, engine):
+        self.engine = engine
+
+    async def fetch_one(self, query):
+        with self.engine.connect() as connection:
+            return connection.execute(query).mappings().first()
+
+    async def fetch_all(self, query):
+        with self.engine.connect() as connection:
+            return connection.execute(query).mappings().all()
+
+
+class ProjectCockpitEndpointTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.metadata = sqlalchemy.MetaData()
+        self.projects = sqlalchemy.Table(
+            "bio_projects", self.metadata,
+            sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+            sqlalchemy.Column("user_id", sqlalchemy.Integer, nullable=False),
+        )
+        self.tables = define_research_core_tables(self.metadata)
+        self.engine = sqlalchemy.create_engine("sqlite:///:memory:")
+        self.metadata.create_all(self.engine)
+        with self.engine.begin() as connection:
+            connection.execute(self.projects.insert(), [
+                {"id": 10, "user_id": 7}, {"id": 20, "user_id": 8},
+            ])
+        self.database = _SyncSQLiteDatabaseAdapter(self.engine)
+        router = create_research_core_router(
+            database=self.database, tables=self.tables, projects_table=self.projects,
+            get_current_user=lambda: None,
+        )
+        route = next(route for route in router.routes if route.path.endswith("/cockpit"))
+        self.endpoint = route.endpoint
+
+    def tearDown(self):
+        self.engine.dispose()
+
+    async def test_cockpit_aggregates_persisted_project_records(self):
+        now = datetime(2026, 12, 21, tzinfo=timezone.utc)
+        with self.engine.begin() as connection:
+            connection.execute(self.tables["lifecycle"].insert().values(
+                project_id=10, user_id=7, status="active", updated_at=now, updated_by=7))
+            connection.execute(self.tables["artifacts"].insert(), [
+                {"id": "a1", "project_id": 10, "user_id": 7, "artifact_type": "dataset",
+                 "title": "Dataset", "external_ref": "", "created_at": now},
+                {"id": "a2", "project_id": 10, "user_id": 7, "artifact_type": "figure",
+                 "title": "Figure", "external_ref": "", "created_at": now},
+            ])
+            connection.execute(self.tables["reviews"].insert(), [
+                {"id": "r1", "project_id": 10, "user_id": 7, "title": "Methods",
+                 "scope": "", "status": "open", "created_at": now, "updated_at": now},
+                {"id": "r2", "project_id": 10, "user_id": 7, "title": "Results",
+                 "scope": "", "status": "responded", "created_at": now, "updated_at": now},
+                {"id": "r3", "project_id": 10, "user_id": 7, "title": "Old review",
+                 "scope": "", "status": "accepted", "created_at": now, "updated_at": now},
+            ])
+            connection.execute(self.tables["lineage"].insert().values(
+                id="edge1", project_id=10, user_id=7, source_artifact_id="a1",
+                target_artifact_id="a2", relationship="generated", created_at=now))
+            connection.execute(self.tables["audit"].insert().values(
+                id="event1", project_id=10, user_id=7, action="test.event",
+                target_type="artifact", target_id="a1", details_json='{"source":"test"}',
+                created_at=now))
+        result = await self.endpoint(project_id=10, user={"id": 7})
+        self.assertEqual(result["lifecycle"]["status"], "active")
+        self.assertEqual(result["artifacts"], {"total": 2, "by_type": {"dataset": 1, "figure": 1}})
+        self.assertEqual(result["reviews"]["total"], 3)
+        self.assertEqual(result["reviews"]["needs_attention"], 1)
+        self.assertEqual(result["reviews"]["awaiting_decision"], 1)
+        self.assertEqual(result["lineage"]["relationships"], 1)
+        self.assertEqual(result["audit"]["total"], 1)
+        self.assertEqual(result["audit"]["recent"][0]["details"], {"source": "test"})
+        self.assertIsNone(result["progress"]["percentage"])
+        self.assertEqual(result["progress"]["state"], "not_measured")
+
+    async def test_cockpit_is_owner_scoped_and_hides_other_users_projects(self):
+        with self.assertRaises(HTTPException) as raised:
+            await self.endpoint(project_id=20, user={"id": 7})
+        self.assertEqual(raised.exception.status_code, 404)
+
+    async def test_empty_project_reports_unknown_progress_and_first_artifact_action(self):
+        result = await self.endpoint(project_id=10, user={"id": 7})
+        self.assertEqual(result["lifecycle"]["status"], "draft")
+        self.assertEqual(result["artifacts"]["total"], 0)
+        self.assertEqual(result["progress"]["state"], "not_measured")
+        self.assertIsNone(result["progress"]["percentage"])
+        self.assertEqual(result["next_actions"][0]["key"], "register_first_artifact")
+
+    async def test_malformed_audit_details_are_returned_as_empty_object(self):
+        with self.engine.begin() as connection:
+            connection.execute(self.tables["audit"].insert().values(
+                id="broken", project_id=10, user_id=7, action="legacy.event",
+                target_type="project", target_id="10", details_json="{invalid",
+                created_at=datetime(2026, 12, 21, tzinfo=timezone.utc)))
+        result = await self.endpoint(project_id=10, user={"id": 7})
+        self.assertEqual(result["audit"]["recent"][0]["details"], {})
+
 
 class ProjectCockpitHelperTests(unittest.TestCase):
     def test_next_actions_are_deterministic_and_count_only_open_work(self):
