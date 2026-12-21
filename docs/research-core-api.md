@@ -23,7 +23,7 @@ Base path: `/bio/projects/{project_id}/research-core`
 GET /bio/projects/42/research-core/artifacts?artifact_type=dataset&q=RNA&limit=50&offset=0
 ```
 
-Artifact listing supports optional `artifact_type` and title substring `q` filters. The `limit` is clamped to 1–200 and `offset` to 0–1,000,000. Responses include `total`, `limit`, `offset` and `has_more`; use these fields to fetch subsequent pages. Version history has its own paginated endpoint with the same response shape. Audit listing supports pagination with a maximum page size of 500. Results are ordered newest-first, with stable ID tie-breakers where applicable.
+Artifact listing supports optional `artifact_type` and title substring `q` filters. The `limit` is clamped to 1–200 and `offset` to 0–1,000,000. Responses include `total`, `limit`, `offset` and `has_more`; use these fields to fetch subsequent pages. Each artifact list item also includes `latest_version` with its metadata, server content hash and an `integrity_verified` check, avoiding one detail request per artifact. Version history has its own paginated endpoint with the same response shape. Audit listing supports pagination with a maximum page size of 500. Results are ordered newest-first, with stable ID tie-breakers where applicable.
 
 ## Artifact creation
 
@@ -56,7 +56,7 @@ Artifact creation, version creation and lineage creation emit an audit event in 
 
 ## Current boundaries
 
-- The first release is **single-account project ownership**, reusing the existing authenticated BioAIFlow project model. It is not yet organization-level multi-tenant collaboration or role-based membership.
+- The first release is **single-account project ownership**, reusing the existing authenticated BioAIFlow project model. The bilingual registry can restore saved artifacts, latest metadata, lineage edges and the reproducibility manifest when an account project is selected. It is not yet organization-level multi-tenant collaboration or role-based membership.
 - Only structured metadata is stored. No binary uploads, raw sequencing files, patient records or confidential institutional files are supported.
 - The current schema uses additive SQLAlchemy `metadata.create_all` bootstrap, consistent with the existing application. It does not yet use a fully managed Alembic revision history.
 - Hashes are server-generated for metadata JSON, not uploaded files.
