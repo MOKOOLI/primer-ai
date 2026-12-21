@@ -182,20 +182,26 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         now = datetime.now(timezone.utc)
-        async with database.transaction():
-            if current_row:
-                result = await database.execute(lifecycle.update().where(
-                    (lifecycle.c.project_id == project_id) & (lifecycle.c.user_id == uid) &
-                    (lifecycle.c.status == expected)).values(
-                        status=requested, updated_at=now, updated_by=uid))
-                if result == 0:
-                    raise HTTPException(409, "Project status changed. Reload and retry.")
-            else:
-                await database.execute(lifecycle.insert().values(
-                    project_id=project_id, user_id=uid, status=requested,
-                    updated_at=now, updated_by=uid))
-            await record_event(project_id, uid, "project.status_changed", "project", str(project_id),
-                               {"from": current, "to": requested})
+        try:
+            async with database.transaction():
+                if current_row:
+                    result = await database.execute(lifecycle.update().where(
+                        (lifecycle.c.project_id == project_id) & (lifecycle.c.user_id == uid) &
+                        (lifecycle.c.status == expected)).values(
+                            status=requested, updated_at=now, updated_by=uid))
+                    if result == 0:
+                        raise HTTPException(409, "Project status changed. Reload and retry.")
+                else:
+                    await database.execute(lifecycle.insert().values(
+                        project_id=project_id, user_id=uid, status=requested,
+                        updated_at=now, updated_by=uid))
+                await record_event(project_id, uid, "project.status_changed", "project", str(project_id),
+                                   {"from": current, "to": requested})
+        except sqlalchemy.exc.IntegrityError as exc:
+            # Two first-time transitions can both observe the implicit draft state.
+            # The project_id primary key makes the losing insert a conflict; translate
+            # it into a retryable response instead of leaking a database error.
+            raise HTTPException(409, "Project status changed concurrently. Reload and retry.") from exc
         return {"project_id": project_id, "status": requested, "updated_at": now.isoformat()}
 
     @router.get("/artifacts")
