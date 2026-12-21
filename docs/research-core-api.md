@@ -16,6 +16,8 @@ Base path: `/bio/projects/{project_id}/research-core`
 | GET | `/lineage` | List project provenance edges |
 | POST | `/lineage` | Add a validated provenance relationship |
 | GET | `/audit` | Read the current account's project audit events with pagination |
+| GET | `/lifecycle` | Read the project lifecycle status (defaults to `draft`) |
+| POST | `/lifecycle` | Apply a validated status transition with optimistic concurrency |
 
 ## Listing and pagination
 
@@ -24,6 +26,26 @@ GET /bio/projects/42/research-core/artifacts?artifact_type=dataset&q=RNA&limit=5
 ```
 
 Artifact listing supports optional `artifact_type` and title substring `q` filters. The `limit` is clamped to 1–200 and `offset` to 0–1,000,000. Responses include `total`, `limit`, `offset` and `has_more`; use these fields to fetch subsequent pages. Each artifact list item also includes `latest_version` with its metadata, server content hash and an `integrity_verified` check, avoiding one detail request per artifact. Version history has its own paginated endpoint with the same response shape. Audit listing supports pagination with a maximum page size of 500. Results are ordered newest-first, with stable ID tie-breakers where applicable.
+
+## Project lifecycle
+
+The project lifecycle is stored in the additive `research_project_lifecycle_v1` table, separate from the legacy project dossier so existing projects are not rewritten. Projects without a lifecycle row are treated as `draft`.
+
+Read the current state:
+
+```http
+GET /bio/projects/42/research-core/lifecycle
+```
+
+Apply a transition by sending both the state observed by the client and the requested state:
+
+```json
+{ "expected_status": "draft", "status": "active" }
+```
+
+Allowed states: `draft`, `active`, `completed`, `archived`. Allowed transitions are draft → active/archived, active → completed/archived, completed → active/archived, and archived → draft. The `expected_status` field prevents a stale client from silently overwriting a newer state; stale updates return HTTP 409. Invalid transitions return HTTP 422. Every successful transition emits a `project.status_changed` audit event with the previous and requested status in the same transaction.
+
+This is a single-owner lifecycle, not a team approval workflow. A project status is an organizational tracking label and does not certify scientific quality, ethics approval, or regulatory readiness.
 
 ## Artifact creation
 
