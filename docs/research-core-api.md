@@ -129,6 +129,19 @@ Both the claim and artifact must belong to the authenticated user's requested pr
 
 **Scientific boundary:** a relationship is a provenance annotation, not an evidence appraisal. Linking an artifact never marks a claim as true, verified, peer-reviewed or publication-ready. The API returns `validation: "not_assessed"`; users must assess study design, bias, statistical validity, reproducibility and contradictory evidence separately. External references are not treated as verified evidence unless represented by a registered project artifact.
 
+## Quality deviations and corrective actions
+
+Project quality records capture protocol deviations, data-quality concerns, safety/ethics issues and other documented problems. These are project records, not regulatory CAPA certification.
+
+- `GET /deviations?limit=100&offset=0&status=open` lists records; status is optional.
+- `POST /deviations` creates a record with required `title` and `description`; optional `category` (`protocol`, `data`, `quality`, `safety`, `ethics`, `other`), `severity` (`low`, `medium`, `high`, `critical`), `impact`, `owner_label`, `due_date`, and project-local `artifact_id` / `claim_id`.
+- `PATCH /deviations/{deviation_id}` updates the description, impact, root cause, corrective action, owner, due date, severity and status.
+- Status flow values: `open`, `investigating`, `corrective_action`, `implemented`, `verified`, `closed`. Moving to `verified` requires a documented corrective action.
+
+Every route enforces project ownership. Linked artifacts and claims must belong to the same project. Updates and creation emit audit events. Deviation records are included in account privacy export and removed during project/account deletion.
+
+**Quality boundary:** status labels do not prove that a deviation has been resolved or that a corrective action is effective. Verification remains a human quality decision; the system records the decision and its documented rationale but does not certify compliance with GMP, GCP, ISO or other standards.
+
 ## Current boundaries
 
 - The first release is **single-account project ownership**, reusing the existing authenticated BioAIFlow project model. The bilingual registry can restore saved artifacts, latest metadata, lineage edges and the reproducibility manifest when an account project is selected. It is not yet organization-level multi-tenant collaboration or role-based membership.
