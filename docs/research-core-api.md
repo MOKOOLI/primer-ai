@@ -1,0 +1,67 @@
+# Research Core API — first persistent vertical slice
+
+All endpoints require a valid BioAIFlow bearer token. The caller must own the parent `/bio/projects/{project_id}` record. A missing or non-owned project returns 404 so project existence is not disclosed across accounts.
+
+Base path: `/bio/projects/{project_id}/research-core`
+
+## Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/artifacts` | List project artifacts |
+| POST | `/artifacts` | Create an artifact and immutable version 1 |
+| GET | `/artifacts/{artifact_id}` | Read artifact and its version history, including metadata hash verification |
+| POST | `/artifacts/{artifact_id}/versions` | Append a new metadata version |
+| GET | `/lineage` | List project provenance edges |
+| POST | `/lineage` | Add a validated provenance relationship |
+| GET | `/audit` | Read the current account's project audit events |
+
+## Artifact creation
+
+```json
+{
+  "artifact_type": "dataset",
+  "title": "RNA-seq count matrix",
+  "external_ref": "dataset-release-2026-01",
+  "metadata": {
+    "version": "1.2",
+    "source": "internal analysis pipeline",
+    "license": "CC-BY-4.0"
+  }
+}
+```
+
+Allowed types: `dataset`, `protocol`, `analysis`, `result`, `figure`, `table`, `manuscript`, `other`.
+
+Metadata must be a JSON object no larger than 256 KB. The server canonicalizes JSON and computes SHA-256. This hash verifies the stored metadata bytes; it does not verify the truth of the metadata or the contents of a referenced external file.
+
+## Versioning and lineage
+
+Versions are append-only through the API. Each new version receives a server-generated ID, monotonically increasing version number, timestamp, actor ID and content hash. No update or delete endpoint is exposed for artifact versions.
+
+Lineage relationships accept `derived`, `used`, `generated`, or `supports`. Both endpoint artifacts must belong to the same caller-owned project. Self-links, duplicate relationships and directed cycles are rejected.
+
+## Audit and privacy
+
+Artifact creation, version creation and lineage creation emit an audit event in the same database transaction. Audit events are readable but have no mutation endpoint. The existing account privacy export includes artifacts, versions, lineage and audit events. Project deletion and account deletion remove associated Research Core records in their existing transactional cleanup paths.
+
+## Current boundaries
+
+- The first release is **single-account project ownership**, reusing the existing authenticated BioAIFlow project model. It is not yet organization-level multi-tenant collaboration or role-based membership.
+- Only structured metadata is stored. No binary uploads, raw sequencing files, patient records or confidential institutional files are supported.
+- The current schema uses additive SQLAlchemy `metadata.create_all` bootstrap, consistent with the existing application. It does not yet use a fully managed Alembic revision history.
+- Hashes are server-generated for metadata JSON, not uploaded files.
+- Audit events are append-only through application routes, not a cryptographically tamper-evident ledger.
+- Concurrency on simultaneous version creation is guarded by a unique constraint; callers should retry a conflict.
+- Human review/approval status is not a digital signature or regulatory approval.
+
+## Smoke-test sequence
+
+1. Authenticate and create a parent project through `POST /bio/projects`.
+2. Create a dataset artifact and retain its returned ID.
+3. Append a second version with `POST /artifacts/{id}/versions`.
+4. Create a protocol artifact.
+5. Add a `derived` lineage edge from dataset to analysis/protocol as appropriate.
+6. Read the artifact and confirm the server reports `integrity_verified: true` for stored metadata.
+7. Read `/audit` and confirm the create/version/lineage events are present.
+8. Repeat the read with a different account and confirm the project is not accessible.
