@@ -1147,7 +1147,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             raise HTTPException(422, "Unsupported deviation severity.")
         if len(impact) > 4000 or len(owner_label) > 120:
             raise HTTPException(422, "Impact or owner label exceeds the allowed length.")
-        if artifact_id and not await database.fetch_one(artifacts.select(artifacts.c.id).where(
+        if artifact_id and not await database.fetch_one(sqlalchemy.select(artifacts.c.id).where(
             (artifacts.c.id == artifact_id) & (artifacts.c.project_id == project_id) &
             (artifacts.c.user_id == uid))):
             raise HTTPException(404, "Linked artifact not found in this project.")
