@@ -24,7 +24,7 @@ type Cockpit = {
   audit?: { total: number; recent?: Array<{ id: string; action: string; target_type: string; created_at: string | null }> };
   lifecycle?: { status: string };
   health?: { execution: string; quality: string; publication: string };
-  quality?: { total_deviations: number; active_deviations: number; critical_active: number; overdue_active: number };
+  quality?: { total_deviations: number; active_deviations: number; high_or_critical_active: number; critical_active: number; overdue_active: number };
   next_actions?: Array<{ key: string; priority: string; count: number; reason: string }>;
 };
 
@@ -279,7 +279,7 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
       "",
       "## Data quality and readiness",
       "- Execution health: unknown until dedicated evidence is recorded.",
-      `- Quality signal: ${safe(snapshot?.health?.quality || "unknown")}; active deviations: ${safe(snapshot?.quality?.active_deviations ?? 0)}; critical active: ${safe(snapshot?.quality?.critical_active ?? 0)}; overdue active: ${safe(snapshot?.quality?.overdue_active ?? 0)}.`,
+      `- Quality signal: ${safe(snapshot?.health?.quality || "unknown")}; active deviations: ${safe(snapshot?.quality?.active_deviations ?? 0)}; high/critical active: ${safe(snapshot?.quality?.high_or_critical_active ?? 0)}; overdue active: ${safe(snapshot?.quality?.overdue_active ?? 0)}.`,
       "- Publication readiness: unknown until publication evidence is recorded.",
       "- This report reflects persisted project records available at export time; it is not a scientific, regulatory or ethics approval.",
       "",
@@ -328,9 +328,10 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
             const label = status === "needs_attention" ? t("Needs attention", "نیازمند رسیدگی") : status === "recorded" ? t("Recorded; no active critical/overdue items", "ثبت‌شده؛ بدون مورد بحرانی/معوق فعال") : status === "not_assessed" ? t("Not assessed", "ارزیابی‌نشده") : t("Unknown — evidence not available", "نامشخص — شواهد در دسترس نیست");
             return <div key={key} className="flex items-center justify-between gap-3 border-b border-white/5 pb-2 last:border-0"><span className="text-sm text-slate-300">{t(key === "execution" ? "Execution" : key === "quality" ? "Quality" : "Publication", key === "execution" ? "اجرا" : key === "quality" ? "کیفیت" : "انتشار")}</span><span className="rounded-full border border-slate-400/20 px-2.5 py-1 text-[10px] font-bold text-slate-300">{label}</span></div>;
           })}
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <div className="rounded-xl bg-white/[.04] p-3"><p className="text-[10px] text-slate-400">{t("Active deviations", "انحرافات فعال")}</p><p className="mt-1 text-lg font-black">{snapshot?.quality?.active_deviations ?? 0}</p></div>
-            <div className="rounded-xl bg-white/[.04] p-3"><p className="text-[10px] text-slate-400">{t("Critical / overdue", "بحرانی / معوق")}</p><p className="mt-1 text-lg font-black text-amber-200">{(snapshot?.quality?.critical_active ?? 0) + (snapshot?.quality?.overdue_active ?? 0)}</p></div>
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            <div className="rounded-xl bg-white/[.04] p-3"><p className="text-[10px] text-slate-400">{t("Active", "فعال")}</p><p className="mt-1 text-lg font-black">{snapshot?.quality?.active_deviations ?? 0}</p></div>
+            <div className="rounded-xl bg-white/[.04] p-3"><p className="text-[10px] text-slate-400">{t("High / critical", "زیاد / بحرانی")}</p><p className="mt-1 text-lg font-black text-amber-200">{snapshot?.quality?.high_or_critical_active ?? 0}</p></div>
+            <div className="rounded-xl bg-white/[.04] p-3"><p className="text-[10px] text-slate-400">{t("Overdue", "معوق")}</p><p className="mt-1 text-lg font-black text-amber-200">{snapshot?.quality?.overdue_active ?? 0}</p></div>
           </div>
           <p className="text-[11px] leading-5 text-slate-500">{t("Quality status reflects recorded deviations only; it is not a compliance certification or a general quality rating.", "وضعیت کیفیت فقط بر پایه انحرافات ثبت‌شده است و گواهی انطباق یا ارزیابی جامع کیفیت محسوب نمی‌شود.")}</p>
         </div>
