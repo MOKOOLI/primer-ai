@@ -58,6 +58,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from pharma_module import create_pharma_router
 from orders_module import create_orders_router
 from bio_project_store import serialize_dossier, decode_dossier
+from research_core import define_research_core_tables, create_research_core_router
 try:  # optional modules: a failure here must never take the existing API down
     from bio_tools import create_bio_router
     from egress import build_egress
@@ -214,6 +215,9 @@ bio_projects_table = sqlalchemy.Table(
     sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
     sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
 )
+
+# Persistent Research Core tables share the existing account-scoped project database.
+research_core_tables = define_research_core_tables(metadata)
 
 auth_tokens = sqlalchemy.Table(
     "auth_tokens", metadata,
@@ -464,6 +468,13 @@ async def _user_from_token(token: str):
 
 async def get_current_user(token: str = Depends(oauth2_scheme)):
     return await _user_from_token(token)
+
+
+# Authenticated Research Core APIs; project ownership is checked on every request.
+app.include_router(create_research_core_router(
+    database=database, tables=research_core_tables,
+    projects_table=bio_projects_table, get_current_user=get_current_user,
+))
 
 
 try:
