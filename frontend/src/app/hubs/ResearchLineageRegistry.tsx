@@ -56,7 +56,8 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
   const [selectedProject, setSelectedProject] = useState("");
   const [accessToken, setAccessToken] = useState("");
   const [serverBusy, setServerBusy] = useState(false);
-  const [serverSaved, setServerSaved] = useState(false);\n  const [projectLoading, setProjectLoading] = useState(false);\n  const [manifestServerId, setManifestServerId] = useState("");
+  const [serverSaved, setServerSaved] = useState(false);
+  const [projectLoading, setProjectLoading] = useState(false);\n  const [manifestServerId, setManifestServerId] = useState("");
   const [serverMessage, setServerMessage] = useState("");
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
@@ -265,7 +266,8 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
             {serverBusy ? t.saving : serverSaved ? t.savedServer : t.saveServer}
           </button>
         </div>}
-        {projectLoading && <p role="status" className="mt-2 text-sm text-sky-950">{t.loadingProject}</p>}\n        {serverMessage && <p role="status" className="mt-2 text-sm text-sky-950">{serverMessage}</p>}
+        {projectLoading && <p role="status" className="mt-2 text-sm text-sky-950">{t.loadingProject}</p>}
+        {serverMessage && <p role="status" className="mt-2 text-sm text-sky-950">{serverMessage}</p>}
         <p className="mt-2 text-xs leading-6 text-slate-600">{t.serverHint}</p>
       </div>
 
