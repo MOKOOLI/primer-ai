@@ -18,6 +18,10 @@ Base path: `/bio/projects/{project_id}/research-core`
 | GET | `/audit` | Read the current account's project audit events with pagination |
 | GET | `/lifecycle` | Read the project lifecycle status (defaults to `draft`) |
 | POST | `/lifecycle` | Apply a validated status transition with optimistic concurrency |
+| GET | `/reviews` | List project-scoped review cycles |
+| POST | `/reviews` | Create a review cycle |
+| GET | `/reviews/{review_id}` | Read a review cycle and its paginated event history |
+| POST | `/reviews/{review_id}/events` | Append a comment, author response or decision |
 
 ## Listing and pagination
 
@@ -46,6 +50,30 @@ Apply a transition by sending both the state observed by the client and the requ
 Allowed states: `draft`, `active`, `completed`, `archived`. Allowed transitions are draft → active/archived, active → completed/archived, completed → active/archived, and archived → draft. The `expected_status` field prevents a stale client from silently overwriting a newer state; stale updates return HTTP 409. Invalid transitions return HTTP 422. Every successful transition emits a `project.status_changed` audit event with the previous and requested status in the same transaction.
 
 This is a single-owner lifecycle, not a team approval workflow. A project status is an organizational tracking label and does not certify scientific quality, ethics approval, or regulatory readiness.
+
+## Peer-review tracking (single-owner workflow)
+
+Create a review cycle for a manuscript, protocol, analysis, dataset or other project artifact:
+
+```http
+POST /bio/projects/42/research-core/reviews
+```
+
+```json
+{ "title": "Manuscript methods review", "scope": "Review the methods and statistical reporting sections." }
+```
+
+List cycles with bounded pagination using `GET /reviews?limit=50&offset=0`. Read a cycle and its chronological event history with `GET /reviews/{review_id}?limit=100&offset=0`.
+
+Append events to `POST /reviews/{review_id}/events`:
+
+- Reviewer comment: `{"event_type":"reviewer_comment","content":"Clarify the inclusion criteria.","section_ref":"Methods / Participants","severity":"medium"}`
+- Author response: `{"event_type":"author_response","content":"We added the prespecified inclusion criteria to Methods."}`
+- Decision: `{"event_type":"decision","decision":"revision_required","content":"Please address the outstanding methods comments."}`
+
+Event types are `reviewer_comment`, `author_response` and `decision`. Decisions are `revision_required`, `accepted` or `closed`. The status is derived server-side: `open`, `responded`, `revision_required`, `accepted` or `closed`. Accepted and closed cycles are terminal. Comments are limited to 8,000 characters; section references to 200 characters. Each event is append-only through the API and emits a project audit event in the same transaction. Concurrent stale updates return HTTP 409.
+
+**Important boundary:** this is an internal, single-account review log. It does not invite or authenticate external reviewers, provide blind review, enforce reviewer/author roles, send invitations or certify scientific quality. The current authenticated project owner is the actor recorded for all events. Do not store patient identifiers, confidential records or unpublished sensitive data.
 
 ## Artifact creation
 
