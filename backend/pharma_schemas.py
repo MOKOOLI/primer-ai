@@ -62,7 +62,7 @@ class ProjectCreate(BaseModel):
 
 
 class LibraryItemCreate(BaseModel):
-    kind: Literal["drug", "target", "disease", "pathway", "trial", "publication", "patent", "company_watchlist"]
+    kind: Literal["drug", "target", "disease", "pathway", "trial", "publication", "patent", "company_watchlist", "company_watchlist_scan"]
     source_id: str = Field(min_length=1, max_length=200)
     title: str = Field(min_length=1, max_length=500)
     summary: str = Field("", max_length=2000)
