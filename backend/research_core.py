@@ -1,0 +1,260 @@
+"""Persistent, account-scoped research artifacts, immutable versions and provenance.
+
+This is a first vertical slice built on the existing BioAIFlow account/project model.
+It deliberately stores structured metadata only; binary files and patient data are
+out of scope until a separately secured object-storage policy exists.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+import sqlalchemy
+from fastapi import APIRouter, Depends, HTTPException
+
+
+ARTIFACT_TYPES = {"dataset", "protocol", "analysis", "result", "figure", "table", "manuscript", "other"}
+RELATIONSHIPS = {"derived", "used", "generated", "supports"}
+MAX_METADATA_BYTES = 256_000
+
+
+def define_research_core_tables(metadata: sqlalchemy.MetaData) -> dict[str, sqlalchemy.Table]:
+    """Attach additive Research Core tables to the application's existing metadata."""
+    artifacts = sqlalchemy.Table(
+        "research_artifacts_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("artifact_type", sqlalchemy.String(24), nullable=False),
+        sqlalchemy.Column("title", sqlalchemy.String(200), nullable=False),
+        sqlalchemy.Column("external_ref", sqlalchemy.String(255), nullable=False, default=""),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
+    versions = sqlalchemy.Table(
+        "research_artifact_versions_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("artifact_id", sqlalchemy.String(36), index=True, nullable=False),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("version_number", sqlalchemy.Integer, nullable=False),
+        sqlalchemy.Column("metadata_json", sqlalchemy.Text, nullable=False),
+        sqlalchemy.Column("content_hash", sqlalchemy.String(64), nullable=False),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("created_by", sqlalchemy.Integer, nullable=False),
+        sqlalchemy.UniqueConstraint("artifact_id", "version_number", name="uq_research_artifact_version"),
+    )
+    lineage = sqlalchemy.Table(
+        "research_lineage_edges_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("source_artifact_id", sqlalchemy.String(36), nullable=False),
+        sqlalchemy.Column("target_artifact_id", sqlalchemy.String(36), nullable=False),
+        sqlalchemy.Column("relationship", sqlalchemy.String(24), nullable=False),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.UniqueConstraint("project_id", "source_artifact_id", "target_artifact_id", "relationship",
+                                    name="uq_research_lineage_edge"),
+    )
+    audit = sqlalchemy.Table(
+        "research_audit_events_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("action", sqlalchemy.String(48), nullable=False),
+        sqlalchemy.Column("target_type", sqlalchemy.String(32), nullable=False),
+        sqlalchemy.Column("target_id", sqlalchemy.String(64), nullable=False),
+        sqlalchemy.Column("details_json", sqlalchemy.Text, nullable=False, default="{}"),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
+    return {"artifacts": artifacts, "versions": versions, "lineage": lineage, "audit": audit}
+
+
+def _canonical_json(value: Any) -> tuple[str, str]:
+    if not isinstance(value, dict):
+        raise ValueError("metadata must be a JSON object")
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    if len(encoded.encode("utf-8")) > MAX_METADATA_BYTES:
+        raise ValueError("metadata exceeds the 256 KB limit")
+    return encoded, hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _would_cycle(edges: list[dict], source: str, target: str) -> bool:
+    graph: dict[str, list[str]] = {}
+    for edge in edges:
+        graph.setdefault(str(edge["source_artifact_id"]), []).append(str(edge["target_artifact_id"]))
+    graph.setdefault(source, []).append(target)
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
+    def visit(node: str) -> bool:
+        if node in visiting:
+            return True
+        if node in visited:
+            return False
+        visiting.add(node)
+        for child in graph.get(node, []):
+            if visit(child):
+                return True
+        visiting.remove(node)
+        visited.add(node)
+        return False
+
+    return any(visit(node) for node in graph)
+
+
+def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table],
+                                projects_table: sqlalchemy.Table, get_current_user) -> APIRouter:
+    router = APIRouter(prefix="/bio/projects/{project_id}/research-core", tags=["Research Core"])
+    artifacts, versions, lineage, audit = (tables[k] for k in ("artifacts", "versions", "lineage", "audit"))
+
+    async def owned_project(project_id: int, user: dict):
+        row = await database.fetch_one(sqlalchemy.select(projects_table.c.id).where(
+            (projects_table.c.id == project_id) & (projects_table.c.user_id == user["id"])))
+        if not row:
+            raise HTTPException(404, "Research project not found.")
+        return int(user["id"])
+
+    async def record_event(project_id: int, user_id: int, action: str,
+                           target_type: str, target_id: str, details: dict | None = None):
+        encoded = json.dumps(details or {}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        await database.execute(audit.insert().values(
+            id=str(uuid.uuid4()), project_id=project_id, user_id=user_id, action=action,
+            target_type=target_type, target_id=target_id, details_json=encoded,
+            created_at=datetime.now(timezone.utc)))
+
+    @router.get("/artifacts")
+    async def list_artifacts(project_id: int, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        rows = await database.fetch_all(artifacts.select().where(
+            (artifacts.c.project_id == project_id) & (artifacts.c.user_id == uid)
+        ).order_by(artifacts.c.created_at.desc()).limit(500))
+        return {"items": [{**dict(row), "created_at": str(row["created_at"])} for row in rows]}
+
+    @router.post("/artifacts", status_code=201)
+    async def create_artifact(project_id: int, payload: dict, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        kind = str(payload.get("artifact_type") or "").strip()
+        title = str(payload.get("title") or "").strip()
+        external_ref = str(payload.get("external_ref") or "").strip()
+        if kind not in ARTIFACT_TYPES:
+            raise HTTPException(422, "Unsupported artifact_type.")
+        if not title or len(title) > 200 or len(external_ref) > 255:
+            raise HTTPException(422, "Provide a title (1–200 characters) and a valid external_ref.")
+        try:
+            encoded, digest = _canonical_json(payload.get("metadata", {}))
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+        now, artifact_id, version_id = datetime.now(timezone.utc), str(uuid.uuid4()), str(uuid.uuid4())
+        async with database.transaction():
+            await database.execute(artifacts.insert().values(
+                id=artifact_id, project_id=project_id, user_id=uid, artifact_type=kind,
+                title=title, external_ref=external_ref, created_at=now))
+            await database.execute(versions.insert().values(
+                id=version_id, artifact_id=artifact_id, project_id=project_id, user_id=uid,
+                version_number=1, metadata_json=encoded, content_hash=digest,
+                created_at=now, created_by=uid))
+            await record_event(project_id, uid, "artifact.created", "artifact", artifact_id,
+                               {"artifact_type": kind, "version": 1, "content_hash": digest})
+        return {"id": artifact_id, "version_id": version_id, "version": 1,
+                "content_hash": digest, "created_at": now.isoformat()}
+
+    @router.get("/artifacts/{artifact_id}")
+    async def get_artifact(project_id: int, artifact_id: str, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        row = await database.fetch_one(artifacts.select().where(
+            (artifacts.c.id == artifact_id) & (artifacts.c.project_id == project_id) &
+            (artifacts.c.user_id == uid)))
+        if not row:
+            raise HTTPException(404, "Research artifact not found.")
+        item = dict(row)
+        item["created_at"] = str(item["created_at"])
+        version_rows = await database.fetch_all(versions.select().where(
+            (versions.c.artifact_id == artifact_id) & (versions.c.project_id == project_id)
+        ).order_by(versions.c.version_number.desc()).limit(100))
+        item["versions"] = []
+        for version in version_rows:
+            entry = dict(version)
+            encoded = entry.pop("metadata_json")
+            entry["metadata"] = json.loads(encoded)
+            entry["integrity_verified"] = hashlib.sha256(encoded.encode("utf-8")).hexdigest() == entry["content_hash"]
+            entry["created_at"] = str(entry["created_at"])
+            item["versions"].append(entry)
+        return item
+
+    @router.post("/artifacts/{artifact_id}/versions", status_code=201)
+    async def add_artifact_version(project_id: int, artifact_id: str, payload: dict,
+                                   user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        artifact = await database.fetch_one(artifacts.select().where(
+            (artifacts.c.id == artifact_id) & (artifacts.c.project_id == project_id) &
+            (artifacts.c.user_id == uid)))
+        if not artifact:
+            raise HTTPException(404, "Research artifact not found.")
+        try:
+            encoded, digest = _canonical_json(payload.get("metadata", {}))
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+        now, version_id = datetime.now(timezone.utc), str(uuid.uuid4())
+        async with database.transaction():
+            latest = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.max(versions.c.version_number)).where(
+                versions.c.artifact_id == artifact_id))
+            number = int(latest[0] or 0) + 1
+            await database.execute(versions.insert().values(
+                id=version_id, artifact_id=artifact_id, project_id=project_id, user_id=uid,
+                version_number=number, metadata_json=encoded, content_hash=digest,
+                created_at=now, created_by=uid))
+            await record_event(project_id, uid, "artifact.version_created", "artifact_version", version_id,
+                               {"artifact_id": artifact_id, "version": number, "content_hash": digest})
+        return {"id": version_id, "artifact_id": artifact_id, "version": number,
+                "content_hash": digest, "created_at": now.isoformat()}
+
+    @router.get("/lineage")
+    async def list_lineage(project_id: int, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        rows = await database.fetch_all(lineage.select().where(
+            (lineage.c.project_id == project_id) & (lineage.c.user_id == uid)
+        ).order_by(lineage.c.created_at.asc()).limit(2000))
+        return {"items": [{**dict(row), "created_at": str(row["created_at"])} for row in rows]}
+
+    @router.post("/lineage", status_code=201)
+    async def create_lineage(project_id: int, payload: dict, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        source, target = str(payload.get("source_artifact_id") or ""), str(payload.get("target_artifact_id") or "")
+        relation = str(payload.get("relationship") or "")
+        if not source or not target or source == target or relation not in RELATIONSHIPS:
+            raise HTTPException(422, "Provide distinct artifact IDs and a supported relationship.")
+        ids = await database.fetch_all(artifacts.select(artifacts.c.id).where(
+            (artifacts.c.project_id == project_id) & (artifacts.c.user_id == uid) &
+            artifacts.c.id.in_([source, target])))
+        if {str(row[0]) for row in ids} != {source, target}:
+            raise HTTPException(404, "Both artifacts must belong to this project.")
+        existing = await database.fetch_all(lineage.select().where(lineage.c.project_id == project_id))
+        edges = [dict(row) for row in existing]
+        if any(e["source_artifact_id"] == source and e["target_artifact_id"] == target and e["relationship"] == relation for e in edges):
+            raise HTTPException(409, "This lineage relationship already exists.")
+        if _would_cycle(edges, source, target):
+            raise HTTPException(422, "This relationship would create a directed lineage cycle.")
+        now, edge_id = datetime.now(timezone.utc), str(uuid.uuid4())
+        async with database.transaction():
+            await database.execute(lineage.insert().values(
+                id=edge_id, project_id=project_id, user_id=uid, source_artifact_id=source,
+                target_artifact_id=target, relationship=relation, created_at=now))
+            await record_event(project_id, uid, "lineage.created", "lineage_edge", edge_id,
+                               {"source": source, "target": target, "relationship": relation})
+        return {"id": edge_id, "created_at": now.isoformat()}
+
+    @router.get("/audit")
+    async def list_audit_events(project_id: int, limit: int = 100, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        limit = max(1, min(limit, 500))
+        rows = await database.fetch_all(audit.select().where(
+            (audit.c.project_id == project_id) & (audit.c.user_id == uid)
+        ).order_by(audit.c.created_at.desc()).limit(limit))
+        return {"items": [{**{k: v for k, v in dict(row).items() if k != "details_json"},
+                           "details": json.loads(row["details_json"]),
+                           "created_at": str(row["created_at"])} for row in rows]}
+
+    return router
