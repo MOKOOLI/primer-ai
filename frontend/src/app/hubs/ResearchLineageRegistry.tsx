@@ -22,7 +22,8 @@ const copy = {
     manifest: "Reproducibility manifest", datasetVersion: "Dataset version / identifier", protocolVersion: "Protocol / SOP version", analysisMethod: "Analysis method", software: "Software and version", parameters: "Key parameters / configuration", outputReference: "Output identifier / hash", limitations: "Limitations and deviations",
     coverage: "Metadata coverage", documented: "documented", export: "Download manifest JSON", clear: "Clear registry",
     checks: "Integrity checks", noErrors: "No structural issues detected in the current registry.", cycle: "Lineage cycle detected", duplicate: "Duplicate relationship detected", missing: "Relationship points to a missing artifact", self: "An artifact cannot reference itself",
-    note: "This is a browser-session planning registry, not a secure repository, immutable audit trail or validated electronic laboratory notebook. Metadata coverage measures documentation presence only; it does not prove scientific validity, data integrity or independent reproducibility. Do not enter patient identifiers, confidential data, credentials or sensitive unpublished content."
+    project: "Save to an existing account project", chooseProject: "Choose a project", signIn: "Sign in to enable server storage.", loadError: "Could not load your projects.", saveServer: "Save to project database", savedServer: "Saved to your account project", saving: "Saving…", serverError: "Server save failed.", noProject: "Create a project first in your BioAIFlow workspace.", serverHint: "Server storage creates versioned records and audit events. This sends the metadata shown above; do not include patient identifiers or confidential information.",
+    note: "The server registry stores structured metadata in your authenticated BioAIFlow project. Binary files are not uploaded. Artifact versions are append-only through this API; approval labels remain user-entered and are not authenticated signatures. Metadata coverage does not prove scientific validity or independent reproducibility. Do not enter patient identifiers, confidential data, credentials or sensitive unpublished content."
   },
   fa: {
     eyebrow: "رهگیری پروژه · بازتولیدپذیری · منشأ نتایج",
@@ -36,7 +37,8 @@ const copy = {
     manifest: "شناسنامه بازتولیدپذیری", datasetVersion: "نسخه / شناسه مجموعه‌داده", protocolVersion: "نسخه پروتکل / SOP", analysisMethod: "روش تحلیل", software: "نرم‌افزار و نسخه", parameters: "پارامترها / تنظیمات کلیدی", outputReference: "شناسه خروجی / هش", limitations: "محدودیت‌ها و انحرافات",
     coverage: "پوشش فراداده", documented: "مورد مستند", export: "دریافت شناسنامه JSON", clear: "پاک‌کردن ثبت",
     checks: "کنترل‌های یکپارچگی", noErrors: "در ساختار فعلی ثبت، مشکل ساختاری شناسایی نشد.", cycle: "در گراف منشأ، چرخه شناسایی شد", duplicate: "ارتباط تکراری ثبت شده است", missing: "ارتباط به مستند ناموجود اشاره می‌کند", self: "یک مستند نمی‌تواند به خودش ارجاع دهد",
-    note: "این ابزار یک ثبت‌کننده موقت در نشست مرورگر است، نه مخزن امن، ردپای ممیزی تغییرناپذیر یا دفترچه آزمایشگاهی الکترونیکی معتبر. پوشش فراداده فقط وجود اطلاعات را می‌سنجد و اعتبار علمی، یکپارچگی داده یا بازتولید مستقل را اثبات نمی‌کند. شناسه بیمار، داده محرمانه، گذرواژه یا محتوای حساس منتشرنشده وارد نکنید."
+    project: "ذخیره در پرونده موجود حساب کاربری", chooseProject: "انتخاب پرونده", signIn: "برای ذخیره‌سازی پایدار وارد حساب شوید.", loadError: "دریافت فهرست پرونده‌ها ناموفق بود.", saveServer: "ذخیره در پایگاه داده پرونده", savedServer: "در پرونده حساب شما ذخیره شد", saving: "در حال ذخیره…", serverError: "ذخیره‌سازی روی سرور ناموفق بود.", noProject: "ابتدا در فضای کار BioAIFlow یک پرونده ایجاد کنید.", serverHint: "ذخیره‌سازی سرور، مستندات نسخه‌بندی‌شده و رویدادهای ممیزی ایجاد می‌کند. فقط فراداده نمایش‌داده‌شده ارسال می‌شود؛ شناسه بیمار یا اطلاعات محرمانه وارد نکنید.",
+    note: "ثبت سرور، فراداده ساختاریافته را در پرونده احراز هویت‌شده BioAIFlow ذخیره می‌کند؛ فایل باینری بارگذاری نمی‌شود. نسخه‌های مستندات از طریق این API فقط افزایشی هستند؛ برچسب تأیید همچنان ورودی کاربر است و امضای معتبر محسوب نمی‌شود. پوشش فراداده اعتبار علمی یا بازتولید مستقل را اثبات نمی‌کند. شناسه بیمار، داده محرمانه، گذرواژه یا محتوای حساس منتشرنشده وارد نکنید."
   }
 } as const;
 
@@ -50,6 +52,28 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
   const [sourceId, setSourceId] = useState("");
   const [targetId, setTargetId] = useState("");
   const [relationship, setRelationship] = useState<"derived" | "used" | "generated" | "supports">("derived");
+  const [projects, setProjects] = useState<Array<{ id: number; title: string }>>([]);
+  const [selectedProject, setSelectedProject] = useState("");
+  const [accessToken, setAccessToken] = useState("");
+  const [serverBusy, setServerBusy] = useState(false);
+  const [serverSaved, setServerSaved] = useState(false);
+  const [serverMessage, setServerMessage] = useState("");
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
+
+  useEffect(() => {
+    const token = window.sessionStorage.getItem("token") || "";
+    setAccessToken(token);
+    if (!token) return;
+    fetch(`${apiBase}/bio/projects`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(t.loadError);
+        const data = await response.json() as { projects?: Array<{ id: number; title: string }> };
+        setProjects(Array.isArray(data.projects) ? data.projects : []);
+      })
+      .catch(() => setServerMessage(t.loadError));
+  }, [apiBase, t.loadError]);
+
+  useEffect(() => { setServerSaved(false); }, [artifacts, edges, draft]);
 
   const errors = useMemo(() => validateArtifactGraph(artifacts, edges), [artifacts, edges]);
   const coverage = useMemo(() => calculateReproducibilityCoverage(draft), [draft]);
@@ -79,6 +103,52 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
     if (validateArtifactGraph(artifacts, next).length) return;
     setEdges(next);
   };
+  const persistToServer = async () => {
+    if (!accessToken || !selectedProject || errors.length || serverSaved) return;
+    const projectId = Number(selectedProject);
+    if (!Number.isInteger(projectId) || projectId <= 0) return;
+    setServerBusy(true); setServerMessage("");
+    try {
+      const headers = { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" };
+      const idMap = new Map<string, string>();
+      for (const item of artifacts) {
+        if (!item.title.trim()) continue;
+        const response = await fetch(`${apiBase}/bio/projects/${projectId}/research-core/artifacts`, {
+          method: "POST", headers,
+          body: JSON.stringify({
+            artifact_type: item.kind, title: item.title.trim(), external_ref: item.reference,
+            metadata: { local_version: item.version, source: item.source, documentation_status: item.status }
+          })
+        });
+        const data = await response.json().catch(() => ({})) as { id?: string; detail?: string };
+        if (!response.ok || !data.id) throw new Error(data.detail || t.serverError);
+        idMap.set(item.id, data.id);
+      }
+      if (coverage.documented > 0) {
+        const response = await fetch(`${apiBase}/bio/projects/${projectId}/research-core/artifacts`, {
+          method: "POST", headers,
+          body: JSON.stringify({ artifact_type: "analysis", title: fa ? "شناسنامه بازتولیدپذیری" : "Reproducibility manifest",
+            metadata: { ...draft, metadata_coverage: coverage, document_type: "reproducibility-manifest" } })
+        });
+        const data = await response.json().catch(() => ({})) as { detail?: string };
+        if (!response.ok) throw new Error(data.detail || t.serverError);
+      }
+      for (const edge of edges) {
+        const source = idMap.get(edge.sourceId), target = idMap.get(edge.targetId);
+        if (!source || !target) continue;
+        const response = await fetch(`${apiBase}/bio/projects/${projectId}/research-core/lineage`, {
+          method: "POST", headers,
+          body: JSON.stringify({ source_artifact_id: source, target_artifact_id: target, relationship: edge.relationship })
+        });
+        const data = await response.json().catch(() => ({})) as { detail?: string };
+        if (!response.ok) throw new Error(data.detail || t.serverError);
+      }
+      setServerSaved(true);
+      setServerMessage(t.savedServer);
+    } catch (error) {
+      setServerMessage(error instanceof Error ? error.message : t.serverError);
+    } finally { setServerBusy(false); }
+  };
   const exportManifest = () => {
     const payload = { schemaVersion: "1.0", documentType: "research-lineage-and-reproducibility-manifest", exportedAt: new Date().toISOString(), artifacts, relationships: edges, reproducibility: draft, metadataCoverage: coverage, integrityIssues: errors, limitations: ["Browser-session state only; not persisted to a server.", "Metadata coverage is not evidence of scientific validity or successful replication.", "Human approval labels are user-entered and are not authenticated signatures.", "Do not store patient identifiers or confidential records."] };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" }));
@@ -92,6 +162,22 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       <p className="text-[10px] font-bold uppercase tracking-[.18em] text-sky-700">{t.eyebrow}</p>
       <h2 id="research-lineage-title" className="mt-2 text-2xl font-black text-[#102b3b] md:text-3xl">{t.title}</h2>
       <p className="mt-3 text-sm leading-8 text-slate-600">{t.intro}</p>
+
+      <div className="mt-6 rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
+        <h3 className="font-extrabold text-[#102b3b]">{t.project}</h3>
+        {!accessToken ? <p className="mt-2 text-sm text-slate-600">{t.signIn}</p> : projects.length === 0 ? <p className="mt-2 text-sm text-slate-600">{t.noProject}</p> : <div className="mt-3 flex flex-wrap gap-3">
+          <select aria-label={t.chooseProject} value={selectedProject} onChange={(event) => { setSelectedProject(event.target.value); setServerSaved(false); }} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+            <option value="">{t.chooseProject}</option>
+            {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
+          </select>
+          <button type="button" disabled={!selectedProject || serverBusy || serverSaved || errors.length > 0 || artifacts.every((item) => !item.title.trim()) && coverage.documented === 0}
+            onClick={persistToServer} className="rounded-xl bg-sky-900 px-4 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+            {serverBusy ? t.saving : serverSaved ? t.savedServer : t.saveServer}
+          </button>
+        </div>}
+        {serverMessage && <p role="status" className="mt-2 text-sm text-sky-950">{serverMessage}</p>}
+        <p className="mt-2 text-xs leading-6 text-slate-600">{t.serverHint}</p>
+      </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-lg font-extrabold text-[#102b3b]">{t.artifacts}</h3>
