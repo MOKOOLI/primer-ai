@@ -37,3 +37,9 @@ test("Persian Markdown labels and empty history are supported", () => {
   assert.match(output, /گزارش بازبینی علمی/);
   assert.match(output, /رویدادی ثبت نشده است/);
 });
+
+test("CSV export neutralizes spreadsheet formula prefixes", () => {
+  const malicious = [{ ...events[0], content: "=HYPERLINK(\"https://example.invalid\",\"open\")" }];
+  const output = buildPeerReviewCsv(review, malicious);
+  assert.match(output, /"'=HYPERLINK\(/);
+});
