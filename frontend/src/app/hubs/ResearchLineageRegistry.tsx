@@ -6,7 +6,7 @@ import { calculateReproducibilityCoverage, validateArtifactGraph, type LineageEd
 type Language = "en" | "fa";
 type ArtifactKind = "dataset" | "protocol" | "analysis" | "result" | "figure" | "table" | "manuscript" | "other";
 type Artifact = { id: string; title: string; kind: ArtifactKind; version: string; source: string; reference: string; status: "recorded" | "reviewed" | "approved" };
-type Edge = LineageEdge & { id: string };
+type Edge = Omit<LineageEdge, "relationship"> & { id: string; relationship: "derived" | "used" | "generated" | "supports" };
 const kinds: ArtifactKind[] = ["dataset", "protocol", "analysis", "result", "figure", "table", "manuscript", "other"];
 
 const copy = {
@@ -86,7 +86,6 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const kindLabel = (kind: ArtifactKind) => ({ dataset: fa ? "مجموعه‌داده" : "Dataset", protocol: fa ? "پروتکل / SOP" : "Protocol / SOP", analysis: fa ? "تحلیل" : "Analysis", result: fa ? "نتیجه" : "Result", figure: fa ? "شکل" : "Figure", table: fa ? "جدول" : "Table", manuscript: fa ? "مقاله" : "Manuscript", other: fa ? "سایر" : "Other" })[kind];
-  const relationshipLabel = (value: typeof relationship) => t[value];
 
   return (
     <section dir={fa ? "rtl" : "ltr"} lang={fa ? "fa" : "en"} className="rounded-3xl border border-sky-200 bg-white p-5 shadow-sm md:p-8" aria-labelledby="research-lineage-title">
