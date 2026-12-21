@@ -3,7 +3,7 @@ import unittest
 
 import sqlalchemy
 
-from research_core import validate_project_status_transition, MAX_METADATA_BYTES, _bounded_page, _canonical_json, _would_cycle, define_research_core_tables
+from research_core import validate_project_status_transition, next_review_status, MAX_METADATA_BYTES, _bounded_page, _canonical_json, _would_cycle, define_research_core_tables
 
 
 class ProjectLifecycleTransitionTests(unittest.TestCase):
@@ -21,6 +21,22 @@ class ProjectLifecycleTransitionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_project_status_transition(current, requested)
 
+
+class PeerReviewWorkflowTests(unittest.TestCase):
+    def test_review_event_status_transitions(self):
+        self.assertEqual(next_review_status("open", "reviewer_comment"), "open")
+        self.assertEqual(next_review_status("open", "author_response"), "responded")
+        self.assertEqual(next_review_status("responded", "reviewer_comment"), "open")
+        self.assertEqual(next_review_status("open", "decision", "revision_required"), "revision_required")
+        self.assertEqual(next_review_status("revision_required", "author_response"), "responded")
+        self.assertEqual(next_review_status("responded", "decision", "accepted"), "accepted")
+        self.assertEqual(next_review_status("open", "decision", "closed"), "closed")
+
+    def test_review_rejects_invalid_decisions_and_terminal_events(self):
+        for current, event_type, decision in (("open", "decision", None), ("open", "decision", "unknown"), ("accepted", "author_response", None), ("closed", "reviewer_comment", None), ("unknown", "author_response", None)):
+            with self.subTest(current=current, event_type=event_type, decision=decision):
+                with self.assertRaises(ValueError):
+                    next_review_status(current, event_type, decision)
 
 class ResearchCoreTests(unittest.TestCase):
     def test_canonical_json_is_order_independent_and_hashes_content(self):
