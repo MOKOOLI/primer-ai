@@ -172,9 +172,34 @@ def define_research_core_tables(metadata: sqlalchemy.MetaData) -> dict[str, sqla
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
         sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), nullable=False),
     )
+    claims = sqlalchemy.Table(
+        "research_project_claims_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("claim_text", sqlalchemy.Text, nullable=False),
+        sqlalchemy.Column("claim_type", sqlalchemy.String(40), nullable=False, default="general"),
+        sqlalchemy.Column("status", sqlalchemy.String(24), nullable=False, default="draft"),
+        sqlalchemy.Column("section_ref", sqlalchemy.String(200), nullable=False, default=""),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
+    claim_evidence = sqlalchemy.Table(
+        "research_claim_evidence_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("claim_id", sqlalchemy.String(36), index=True, nullable=False),
+        sqlalchemy.Column("artifact_id", sqlalchemy.String(36), index=True, nullable=False),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("relationship", sqlalchemy.String(24), nullable=False),
+        sqlalchemy.Column("notes", sqlalchemy.Text, nullable=False, default=""),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.UniqueConstraint("claim_id", "artifact_id", "relationship",
+                                    name="uq_research_claim_evidence"),
+    )
     return {"artifacts": artifacts, "versions": versions, "lineage": lineage, "audit": audit,
             "lifecycle": lifecycle, "reviews": reviews, "review_events": review_events,
-            "tasks": tasks, "milestones": milestones}
+            "tasks": tasks, "milestones": milestones, "claims": claims, "claim_evidence": claim_evidence}
 
 
 def _canonical_json(value: Any) -> tuple[str, str]:
@@ -920,5 +945,125 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             raise HTTPException(409, "Review changed concurrently. Reload and retry.") from exc
         return {"id": event_id, "review_id": review_id, "status": status_after,
                 "created_at": now.isoformat()}
+
+    @router.get("/claims")
+    async def list_claims(project_id: int, limit: int = 100, offset: int = 0,
+                          user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        limit, offset = _bounded_page(limit, offset, maximum=200)
+        where = sqlalchemy.and_(claims.c.project_id == project_id, claims.c.user_id == uid)
+        total_row = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.count()).select_from(claims).where(where))
+        rows = await database.fetch_all(claims.select().where(where)
+            .order_by(claims.c.updated_at.desc(), claims.c.id.desc()).limit(limit).offset(offset))
+        items = []
+        for row in rows:
+            item = {**dict(row), "created_at": str(row["created_at"]), "updated_at": str(row["updated_at"])}
+            evidence_rows = await database.fetch_all(claim_evidence.select().where(
+                (claim_evidence.c.claim_id == row["id"]) & (claim_evidence.c.project_id == project_id) &
+                (claim_evidence.c.user_id == uid)
+            ).order_by(claim_evidence.c.created_at.asc(), claim_evidence.c.id.asc()))
+            item["evidence"] = [{**dict(e), "created_at": str(e["created_at"])} for e in evidence_rows]
+            items.append(item)
+        total = int(total_row[0] or 0)
+        return {"items": items, "total": total, "limit": limit, "offset": offset,
+                "has_more": offset + len(items) < total,
+                "traceability_note": "Evidence links record provenance only; they do not independently validate a claim."}
+
+    @router.post("/claims", status_code=201)
+    async def create_claim(project_id: int, payload: dict, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        claim_text = str(payload.get("claim_text") or "").strip()
+        claim_type = str(payload.get("claim_type") or "general").strip()
+        section_ref = str(payload.get("section_ref") or "").strip()
+        status = str(payload.get("status") or "draft").strip()
+        if not claim_text or len(claim_text) > 8000 or not claim_type or len(claim_type) > 40:
+            raise HTTPException(422, "claim_text must contain 1–8000 characters and claim_type 1–40 characters.")
+        if status not in {"draft", "under_review", "revised", "withdrawn"} or len(section_ref) > 200:
+            raise HTTPException(422, "Unsupported claim status or section_ref.")
+        now, claim_id = datetime.now(timezone.utc), str(uuid.uuid4())
+        async with database.transaction():
+            await database.execute(claims.insert().values(
+                id=claim_id, project_id=project_id, user_id=uid, claim_text=claim_text,
+                claim_type=claim_type, status=status, section_ref=section_ref,
+                created_at=now, updated_at=now))
+            await record_event(project_id, uid, "claim.created", "claim", claim_id,
+                               {"claim_type": claim_type, "status": status})
+        return {"id": claim_id, "status": status, "created_at": now.isoformat()}
+
+    @router.patch("/claims/{claim_id}")
+    async def update_claim(project_id: int, claim_id: str, payload: dict,
+                           user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        current = await database.fetch_one(claims.select().where(
+            (claims.c.id == claim_id) & (claims.c.project_id == project_id) &
+            (claims.c.user_id == uid)))
+        if not current:
+            raise HTTPException(404, "Research claim not found.")
+        updates = {}
+        if "claim_text" in payload:
+            value = str(payload.get("claim_text") or "").strip()
+            if not value or len(value) > 8000:
+                raise HTTPException(422, "claim_text must contain 1–8000 characters.")
+            updates["claim_text"] = value
+        if "claim_type" in payload:
+            value = str(payload.get("claim_type") or "").strip()
+            if not value or len(value) > 40:
+                raise HTTPException(422, "claim_type must contain 1–40 characters.")
+            updates["claim_type"] = value
+        if "section_ref" in payload:
+            value = str(payload.get("section_ref") or "").strip()
+            if len(value) > 200:
+                raise HTTPException(422, "section_ref must be at most 200 characters.")
+            updates["section_ref"] = value
+        if "status" in payload:
+            value = str(payload.get("status") or "").strip()
+            if value not in {"draft", "under_review", "revised", "withdrawn"}:
+                raise HTTPException(422, "Unsupported claim status.")
+            updates["status"] = value
+        if not updates:
+            raise HTTPException(422, "Provide at least one supported claim field.")
+        now = datetime.now(timezone.utc)
+        updates["updated_at"] = now
+        await database.execute(claims.update().where(
+            (claims.c.id == claim_id) & (claims.c.project_id == project_id) &
+            (claims.c.user_id == uid)).values(**updates))
+        await record_event(project_id, uid, "claim.updated", "claim", claim_id,
+                           {"fields": sorted(k for k in updates if k != "updated_at")})
+        return {"id": claim_id, "updated_at": now.isoformat()}
+
+    @router.post("/claims/{claim_id}/evidence", status_code=201)
+    async def link_claim_evidence(project_id: int, claim_id: str, payload: dict,
+                                  user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        claim = await database.fetch_one(claims.select().where(
+            (claims.c.id == claim_id) & (claims.c.project_id == project_id) &
+            (claims.c.user_id == uid)))
+        if not claim:
+            raise HTTPException(404, "Research claim not found.")
+        artifact_id = str(payload.get("artifact_id") or "").strip()
+        relationship = str(payload.get("relationship") or "supports").strip()
+        notes = str(payload.get("notes") or "").strip()
+        if not artifact_id or relationship not in {"supports", "challenges", "contextualizes"} or len(notes) > 2000:
+            raise HTTPException(422, "Provide an artifact_id, supported relationship and notes up to 2000 characters.")
+        artifact = await database.fetch_one(artifacts.select().where(
+            (artifacts.c.id == artifact_id) & (artifacts.c.project_id == project_id) &
+            (artifacts.c.user_id == uid)))
+        if not artifact:
+            raise HTTPException(404, "Evidence artifact not found in this project.")
+        now, evidence_id = datetime.now(timezone.utc), str(uuid.uuid4())
+        try:
+            async with database.transaction():
+                await database.execute(claim_evidence.insert().values(
+                    id=evidence_id, claim_id=claim_id, artifact_id=artifact_id,
+                    project_id=project_id, user_id=uid, relationship=relationship,
+                    notes=notes, created_at=now))
+                await record_event(project_id, uid, "claim.evidence_linked", "claim_evidence", evidence_id,
+                                   {"claim_id": claim_id, "artifact_id": artifact_id,
+                                    "relationship": relationship})
+        except sqlalchemy.exc.IntegrityError as exc:
+            raise HTTPException(409, "This evidence relationship already exists.") from exc
+        return {"id": evidence_id, "claim_id": claim_id, "artifact_id": artifact_id,
+                "relationship": relationship, "created_at": now.isoformat(),
+                "validation": "not_assessed"}
 
     return router
