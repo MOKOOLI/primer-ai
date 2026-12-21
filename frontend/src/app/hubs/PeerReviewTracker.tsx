@@ -32,7 +32,7 @@ const copy = {
     revision: "Revision required", accepted: "Accepted", closed: "Closed", add: "Add to history",
     loading: "Loading…", saving: "Saving…", failed: "Could not load or save review data.",
     status: "Status", open: "Open", responded: "Author responded", revision_required: "Revision required",
-    acceptedStatus: "Accepted", closedStatus: "Closed", created: "Review cycle created.", exportMarkdown: "Export review report", exportCsv: "Export CSV",
+    acceptedStatus: "Accepted", closedStatus: "Closed", created: "Review cycle created.", exportMarkdown: "Export loaded review report", exportCsv: "Export loaded CSV",
     note: "Single-account project log only. This does not invite external reviewers, enforce reviewer/author roles, provide blind review or certify scientific quality. Do not enter patient identifiers or confidential material."
   },
   fa: {
@@ -46,7 +46,7 @@ const copy = {
     revision: "نیازمند اصلاح", accepted: "پذیرفته شد", closed: "بسته شد", add: "ثبت در تاریخچه",
     loading: "در حال بارگذاری…", saving: "در حال ذخیره…", failed: "دریافت یا ذخیره اطلاعات بازبینی ناموفق بود.",
     status: "وضعیت", open: "باز", responded: "پاسخ نویسنده", revision_required: "نیازمند اصلاح",
-    acceptedStatus: "پذیرفته‌شده", closedStatus: "بسته‌شده", created: "چرخه بازبینی ایجاد شد.", exportMarkdown: "خروجی گزارش بازبینی", exportCsv: "خروجی CSV",
+    acceptedStatus: "پذیرفته‌شده", closedStatus: "بسته‌شده", created: "چرخه بازبینی ایجاد شد.", exportMarkdown: "خروجی گزارش بارگذاری‌شده", exportCsv: "خروجی CSV بارگذاری‌شده",
     note: "این ابزار فقط دفتر ثبت بازبینی در پروژه یک حساب کاربری است؛ داور خارجی دعوت نمی‌کند، نقش‌های داور و نویسنده را اعمال نمی‌کند، داوری دوسوکور یا تأیید علمی رسمی نیست. اطلاعات بیمار یا محرمانه وارد نکنید."
   }
 } as const;
