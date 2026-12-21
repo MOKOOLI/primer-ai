@@ -23,7 +23,7 @@ type Language = "en" | "fa";
 
 function ResearchWorkspaceSection({ id, language, children }: { id: string; language: Language; children: ReactNode }) {
   return (
-    <section id={id} aria-label={id.replaceAll("-", " ")} className="scroll-mt-24">
+    <section id={id} className="scroll-mt-24">
       {children}
       <div className="mt-3 flex justify-end">
         <a href="#research-workspace-navigation" className="inline-flex min-h-9 items-center rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
