@@ -27,6 +27,30 @@ PROJECT_TRANSITIONS = {
     "archived": {"draft"},
 }
 
+REVIEW_EVENT_TYPES = {"reviewer_comment", "author_response", "decision"}
+REVIEW_DECISIONS = {"revision_required", "accepted", "closed"}
+REVIEW_STATUSES = {"open", "responded", "revision_required", "accepted", "closed"}
+
+
+def next_review_status(current: str, event_type: str, decision: str | None = None) -> str:
+    """Return the next single-owner review-tracking status for an appended event."""
+    if current not in REVIEW_STATUSES or event_type not in REVIEW_EVENT_TYPES:
+        raise ValueError("Unsupported review state or event type.")
+    if current in {"accepted", "closed"}:
+        raise ValueError("This review is closed to further events.")
+    if event_type == "reviewer_comment":
+        return "revision_required" if current == "revision_required" else "open"
+    if event_type == "author_response":
+        return "responded"
+    if event_type == "decision":
+        if decision not in REVIEW_DECISIONS:
+            raise ValueError("A valid decision is required.")
+        return decision
+    raise ValueError("Unsupported review event.")
+
+
+def define_research_core_tables(metadata: sqlalchemy.MetaData) -> dict[str, sqlalchemy.Table]:
+
 
 def validate_project_status_transition(current: str, requested: str) -> str:
     """Validate an explicit project lifecycle transition."""
@@ -95,8 +119,33 @@ def define_research_core_tables(metadata: sqlalchemy.MetaData) -> dict[str, sqla
         sqlalchemy.Column("details_json", sqlalchemy.Text, nullable=False, default="{}"),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
     )
+    reviews = sqlalchemy.Table(
+        "research_review_cycles_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("title", sqlalchemy.String(200), nullable=False),
+        sqlalchemy.Column("scope", sqlalchemy.Text, nullable=False, default=""),
+        sqlalchemy.Column("status", sqlalchemy.String(24), nullable=False, default="open"),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+    )
+    review_events = sqlalchemy.Table(
+        "research_review_events_v1", metadata,
+        sqlalchemy.Column("id", sqlalchemy.String(36), primary_key=True),
+        sqlalchemy.Column("review_id", sqlalchemy.String(36), index=True, nullable=False),
+        sqlalchemy.Column("project_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
+        sqlalchemy.Column("event_type", sqlalchemy.String(24), nullable=False),
+        sqlalchemy.Column("content", sqlalchemy.Text, nullable=False),
+        sqlalchemy.Column("section_ref", sqlalchemy.String(200), nullable=False, default=""),
+        sqlalchemy.Column("severity", sqlalchemy.String(12), nullable=False, default=""),
+        sqlalchemy.Column("status_after", sqlalchemy.String(24), nullable=False),
+        sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        sqlalchemy.Column("created_by", sqlalchemy.Integer, nullable=False),
+    )
     return {"artifacts": artifacts, "versions": versions, "lineage": lineage, "audit": audit,
-            "lifecycle": lifecycle}
+            "lifecycle": lifecycle, "reviews": reviews, "review_events": review_events}
 
 
 def _canonical_json(value: Any) -> tuple[str, str]:
@@ -141,6 +190,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
                                 projects_table: sqlalchemy.Table, get_current_user) -> APIRouter:
     router = APIRouter(prefix="/bio/projects/{project_id}/research-core", tags=["Research Core"])
     artifacts, versions, lineage, audit, lifecycle = (tables[k] for k in ("artifacts", "versions", "lineage", "audit", "lifecycle"))
+    reviews, review_events = tables["reviews"], tables["review_events"]
 
     async def owned_project(project_id: int, user: dict):
         row = await database.fetch_one(sqlalchemy.select(projects_table.c.id).where(
@@ -414,5 +464,108 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
                            "created_at": str(row["created_at"])} for row in rows],
                 "total": total, "limit": limit, "offset": offset,
                 "has_more": offset + len(rows) < total}
+
+
+    @router.get("/reviews")
+    async def list_reviews(project_id: int, limit: int = 50, offset: int = 0,
+                          user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        limit, offset = _bounded_page(limit, offset, maximum=100)
+        where = sqlalchemy.and_(reviews.c.project_id == project_id, reviews.c.user_id == uid)
+        total_row = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.count()).select_from(reviews).where(where))
+        rows = await database.fetch_all(reviews.select().where(where)
+            .order_by(reviews.c.updated_at.desc(), reviews.c.id.desc()).limit(limit).offset(offset))
+        total = int(total_row[0] or 0)
+        return {"items": [{**dict(row), "created_at": str(row["created_at"]),
+                           "updated_at": str(row["updated_at"])} for row in rows],
+                "total": total, "limit": limit, "offset": offset,
+                "has_more": offset + len(rows) < total}
+
+    @router.post("/reviews", status_code=201)
+    async def create_review(project_id: int, payload: dict, user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        title = str(payload.get("title") or "").strip()
+        scope = str(payload.get("scope") or "").strip()
+        if not title or len(title) > 200 or len(scope) > 4000:
+            raise HTTPException(422, "Provide a review title (1–200 characters) and scope (up to 4000 characters).")
+        now, review_id = datetime.now(timezone.utc), str(uuid.uuid4())
+        async with database.transaction():
+            await database.execute(reviews.insert().values(
+                id=review_id, project_id=project_id, user_id=uid, title=title, scope=scope,
+                status="open", created_at=now, updated_at=now))
+            await record_event(project_id, uid, "review.created", "review", review_id,
+                               {"title": title, "status": "open"})
+        return {"id": review_id, "status": "open", "created_at": now.isoformat()}
+
+    @router.get("/reviews/{review_id}")
+    async def get_review(project_id: int, review_id: str, limit: int = 100, offset: int = 0,
+                         user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        review = await database.fetch_one(reviews.select().where(
+            (reviews.c.id == review_id) & (reviews.c.project_id == project_id) &
+            (reviews.c.user_id == uid)))
+        if not review:
+            raise HTTPException(404, "Review cycle not found.")
+        limit, offset = _bounded_page(limit, offset, maximum=200)
+        where = sqlalchemy.and_(review_events.c.review_id == review_id,
+                                review_events.c.project_id == project_id,
+                                review_events.c.user_id == uid)
+        total_row = await database.fetch_one(sqlalchemy.select(sqlalchemy.func.count()).select_from(
+            review_events).where(where))
+        rows = await database.fetch_all(review_events.select().where(where)
+            .order_by(review_events.c.created_at.asc(), review_events.c.id.asc())
+            .limit(limit).offset(offset))
+        total = int(total_row[0] or 0)
+        return {"review": {**dict(review), "created_at": str(review["created_at"]),
+                           "updated_at": str(review["updated_at"])},
+                "events": [{**dict(row), "created_at": str(row["created_at"])} for row in rows],
+                "total_events": total, "limit": limit, "offset": offset,
+                "has_more": offset + len(rows) < total}
+
+    @router.post("/reviews/{review_id}/events", status_code=201)
+    async def append_review_event(project_id: int, review_id: str, payload: dict,
+                                  user=Depends(get_current_user)):
+        uid = await owned_project(project_id, user)
+        review = await database.fetch_one(reviews.select().where(
+            (reviews.c.id == review_id) & (reviews.c.project_id == project_id) &
+            (reviews.c.user_id == uid)))
+        if not review:
+            raise HTTPException(404, "Review cycle not found.")
+        event_type = str(payload.get("event_type") or "").strip()
+        content = str(payload.get("content") or "").strip()
+        section_ref = str(payload.get("section_ref") or "").strip()
+        severity = str(payload.get("severity") or "").strip()
+        decision = str(payload.get("decision") or "").strip() or None
+        if event_type not in REVIEW_EVENT_TYPES or not content or len(content) > 8000:
+            raise HTTPException(422, "Provide a supported event_type and content (1–8000 characters).")
+        if len(section_ref) > 200 or severity not in {"", "low", "medium", "high"}:
+            raise HTTPException(422, "Invalid section_ref or severity.")
+        if event_type == "decision" and severity:
+            raise HTTPException(422, "Severity is only valid for reviewer comments.")
+        try:
+            status_after = next_review_status(str(review["status"]), event_type, decision)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        now, event_id = datetime.now(timezone.utc), str(uuid.uuid4())
+        try:
+            async with database.transaction():
+                result = await database.execute(reviews.update().where(
+                    (reviews.c.id == review_id) & (reviews.c.project_id == project_id) &
+                    (reviews.c.user_id == uid) & (reviews.c.status == review["status"])
+                ).values(status=status_after, updated_at=now))
+                if result == 0:
+                    raise HTTPException(409, "Review status changed concurrently. Reload and retry.")
+                await database.execute(review_events.insert().values(
+                    id=event_id, review_id=review_id, project_id=project_id, user_id=uid,
+                    event_type=event_type, content=content, section_ref=section_ref,
+                    severity=severity, status_after=status_after, created_at=now, created_by=uid))
+                await record_event(project_id, uid, "review.event_created", "review_event", event_id,
+                                   {"review_id": review_id, "event_type": event_type,
+                                    "status_after": status_after, "section_ref": section_ref,
+                                    "severity": severity})
+        except sqlalchemy.exc.IntegrityError as exc:
+            raise HTTPException(409, "Review changed concurrently. Reload and retry.") from exc
+        return {"id": event_id, "review_id": review_id, "status": status_after,
+                "created_at": now.isoformat()}
 
     return router
