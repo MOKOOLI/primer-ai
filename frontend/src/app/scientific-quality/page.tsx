@@ -15,28 +15,13 @@ export const metadata: Metadata = {
 };
 
 import { validationWorkflows as workflows, validationStatusLabels } from "./scientific-validation-register.mjs";
+import { scientificToolRoutes, routeValidationStateLabels } from "./scientific-tool-route-register.mjs";
 
 const testEvidence = [
-  {
-    title: "RT-qPCR mathematics",
-    detail: "Standard-curve regression, efficiency flags, replicate summaries, invalid Ct rejection and geNorm stability calculations.",
-    tag: "Unit fixtures",
-  },
-  {
-    title: "Sequence correctness",
-    detail: "Both-strand ORF coordinates, restriction fragments, lossless alignments, conservancy and GenBank round trips.",
-    tag: "Unit fixtures",
-  },
-  {
-    title: "Plate planning",
-    detail: "96/384-well capacity, replicate placement, gene grouping, unique wells and CSV output constraints.",
-    tag: "Unit fixtures",
-  },
-  {
-    title: "External response parsing",
-    detail: "g:Profiler, STRING, GEO and variant-annotation response parsing is tested with mocked responses; this does not certify third-party uptime or current database content.",
-    tag: "Mocked integration",
-  },
+  { title: "RT-qPCR mathematics", detail: "Standard-curve regression, efficiency flags, replicate summaries, invalid Ct rejection and geNorm stability calculations.", tag: "Unit fixtures" },
+  { title: "Sequence correctness", detail: "Both-strand ORF coordinates, restriction fragments, lossless alignments, conservancy and GenBank round trips.", tag: "Unit fixtures" },
+  { title: "Plate planning", detail: "96/384-well capacity, replicate placement, gene grouping, unique wells and CSV output constraints.", tag: "Unit fixtures" },
+  { title: "External response parsing", detail: "g:Profiler, STRING, GEO and variant-annotation response parsing is tested with mocked responses; this does not certify third-party uptime or current database content.", tag: "Mocked integration" },
 ];
 
 const principles = [
@@ -60,11 +45,10 @@ export default function Page() {
 
       <section className="space-y-6">
         <SectionHeading
-          kicker="Tool-level validation register"
-          title="A clear status for every workflow"
-          description="This first version tracks seven workflow families, their method class, fixture design and independent reference checks. It is not yet an exhaustive inventory of every public route or tool."
+          kicker="Workflow-level evidence"
+          title="A clear status for every workflow family"
+          description="Seven workflow families summarize the scientific method and evidence boundaries; the route register below maps concrete backend endpoints to those families."
         />
-        <p className="rounded-xl border border-amber-300/20 bg-amber-300/[.05] p-4 text-xs leading-6 text-amber-100/80">Coverage note: this is a family-level validation register. Individual public routes, tool-specific software/database versions, retrieval timestamps and completed independent reference comparisons still need to be inventoried and evidenced before any workflow can be described as fully validated.</p>
         <div className="grid gap-4 lg:grid-cols-2">
           {workflows.map((workflow) => (
             <GlassCard key={workflow.id}>
@@ -109,10 +93,49 @@ export default function Page() {
 
       <section className="space-y-6">
         <SectionHeading
-          kicker="Automated evidence"
-          title="What the regression suite checks"
-          description="These are software-level checks against curated fixtures. Mocked external responses validate our parsing logic, not the live external services."
+          kicker="Backend route inventory"
+          title={`${scientificToolRoutes.length} concrete tool endpoints`}
+          description="Routes are transcribed from the current backend route definitions. Status describes the implementation and evidence boundary—not clinical or experimental validation."
         />
+        <div className="overflow-x-auto rounded-2xl border border-white/10">
+          <table className="w-full min-w-[920px] text-left text-xs">
+            <thead className="bg-white/[.06] text-slate-300">
+              <tr>
+                <th className="px-4 py-3 font-bold">Tool / family</th>
+                <th className="px-4 py-3 font-bold">API route</th>
+                <th className="px-4 py-3 font-bold">Execution</th>
+                <th className="px-4 py-3 font-bold">Evidence state</th>
+                <th className="px-4 py-3 font-bold">Access & limitation</th>
+              </tr>
+            </thead>
+            <tbody>
+              {scientificToolRoutes.map((route) => (
+                <tr key={route.id} className="border-t border-white/10 align-top">
+                  <td className="px-4 py-3">
+                    <p className="font-bold text-white">{route.family}</p>
+                    <p className="mt-1 text-[10px] text-slate-500">{route.id}</p>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-cyan-100">
+                    <span className="mr-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">{route.method}</span>{route.path}
+                  </td>
+                  <td className="px-4 py-3 text-slate-300">{route.execution}</td>
+                  <td className="px-4 py-3 text-slate-200">{routeValidationStateLabels[route.state as keyof typeof routeValidationStateLabels]}</td>
+                  <td className="px-4 py-3">
+                    <p className="text-slate-400">{route.access}</p>
+                    <p className="mt-1 max-w-sm leading-5 text-slate-500">{route.limitation}</p>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs leading-6 text-slate-500">
+          Source definitions: <a className="text-cyan-200 underline underline-offset-4" href="https://github.com/MOKOOLI/primer-ai/blob/main/backend/main.py" target="_blank" rel="noreferrer">backend/main.py</a> and <a className="text-cyan-200 underline underline-offset-4" href="https://github.com/MOKOOLI/primer-ai/blob/main/backend/bio_tools.py" target="_blank" rel="noreferrer">backend/bio_tools.py</a>. This is a curated scientific-tool endpoint inventory, not a complete inventory of authentication, commerce, classroom or pharma APIs.
+        </p>
+      </section>
+
+      <section className="space-y-6">
+        <SectionHeading kicker="Automated evidence" title="What the regression suite checks" description="These are software-level checks against curated fixtures. Mocked external responses validate our parsing logic, not the live external services." />
         <div className="grid gap-4 sm:grid-cols-2">
           {testEvidence.map((item) => (
             <GlassCard key={item.title}>
