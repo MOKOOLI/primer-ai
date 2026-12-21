@@ -828,7 +828,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
         relation = str(payload.get("relationship") or "")
         if not source or not target or source == target or relation not in RELATIONSHIPS:
             raise HTTPException(422, "Provide distinct artifact IDs and a supported relationship.")
-        ids = await database.fetch_all(artifacts.select(artifacts.c.id).where(
+        ids = await database.fetch_all(sqlalchemy.select(artifacts.c.id).where(
             (artifacts.c.project_id == project_id) & (artifacts.c.user_id == uid) &
             artifacts.c.id.in_([source, target])))
         if {str(row[0]) for row in ids} != {source, target}:
