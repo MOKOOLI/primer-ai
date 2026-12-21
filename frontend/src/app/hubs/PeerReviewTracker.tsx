@@ -65,6 +65,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
   const [hasMoreEvents, setHasMoreEvents] = useState(false);
   const [loadingMoreEvents, setLoadingMoreEvents] = useState(false);
   const detailRequestId = useRef(0);
+  const projectRequestId = useRef(0);
   const [title, setTitle] = useState("");
   const [scope, setScope] = useState("");
   const [eventType, setEventType] = useState<"reviewer_comment" | "author_response" | "decision">("reviewer_comment");
@@ -100,6 +101,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
   }, [apiBase, t.failed]);
 
   const loadReviews = useCallback(async (targetProjectId: string) => {
+    const requestId = ++projectRequestId.current;
     if (!token || !targetProjectId) return;
     await Promise.resolve();
     setLoading(true);
@@ -108,6 +110,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       const response = await fetch(projectBase + "/reviews?limit=100&offset=0", { headers: headers() });
       if (!response.ok) throw new Error("reviews");
       const data = await response.json() as { items?: Review[] };
+      if (requestId !== projectRequestId.current) return;
       setReviews(data.items || []);
       if (selected && !(data.items || []).some((item) => item.id === selected)) {
         setSelected("");
@@ -116,9 +119,9 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
         setHasMoreEvents(false);
       }
     } catch {
-      setMessage(t.failed);
+      if (requestId === projectRequestId.current) setMessage(t.failed);
     } finally {
-      setLoading(false);
+      if (requestId === projectRequestId.current) setLoading(false);
     }
   }, [token, apiBase, headers, selected, t.failed]);
 
@@ -128,6 +131,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
     setEvents([]);
     setTotalEvents(0);
     setHasMoreEvents(false);
+    setLoadingMoreEvents(false);
     if (!id) return;
     setLoading(true);
     try {
@@ -140,7 +144,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       setTotalEvents(Number(data.total_events ?? loaded.length));
       setHasMoreEvents(Boolean(data.has_more));
     } catch {
-      setMessage(t.failed);
+      if (requestId === detailRequestId.current) setMessage(t.failed);
     } finally {
       if (requestId === detailRequestId.current) setLoading(false);
     }
@@ -161,7 +165,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       setTotalEvents(Number(data.total_events ?? events.length + next.length));
       setHasMoreEvents(Boolean(data.has_more));
     } catch {
-      setMessage(t.failed);
+      if (requestId === detailRequestId.current) setMessage(t.failed);
     } finally {
       if (requestId === detailRequestId.current) setLoadingMoreEvents(false);
     }
@@ -231,7 +235,7 @@ export function PeerReviewTracker({ language = "en" }: { language?: Language }) 
       {!token ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{t.noToken}</p> : (
         <div className="space-y-5">
           <label className="block text-sm font-semibold text-slate-700">{t.project}
-            <select value={projectId} onChange={(e) => { const nextProjectId = e.target.value; detailRequestId.current += 1; setProjectId(nextProjectId); setSelected(""); setEvents([]); setTotalEvents(0); setHasMoreEvents(false); setReviews([]); if (nextProjectId) void loadReviews(nextProjectId); }} className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
+            <select value={projectId} onChange={(e) => { const nextProjectId = e.target.value; projectRequestId.current += 1; detailRequestId.current += 1; setLoadingMoreEvents(false); setProjectId(nextProjectId); setSelected(""); setEvents([]); setTotalEvents(0); setHasMoreEvents(false); setReviews([]); if (nextProjectId) void loadReviews(nextProjectId); }} className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
               <option value="">{t.choose}</option>
               {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
             </select>
