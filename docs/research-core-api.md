@@ -8,13 +8,22 @@ Base path: `/bio/projects/{project_id}/research-core`
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/artifacts` | List project artifacts |
+| GET | `/artifacts` | List project artifacts with filtering and pagination |
 | POST | `/artifacts` | Create an artifact and immutable version 1 |
 | GET | `/artifacts/{artifact_id}` | Read artifact and its version history, including metadata hash verification |
+| GET | `/artifacts/{artifact_id}/versions` | Read paginated immutable version history with hash checks |
 | POST | `/artifacts/{artifact_id}/versions` | Append a new metadata version |
 | GET | `/lineage` | List project provenance edges |
 | POST | `/lineage` | Add a validated provenance relationship |
-| GET | `/audit` | Read the current account's project audit events |
+| GET | `/audit` | Read the current account's project audit events with pagination |
+
+## Listing and pagination
+
+```http
+GET /bio/projects/42/research-core/artifacts?artifact_type=dataset&q=RNA&limit=50&offset=0
+```
+
+Artifact listing supports optional `artifact_type` and title substring `q` filters. The `limit` is clamped to 1–200 and `offset` to 0–1,000,000. Responses include `total`, `limit`, `offset` and `has_more`; use these fields to fetch subsequent pages. Version history has its own paginated endpoint with the same response shape. Audit listing supports pagination with a maximum page size of 500. Results are ordered newest-first, with stable ID tie-breakers where applicable.
 
 ## Artifact creation
 
