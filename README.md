@@ -84,7 +84,17 @@ Required backend variables:
 Important optional variables:
 - ALLOWED_ORIGINS — comma-separated exact browser origins. For production use trusted BioAIFlow frontend origins, such as https://bioaiflow.ir and https://www.bioaiflow.ir; do not use *.
 - NCBI_API_KEY, ANTHROPIC_API_KEY, LLM_MODEL, MAX_SEQ_LEN.
-- SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, APP_BASE_URL.
+- ADMIN_EMAILS — comma-separated, normalized email allowlist for the research-orders admin panel. Without this setting, signed-in users are not granted administrator access.
+- Transactional email: set both RESEND_API_KEY and RESEND_FROM to enable Resend; alternatively configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM. A Resend key alone is not sufficient.
+- APP_BASE_URL — canonical public frontend URL used to build verification and payment links.
+- ZARINPAL_MERCHANT_ID — required only when enabling live Zarinpal payments. Keep it unset until the merchant account is approved and sandbox verification is complete.
+- TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID and TELEGRAM_ADMIN_CHAT_ID — optional order notifications. Use a distinct private admin chat for customer/project details; never send those details to a public channel.
+
+Operational verification:
+- Render backend service health-check path should be configured as `/health`; the endpoint checks PostgreSQL readiness and returns 503 when the database is unavailable.
+- The admin order panel requires ADMIN_EMAILS to include the exact email address of an existing verified account.
+- Email verification and password-recovery flows remain disabled until a complete Resend sender (key + from address) or SMTP sender is configured.
+- Payment links may be generated after a quote, but live payment is unavailable until ZARINPAL_MERCHANT_ID is configured and the gateway is tested.
 
 Backend health endpoints:
 - GET / — basic API identity.
