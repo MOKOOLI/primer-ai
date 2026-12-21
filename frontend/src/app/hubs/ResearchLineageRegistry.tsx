@@ -61,19 +61,25 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
   useEffect(() => {
-    const token = window.sessionStorage.getItem("token") || "";
-    setAccessToken(token);
-    if (!token) return;
-    fetch(`${apiBase}/bio/projects`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(async (response) => {
+    let cancelled = false;
+    const loadProjects = async () => {
+      const token = window.sessionStorage.getItem("token") || "";
+      await Promise.resolve();
+      if (cancelled) return;
+      setAccessToken(token);
+      if (!token) return;
+      try {
+        const response = await fetch(`${apiBase}/bio/projects`, { headers: { Authorization: `Bearer ${token}` } });
         if (!response.ok) throw new Error(t.loadError);
         const data = await response.json() as { projects?: Array<{ id: number; title: string }> };
-        setProjects(Array.isArray(data.projects) ? data.projects : []);
-      })
-      .catch(() => setServerMessage(t.loadError));
+        if (!cancelled) setProjects(Array.isArray(data.projects) ? data.projects : []);
+      } catch {
+        if (!cancelled) setServerMessage(t.loadError);
+      }
+    };
+    void loadProjects();
+    return () => { cancelled = true; };
   }, [apiBase, t.loadError]);
-
-  useEffect(() => { setServerSaved(false); }, [artifacts, edges, draft]);
 
   const errors = useMemo(() => validateArtifactGraph(artifacts, edges), [artifacts, edges]);
   const coverage = useMemo(() => calculateReproducibilityCoverage(draft), [draft]);
@@ -92,15 +98,17 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
 
   const addArtifact = () => {
     const id = `artifact-${nextId}`;
+    setServerSaved(false);
     setArtifacts((current) => [...current, { id, title: "", kind: "dataset", version: "", source: "", reference: "", status: "recorded" }]);
     setNextId((value) => value + 1);
   };
-  const updateArtifact = (id: string, patch: Partial<Artifact>) => setArtifacts((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+  const updateArtifact = (id: string, patch: Partial<Artifact>) => { setServerSaved(false); setArtifacts((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item)); };
   const addEdge = () => {
     if (!sourceId || !targetId || sourceId === targetId) return;
     const candidate: Edge = { id: `edge-${edges.length + 1}`, sourceId, targetId, relationship };
     const next = [...edges, candidate];
     if (validateArtifactGraph(artifacts, next).length) return;
+    setServerSaved(false);
     setEdges(next);
   };
   const persistToServer = async () => {
@@ -185,7 +193,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       </div>
       {artifacts.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500">{t.empty}</p> : <div className="mt-4 space-y-3">
         {artifacts.map((item, index) => <article key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-          <div className="mb-3 flex items-center justify-between gap-3"><strong className="text-sm text-[#102b3b]">{fa ? "مستند" : "Artifact"} {index + 1}</strong><button type="button" onClick={() => { setArtifacts((current) => current.filter((entry) => entry.id !== item.id)); setEdges((current) => current.filter((edge) => edge.sourceId !== item.id && edge.targetId !== item.id)); }} className="text-xs font-semibold text-rose-700">{t.remove}</button></div>
+          <div className="mb-3 flex items-center justify-between gap-3"><strong className="text-sm text-[#102b3b]">{fa ? "مستند" : "Artifact"} {index + 1}</strong><button type="button" onClick={() => { setServerSaved(false); setArtifacts((current) => current.filter((entry) => entry.id !== item.id)); setEdges((current) => current.filter((edge) => edge.sourceId !== item.id && edge.targetId !== item.id)); }} className="text-xs font-semibold text-rose-700">{t.remove}</button></div>
           <div className="grid gap-3 md:grid-cols-2">
             <label className="block text-xs font-bold text-slate-700">{t.artifactTitle}<input value={item.title} onChange={(event) => updateArtifact(item.id, { title: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal" /></label>
             <label className="block text-xs font-bold text-slate-700">{t.kind}<select value={item.kind} onChange={(event) => updateArtifact(item.id, { kind: event.target.value as ArtifactKind })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal">{kinds.map((kind) => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}</select></label>
@@ -211,7 +219,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       <div className="mt-7 rounded-2xl border border-slate-200 p-4">
         <h3 className="font-extrabold text-[#102b3b]">{t.manifest}</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
-          {(["datasetVersion", "protocolVersion", "analysisMethod", "software", "parameters", "outputReference", "limitations"] as const).map((field) => <label key={field} className="block text-xs font-bold text-slate-700">{t[field]}<textarea rows={field === "limitations" || field === "parameters" ? 2 : 1} value={draft[field]} onChange={(event) => setDraft((current) => ({ ...current, [field]: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal" /></label>)}
+          {(["datasetVersion", "protocolVersion", "analysisMethod", "software", "parameters", "outputReference", "limitations"] as const).map((field) => <label key={field} className="block text-xs font-bold text-slate-700">{t[field]}<textarea rows={field === "limitations" || field === "parameters" ? 2 : 1} value={draft[field]} onChange={(event) => { setServerSaved(false); setDraft((current) => ({ ...current, [field]: event.target.value })); }} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal" /></label>)}
         </div>
         <div className="mt-4 rounded-xl bg-sky-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-sky-950">{t.coverage}</strong><span className="text-sm font-black tabular-nums text-sky-900">{coverage.percentage}%</span></div>
@@ -226,7 +234,7 @@ export function ResearchLineageRegistry({ language = "en", onSummaryChange }: { 
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <button type="button" onClick={exportManifest} className="rounded-xl bg-sky-800 px-5 py-3 text-sm font-bold text-white">{t.export}</button>
-        <button type="button" onClick={() => { setArtifacts([]); setEdges([]); setDraft({ datasetVersion: "", protocolVersion: "", analysisMethod: "", software: "", parameters: "", outputReference: "", limitations: "" }); setSourceId(""); setTargetId(""); setNextId(1); }} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">{t.clear}</button>
+        <button type="button" onClick={() => { setServerSaved(false); setArtifacts([]); setEdges([]); setDraft({ datasetVersion: "", protocolVersion: "", analysisMethod: "", software: "", parameters: "", outputReference: "", limitations: "" }); setSourceId(""); setTargetId(""); setNextId(1); }} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">{t.clear}</button>
       </div>
       <p className="mt-5 rounded-xl bg-amber-50 p-4 text-xs leading-7 text-amber-950">{t.note}</p>
     </section>
