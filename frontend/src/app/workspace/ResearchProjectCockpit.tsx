@@ -44,7 +44,7 @@ export function ResearchProjectCockpit({ projectId, token, apiUrl }: {
   const [notice, setNotice] = useState("");
 
   const fa = language === "fa";
-  const t = (en: string, faText: string) => fa ? faText : en;
+  const t = useCallback((en: string, faText: string) => fa ? faText : en, [fa]);
   const headers = useCallback((json = false): HeadersInit => ({
     Authorization: `Bearer ${token}`,
     ...(json ? { "Content-Type": "application/json" } : {}),
