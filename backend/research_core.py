@@ -757,7 +757,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
     async def list_artifact_versions(project_id: int, artifact_id: str, limit: int = 100,
                                      offset: int = 0, user=Depends(get_current_user)):
         uid = await owned_project(project_id, user)
-        artifact = await database.fetch_one(artifacts.select(artifacts.c.id).where(
+        artifact = await database.fetch_one(sqlalchemy.select(artifacts.c.id).where(
             (artifacts.c.id == artifact_id) & (artifacts.c.project_id == project_id) &
             (artifacts.c.user_id == uid)))
         if not artifact:
@@ -1132,7 +1132,7 @@ def create_research_core_router(*, database, tables: dict[str, sqlalchemy.Table]
             (artifacts.c.id == artifact_id) & (artifacts.c.project_id == project_id) &
             (artifacts.c.user_id == uid))):
             raise HTTPException(404, "Linked artifact not found in this project.")
-        if claim_id and not await database.fetch_one(claims.select(claims.c.id).where(
+        if claim_id and not await database.fetch_one(sqlalchemy.select(claims.c.id).where(
             (claims.c.id == claim_id) & (claims.c.project_id == project_id) &
             (claims.c.user_id == uid))):
             raise HTTPException(404, "Linked claim not found in this project.")
