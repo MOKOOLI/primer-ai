@@ -18,6 +18,12 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Any
 
+class StorageTransferInterrupted(RuntimeError):
+    def __init__(self, control_reason: str):
+        super().__init__("worker_input_staging_interrupted")
+        self.control_reason = control_reason
+
+
 MAX_FASTQ_BYTES = 2 * 1024 * 1024 * 1024
 MAX_URL_TTL_SECONDS = 900
 _SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
@@ -206,6 +212,10 @@ def download_verified_object(config: StorageConfig, *, object_key: str,
     try:
         with temporary.open("wb") as output:
             while True:
+                if control_check:
+                    reason = control_check()
+                    if reason:
+                        raise StorageTransferInterrupted(reason)
                 chunk = body.read(1024 * 1024)
                 if not chunk:
                     break
