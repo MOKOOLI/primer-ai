@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
 const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
 
@@ -16,6 +17,6 @@ export const metadata: Metadata = {
   }
 };
 
-export default function EvidenceReviewLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function EvidenceReviewLayout({ children }: Readonly<{ children: ReactNode }>) {
   return children;
 }
