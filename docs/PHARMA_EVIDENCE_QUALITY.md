@@ -60,6 +60,18 @@ Review flags expose provider-reported potential duplicates, data-validity commen
 
 Do not rank or compare potency values across different standard types, units, assay formats, targets, species, or experimental conditions without appropriate harmonization and scientific review. A metadata score cannot validate the assay itself.
 
+## Clinical trial results availability
+
+The clinical assessment also returns a bounded registry-results summary from the ClinicalTrials.gov `resultsSection` when present:
+
+- whether a results section is present;
+- first results-posted date;
+- number and a capped list of registered outcome-measure headings, types and time frames;
+- number of serious and other adverse-event categories in the registry module;
+- availability of participant-flow and baseline-characteristics modules.
+
+The adverse-event values are **category counts**, not counts of participants or events. No outcome values, treatment effects, p-values, or event incidence rates are synthesized by this metadata review. Open the original registry results and linked publication before interpretation. An absent results section does not by itself establish non-compliance or poor study quality, particularly for ongoing studies.
+
 ## Provenance and freshness
 
 The API preserves the provider, original source URL, and retrieval timestamp. ChEMBL pagination metadata is retained. The interface can export the returned assessment as a JSON file with an export timestamp and a scope notice. The export is a convenience copy, not an immutable or independently audited regulatory record.
