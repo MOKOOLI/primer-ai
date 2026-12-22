@@ -17,6 +17,9 @@ type ApiPayload = {
 type Result = { data: ApiPayload | null; error?: string; retrievedAt: string };
 type RunState = "idle" | "running" | "done" | "error";
 type SavedProject = { id: number; title: string; organism: string; content_hash: string; created_at: string; updated_at: string };
+type RnaSeqJob = { id: string; status: string; created_at?: string; updated_at?: string; attempt_count?: number; error_code?: string | null; manifest_sha256?: string };
+
+function accountToken() { return typeof window === "undefined" ? "" : sessionStorage.getItem("token") || localStorage.getItem("token") || ""; }
 
 function downloadJson(name: string, value: unknown) {
   const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
@@ -50,6 +53,11 @@ export default function BioinformaticsSuitePage() {
   const [rnaControl, setRnaControl] = useState("control");
   const [rnaTreatment, setRnaTreatment] = useState("treatment");
   const [rnaSamplesheet, setRnaSamplesheet] = useState(["sample,fastq_1,fastq_2,condition", "c1,data/c1_R1.fastq.gz,data/c1_R2.fastq.gz,control", "c2,data/c2_R1.fastq.gz,data/c2_R2.fastq.gz,control", "t1,data/t1_R1.fastq.gz,data/t1_R2.fastq.gz,treatment", "t2,data/t2_R1.fastq.gz,data/t2_R2.fastq.gz,treatment"].join("\n"));
+  const [rnaJobs, setRnaJobs] = useState<RnaSeqJob[]>([]);
+  const [selectedRnaJob, setSelectedRnaJob] = useState("");
+  const [rnaFiles, setRnaFiles] = useState<File[]>([]);
+  const [rnaJobBusy, setRnaJobBusy] = useState(false);
+  const [rnaJobMessage, setRnaJobMessage] = useState("");
 
   const [controlSamplesText, setControlSamplesText] = useState("control_1, control_2, control_3");
   const [treatmentSamplesText, setTreatmentSamplesText] = useState("treatment_1, treatment_2, treatment_3");
@@ -64,6 +72,10 @@ export default function BioinformaticsSuitePage() {
   useEffect(() => {
     const token = sessionStorage.getItem("token") || localStorage.getItem("token");
     if (!token) return;
+    fetch(API + "/bio/rnaseq/jobs", { headers: { Authorization: `Bearer ${token}` } })
+      .then(async response => response.ok ? response.json() : null)
+      .then(payload => { if (payload?.items) setRnaJobs(payload.items); })
+      .catch(() => {});
     fetch(API + "/bio/projects", { headers: { Authorization: `Bearer ${token}` } })
       .then(async response => response.ok ? response.json() : null)
       .then(payload => { if (payload?.projects) setSavedProjects(payload.projects); })
@@ -107,6 +119,81 @@ export default function BioinformaticsSuitePage() {
         samplesheet_csv: rnaSamplesheet, control: rnaControl, treatment: rnaTreatment,
       });
     } catch { /* request() stores the validation error for the result panel */ }
+  }
+
+  async function rnaApi(path: string, init: RequestInit = {}) {
+    const token = accountToken();
+    if (!token) throw new Error("Sign in to manage private RNA-seq jobs.");
+    const headers = new Headers(init.headers || {});
+    headers.set("Authorization", `Bearer ${token}`);
+    if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    const response = await fetch(API + path, { ...init, headers });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : `Request failed (HTTP ${response.status})`);
+    return payload;
+  }
+
+  async function refreshRnaJobs() {
+    try {
+      const payload = await rnaApi("/bio/rnaseq/jobs");
+      setRnaJobs(Array.isArray(payload.items) ? payload.items : []);
+    } catch (error) {
+      setRnaJobMessage(error instanceof Error ? error.message : "Could not refresh RNA-seq jobs.");
+    }
+  }
+
+  async function createRnaJob() {
+    setRnaJobBusy(true); setRnaJobMessage("");
+    try {
+      const payload = await rnaApi("/bio/rnaseq/jobs", { method: "POST", body: JSON.stringify({
+        samplesheet_csv: rnaSamplesheet, control: rnaControl, treatment: rnaTreatment,
+      }) });
+      setSelectedRnaJob(String(payload.id || ""));
+      setRnaJobMessage("Job metadata created. It is queued for a worker that is not yet deployed; no FASTQ analysis has started.");
+      await refreshRnaJobs();
+    } catch (error) {
+      setRnaJobMessage(error instanceof Error ? error.message : "Could not create RNA-seq job.");
+    } finally { setRnaJobBusy(false); }
+  }
+
+  async function cancelRnaJob(jobId: string) {
+    setRnaJobBusy(true); setRnaJobMessage("");
+    try {
+      await rnaApi(`/bio/rnaseq/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" });
+      setRnaJobMessage("Cancellation requested. Refresh the job to confirm its final state.");
+      await refreshRnaJobs();
+    } catch (error) {
+      setRnaJobMessage(error instanceof Error ? error.message : "Could not request cancellation.");
+    } finally { setRnaJobBusy(false); }
+  }
+
+  async function uploadRnaInputs() {
+    if (!selectedRnaJob || !rnaFiles.length) return;
+    setRnaJobBusy(true); setRnaJobMessage("");
+    try {
+      for (const file of rnaFiles) {
+        if (file.size < 1 || file.size > 256 * 1024 * 1024) {
+          throw new Error(`${file.name}: browser upload is limited to 256 MiB per file for checksum calculation.`);
+        }
+        const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+        const sha256 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+        const declaration = await rnaApi(`/bio/rnaseq/jobs/${encodeURIComponent(selectedRnaJob)}/uploads`, {
+          method: "POST", body: JSON.stringify({ filename: file.name, size_bytes: file.size, sha256 }),
+        });
+        const put = await fetch(String(declaration.upload_url), {
+          method: String(declaration.method || "PUT"),
+          headers: declaration.required_headers || {},
+          body: file,
+        });
+        if (!put.ok) throw new Error(`Private storage upload failed for ${file.name} (HTTP ${put.status}).`);
+        await rnaApi(`/bio/rnaseq/jobs/${encodeURIComponent(selectedRnaJob)}/uploads/${encodeURIComponent(String(declaration.upload_id))}/complete`, { method: "POST" });
+      }
+      setRnaJobMessage("Selected FASTQ files uploaded and checksum/encryption verification completed. The job remains queued until the isolated worker is deployed.");
+      setRnaFiles([]);
+      await refreshRnaJobs();
+    } catch (error) {
+      setRnaJobMessage(error instanceof Error ? error.message : "RNA-seq upload did not complete.");
+    } finally { setRnaJobBusy(false); }
   }
 
   async function runAll() {
@@ -239,6 +326,34 @@ export default function BioinformaticsSuitePage() {
             <textarea aria-label="RNA-seq sample sheet CSV" value={rnaSamplesheet} onChange={e=>setRnaSamplesheet(e.target.value)} rows={5} spellCheck={false} className="mt-3 w-full rounded-lg border border-white/10 bg-[#06111d] p-3 font-mono text-[10px] leading-5 text-slate-200"/>
             <button type="button" onClick={()=>void validateRnaManifest()} disabled={!!active} className="mt-3 rounded-lg border border-emerald-300/30 bg-emerald-300/10 px-4 py-2.5 text-xs font-bold text-emerald-100 disabled:opacity-40">{active==="rnaseqManifest" ? "Validating manifest…" : "Validate RNA-seq sample sheet"}</button>
             {results.rnaseqManifest?.data && <p className="mt-2 text-[10px] text-emerald-300">{String(results.rnaseqManifest.data.n_samples || 0)} samples · manifest accepted · FASTQ files not inspected</p>}
+            <div className="mt-4 rounded-xl border border-amber-300/25 bg-amber-300/[.05] p-3">
+              <p className="text-xs font-bold text-amber-100">Remote execution is not yet available</p>
+              <p className="mt-1 text-[10px] leading-5 text-amber-100/70">You can create an owner-scoped job record and, when private object storage is configured, upload verified inputs. The isolated Nextflow runner and output publisher are not deployed, so jobs will remain queued and no analysis will run.</p>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={()=>void createRnaJob()} disabled={rnaJobBusy} className="rounded-lg bg-emerald-300 px-3 py-2 text-xs font-black text-[#04111b] disabled:opacity-40">{rnaJobBusy ? "Working…" : "Create private job record"}</button>
+              <button type="button" onClick={()=>void refreshRnaJobs()} disabled={rnaJobBusy} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-slate-200 disabled:opacity-40">Refresh jobs</button>
+            </div>
+            {rnaJobs.length > 0 && <div className="mt-3 space-y-2">
+              <label className="block text-[10px] font-semibold text-slate-400">Select a job for verified input upload
+                <select value={selectedRnaJob} onChange={e=>setSelectedRnaJob(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#06111d] px-3 py-2 text-xs text-white">
+                  <option value="">Choose a private job</option>
+                  {rnaJobs.map(job=><option key={job.id} value={job.id}>{job.id.slice(0,8)} · {job.status} · {job.attempt_count ?? 0} attempts</option>)}
+                </select>
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input type="file" multiple accept=".fastq,.fq,.fastq.gz,.fq.gz" onChange={e=>setRnaFiles(Array.from(e.target.files || []))} className="min-w-0 flex-1 text-[10px] text-slate-300"/>
+                <button type="button" onClick={()=>void uploadRnaInputs()} disabled={rnaJobBusy || !selectedRnaJob || !rnaFiles.length} className="rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">Upload & verify</button>
+              </div>
+              {rnaFiles.length > 0 && <p className="text-[10px] text-slate-500">{rnaFiles.length} file(s) selected · max 256 MiB each in this browser interface. Names must exactly match the sample sheet.</p>}
+              <div className="space-y-2">
+                {rnaJobs.map(job=><div key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/15 p-2">
+                  <div><p className="font-mono text-[10px] text-slate-300">{job.id}</p><p className="text-[10px] text-slate-500">{job.status} · {job.created_at ? new Date(job.created_at).toLocaleString() : "created time unavailable"}{job.error_code ? ` · ${job.error_code}` : ""}</p></div>
+                  {["queued","claimed","running"].includes(job.status) && <button type="button" onClick={()=>void cancelRnaJob(job.id)} disabled={rnaJobBusy} className="rounded-md border border-rose-300/25 px-2 py-1 text-[10px] text-rose-200 disabled:opacity-40">Request cancel</button>}
+                </div>)}
+              </div>
+            </div>}
+            {rnaJobMessage && <p role="status" className="mt-2 text-[10px] leading-5 text-cyan-100">{rnaJobMessage}</p>}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-bold text-slate-400">HGVS variant (optional)<input value={hgvs} onChange={e => setHgvs(e.target.value)} placeholder="ENST...:c.803C>T" dir="ltr" className="mt-2 w-full rounded-xl border border-white/10 bg-[#06111d] px-3 py-3 font-mono text-xs text-white"/></label>
