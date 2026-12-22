@@ -63,6 +63,7 @@ def assess_clinical_study(study: dict) -> dict:
         "source_url": study.get("source_url") or f"https://clinicaltrials.gov/study/{study['id']}",
         "retrieved_at": study.get("retrieved_at"),
         "assessment": _score(checks),
+        "trial_results": study.get("trial_results") or {"available": False, "outcome_measure_count": 0},
         "review_flags": flags,
         "interpretation": (
             "This percentage measures availability of selected registry fields only. "
