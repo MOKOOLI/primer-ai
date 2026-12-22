@@ -2,7 +2,7 @@
 
 ## Status
 
-Orchestration contract implemented; deployment remains blocked. The repository now includes a tested worker coordinator, but it does not include a concrete sandbox process runner or private output publisher, and no remote worker, configured object-storage bucket, or FASTQ execution is deployed. The Nextflow workflow remains repository code until the deployment and runtime acceptance checks below pass.
+Orchestration and concrete runtime adapters are implemented in the repository; deployment remains blocked. The code now includes an Apptainer/Nextflow runner, a systemd user-scope isolation contract, a private S3 output publisher, owner-scoped expiring artifact links, and a dedicated worker entrypoint. No worker host, private bucket, approved reference bundle, or production FASTQ execution is deployed. The workflow remains unavailable until the deployment and runtime acceptance checks below pass.
 
 ## Deployment boundary
 
@@ -125,3 +125,19 @@ The workflow must clearly label its current scope: paired-end, two conditions, o
 8. Staging soak test and operator runbook are complete.
 
 Until all gates pass, keep the current sample-sheet validator as metadata-only and do not expose a submit/run button that implies remote execution is available.
+
+
+## Runtime adapter implementation update (2026-12)
+
+The repository now includes `backend/rnaseq_worker_runtime.py` with:
+- A fixed-argv Nextflow runner using the native Apptainer profile; no user-provided command, image, workflow, or reference path is accepted.
+- Transient systemd user scopes with CPU/memory/task/runtime ceilings, no-new-privileges, strict filesystem policy, read-only pipeline/reference mounts, and network denial. Cancellation/lease loss stops the full scope.
+- Offline-only execution. All exact process images must be pre-populated in the Apptainer cache before production is enabled.
+- A versioned reference-bundle loader that rejects unsafe paths/symlinks and hashes the Salmon index plus tx2gene mapping.
+- A private S3 output publisher with file-type/count/size allowlists, checksums, encryption, provenance manifest, and bounded worker-log handling.
+- `GET /bio/rnaseq/jobs/{job_id}/outputs` returns short-lived links only after an owner-scoped successful job lookup.
+- The API refuses to create runnable jobs unless `RNASEQ_WORKFLOW_REVISION` is a 40-character immutable commit SHA.
+
+The separate process entrypoint is `backend/rnaseq_worker_service.py`. Its systemd unit and provisioning/acceptance guide live under `deploy/rnaseq-worker/`. The worker uses the minimal `backend/requirements.rnaseq-worker.txt` dependency set.
+
+These additions are code and CI contracts, not a deployment. The currently connected Render API service is a free web service and has no RNA-seq S3/reference/worker environment keys. No dedicated background worker host or private object-storage bucket is configured. Do not create jobs or report completed analyses until those resources are supplied and the PostgreSQL, cgroup/network isolation, synthetic FASTQ, cancellation, ownership and artifact-download acceptance checks pass.
