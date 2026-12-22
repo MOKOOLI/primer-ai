@@ -42,3 +42,10 @@ The samplesheet FASTQ paths are resolved on the worker host. Use paths visible t
 
 ## Operational status
 The repository contains the workflow and API manifest validator. A production Nextflow worker, job queue, object storage, quotas, live job status and deployment wiring must be provisioned separately before the web UI can claim remote execution. The web service must not run Nextflow subprocesses in its request workers.
+
+
+## Production worker deployment gate
+
+The workflow is executed only by the separate worker host documented in `deploy/rnaseq-worker/README.md`. Production uses the native Nextflow Apptainer profile (`-profile apptainer`) with offline image cache, unprivileged user namespaces, systemd cgroup resource limits and a network-denied transient scope. The Salmon index and tx2gene file are operator-provisioned as a versioned, checksum-recorded reference bundle; they are not inferred from FASTQ uploads. The API requires an immutable 40-character workflow commit SHA in `RNASEQ_WORKFLOW_REVISION`.
+
+The pipeline does not become available merely because the Nextflow script exists. The isolated host, private S3 bucket, reference bundle, exact container image cache, PostgreSQL concurrency validation and end-to-end synthetic dataset acceptance tests must all pass first.
