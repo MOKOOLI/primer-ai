@@ -183,6 +183,8 @@ class ApptainerNextflowRunner:
         command = [
             self.systemd_run_bin, "--user", "--quiet", "--wait", "--pipe", "--collect",
             f"--unit={unit}",
+            "--property=BindsTo=bioaiflow-rnaseq-worker.service",
+            "--property=After=bioaiflow-rnaseq-worker.service",
             f"--working-directory={workspace}",
             f"--property=MemoryMax={int(spec.max_memory_bytes)}",
             f"--property=CPUQuota={int(spec.max_cpus) * 100}%",
