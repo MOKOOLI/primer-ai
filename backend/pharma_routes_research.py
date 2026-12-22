@@ -339,7 +339,9 @@ def register_research_routes(
         """Build a partial, provenance-preserving graph from explicitly selected source records."""
         target_id = target_id.strip().upper()
         compound_id = compound_id.strip().upper()
-        trial_ids = list(dict.fromkeys(str(item).strip().upper() for item in trial_ids if str(item).strip()))[:10]
+        trial_ids = list(dict.fromkeys(str(item).strip().upper() for item in trial_ids if str(item).strip()))
+        if len(trial_ids) > 10:
+            raise HTTPException(422, "At most 10 trial identifiers may be requested.")
         if target_id and not ENSG_RE.fullmatch(target_id):
             raise HTTPException(422, "target_id must be a valid Ensembl gene identifier.")
         if compound_id and not CHEMBL_RE.fullmatch(compound_id):
@@ -348,9 +350,6 @@ def register_research_routes(
             raise HTTPException(422, "trial_ids must contain valid NCT identifiers.")
         if not (target_id or compound_id or trial_ids or research_question.strip()):
             raise HTTPException(422, "Provide a target, compound, trial identifier or research question.")
-        if len(trial_ids) > 10:
-            raise HTTPException(422, "At most 10 trial identifiers may be requested.")
-
         source_status = {
             key: {"status": "not_requested"}
             for key in ("open_targets", "chembl", "clinical_trials", "europe_pmc")
@@ -380,7 +379,7 @@ def register_research_routes(
             async def fetch_drug():
                 record, _ = await load_drug(compound_id)
                 return record
-            jobs.append(safe_source("open_targets", "Open Targets Platform", "intelligence_dossier_drug", fetch_drug))
+            jobs.append(safe_async_source("open_targets", "intelligence_dossier_drug", fetch_drug))
             job_keys.append("drug")
             jobs.append(safe_source("chembl", "ChEMBL", "intelligence_dossier_compound", load_compound_profile, compound_id))
             job_keys.append("compound")
