@@ -162,6 +162,7 @@ class ApptainerNextflowRunner:
         command = [
             self.systemd_run_bin, "--user", "--quiet", "--wait", "--pipe", "--collect",
             f"--unit={unit}",
+            f"--working-directory={workspace}",
             f"--property=MemoryMax={int(spec.max_memory_bytes)}",
             f"--property=CPUQuota={int(spec.max_cpus) * 100}%",
             "--property=TasksMax=4096",
