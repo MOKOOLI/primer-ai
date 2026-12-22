@@ -120,7 +120,8 @@ def build_worker_samplesheet(job_id: str, manifest: dict, uploads: list[dict],
 
 
 def stage_verified_inputs(storage_config, job_id: str, manifest: dict,
-                          uploads: list[dict], workspace: str | Path) -> dict:
+                          uploads: list[dict], workspace: str | Path,
+                          control_check=None) -> dict:
     """Download the exact verified FASTQ set and create a private local sample sheet.
 
     The caller must provide a newly-created per-attempt workspace. This function
@@ -148,6 +149,7 @@ def stage_verified_inputs(storage_config, job_id: str, manifest: dict,
                 destination=destination,
                 expected_size=record["declared_size_bytes"],
                 expected_sha256=record["declared_sha256"],
+                control_check=control_check,
             )
             staged.append(destination)
             if result.get("path") != str(destination):
