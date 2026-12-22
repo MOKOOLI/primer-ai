@@ -55,6 +55,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/fa/tools/crispr-guide-design",
     "/fa/tools/gene-protein-explorer",
     "/research/pharma-data-bank",
+    "/fa/research/pharma-data-bank",
     "/research/bioinformatics-suite",
     "/scientific-quality",
     "/portfolio",
