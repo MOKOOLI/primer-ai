@@ -143,14 +143,15 @@ def stage_verified_inputs(storage_config, job_id: str, manifest: dict,
         for filename in sorted(mapping):
             record = records[filename]
             destination = worker_local_path(input_dir, filename)
-            result = download_verified_object(
-                storage_config,
-                object_key=mapping[filename],
-                destination=destination,
-                expected_size=record["declared_size_bytes"],
-                expected_sha256=record["declared_sha256"],
-                control_check=control_check,
-            )
+            download_args = {
+                "object_key": mapping[filename],
+                "destination": destination,
+                "expected_size": record["declared_size_bytes"],
+                "expected_sha256": record["declared_sha256"],
+            }
+            if control_check is not None:
+                download_args["control_check"] = control_check
+            result = download_verified_object(storage_config, **download_args)
             staged.append(destination)
             if result.get("path") != str(destination):
                 raise ValueError("Storage adapter returned an unexpected staged path.")
