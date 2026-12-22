@@ -27,16 +27,16 @@ A high percentage means the selected fields are present, not that the study or a
 | Title | 10 |
 | Overall status | 10 |
 | Study type | 10 |
-| Phase | 10 |
+| Phase (or not applicable) | 10 |
 | Positive enrollment count | 15 |
 | Conditions | 10 |
-| Interventions | 10 |
+| Interventions (or not applicable) | 10 |
 | Primary outcomes | 15 |
 | Sponsor | 5 |
 | Eligibility criteria | 5 |
 | **Total** | **100** |
 
-Review flags call out missing primary outcomes, missing positive enrollment counts, and source fields truncated by retrieval limits. The endpoint uses the normalized registry record; it does not infer trial quality from phase or status.
+Review flags call out missing primary outcomes, missing positive enrollment counts, and source fields truncated by retrieval limits. The endpoint uses the normalized registry record; it does not infer trial quality from phase or status. Phase and intervention fields are treated as not applicable for non-interventional registry records, so observational studies are not penalized for fields that do not apply to their design.
 
 ## ChEMBL activity checklist
 
