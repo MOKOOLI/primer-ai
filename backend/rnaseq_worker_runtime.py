@@ -192,7 +192,7 @@ class ApptainerNextflowRunner:
         ]
         log_path = workspace / "worker.log"
         env = {
-            "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+            "PATH": "/usr/local/bin:/usr/bin:/bin",
             "HOME": str(workspace / "home"),
             "TMPDIR": str(workspace / "tmp"),
             "NXF_HOME": str(workspace / ".nextflow"),
@@ -205,6 +205,10 @@ class ApptainerNextflowRunner:
         }
         for key in ("HOME", "TMPDIR", "NXF_HOME"):
             Path(env[key]).mkdir(mode=0o700, parents=True, exist_ok=True)
+        separator = command.index("--")
+        for key, value in env.items():
+            command.insert(separator, f"--setenv={key}={value}")
+            separator += 1
         started = time.monotonic()
         with log_path.open("wb") as log:
             process = subprocess.Popen(
