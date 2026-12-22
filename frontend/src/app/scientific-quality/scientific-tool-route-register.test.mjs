@@ -19,6 +19,20 @@ test("every route has an explicit execution, access and evidence boundary", () =
   }
 });
 
+test("protein, literature and asynchronous job routes match the backend API inventory", () => {
+  const keys = new Set(scientificToolRoutes.map((route) => `${route.method} ${route.path}`));
+  for (const key of [
+    "GET /protein-structure",
+    "GET /protein-annotations",
+    "GET /literature",
+    "POST /explain-residue",
+    "POST /predict-structure",
+    "GET /verify-primer/{job_id}",
+    "GET/POST /suggest-protocol",
+  ]) assert.ok(keys.has(key), `Missing backend route: ${key}`);
+  assert.equal(scientificToolRoutes.length, 35);
+});
+
 test("RNA-seq routes never imply a deployed production runner", () => {
   const rnaseq = scientificToolRoutes.filter((route) => route.path.includes("/rnaseq/"));
   assert.ok(rnaseq.length >= 7);
