@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
@@ -63,7 +64,7 @@ export default function PharmaIntelligenceDossierPage() {
     };
   }, []);
 
-  async function buildDossier(event: React.FormEvent<HTMLFormElement>) {
+  async function buildDossier(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setDossier(null);
