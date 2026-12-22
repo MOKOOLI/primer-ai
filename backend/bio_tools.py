@@ -1088,8 +1088,15 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
             )
             # Only create executable jobs against an immutable, deployment-pinned commit.
             workflow_revision = os.environ.get("RNASEQ_WORKFLOW_REVISION", "").strip().lower()
+            if os.environ.get("RNASEQ_WORKER_ENABLED", "").strip().lower() != "true":
+                raise HTTPException(503, "The isolated RNA-seq worker has not been enabled for production.")
             if not re.fullmatch(r"[a-f0-9]{40}", workflow_revision):
                 raise HTTPException(503, "RNA-seq execution is not configured with a pinned workflow revision.")
+            try:
+                from rnaseq_storage import StorageConfig
+                StorageConfig.from_env()
+            except RuntimeError as exc:
+                raise HTTPException(503, "Private RNA-seq storage is not configured.") from exc
             job = await run_in_threadpool(
                 create_job, engine, owner_id, manifest, workflow_revision
             )
@@ -1097,7 +1104,7 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
                 **job,
                 "workflow": manifest["workflow"],
                 "validation_scope": manifest["validation_scope"],
-                "execution_status": "queued_for_worker_not_yet_deployed",
+                "execution_status": "queued_for_worker",
             }
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
