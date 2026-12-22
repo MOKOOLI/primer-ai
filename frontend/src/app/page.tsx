@@ -1957,6 +1957,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
     { href: "/hubs/bioinformatics", number: "01", title: fa ? "بیوانفورماتیک" : "Bioinformatics", desc: fa ? "تحلیل داده‌های زیستی، ژنومیک و پروتئومیک" : "Biological data, genomics and proteomics" },
     { href: "/hubs/molecular-biology", number: "02", title: fa ? "زیست‌شناسی مولکولی" : "Molecular Biology", desc: fa ? "ابزارهای آزمایشگاهی، طراحی و تحلیل مولکولی" : "Molecular tools, assay design and analysis" },
     { href: "/hubs/pharma", number: "03", title: fa ? "هوشمندی صنعت دارو" : "Pharma Intelligence", desc: fa ? "بینش رقابتی، خطوط توسعه، شواهد و فرصت‌های صنعت دارو" : "Competitive insight, pipelines, evidence and pharma opportunities" },
+    { href: "/hubs/research-development-validation", number: "04", title: fa ? "توسعه و اعتبارسنجی پژوهش" : "Research Development & Validation", desc: fa ? "طراحی مطالعه، اعتبارسنجی آزمون، کیفیت داده و تکرارپذیری" : "Study design, assay validation, data quality and reproducibility" },
     { href: "/hubs/research-education", number: "05", title: fa ? "پژوهش و آموزش" : "Research & Education", desc: fa ? "راهنماها، روش‌ها و یادگیری مبتنی بر شواهد" : "Guides, methods and evidence-led learning" },
     { href: "/hubs/collaboration", number: "06", title: fa ? "همکاری علمی" : "Scientific Collaboration", desc: fa ? "خدمات پژوهشی و مشارکت‌های دانشگاهی و صنعتی" : "Research services and institutional partnerships" },
   ];
@@ -1987,7 +1988,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
 
       <section aria-labelledby="gateway-paths-title" className="px-5 pb-12 md:px-10 md:pb-16">
         <div className="mx-auto mb-7 max-w-3xl text-center">
-          <p className="text-xs font-extrabold tracking-[.2em] text-emerald-700">{fa ? "پنج حوزه تخصصی، یک جهان به‌هم‌پیوسته" : "FIVE SPECIALIST HUBS · ONE CONNECTED ECOSYSTEM"}</p>
+          <p className="text-xs font-extrabold tracking-[.2em] text-emerald-700">{fa ? "شش حوزه تخصصی، یک جهان به‌هم‌پیوسته" : "SIX SPECIALIST HUBS · ONE CONNECTED ECOSYSTEM"}</p>
           <h2 id="gateway-paths-title" className="mt-3 text-2xl font-extrabold text-[#14233f] md:text-3xl">{fa ? "جهان تخصصی خود را انتخاب کنید" : "Choose your specialist destination"}</h2>
         </div>
         <div className="mx-auto grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
