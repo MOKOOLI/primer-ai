@@ -140,7 +140,9 @@ class ApptainerNextflowRunner:
         pipeline = Path(spec.pipeline_dir).resolve(strict=True)
         samplesheet = Path(spec.samplesheet_path).resolve(strict=True)
         output = Path(spec.output_dir).resolve(strict=True)
-        if (pipeline.is_symlink() or not (pipeline / "main.nf").is_file()\n                or not re.fullmatch(r"[A-Za-z0-9_./-]+", str(workspace))\n                or not re.fullmatch(r"[A-Za-z0-9_./-]+", str(pipeline))):
+        if (pipeline.is_symlink() or not (pipeline / "main.nf").is_file()
+                or not re.fullmatch(r"[A-Za-z0-9_./-]+", str(workspace))
+                or not re.fullmatch(r"[A-Za-z0-9_./-]+", str(pipeline))):
             raise RuntimeError("pinned_pipeline_unavailable")
         if samplesheet.parent != workspace or output.parent != workspace:
             raise RuntimeError("worker_workspace_layout_invalid")
