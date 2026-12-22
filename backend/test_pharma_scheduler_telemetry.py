@@ -1,13 +1,18 @@
 """Isolated tests for the authenticated Pharma GitHub Actions heartbeat."""
 import os
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import sqlalchemy
 from fastapi import APIRouter, HTTPException
 from sqlalchemy.pool import StaticPool
 
-from pharma_scheduler_telemetry import WorkflowHeartbeat, register_pharma_workflow_heartbeat
+from pharma_scheduler_telemetry import (
+    WorkflowHeartbeat,
+    _workflow_health,
+    register_pharma_workflow_heartbeat,
+)
 
 
 class _Record(dict):
@@ -72,6 +77,7 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
         running = await self.status(admin={"id": 1})
         self.assertEqual(running["latest_workflow"]["status"], "running")
         self.assertEqual(running["latest_workflow"]["run_id"], "987654")
+        self.assertEqual(running["health"]["status"], "running")
 
         await self.record(
             body=WorkflowHeartbeat(run_id="987654", run_attempt=1, event="completed", conclusion="success"),
@@ -81,6 +87,7 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(complete["latest_workflow"]["status"], "completed")
         self.assertEqual(complete["latest_workflow"]["conclusion"], "success")
         self.assertTrue(complete["latest_workflow"]["completed_at"])
+        self.assertEqual(complete["health"]["status"], "healthy")
 
     async def test_invalid_token_is_rejected(self):
         with self.assertRaises(HTTPException) as raised:
@@ -110,8 +117,36 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
         result = await self.status(admin={"id": 1})
         item = result["latest_workflow"]
         self.assertEqual(item["conclusion"], "failure")
+        self.assertEqual(result["health"]["status"], "last_run_failed")
         self.assertNotIn("user_id", item)
         self.assertNotIn("secret", item)
+
+    def test_no_heartbeat_is_explicitly_unhealthy(self):
+        self.assertEqual(_workflow_health(None)["status"], "no_heartbeat")
+
+    def test_stale_completed_heartbeat_is_detected(self):
+        now = datetime.now(timezone.utc)
+        item = {
+            "started_at": (now - timedelta(minutes=46)).isoformat(),
+            "status": "completed",
+            "conclusion": "success",
+        }
+        result = _workflow_health(item, now=now)
+        self.assertEqual(result["status"], "stale")
+        self.assertGreater(result["age_seconds"], result["stale_after_seconds"])
+
+    def test_long_running_workflow_is_detected_as_stalled(self):
+        now = datetime.now(timezone.utc)
+        item = {
+            "started_at": (now - timedelta(minutes=21)).isoformat(),
+            "status": "running",
+            "conclusion": None,
+        }
+        self.assertEqual(_workflow_health(item, now=now)["status"], "stalled")
+
+    def test_invalid_timestamp_does_not_claim_healthy(self):
+        item = {"started_at": "not-a-date", "status": "completed", "conclusion": "success"}
+        self.assertEqual(_workflow_health(item)["status"], "invalid_heartbeat_timestamp")
 
 
 if __name__ == "__main__":

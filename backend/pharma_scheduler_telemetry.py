@@ -3,12 +3,67 @@ from __future__ import annotations
 
 import hmac
 import os
-import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import sqlalchemy
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
+
+
+WORKFLOW_EXPECTED_INTERVAL = timedelta(minutes=15)
+WORKFLOW_STALE_AFTER = timedelta(minutes=45)
+WORKFLOW_STUCK_AFTER = timedelta(minutes=20)
+
+
+def _parse_timestamp(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _workflow_health(latest: dict | None, *, now: datetime | None = None) -> dict:
+    """Classify heartbeat freshness without exposing workflow secrets or user data."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    if not latest:
+        return {
+            "status": "no_heartbeat",
+            "age_seconds": None,
+            "stale_after_seconds": int(WORKFLOW_STALE_AFTER.total_seconds()),
+            "expected_interval_seconds": int(WORKFLOW_EXPECTED_INTERVAL.total_seconds()),
+        }
+    started = _parse_timestamp(latest.get("started_at"))
+    if started is None:
+        return {
+            "status": "invalid_heartbeat_timestamp",
+            "age_seconds": None,
+            "stale_after_seconds": int(WORKFLOW_STALE_AFTER.total_seconds()),
+            "expected_interval_seconds": int(WORKFLOW_EXPECTED_INTERVAL.total_seconds()),
+        }
+    age = max(0, int((current.astimezone(timezone.utc) - started).total_seconds()))
+    state = str(latest.get("status") or "")
+    conclusion = str(latest.get("conclusion") or "")
+    if state == "running":
+        status = "stalled" if age > WORKFLOW_STUCK_AFTER.total_seconds() else "running"
+    elif age > WORKFLOW_STALE_AFTER.total_seconds():
+        status = "stale"
+    elif conclusion and conclusion != "success":
+        status = "last_run_failed"
+    else:
+        status = "healthy"
+    return {
+        "status": status,
+        "age_seconds": age,
+        "stale_after_seconds": int(WORKFLOW_STALE_AFTER.total_seconds()),
+        "expected_interval_seconds": int(WORKFLOW_EXPECTED_INTERVAL.total_seconds()),
+    }
 
 
 class WorkflowHeartbeat(BaseModel):
@@ -76,16 +131,17 @@ def register_pharma_workflow_heartbeat(scheduler_router: APIRouter, *, database,
             table.select().order_by(table.c.started_at.desc(), table.c.id.desc()).limit(1)
         )
         if not latest:
-            return {"latest_workflow": None}
+            return {"latest_workflow": None, "health": _workflow_health(None)}
         item = dict(latest._mapping)
-        return {"latest_workflow": {
+        public_item = {
             "run_id": item["workflow_run_id"],
             "run_attempt": item["run_attempt"],
             "status": item["status"],
             "conclusion": item["conclusion"],
             "started_at": item["started_at"],
             "completed_at": item["completed_at"],
-        }}
+        }
+        return {"latest_workflow": public_item, "health": _workflow_health(public_item)}
 
     @scheduler_router.get("/alerts/internal/scheduler/workflow-history")
     async def workflow_history(
