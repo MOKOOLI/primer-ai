@@ -52,6 +52,7 @@ def build_worker() -> RnaSeqWorker:
     runner = ApptainerNextflowRunner(
         references,
         nextflow_bin=os.environ.get("RNASEQ_NEXTFLOW_BIN", "nextflow"),
+        apptainer_cache=os.environ.get("RNASEQ_APPTAINER_CACHE", "/var/cache/bioaiflow/apptainer"),
         systemd_run_bin=os.environ.get("RNASEQ_SYSTEMD_RUN_BIN", "systemd-run"),
         systemctl_bin=os.environ.get("RNASEQ_SYSTEMCTL_BIN", "systemctl"),
     )
