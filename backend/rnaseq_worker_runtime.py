@@ -141,7 +141,7 @@ class ContainerBundle:
             raise RuntimeError("The RNA-seq container checksum lockfile is missing.")
         entries: dict[str, str] = {}
         for line in lockfile.read_text(encoding="utf-8").splitlines():
-            match = re.fullmatch(r"([a-f0-9]{64})  ([A-Za-z0-9._-]+\\.sif)", line.strip())
+            match = re.fullmatch(r"([a-f0-9]{64})  ([A-Za-z0-9._-]+\.sif)", line.strip())
             if not match or match.group(2) in entries:
                 raise RuntimeError("The RNA-seq container checksum lockfile is malformed.")
             entries[match.group(2)] = match.group(1)
@@ -160,7 +160,7 @@ class ContainerBundle:
             actual = digest.hexdigest()
             if actual != entries[name]:
                 raise RuntimeError(f"RNA-seq SIF checksum mismatch: {name}")
-            bundle.update(name.encode("utf-8") + b"\\0" + bytes.fromhex(actual))
+            bundle.update(name.encode("utf-8") + b"\0" + bytes.fromhex(actual))
         return cls(root=root, bundle_sha256=bundle.hexdigest(), image_digests=entries)
 
 
