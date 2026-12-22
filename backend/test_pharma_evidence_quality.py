@@ -50,6 +50,19 @@ class ClinicalRegistryAssessmentTests(unittest.TestCase):
         self.assertEqual(result["review_flags"], [])
         self.assertIn("does not assess", result["interpretation"])
 
+    def test_observational_study_is_not_penalized_for_non_applicable_phase_or_interventions(self):
+        study = {
+            "id": "NCT00000005", "title": "Observational cohort", "status": "COMPLETED",
+            "study_type": "OBSERVATIONAL", "enrollment_count": 120,
+            "conditions": ["Condition"], "primary_outcomes": [{"measure": "Outcome"}],
+            "sponsor": "Sponsor", "eligibility_criteria": "Adults",
+        }
+        result = assess_clinical_study(study)
+        self.assertEqual(result["assessment"]["score"], 100)
+        fields = {item["field"]: item["present"] for item in result["assessment"]["checks"]}
+        self.assertTrue(fields["phase_or_not_applicable"])
+        self.assertTrue(fields["interventions_or_not_applicable"])
+
     def test_missing_registry_fields_are_explicit_flags(self):
         result = assess_clinical_study({"id": "NCT00000002", "title": "Sparse"})
         self.assertLess(result["assessment"]["score"], 100)
