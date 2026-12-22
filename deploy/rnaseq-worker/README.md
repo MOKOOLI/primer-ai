@@ -96,7 +96,7 @@ RNASEQ_S3_SECRET_ACCESS_KEY=<API-limited-secret>
 RNASEQ_S3_SESSION_TOKEN=
 ```
 
-The API deliberately rejects job creation with HTTP 503 unless the worker flag, immutable commit and private-storage configuration are all present. Keep `RNASEQ_WORKER_ENABLED` unset/false until the worker host is healthy and a synthetic end-to-end run has passed.
+The API deliberately rejects job creation with HTTP 503 unless the worker flag, immutable commit and private-storage configuration are all present. Also set `NEXT_PUBLIC_RNASEQ_ENABLED=true` in the Vercel Production environment to reveal submission and upload controls. Keep both flags unset/false until the worker host is healthy and a synthetic end-to-end run has passed.
 
 
 ## Install and enable
