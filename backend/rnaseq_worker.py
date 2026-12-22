@@ -79,7 +79,7 @@ class RnaSeqWorker:
     """One-job-at-a-time coordinator; runner and publisher are trusted adapters.
 
     runner.run(spec, control_check) must return a mapping with integer exit_code.
-    It must poll control_check and kill the entire sandbox/process group on
+    It must poll control_check and stop the complete transient systemd service on
     'cancel' or 'lease_lost'. publisher.publish(job, workspace, control_check) must persist
     allowlisted outputs privately and return output_bytes plus optional opaque
     log_object_key/provenance_object_key. Neither adapter may accept user commands.
