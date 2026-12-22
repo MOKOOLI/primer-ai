@@ -228,6 +228,8 @@ class RnaSeqWorker:
                 return {"claimed": True, "job_id": job_id, "status": "cancelled"}
             if not isinstance(published, dict):
                 raise RuntimeError("output_publisher_invalid_result")
+            if published.get("control_reason") not in (None, "cancel", "lease_lost"):
+                raise RuntimeError("output_publisher_invalid_result")
             raw_output_bytes = published.get("output_bytes", 0)
             if isinstance(raw_output_bytes, bool) or not isinstance(raw_output_bytes, int):
                 raise RuntimeError("output_publisher_invalid_size")
