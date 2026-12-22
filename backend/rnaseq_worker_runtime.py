@@ -442,8 +442,6 @@ class S3PrivateOutputPublisher:
             "reference_bundle_sha256": self.references.bundle_sha256,
             "container_bundle_sha256": self.containers.bundle_sha256,
             "container_image_digests": self.containers.image_digests,
-            "container_bundle_sha256": self.containers.bundle_sha256,
-            "container_image_digests": self.containers.image_digests,
             "reference_index": self.references.transcriptome_index.relative_to(
                 self.references.root).as_posix(),
             "tx2gene": self.references.tx2gene.relative_to(
