@@ -11,6 +11,7 @@ import hashlib
 import json
 import mimetypes
 import os
+import re
 import signal
 import subprocess
 import time
@@ -41,6 +42,8 @@ class ReferenceBundle:
         if root.is_symlink() or not root.is_dir():
             raise RuntimeError("RNA-seq reference root must be a pre-created directory, not a symlink.")
         root = root.resolve(strict=True)
+        if not re.fullmatch(r"[A-Za-z0-9_./-]+", str(root)):
+            raise RuntimeError("Reference paths must use a safe absolute path without whitespace or shell metacharacters.")
 
         def inside(value: str, expected_dir: bool) -> Path:
             candidate = Path(value)
@@ -49,6 +52,8 @@ class ReferenceBundle:
             if candidate.is_symlink():
                 raise RuntimeError("Reference paths cannot be symlinks.")
             resolved = candidate.resolve(strict=True)
+            if not re.fullmatch(r"[A-Za-z0-9_./-]+", str(resolved)):
+                raise RuntimeError("Reference paths must use safe characters only.")
             try:
                 resolved.relative_to(root)
             except ValueError:
@@ -132,7 +137,7 @@ class ApptainerNextflowRunner:
         pipeline = Path(spec.pipeline_dir).resolve(strict=True)
         samplesheet = Path(spec.samplesheet_path).resolve(strict=True)
         output = Path(spec.output_dir).resolve(strict=True)
-        if pipeline.is_symlink() or not (pipeline / "main.nf").is_file():
+        if (pipeline.is_symlink() or not (pipeline / "main.nf").is_file()\n                or not re.fullmatch(r"[A-Za-z0-9_./-]+", str(workspace))\n                or not re.fullmatch(r"[A-Za-z0-9_./-]+", str(pipeline))):
             raise RuntimeError("pinned_pipeline_unavailable")
         if samplesheet.parent != workspace or output.parent != workspace:
             raise RuntimeError("worker_workspace_layout_invalid")
