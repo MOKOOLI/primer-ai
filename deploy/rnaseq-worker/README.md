@@ -103,9 +103,9 @@ The API deliberately rejects job creation with HTTP 503 unless the worker flag, 
 
 1. Deploy the exact commit to `/opt/bioaiflow` and install `backend/requirements.rnaseq-worker.txt` in a dedicated virtual environment.
 2. Confirm the account can read the pipeline/reference directories and write only the workspace/cache directories.
-3. Enable the user manager to remain available: `loginctl enable-linger bioaiflow`. The system service sets `XDG_RUNTIME_DIR` and the user-manager D-Bus socket explicitly; verify the socket is present before starting the worker.
+3. Enable the user manager to remain available: `loginctl enable-linger bioaiflow`. Verify the lingering user manager and its D-Bus socket are available before starting the worker.
 4. Verify cgroup v2 and user-manager delegation. Run a non-production test service and prove resource, filesystem, and network restrictions are active.
-5. Create and enable `bioaiflow-rnaseq-worker.service` from the unit file in this directory.
+5. Install the unit under `/home/bioaiflow/.config/systemd/user/bioaiflow-rnaseq-worker.service`, then run `systemctl --user daemon-reload` and `systemctl --user enable --now bioaiflow-rnaseq-worker.service` as `bioaiflow`. The worker and per-job transient services must share this user manager; each job unit is `BindsTo` the worker so a worker crash/stop also stops its analysis process group.
 6. Only after a disposable PostgreSQL branch passes concurrent-claim, lease-recovery, cancellation, and owner-isolation tests should production tables be initialized.
 7. Set `RNASEQ_WORKFLOW_REVISION` to the exact same commit SHA on the API service and worker. Configure the private bucket credentials on both services. Use separate credentials for API and worker. The API role needs input `PutObject`, input `HeadObject`, and output-manifest/object `GetObject` permissions. The worker role needs input `GetObject` and output `PutObject` permissions. The API must never receive the worker credential.
 8. Run a synthetic FASTQ fixture end-to-end, verify private artifacts and expiring download links, then run a real small research dataset under an approved reference bundle. Verify that cancellation kills the complete service and no task can reach the network.
