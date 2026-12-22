@@ -12,7 +12,6 @@ import json
 import mimetypes
 import os
 import re
-import signal
 import subprocess
 import time
 import uuid
@@ -23,7 +22,6 @@ from typing import Any
 from rnaseq_storage import StorageConfig, _client
 
 
-@dataclass(frozen=True)
 class SandboxTerminationError(RuntimeError):
     preserve_workspace = True
 
