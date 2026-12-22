@@ -48,10 +48,19 @@ class ClinicalRegistryAssessmentTests(unittest.TestCase):
 
     def test_empty_chembl_page_is_valid_and_preserves_pagination(self):
         result = assess_chembl_activity({"chembl_id": "CHEMBL25", "items": [],
-                                         "offset": 25, "total_count": 50})
+                                         "offset": 25, "total_count": 50,
+                                         "source_url": "https://www.ebi.ac.uk/chembl/api/data/activity.json"})
         self.assertEqual(result["items"], [])
         self.assertEqual(result["offset"], 25)
         self.assertEqual(result["total_count"], 50)
+        self.assertTrue(result["source_url"].startswith("https://www.ebi.ac.uk/"))
+
+    def test_zero_duplicate_flag_is_not_treated_as_true(self):
+        result = assess_chembl_activity({"chembl_id": "CHEMBL25", "items": [
+            {"potential_duplicate": "0", "standard_flag": 1}
+        ]})
+        self.assertNotIn("POTENTIAL_DUPLICATE",
+                         {flag["code"] for flag in result["items"][0]["review_flags"]})
 
     def test_rejects_invalid_normalized_inputs(self):
         with self.assertRaises(ValueError):
