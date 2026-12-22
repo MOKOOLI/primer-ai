@@ -36,8 +36,12 @@ class FakeS3:
         self.objects[kwargs["Key"]] = payload
         return {}
 
-    def upload_file(self, filename, bucket, key, ExtraArgs=None):
+    def upload_file(self, filename, bucket, key, ExtraArgs=None, Callback=None):
+        payload = Path(filename).read_bytes()
+        self.objects[key] = payload
         self.uploaded_files.append((filename, bucket, key, ExtraArgs))
+        if Callback:
+            Callback(len(payload))
 
 
 class RnaSeqWorkerRuntimeTests(unittest.TestCase):
@@ -128,7 +132,7 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
                     "workflow_revision": "a" * 40, "manifest_sha256": "b" * 64,
                 }, workspace, lambda: None)
             self.assertTrue(result["provenance_object_key"].endswith("/provenance.json"))
-            self.assertEqual(len(fake.objects), 2)
+            self.assertEqual(len(fake.objects), 3)
             manifest = json.loads(fake.objects[result["provenance_object_key"]])
             paths = {item["path"] for item in manifest["files"]}
             self.assertIn("differential-expression.csv", paths)
