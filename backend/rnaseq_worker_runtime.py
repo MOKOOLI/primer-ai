@@ -112,7 +112,7 @@ class ApptainerNextflowRunner:
         self.systemctl_bin = systemctl_bin
         self.poll_seconds = max(1.0, min(float(poll_seconds), 15.0))
 
-    def _stop_scope(self, unit: str, process: subprocess.Popen) -> None:
+    def _stop_unit(self, unit: str, process: subprocess.Popen) -> None:
         try:
             subprocess.run([self.systemctl_bin, "--user", "stop", unit], check=False,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -149,16 +149,17 @@ class ApptainerNextflowRunner:
 
         unit = f"bioaiflow-rnaseq-{uuid.uuid4().hex[:20]}.service"
         command = [
-            self.systemd_run_bin, "--user", "--scope", "--quiet",
+            self.systemd_run_bin, "--user", "--quiet", "--wait", "--pipe", "--collect",
             f"--unit={unit}",
             f"--property=MemoryMax={int(spec.max_memory_bytes)}",
             f"--property=CPUQuota={int(spec.max_cpus) * 100}%",
             "--property=TasksMax=4096",
             f"--property=RuntimeMaxSec={int(spec.max_runtime_seconds)}",
             "--property=KillMode=control-group",
+            "--property=Type=exec",
             "--property=NoNewPrivileges=yes",
             "--property=ProtectSystem=strict",
-            "--property=ProtectHome=yes",
+            "--property=ProtectHome=read-only",
             "--property=PrivateTmp=yes",
             "--property=IPAddressDeny=any",
             f"--property=ReadWritePaths={workspace} {self.apptainer_cache}",
@@ -184,14 +185,14 @@ class ApptainerNextflowRunner:
             "HOME": str(workspace / "home"),
             "TMPDIR": str(workspace / "tmp"),
             "NXF_HOME": str(workspace / ".nextflow"),
-            "NXF_SINGULARITY_CACHEDIR": str(workspace / "apptainer-cache"),
+            "NXF_APPTAINER_CACHEDIR": str(self.apptainer_cache),
             "NXF_ANSI_LOG": "false",
             "NXF_DISABLE_CHECK_LATEST": "true",
             "APPTAINER_CACHEDIR": str(self.apptainer_cache),
             "NXF_OFFLINE": "true",
             "LANG": "C.UTF-8",
         }
-        for key in ("HOME", "TMPDIR", "NXF_HOME", "NXF_SINGULARITY_CACHEDIR"):
+        for key in ("HOME", "TMPDIR", "NXF_HOME"):
             Path(env[key]).mkdir(mode=0o700, parents=True, exist_ok=True)
         started = time.monotonic()
         with log_path.open("wb") as log:
@@ -203,7 +204,7 @@ class ApptainerNextflowRunner:
             while process.poll() is None:
                 reason = control_check()
                 if reason in {"cancel", "lease_lost"}:
-                    self._stop_scope(unit, process)
+                    self._stop_unit(unit, process)
                     return {"exit_code": 130, "control_reason": reason,
                             "runtime_seconds": int(time.monotonic() - started)}
                 if time.monotonic() - started > int(spec.max_runtime_seconds) + 30:
