@@ -60,6 +60,7 @@ from pharma_module import create_pharma_router
 from orders_module import create_orders_router
 from bio_project_store import serialize_dossier, decode_dossier
 from research_core import define_research_core_tables, create_research_core_router
+from schema_audit import audit_schema
 try:  # optional modules: a failure here must never take the existing API down
     from bio_tools import create_bio_router
     from egress import build_egress
@@ -503,6 +504,12 @@ async def get_admin_user(user: dict = Depends(get_current_user)):
     if user.get("email", "").strip().lower() not in ADMIN_EMAILS:
         raise HTTPException(status_code=403, detail="Administrator access required.")
     return user
+
+
+@app.get("/admin/schema-audit")
+def admin_schema_audit(_: dict = Depends(get_admin_user)):
+    """Read-only schema drift report; never changes database objects or reads row data."""
+    return audit_schema(engine, metadata)
 
 # Research-service intake and administrator workflow.
 app.include_router(create_orders_router(database, metadata, engine, limiter, get_optional_user, get_admin_user))
