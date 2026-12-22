@@ -162,7 +162,7 @@ export default function BioinformaticsSuitePage() {
         samplesheet_csv: rnaSamplesheet, control: rnaControl, treatment: rnaTreatment,
       }) });
       setSelectedRnaJob(String(payload.id || ""));
-      setRnaJobMessage("Private job record created. It remains queued until the isolated worker, private storage and pinned reference bundle are deployed; no analysis has started.");
+      setRnaJobMessage("Private job created. The worker will pick it up after all required FASTQ files are uploaded and verified.");
       await refreshRnaJobs();
     } catch (error) {
       setRnaJobMessage(error instanceof Error ? error.message : "Could not create RNA-seq job.");
@@ -201,7 +201,7 @@ export default function BioinformaticsSuitePage() {
         if (!put.ok) throw new Error(`Private storage upload failed for ${file.name} (HTTP ${put.status}).`);
         await rnaApi(`/bio/rnaseq/jobs/${encodeURIComponent(selectedRnaJob)}/uploads/${encodeURIComponent(String(declaration.upload_id))}/complete`, { method: "POST" });
       }
-      setRnaJobMessage("Selected FASTQ files uploaded and checksum/encryption verification completed. The job remains queued until the isolated worker is deployed.");
+      setRnaJobMessage("FASTQ inputs uploaded and verified. The worker can now claim the job when the production runtime is enabled.");
       setRnaFiles([]);
       await refreshRnaJobs();
     } catch (error) {
@@ -340,11 +340,11 @@ export default function BioinformaticsSuitePage() {
             <button type="button" onClick={()=>void validateRnaManifest()} disabled={!!active} className="mt-3 rounded-lg border border-emerald-300/30 bg-emerald-300/10 px-4 py-2.5 text-xs font-bold text-emerald-100 disabled:opacity-40">{active==="rnaseqManifest" ? "Validating manifest…" : "Validate RNA-seq sample sheet"}</button>
             {results.rnaseqManifest?.data && <p className="mt-2 text-[10px] text-emerald-300">{String(results.rnaseqManifest.data.n_samples || 0)} samples · manifest accepted · FASTQ files not inspected</p>}
             <div className="mt-4 rounded-xl border border-amber-300/25 bg-amber-300/[.05] p-3">
-              <p className="text-xs font-bold text-amber-100">Remote execution is not yet available</p>
-              <p className="mt-1 text-[10px] leading-5 text-amber-100/70">You can create an owner-scoped job record and, when private object storage is configured, upload verified inputs. The isolated Nextflow runner and output publisher are not deployed, so jobs will remain queued and no analysis will run.</p>
+              <p className="text-xs font-bold text-amber-100">Production execution is currently disabled</p>
+              <p className="mt-1 text-[10px] leading-5 text-amber-100/70">Job submission is blocked until the dedicated worker, private storage, approved transcriptome reference bundle and immutable workflow revision are configured. No FASTQ analysis runs inside the public API.</p>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={()=>void createRnaJob()} disabled={rnaJobBusy} className="rounded-lg bg-emerald-300 px-3 py-2 text-xs font-black text-[#04111b] disabled:opacity-40">{rnaJobBusy ? "Working…" : "Create private job record"}</button>
+              <button type="button" onClick={()=>void createRnaJob()} disabled={rnaJobBusy} className="rounded-lg bg-emerald-300 px-3 py-2 text-xs font-black text-[#04111b] disabled:opacity-40">{rnaJobBusy ? "Working…" : "Submit RNA-seq job"}</button>
               <button type="button" onClick={()=>void refreshRnaJobs()} disabled={rnaJobBusy} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-slate-200 disabled:opacity-40">Refresh jobs</button>
             </div>
             {rnaJobs.length > 0 && <div className="mt-3 space-y-2">
