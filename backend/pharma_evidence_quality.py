@@ -32,14 +32,15 @@ def _score(checks: list[tuple[str, bool, int]]) -> dict:
 def assess_clinical_study(study: dict) -> dict:
     if not isinstance(study, dict) or not study.get("id"):
         raise ValueError("A normalized ClinicalTrials.gov study record is required")
+    is_interventional = str(study.get("study_type") or "").strip().upper() == "INTERVENTIONAL"
     checks = [
         ("title", _present(study.get("title")), 10),
         ("overall_status", _present(study.get("status")), 10),
         ("study_type", _present(study.get("study_type")), 10),
-        ("phase", _present(study.get("phases")), 10),
+        ("phase_or_not_applicable", (not is_interventional) or _present(study.get("phases")), 10),
         ("enrollment_count", isinstance(study.get("enrollment_count"), int) and study["enrollment_count"] > 0, 15),
         ("conditions", _present(study.get("conditions")), 10),
-        ("interventions", _present(study.get("interventions")), 10),
+        ("interventions_or_not_applicable", (not is_interventional) or _present(study.get("interventions")), 10),
         ("primary_outcomes", _present(study.get("primary_outcomes")), 15),
         ("sponsor", _present(study.get("sponsor")), 5),
         ("eligibility_criteria", _present(study.get("eligibility_criteria")), 5),
