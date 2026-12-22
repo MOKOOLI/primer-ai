@@ -23,6 +23,8 @@ const localizedRoutes = [
   "fa/scientific-quality/page.tsx",
   "fa/institutional/page.tsx",
   "fa/privacy/page.tsx",
+  "fa/portfolio/page.tsx",
+  "fa/partners/page.tsx",
 ];
 
 test("primary Persian navigation destinations have explicit route implementations", () => {
@@ -47,7 +49,7 @@ test("private Persian research workspaces remain noindex", () => {
 
 test("public Persian research pages are discoverable in sitemap", () => {
   const sitemap = readFileSync(resolve(app, "sitemap.ts"), "utf8");
-  for (const route of ["/fa/research/pharma-data-bank", "/fa/orders", "/fa/methodology", "/fa/scientific-quality", "/fa/institutional", "/fa/about", "/fa/privacy"]) {
+  for (const route of ["/fa/research/pharma-data-bank", "/fa/orders", "/fa/methodology", "/fa/scientific-quality", "/fa/institutional", "/fa/about", "/fa/privacy", "/fa/portfolio", "/fa/partners"]) {
     assert.ok(sitemap.includes(route), `Sitemap is missing ${route}`);
   }
 });
