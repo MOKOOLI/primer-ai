@@ -1,0 +1,98 @@
+import unittest
+
+from pharma_dossier import build_intelligence_dossier
+
+
+class PharmaDossierTests(unittest.TestCase):
+    def test_only_explicit_provider_relationships_become_edges(self):
+        dossier = build_intelligence_dossier(
+            target_id="ENSG00000141510",
+            compound_id="CHEMBL25",
+            target={"id": "ENSG00000141510", "symbol": "TP53", "pathways": [
+                {"id": "R-HSA-12345", "name": "Example pathway", "url": "https://reactome.org/content/detail/R-HSA-12345"}
+            ]},
+            drug={"id": "CHEMBL25", "name": "Example", "targets": [
+                {"ensembl_id": "ENSG00000141510", "symbol": "TP53", "url": "https://platform.opentargets.org/target/ENSG00000141510"}
+            ]},
+            compound={"id": "CHEMBL25", "name": "Example compound"},
+            activities={"items": [{"activity_id": 9, "standard_type": "IC50", "standard_value": "10",
+                                   "standard_units": "nM", "target_chembl_id": "CHEMBL240",
+                                   "target_pref_name": "Example protein", "target_url": "https://www.ebi.ac.uk/chembl/api/data/target/CHEMBL240.json",
+                                   "source_url": "https://www.ebi.ac.uk/chembl/api/data/activity.json"}]},
+            trials=[{"id": "NCT00000001", "title": "Trial record", "status": "RECRUITING"}],
+            publications=[{"id": "12345", "title": "Publication", "url": "https://europepmc.org/article/MED/12345"}],
+            source_status={key: {"status": "available"} for key in
+                           ("open_targets", "chembl", "clinical_trials", "europe_pmc")},
+        )
+        edges = dossier["graph"]["edges"]
+        relationships = {edge["relationship"] for edge in edges}
+        self.assertIn("drug_mechanism_target", relationships)
+        self.assertIn("target_has_pathway", relationships)
+        self.assertIn("compound_has_recorded_activity", relationships)
+        self.assertIn("assay_record_targets", relationships)
+        self.assertTrue(all(edge["basis"] == "explicit_provider_record" for edge in edges))
+        self.assertFalse(any(edge["target"] == "clinical_trial:NCT00000001" for edge in edges))
+        self.assertFalse(any(edge["target"] == "publication:12345" for edge in edges))
+
+    def test_partial_source_failures_are_visible_as_gaps(self):
+        dossier = build_intelligence_dossier(
+            target_id="ENSG00000141510",
+            source_status={
+                "open_targets": {"status": "available"},
+                "chembl": {"status": "failed", "error": "timeout"},
+                "clinical_trials": {"status": "not_requested"},
+                "europe_pmc": {"status": "available"},
+            },
+        )
+        gaps = {item["source"]: item for item in dossier["research_gaps"]}
+        self.assertEqual(gaps["chembl"]["status"], "failed")
+        self.assertEqual(gaps["clinical_trials"]["status"], "not_requested")
+        self.assertEqual(dossier["coverage"]["node_count"], 0)
+
+    def test_duplicate_records_are_deduplicated_and_counts_are_derived(self):
+        dossier = build_intelligence_dossier(
+            compound_id="CHEMBL25",
+            compound={"id": "CHEMBL25", "name": "Example"},
+            activities={"items": [
+                {"activity_id": 9, "standard_type": "IC50"},
+                {"activity_id": 9, "standard_type": "IC50"},
+            ]},
+        )
+        nodes = dossier["graph"]["nodes"]
+        self.assertEqual(sum(node["type"] == "assay_activity" for node in nodes), 1)
+        self.assertEqual(dossier["coverage"]["activity_records"], 1)
+        self.assertEqual(len(dossier["research_gaps"]), 4)
+
+    def test_unrequested_sources_are_not_reported_as_success(self):
+        dossier = build_intelligence_dossier()
+        self.assertTrue(all(source["status"] == "not_requested" for source in dossier["sources"]))
+        self.assertEqual(dossier["graph"]["edges"], [])
+
+    def test_literal_mentions_are_review_required_and_follow_up_is_coverage_based(self):
+        dossier = build_intelligence_dossier(
+            target_id="ENSG00000141510",
+            compound_id="CHEMBL25",
+            research_question="TP53 CHEMBL25",
+            target={"id": "ENSG00000141510", "symbol": "TP53", "pathways": []},
+            compound={"id": "CHEMBL25", "name": "Example compound"},
+            trials=[{"id": "NCT00000001", "title": "Study", "interventions": [
+                {"name": "Example compound", "type": "DRUG"}
+            ], "source_url": "https://clinicaltrials.gov/study/NCT00000001"}],
+            publications=[{"id": "123", "title": "TP53 and Example compound", "url": "https://europepmc.org/article/MED/123"}],
+            source_status={
+                "open_targets": {"status": "available"},
+                "chembl": {"status": "failed", "error": "timeout"},
+                "clinical_trials": {"status": "available"},
+                "europe_pmc": {"status": "available"},
+            },
+        )
+        bases = {edge["basis"] for edge in dossier["graph"]["edges"]}
+        self.assertIn("exact_name_match_review_required", bases)
+        self.assertIn("literal_text_match_review_required", bases)
+        self.assertIsNone(dossier["target_review"]["biological_priority_score"])
+        self.assertEqual(dossier["target_review"]["status"], "source_context_available")
+        self.assertEqual(dossier["follow_up_queue"][0]["source"], "chembl")
+
+
+if __name__ == "__main__":
+    unittest.main()
