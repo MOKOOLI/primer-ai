@@ -76,7 +76,7 @@ class RnaSeqWorkerTests(unittest.TestCase):
         return RnaSeqWorker(self.engine, self.storage, self.config,
                             runner, FakePublisher())
 
-    def stage(self, storage, job_id, manifest, uploads, workspace):
+    def stage(self, storage, job_id, manifest, uploads, workspace, control_check=None):
         sheet = Path(workspace) / "samplesheet.csv"
         sheet.write_text("sample,fastq_1,fastq_2,condition\n", encoding="utf-8")
         return {"samplesheet_path": str(sheet), "input_bytes": 200, "files": []}
