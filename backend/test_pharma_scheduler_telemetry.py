@@ -127,13 +127,26 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
     def test_stale_completed_heartbeat_is_detected(self):
         now = datetime.now(timezone.utc)
         item = {
-            "started_at": (now - timedelta(minutes=46)).isoformat(),
+            "started_at": (now - timedelta(hours=2)).isoformat(),
+            "completed_at": (now - timedelta(minutes=46)).isoformat(),
             "status": "completed",
             "conclusion": "success",
         }
         result = _workflow_health(item, now=now)
         self.assertEqual(result["status"], "stale")
         self.assertGreater(result["age_seconds"], result["stale_after_seconds"])
+
+    def test_recently_completed_long_running_workflow_is_healthy(self):
+        now = datetime.now(timezone.utc)
+        item = {
+            "started_at": (now - timedelta(hours=2)).isoformat(),
+            "completed_at": (now - timedelta(minutes=2)).isoformat(),
+            "status": "completed",
+            "conclusion": "success",
+        }
+        result = _workflow_health(item, now=now)
+        self.assertEqual(result["status"], "healthy")
+        self.assertLess(result["age_seconds"], result["stale_after_seconds"])
 
     def test_long_running_workflow_is_detected_as_stalled(self):
         now = datetime.now(timezone.utc)
@@ -146,7 +159,7 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
 
     def test_invalid_timestamp_does_not_claim_healthy(self):
         item = {"started_at": "not-a-date", "status": "completed", "conclusion": "success"}
-        self.assertEqual(_workflow_health(item)["status"], "invalid_heartbeat_timestamp")
+        self.assertEqual(_workflow_health(item, now=datetime.now(timezone.utc))["status"], "invalid_heartbeat_timestamp")
 
 
 if __name__ == "__main__":

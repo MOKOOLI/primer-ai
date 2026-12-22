@@ -1,4 +1,4 @@
-"""Authenticated GitHub Actions heartbeat for Pharma scheduler operations."""
+""""Authenticated GitHub Actions heartbeat for Pharma scheduler operations."""
 from __future__ import annotations
 
 import hmac
@@ -39,16 +39,22 @@ def _workflow_health(latest: dict | None, *, now: datetime | None = None) -> dic
             "stale_after_seconds": int(WORKFLOW_STALE_AFTER.total_seconds()),
             "expected_interval_seconds": int(WORKFLOW_EXPECTED_INTERVAL.total_seconds()),
         }
-    started = _parse_timestamp(latest.get("started_at"))
-    if started is None:
+    state = str(latest.get("status") or "")
+    # Completed runs are fresh relative to completion, not their start time.
+    # Otherwise a long-running but recently completed job could be marked stale
+    # immediately after it finishes.
+    freshness_timestamp = latest.get("completed_at") if state == "completed" else latest.get("started_at")
+    if state == "completed" and not freshness_timestamp:
+        freshness_timestamp = latest.get("started_at")
+    reference = _parse_timestamp(freshness_timestamp)
+    if reference is None:
         return {
             "status": "invalid_heartbeat_timestamp",
             "age_seconds": None,
             "stale_after_seconds": int(WORKFLOW_STALE_AFTER.total_seconds()),
             "expected_interval_seconds": int(WORKFLOW_EXPECTED_INTERVAL.total_seconds()),
         }
-    age = max(0, int((current.astimezone(timezone.utc) - started).total_seconds()))
-    state = str(latest.get("status") or "")
+    age = max(0, int((current.astimezone(timezone.utc) - reference).total_seconds()))
     conclusion = str(latest.get("conclusion") or "")
     if state == "running":
         status = "stalled" if age > WORKFLOW_STUCK_AFTER.total_seconds() else "running"
