@@ -267,8 +267,9 @@ class S3PrivateOutputPublisher:
         if not paths or len(paths) > self.max_files:
             raise RuntimeError("output_file_count_out_of_range")
         for path, relative in paths:
-            if control_check():
-                raise RuntimeError("output_publish_interrupted")
+            control_reason = control_check()
+            if control_reason:
+                return {"output_bytes": output_bytes, "control_reason": control_reason}
             size = path.stat().st_size
             if size < 0 or output_bytes + size > self.max_bytes:
                 raise RuntimeError("output_size_limit_exceeded")
@@ -297,6 +298,7 @@ class S3PrivateOutputPublisher:
 
         log_path = Path(workspace) / "worker.log"
         log_key = f"{prefix}/worker.log"
+        published_log_key = None
         if log_path.is_file() and log_path.stat().st_size <= 50 * 1024 * 1024:
             log_digest = hashlib.sha256()
             with log_path.open("rb") as log_handle:
@@ -306,7 +308,12 @@ class S3PrivateOutputPublisher:
             self.client.upload_file(str(log_path), self.storage.bucket, log_key,
                                     ExtraArgs={"ServerSideEncryption": "AES256",
                                                "Metadata": {"sha256": log_digest}})
-            output_bytes += log_path.stat().st_size
+            log_size = log_path.stat().st_size
+            manifest_files.append({"path": "worker.log", "object_key": log_key,
+                                   "size_bytes": log_size, "sha256": log_digest,
+                                   "content_type": "text/plain"})
+            output_bytes += log_size
+            published_log_key = log_key
 
         provenance = {
             "schema_version": 1, "job_id": job_id, "attempt": attempt,
@@ -318,7 +325,7 @@ class S3PrivateOutputPublisher:
             "tx2gene": self.references.tx2gene.relative_to(
                 self.references.root).as_posix(),
             "files": manifest_files,
-            "log_object_key": log_key if log_path.is_file() else None,
+            "log_object_key": published_log_key,
             "output_bytes": output_bytes,
         }
         payload = json.dumps(provenance, sort_keys=True, separators=(",", ":")).encode()
@@ -331,5 +338,5 @@ class S3PrivateOutputPublisher:
             ChecksumSHA256=base64.b64encode(checksum).decode("ascii"),
         )
         output_bytes += len(payload)
-        return {"output_bytes": output_bytes, "log_object_key": log_key if log_path.is_file() else None,
+        return {"output_bytes": output_bytes, "log_object_key": published_log_key,
                 "provenance_object_key": provenance_key}
