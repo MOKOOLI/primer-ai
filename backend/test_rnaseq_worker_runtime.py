@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from rnaseq_storage import StorageConfig
 from rnaseq_worker_runtime import (
-    ApptainerNextflowRunner, ReferenceBundle, S3PrivateOutputPublisher,
+    ApptainerNextflowRunner, ContainerBundle, ReferenceBundle, S3PrivateOutputPublisher,
 )
 
 
@@ -57,6 +57,26 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
             "RNASEQ_TX2GENE": "tx2gene.tsv",
         })
 
+    def make_containers(self, root):
+        root.mkdir(parents=True, exist_ok=True)
+        entries = []
+        for name in sorted(ContainerBundle.REQUIRED_IMAGES):
+            payload = ("verified-" + name).encode()
+            (root / name).write_bytes(payload)
+            entries.append(f"{hashlib.sha256(payload).hexdigest()}  {name}")
+        (root / "containers.lock.sha256").write_text("\n".join(entries) + "\n", encoding="utf-8")
+        return ContainerBundle.from_env({"RNASEQ_CONTAINER_ROOT": str(root)})
+
+    def test_container_bundle_requires_exact_sif_checksums(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "containers"
+            bundle = self.make_containers(root)
+            self.assertEqual(set(bundle.image_digests), ContainerBundle.REQUIRED_IMAGES)
+            self.assertEqual(len(bundle.bundle_sha256), 64)
+            (root / "fastqc.sif").write_bytes(b"tampered")
+            with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
+                ContainerBundle.from_env({"RNASEQ_CONTAINER_ROOT": str(root)})
+
     def test_reference_bundle_is_confined_and_hashed(self):
         with tempfile.TemporaryDirectory() as folder:
             refs = self.make_refs(Path(folder))
@@ -75,8 +95,8 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
             refs = self.make_refs(root / "refs") if (root / "refs").mkdir() is None else None
             workspace = root / "workspace"
             pipeline = root / "pipeline"
-            cache = root / "cache"
-            for path in (workspace, pipeline, cache):
+            containers = self.make_containers(root / "containers")
+            for path in (workspace, pipeline):
                 path.mkdir()
             (pipeline / "main.nf").write_text("workflow {}", encoding="utf-8")
             (pipeline / "nextflow.config").write_text("", encoding="utf-8")
@@ -94,11 +114,12 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
             with patch("rnaseq_worker_runtime.subprocess.Popen", return_value=process) as popen, \
                  patch("rnaseq_worker_runtime.subprocess.run", return_value=SimpleNamespace(returncode=0)) as run, \
                  patch("rnaseq_worker_runtime.time.sleep"):
-                runner = ApptainerNextflowRunner(refs, apptainer_cache=str(cache))
+                runner = ApptainerNextflowRunner(refs, containers)
                 result = runner.run(spec, lambda: "cancel")
             self.assertEqual(result["control_reason"], "cancel")
             argv = popen.call_args.args[0]
             self.assertIn("--property=IPAddressDeny=any", argv)
+            self.assertTrue(any(arg.startswith("--property=ReadOnlyPaths=") and str(containers.root) in arg for arg in argv))
             self.assertIn("--property=MemoryMax=1073741824", argv)
             self.assertIn("--input", argv)
             self.assertIn("--wait", argv)
@@ -116,6 +137,7 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
             refs_root = root / "refs"
             refs_root.mkdir()
             refs = self.make_refs(refs_root)
+            containers = self.make_containers(root / "containers")
             workspace = root / "workspace"
             results = workspace / "results"
             results.mkdir(parents=True)
@@ -127,7 +149,7 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
             publisher = None
             with patch("rnaseq_worker_runtime._client", return_value=fake):
                 publisher = S3PrivateOutputPublisher(
-                    StorageConfig(bucket="private", region="us-east-1"), refs
+                    StorageConfig(bucket="private", region="us-east-1"), refs, containers
                 )
                 result = publisher.publish({
                     "id": job_id, "attempt_count": 1,
