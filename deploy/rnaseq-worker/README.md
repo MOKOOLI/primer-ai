@@ -1,0 +1,108 @@
+# Dedicated RNA-seq worker host
+
+This is a deployment package for the **separate** RNA-seq execution host. It is not a Render web-service command and must never be added to the FastAPI container. The public API remains metadata-only unless all gates below are satisfied.
+
+## Runtime contract
+
+- Linux VM with cgroup v2, a systemd user manager, user lingering enabled, and delegated cgroup controllers.
+- A dedicated unprivileged account named `bioaiflow`.
+- Nextflow 24.10+ and Apptainer installed and version-pinned.
+- A pre-populated, read-only-at-runtime Apptainer cache containing every image tag used by `pipelines/rnaseq/main.nf`.
+- A versioned Salmon transcriptome index and matching `tx2gene.tsv` under one fixed reference root. The worker hashes this bundle and records the hash in provenance.
+- Private S3-compatible storage with server-side encryption enabled and credentials scoped only to the RNA-seq input/output prefixes.
+- A PostgreSQL connection to the same database used by the API, scoped to the RNA-seq job tables where practical.
+- The exact same immutable Git commit deployed to the API and worker. Set `RNASEQ_WORKFLOW_REVISION` to that 40-character commit SHA on both.
+
+The worker fails closed when any required path, cache, reference, storage setting, or workflow revision is absent. No user-supplied command, container image, workflow path, reference path, or Nextflow parameter is executed.
+
+## Resource and isolation controls
+
+Each attempt is launched as a transient systemd **user scope** with a generated unit name, CPU quota, memory ceiling, task limit, runtime ceiling, no-new-privileges, strict filesystem protection, read-only pipeline/reference mounts, writable per-attempt workspace/cache, and `IPAddressDeny=any`. Cancellation and lease loss stop the complete scope through the user systemd manager. The Nextflow process tasks run in Apptainer user namespaces with contained filesystems and no inherited home directory.
+
+The host must use cgroup v2 and must prove that the user manager can apply `MemoryMax`, `CPUQuota`, `TasksMax`, `IPAddressDeny`, `ProtectSystem`, and path restrictions to transient scopes. If any property is rejected or not enforced, do not start production jobs. The process is deliberately not granted a Docker socket or host-root container daemon.
+
+Nextflow runs offline. Pre-pull and validate all exact process images into the configured Apptainer cache before enabling the worker. No process task needs internet access; object storage transfers occur outside the restricted scope.
+
+## Prepare fixed directories
+
+Create the following directories with owner `bioaiflow:bioaiflow` and mode 0700 unless noted:
+
+- `/var/lib/bioaiflow/rnaseq` — ephemeral per-attempt workspace; ensure sufficient encrypted disk and a scheduled cleanup policy.
+- `/var/cache/bioaiflow/apptainer` — pre-populated image cache.
+- `/opt/bioaiflow/pipelines/rnaseq` — checked-out, immutable workflow directory, read-only to the worker.
+- `/opt/bioaiflow/references/salmon-index` and `/opt/bioaiflow/references/tx2gene.tsv` — approved reference bundle, read-only to the worker.
+
+The reference index and tx2gene mapping must come from the same documented transcriptome release. Record source URL, release, genome build, download date, checksums, and index-build command in the reference bundle's own manifest. Do not use an unversioned or user-uploaded reference.
+
+## Pre-populate the Apptainer cache
+
+Use the exact image tags in `pipelines/rnaseq/main.nf` and the same Apptainer cache directory configured below. Perform image pulls during host provisioning while network access is allowed. Validate each resulting SIF digest, then make the cache read-only to all but the worker account. Runtime jobs set `NXF_OFFLINE=true` and run inside a network-denied cgroup scope.
+
+Required image references:
+
+- `quay.io/biocontainers/fastqc:0.12.1--hdfd78af_0`
+- `quay.io/biocontainers/fastp:0.23.4--h5f740d0_0`
+- `quay.io/biocontainers/salmon:1.10.3--h7e5ed60_0`
+- `bioconductor/bioconductor_docker:RELEASE_3_20`
+- `quay.io/biocontainers/multiqc:1.21--pyhdfd78af_0`
+
+Do not switch tags without changing the workflow commit and recording new image digests.
+
+## Environment file
+
+Create `/etc/bioaiflow/rnaseq-worker.env` with mode 0600 and owner `root:bioaiflow`. Populate values from the deployment secret manager; never commit this file.
+
+```dotenv
+DATABASE_URL=postgresql+psycopg://<worker-user>:<secret>@<database-host>/<database>
+RNASEQ_S3_BUCKET=<private-bucket>
+RNASEQ_S3_REGION=<region>
+RNASEQ_S3_ENDPOINT_URL=
+RNASEQ_S3_ADDRESSING_STYLE=path
+RNASEQ_REFERENCE_ROOT=/opt/bioaiflow/references
+RNASEQ_TRANSCRIPTOME_INDEX=salmon-index
+RNASEQ_TX2GENE=tx2gene.tsv
+RNASEQ_WORKSPACE_ROOT=/var/lib/bioaiflow/rnaseq
+RNASEQ_APPTAINER_CACHE=/var/cache/bioaiflow/apptainer
+RNASEQ_PIPELINE_DIR=/opt/bioaiflow/pipelines/rnaseq
+RNASEQ_WORKFLOW_REVISION=<40-character-deployed-git-commit>
+RNASEQ_WORKER_VERSION=bioaiflow-rnaseq-worker-v1
+RNASEQ_MAX_RUNTIME_SECONDS=21600
+RNASEQ_MAX_MEMORY_BYTES=12884901888
+RNASEQ_MAX_CPUS=4
+RNASEQ_MAX_OUTPUT_FILES=1000
+RNASEQ_MAX_OUTPUT_BYTES=5368709120
+RNASEQ_POLL_SECONDS=10
+RNASEQ_LEASE_SECONDS=300
+RNASEQ_HEARTBEAT_SECONDS=30
+NXF_VER=24.10.5
+```
+
+Do not paste actual credentials into GitHub issues, pull requests, or chat.
+
+## Install and enable
+
+1. Deploy the exact commit to `/opt/bioaiflow` and install `backend/requirements.txt` in a dedicated virtual environment.
+2. Confirm the account can read the pipeline/reference directories and write only the workspace/cache directories.
+3. Enable the user manager to remain available: `loginctl enable-linger bioaiflow`.
+4. Verify cgroup v2 and user-manager delegation. Run a non-production test scope and prove resource, filesystem, and network restrictions are active.
+5. Create and enable `bioaiflow-rnaseq-worker.service` from the unit file in this directory.
+6. Only after a disposable PostgreSQL branch passes concurrent-claim, lease-recovery, cancellation, and owner-isolation tests should production tables be initialized.
+7. Set `RNASEQ_WORKFLOW_REVISION` to the exact same commit SHA on the API service and worker. Configure the private bucket credentials on both services. The API needs only presign/verify/read access; the worker needs input-read/output-write access.
+8. Run a synthetic FASTQ fixture end-to-end, verify private artifacts and expiring download links, then run a real small research dataset under an approved reference bundle. Verify that cancellation kills the complete scope and no task can reach the network.
+9. Keep the feature labeled unavailable until all acceptance checks pass.
+
+## Acceptance checklist
+
+- [ ] Worker and API run the same immutable commit.
+- [ ] Database migrations/tables initialized on a disposable PostgreSQL branch and concurrency tested on PostgreSQL.
+- [ ] Private bucket, encryption, lifecycle/retention and least-privilege IAM policies verified.
+- [ ] Reference provenance manifest and all checksums independently reviewed.
+- [ ] All Apptainer image digests pinned and cache verified.
+- [ ] Cgroup v2 and systemd user-scope resource/network/filesystem restrictions demonstrated.
+- [ ] Synthetic paired-end test passes FastQC, fastp, Salmon, tximport, DESeq2 and MultiQC.
+- [ ] Cancellation, lease expiry, retry, worker restart and partial-output cleanup tests pass.
+- [ ] Owner A cannot list, inspect, cancel or download Owner B's jobs or artifacts.
+- [ ] API output links expire and never expose raw object keys or permanent public URLs.
+- [ ] Disk quotas, retention, deletion and audit monitoring are enabled.
+
+Until all checks are complete, queued jobs are not a live analysis service.
