@@ -68,6 +68,7 @@ from pharma_patents import lookup_epo_publication, lookup_epo_simple_family
 from pharma_regulatory import (lookup_fda_labels, RegulatorySourceUnavailable, get_dailymed_history, compare_dailymed_versions, RegulatoryRecordNotFound, RegulatoryVersionUnavailable)
 from pharma_observability import docking_event, upstream_event
 from pharma_ema import DATASETS as EMA_DATASETS, EMA_CACHE_TTL, fetch_ema_dataset, search_ema_records
+from pharma_dossier import build_intelligence_dossier
 
 log = logging.getLogger("primerai.pharma")
 
@@ -326,6 +327,148 @@ def register_research_routes(
             "note": "Association scores are not probabilities, treatment recommendations, or drug efficacy.",
         }
 
+
+    @router.get("/intelligence/dossier")
+    async def pharma_intelligence_dossier(
+        target_id: str = Query("", max_length=32),
+        compound_id: str = Query("", max_length=32),
+        trial_ids: list[str] = Query(default=[]),
+        research_question: str = Query("", max_length=300),
+        user=Depends(get_current_user),
+    ):
+        """Build a partial, provenance-preserving graph from explicitly selected source records."""
+        target_id = target_id.strip().upper()
+        compound_id = compound_id.strip().upper()
+        trial_ids = list(dict.fromkeys(str(item).strip().upper() for item in trial_ids if str(item).strip()))
+        if len(trial_ids) > 10:
+            raise HTTPException(422, "At most 10 trial identifiers may be requested.")
+        if target_id and not ENSG_RE.fullmatch(target_id):
+            raise HTTPException(422, "target_id must be a valid Ensembl gene identifier.")
+        if compound_id and not CHEMBL_RE.fullmatch(compound_id):
+            raise HTTPException(422, "compound_id must be a valid ChEMBL identifier.")
+        if any(not re.fullmatch(r"NCT\d{8}", item) for item in trial_ids):
+            raise HTTPException(422, "trial_ids must contain valid NCT identifiers.")
+        if not (target_id or compound_id or trial_ids or research_question.strip()):
+            raise HTTPException(422, "Provide a target, compound, trial identifier or research question.")
+        source_status = {
+            key: {"status": "not_requested"}
+            for key in ("open_targets", "chembl", "clinical_trials", "europe_pmc")
+        }
+        target = drug = compound = activities = None
+        trials, publications = [], []
+
+        async def safe_source(key, provider, operation, fn, *args):
+            try:
+                record = await external_call(fn, provider, operation, *args)
+                source_status[key] = {"status": "available", "record": record}
+                return record
+            except Exception as exc:
+                log.warning("Pharma dossier source %s failed: %s", key, exc.__class__.__name__)
+                source_status[key] = {"status": "failed", "error": exc.__class__.__name__}
+                return None
+
+        async def safe_async_source(key, operation, fn):
+            try:
+                record = await fn()
+                source_status[key] = {"status": "available", "record": record}
+                return record
+            except Exception as exc:
+                log.warning("Pharma dossier source %s failed: %s", key, exc.__class__.__name__)
+                source_status[key] = {"status": "failed", "error": exc.__class__.__name__}
+                return None
+
+        jobs = []
+        job_keys = []
+        if target_id:
+            jobs.append(safe_source(
+                "open_targets", "Open Targets Platform", "intelligence_dossier_target",
+                lambda: normalize_pathways(_ot_query(Q_TARGET_PATHWAYS, {"id": target_id})),
+            ))
+            job_keys.append("target")
+        if compound_id:
+            async def fetch_drug():
+                record, _ = await load_drug(compound_id)
+                return record
+            jobs.append(safe_async_source("open_targets", "intelligence_dossier_drug", fetch_drug))
+            job_keys.append("drug")
+            jobs.append(safe_source("chembl", "ChEMBL", "intelligence_dossier_compound", load_compound_profile, compound_id))
+            job_keys.append("compound")
+            jobs.append(safe_source("chembl", "ChEMBL", "intelligence_dossier_activities", load_chembl_activities, compound_id, "A", 0))
+            job_keys.append("activities")
+        for nid in trial_ids:
+            jobs.append(safe_source("clinical_trials", "ClinicalTrials.gov", "intelligence_dossier_trial", load_clinical_study, nid))
+            job_keys.append("trial")
+        if research_question.strip():
+            def fetch_publications():
+                raw = _external_json(
+                    "Europe PMC", "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
+                    {"query": research_question.strip()[:300], "format": "json", "pageSize": 25, "resultType": "core"},
+                )
+                rows = normalize_publications(raw, research_question.strip()[:300])
+                retrieved_at = datetime.now(timezone.utc).isoformat()
+                for row in rows:
+                    row["retrieved_at"] = retrieved_at
+                return {
+                    "items": rows, "retrieved_at": retrieved_at,
+                    "source_url": "https://europepmc.org/search?query=" + quote(research_question.strip()[:300]),
+                }
+            jobs.append(safe_source("europe_pmc", "Europe PMC", "intelligence_dossier_publications", fetch_publications))
+            job_keys.append("publications")
+
+        results = await asyncio.gather(*jobs) if jobs else []
+        provider_for = {
+            "target": "open_targets", "drug": "open_targets",
+            "compound": "chembl", "activities": "chembl",
+            "trial": "clinical_trials", "publications": "europe_pmc",
+        }
+        grouped = {}
+        for key, record in zip(job_keys, results):
+            grouped.setdefault(provider_for[key], []).append(record)
+        for provider, records in grouped.items():
+            successful = [record for record in records if record is not None]
+            failed = len(records) - len(successful)
+            source_status[provider] = {
+                "status": "partial" if successful and failed else ("available" if successful else "failed"),
+                "record": successful[-1] if successful else None,
+                "error": "one_or_more_source_requests_failed" if successful and failed else ("source_request_failed" if not successful else ""),
+            }
+        for key, record in zip(job_keys, results):
+            if key == "target":
+                target = record
+                if target:
+                    target["source_url"] = OT_TARGET_URL.format(id=target_id)
+                    target["retrieved_at"] = datetime.now(timezone.utc).isoformat()
+            elif key == "drug":
+                drug = record
+            elif key == "compound":
+                compound = record
+            elif key == "activities":
+                activities = record
+            elif key == "trial" and record:
+                trials.append(record)
+            elif key == "publications" and record:
+                publications = record.get("items") or []
+
+        for key in ("open_targets", "chembl", "clinical_trials", "europe_pmc"):
+            if source_status[key]["status"] == "available":
+                continue
+            # Multiple records can share one provider; one successful record makes
+            # the source partial rather than silently presenting full coverage.
+            successful = {
+                "open_targets": bool(target or drug),
+                "chembl": bool(compound or activities),
+                "clinical_trials": bool(trials),
+                "europe_pmc": bool(publications),
+            }[key]
+            if successful:
+                source_status[key]["status"] = "partial"
+
+        return build_intelligence_dossier(
+            target_id=target_id, compound_id=compound_id, trial_ids=trial_ids,
+            research_question=research_question, target=target, drug=drug,
+            compound=compound, activities=activities, trials=trials,
+            publications=publications, source_status=source_status,
+        )
 
     @router.get("/patents/epo/family/{family_identifier}")
     async def epo_patent_simple_family(
