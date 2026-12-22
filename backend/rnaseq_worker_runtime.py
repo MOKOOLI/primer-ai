@@ -137,7 +137,7 @@ class ContainerBundle:
         if not re.fullmatch(r"[A-Za-z0-9_./-]+", str(root)):
             raise RuntimeError("Container bundle path must use safe absolute characters.")
         lockfile = root / "containers.lock.sha256"
-        if lockfile.is_symlink() or not lockfile.is_file():
+        if lockfile.is_symlink() or not lockfile.is_file() or lockfile.stat().st_size > 4096:
             raise RuntimeError("The RNA-seq container checksum lockfile is missing.")
         entries: dict[str, str] = {}
         for line in lockfile.read_text(encoding="utf-8").splitlines():
