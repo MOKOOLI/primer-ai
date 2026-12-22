@@ -82,6 +82,23 @@ NXF_VER=24.10.5
 
 Do not paste actual credentials into GitHub issues, pull requests, or chat.
 
+### API-only activation variables
+
+On the Render API service, configure its own private-storage credentials (never reuse the worker key) and the following variables only after the acceptance checklist is complete:
+
+```dotenv
+RNASEQ_WORKER_ENABLED=true
+RNASEQ_WORKFLOW_REVISION=<same-40-character-commit>
+RNASEQ_S3_BUCKET=<same-private-bucket>
+RNASEQ_S3_REGION=<region>
+RNASEQ_S3_ACCESS_KEY_ID=<API-limited-access-key>
+RNASEQ_S3_SECRET_ACCESS_KEY=<API-limited-secret>
+RNASEQ_S3_SESSION_TOKEN=
+```
+
+The API deliberately rejects job creation with HTTP 503 unless the worker flag, immutable commit and private-storage configuration are all present. Keep `RNASEQ_WORKER_ENABLED` unset/false until the worker host is healthy and a synthetic end-to-end run has passed.
+
+
 ## Install and enable
 
 1. Deploy the exact commit to `/opt/bioaiflow` and install `backend/requirements.rnaseq-worker.txt` in a dedicated virtual environment.
