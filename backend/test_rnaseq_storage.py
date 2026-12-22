@@ -1,6 +1,7 @@
 """Unit tests for safe RNA-seq private-storage contracts."""
 import hashlib
 import io
+import json
 import tempfile
 import unittest
 import uuid
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 from rnaseq_storage import (
     MAX_FASTQ_BYTES, StorageConfig, make_object_key, download_verified_object,
-    validate_fastq_name, validate_upload_declaration,
+    validate_fastq_name, validate_upload_declaration, create_output_download_links,
 )
 
 
@@ -69,6 +70,32 @@ class RnaSeqStorageContractTests(unittest.TestCase):
                 )
             self.assertEqual(Path(result["path"]).read_bytes(), payload)
             self.assertEqual(result["sha256"], digest)
+
+    def test_output_manifest_returns_short_lived_links_only_for_scoped_objects(self):
+        job_id = str(uuid.uuid4())
+        key = f"rnaseq/v1/jobs/{job_id}/outputs/attempt-1/provenance.json"
+        output_key = f"rnaseq/v1/jobs/{job_id}/outputs/attempt-1/results.csv"
+        manifest = {"schema_version": 1, "job_id": job_id, "attempt": 1,
+                    "files": [{"path": "results.csv", "object_key": output_key,
+                               "size_bytes": 12, "sha256": "a" * 64,
+                               "content_type": "text/csv"}]}
+        class FakeBody(io.BytesIO):
+            pass
+        class FakeClient:
+            def get_object(self, **kwargs):
+                self.key = kwargs["Key"]
+                return {"Body": FakeBody(json.dumps(manifest).encode())}
+            def generate_presigned_url(self, operation, Params, ExpiresIn):
+                self.params = Params
+                return "https://private.example/signed"
+        client = FakeClient()
+        with patch("rnaseq_storage._client", return_value=client):
+            result = create_output_download_links(
+                StorageConfig("private", "us-east-1"), job_id=job_id,
+                attempt_number=1, provenance_object_key=key)
+        self.assertEqual(result["files"][0]["download_url"], "https://private.example/signed")
+        self.assertEqual(result["files"][0]["expires_in_seconds"], 300)
+        self.assertEqual(client.key, key)
 
     def test_download_rejects_checksum_mismatch_without_publishing(self):
         config = StorageConfig("private-bucket", "eu-central-1")
