@@ -97,6 +97,11 @@ class RnaSeqWorker:
         self.config = config
         self.runner = runner
         self.publisher = publisher
+        self._shutdown_requested = False
+
+    def request_shutdown(self) -> None:
+        """Ask an active attempt to stop its whole transient service before worker exit."""
+        self._shutdown_requested = True
 
     def _uploads_for_job(self, job_id: str) -> list[dict]:
         with self.engine.connect() as conn:
@@ -112,6 +117,8 @@ class RnaSeqWorker:
     def _control_check(self, job_id: str, token: str,
                        last_heartbeat: list[float]) -> str | None:
         """Return None, 'cancel', or 'lease_lost'; renew only the current live lease."""
+        if self._shutdown_requested:
+            return "lease_lost"
         now = time.monotonic()
         token_hash = hashlib.sha256(token.encode()).hexdigest()
         with self.engine.connect() as conn:
