@@ -63,7 +63,7 @@ export default function PharmaReviewsPage() {
   }, []);
 
   useEffect(() => {
-    const sync = () => { try { setFa(window.localStorage.getItem("lang") !== "en"); } catch { setFa(true); } };
+    const sync = () => { try { setFa(window.location.pathname === "/fa" || window.location.pathname.startsWith("/fa/")); } catch { setFa(true); } };
     sync(); window.addEventListener("bioaiflow:language-change", sync);
     const auth = window.sessionStorage.getItem("token") || ""; setToken(auth);
     if (!auth) { setLoading(false); return () => window.removeEventListener("bioaiflow:language-change", sync); }
