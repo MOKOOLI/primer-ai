@@ -97,6 +97,10 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
             self.assertIn("--property=IPAddressDeny=any", argv)
             self.assertIn("--property=MemoryMax=1073741824", argv)
             self.assertIn("--input", argv)
+            self.assertIn("--wait", argv)
+            self.assertIn("--pipe", argv)
+            self.assertIn("--property=Type=exec", argv)
+            self.assertNotIn("--scope", argv)
             self.assertNotIn("shell", popen.call_args.kwargs)
             run.assert_called_once()
 
