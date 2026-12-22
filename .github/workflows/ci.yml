@@ -18,6 +18,8 @@ jobs:
         with:
           python-version: "3.12"
       # Test dependencies only; tests use local fixtures and do not connect to production services.
+      - name: Validate RNA-seq container bundle script syntax
+        run: bash -n scripts/build_rnaseq_container_bundle.sh
       - run: pip install requests biopython sqlalchemy fastapi pydantic
       - name: Unit tests
         working-directory: backend
