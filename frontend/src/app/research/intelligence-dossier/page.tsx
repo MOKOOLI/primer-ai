@@ -1,0 +1,165 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+
+const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
+type Node = { id: string; type: string; identifier: string; label: string; provider: string; source_url?: string; metadata?: Record<string, unknown> };
+type Edge = { source: string; target: string; relationship: string; provider: string; source_url?: string; basis: string };
+type Dossier = {
+  schema: string; generated_at: string; research_question: string;
+  query: { target_id: string; compound_id: string; trial_ids: string[] };
+  graph: { nodes: Node[]; edges: Edge[] };
+  sources: { provider: string; status: string; retrieved_at?: string; source_url?: string; error?: string }[];
+  coverage: { node_count: number; edge_count: number; trial_records: number; publication_records: number; activity_records: number };
+  research_gaps: { source: string; area: string; status: string; note: string }[];
+  interpretation_boundary: string;
+};
+
+function download(content: string, filename: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function csvCell(value: unknown) {
+  let text = String(value ?? "");
+  if (/^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+export default function PharmaIntelligenceDossierPage() {
+  const [lang, setLang] = useState<"fa" | "en">("fa");
+  const [token, setToken] = useState("");
+  const [targetId, setTargetId] = useState("");
+  const [compoundId, setCompoundId] = useState("");
+  const [trialIds, setTrialIds] = useState("");
+  const [question, setQuestion] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [dossier, setDossier] = useState<Dossier | null>(null);
+  const fa = lang === "fa";
+
+  useEffect(() => {
+    const sync = () => {
+      try {
+        setLang(window.localStorage.getItem("lang") === "en" ? "en" : "fa");
+        setToken(window.sessionStorage.getItem("token") || "");
+      } catch {
+        setLang("fa");
+        setToken("");
+      }
+    };
+    const timer = window.setTimeout(sync, 0);
+    window.addEventListener("bioaiflow:language-change", sync);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("bioaiflow:language-change", sync);
+    };
+  }, []);
+
+  async function buildDossier(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setDossier(null);
+    if (!token) {
+      setError(fa ? "برای ساخت پرونده ابتدا وارد حساب شوید." : "Sign in before building a dossier.");
+      return;
+    }
+    const ids = trialIds.split(/[\s,;]+/).map((value) => value.trim().toUpperCase()).filter(Boolean);
+    if (ids.length > 10) {
+      setError(fa ? "حداکثر ۱۰ شناسه کارآزمایی مجاز است." : "Enter no more than 10 trial identifiers.");
+      return;
+    }
+    const params = new URLSearchParams();
+    if (targetId.trim()) params.set("target_id", targetId.trim().toUpperCase());
+    if (compoundId.trim()) params.set("compound_id", compoundId.trim().toUpperCase());
+    if (question.trim()) params.set("research_question", question.trim());
+    ids.forEach((id) => params.append("trial_ids", id));
+    if (![targetId.trim(), compoundId.trim(), question.trim(), ...ids].some(Boolean)) {
+      setError(fa ? "حداقل یک هدف، ترکیب، شناسه کارآزمایی یا پرسش وارد کنید." : "Enter at least one target, compound, trial ID or research question.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const response = await fetch(`${API}/pharma/intelligence/dossier?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` }, cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : (fa ? "ساخت پرونده ناموفق بود." : "Could not build the dossier."));
+      setDossier(data as Dossier);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : (fa ? "خطای ارتباط با سرویس." : "Service connection error."));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function exportJson() {
+    if (!dossier) return;
+    download(JSON.stringify(dossier, null, 2), "bioaiflow-pharma-dossier.json", "application/json;charset=utf-8");
+  }
+
+  function exportCsv() {
+    if (!dossier) return;
+    const rows = [
+      ["record_type", "id", "label", "provider", "source_url", "metadata_or_relationship"],
+      ...dossier.graph.nodes.map((node) => ["node", node.id, node.label, node.provider, node.source_url || "", JSON.stringify(node.metadata || {})]),
+      ...dossier.graph.edges.map((edge) => ["edge", edge.source, edge.target, edge.provider, edge.source_url || "", edge.relationship]),
+    ];
+    download("\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n"), "bioaiflow-pharma-dossier.csv", "text/csv;charset=utf-8");
+  }
+
+  const t = {
+    title: fa ? "پرونده یکپارچه هوشمندی دارویی" : "Integrated Pharma Intelligence Dossier",
+    intro: fa ? "رکوردهای عمومی هدف، ترکیب، آزمون، مقاله و کارآزمایی را در یک گراف قابل رهگیری گردآوری کنید. فقط روابطی نمایش داده می‌شوند که منبع اصلی صریحاً ثبت کرده باشد." : "Bring public target, compound, assay, publication and trial records into one traceable graph. Only relationships explicitly present in source records are shown.",
+    target: fa ? "شناسه Ensembl هدف" : "Ensembl target ID",
+    compound: fa ? "شناسه ChEMBL ترکیب" : "ChEMBL compound ID",
+    trials: fa ? "شناسه‌های کارآزمایی (حداکثر ۱۰)" : "Trial IDs (up to 10)",
+    question: fa ? "پرسش پژوهش برای جست‌وجوی مقاله" : "Research question for publication search",
+    build: fa ? "ساخت پرونده" : "Build dossier",
+    nodes: fa ? "رکوردهای گراف" : "Graph records",
+    edges: fa ? "روابط مستند" : "Documented relationships",
+    gaps: fa ? "خلأهای پژوهشی و پوشش منبع" : "Research gaps & source coverage",
+    sources: fa ? "وضعیت منابع" : "Source status",
+    boundary: fa ? "مرز تفسیر" : "Interpretation boundary",
+  };
+
+  return <main dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#071522] px-4 py-10 text-slate-100 md:px-8">
+    <div className="mx-auto max-w-6xl space-y-7">
+      <nav className="text-xs text-slate-400"><Link href="/" className="hover:text-teal-300">BioAIFlow</Link><span className="mx-2">/</span><Link href="/research/pharma-data-bank" className="hover:text-teal-300">{fa ? "بانک داده دارویی" : "Pharma Data Bank"}</Link><span className="mx-2">/</span>{t.title}</nav>
+      <header className="rounded-[2rem] border border-teal-300/15 bg-gradient-to-br from-[#10283a] to-[#0b1b2b] p-7 shadow-2xl md:p-10">
+        <p className="text-xs font-bold tracking-[.2em] text-teal-300">BIOAIFLOW · PHARMA INTELLIGENCE</p>
+        <h1 className="mt-4 text-3xl font-black md:text-5xl">{t.title}</h1>
+        <p className="mt-4 max-w-4xl text-sm leading-8 text-slate-300">{t.intro}</p>
+      </header>
+      <section className="rounded-3xl border border-white/10 bg-[#0d2030] p-6 md:p-8">
+        <form onSubmit={buildDossier} className="grid gap-4 md:grid-cols-2">
+          <label className="text-sm text-slate-300">{t.target}<input value={targetId} onChange={(e) => setTargetId(e.target.value)} placeholder="ENSG00000141510" maxLength={32} className="mt-2 w-full rounded-xl border border-white/15 bg-[#071522] px-3 py-3 text-white" /></label>
+          <label className="text-sm text-slate-300">{t.compound}<input value={compoundId} onChange={(e) => setCompoundId(e.target.value)} placeholder="CHEMBL25" maxLength={32} className="mt-2 w-full rounded-xl border border-white/15 bg-[#071522] px-3 py-3 text-white" /></label>
+          <label className="text-sm text-slate-300">{t.trials}<input value={trialIds} onChange={(e) => setTrialIds(e.target.value)} placeholder="NCT00000001, NCT00000002" className="mt-2 w-full rounded-xl border border-white/15 bg-[#071522] px-3 py-3 text-white" /></label>
+          <label className="text-sm text-slate-300">{t.question}<input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={300} placeholder={fa ? "مثلاً مقاومت دارویی در سرطان..." : "e.g. drug resistance in cancer"} className="mt-2 w-full rounded-xl border border-white/15 bg-[#071522] px-3 py-3 text-white" /></label>
+          <div className="md:col-span-2"><button disabled={loading} className="rounded-xl bg-teal-300 px-6 py-3 font-black text-[#06202a] disabled:opacity-50">{loading ? (fa ? "در حال گردآوری..." : "Collecting...") : t.build}</button></div>
+        </form>
+        {!token && <p className="mt-4 text-sm text-amber-200">{fa ? "برای فراخوانی منابع و ساخت پرونده نیاز به ورود دارید." : "Sign-in is required to query sources and build a dossier."} <Link href="/login" className="underline">{fa ? "ورود" : "Sign in"}</Link></p>}
+        {error && <p role="alert" className="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">{error}</p>}
+      </section>
+      {dossier && <section aria-live="polite" className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-black">{fa ? "خلاصه پرونده" : "Dossier summary"}</h2><p className="mt-1 text-xs text-slate-400">{new Date(dossier.generated_at).toLocaleString(fa ? "fa-IR" : "en-US")}</p></div><div className="flex gap-2"><button onClick={exportJson} className="rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200">JSON</button><button onClick={exportCsv} className="rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200">CSV</button></div></div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[[t.nodes, dossier.coverage.node_count], [t.edges, dossier.coverage.edge_count], [fa ? "فعالیت‌ها" : "Assays", dossier.coverage.activity_records], [fa ? "مقالات" : "Publications", dossier.coverage.publication_records]].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-white/10 bg-[#0d2030] p-4"><p className="text-xs text-slate-400">{label}</p><p className="mt-2 text-3xl font-black tabular-nums text-teal-200">{value}</p></div>)}
+        </div>
+        <div className="rounded-3xl border border-white/10 bg-[#0d2030] p-6"><h3 className="text-lg font-bold">{t.sources}</h3><div className="mt-4 grid gap-3 sm:grid-cols-2">{dossier.sources.map((source) => <article key={source.provider} className="rounded-xl border border-white/10 p-3"><div className="flex items-center justify-between gap-2"><strong className="text-sm">{source.provider}</strong><span className={source.status === "available" ? "text-xs text-emerald-300" : "text-xs text-amber-300"}>{source.status}</span></div>{source.retrieved_at && <p className="mt-1 text-[11px] text-slate-400">{source.retrieved_at}</p>}{source.source_url && <a href={source.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-teal-300 underline">{fa ? "منبع" : "Source"}</a>}</article>)}</div></div>
+        <div className="rounded-3xl border border-white/10 bg-[#0d2030] p-6"><h3 className="text-lg font-bold">{t.nodes} ({dossier.graph.nodes.length})</h3><div className="mt-4 grid gap-3 md:grid-cols-2">{dossier.graph.nodes.map((node) => <article key={node.id} className="rounded-xl border border-white/10 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-teal-100">{node.label}</strong><span className="text-[10px] uppercase tracking-wide text-slate-400">{node.type}</span></div><p className="mt-1 text-xs text-slate-400">{node.identifier} · {node.provider}</p>{node.source_url && <a href={node.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-teal-300 underline">{fa ? "رکورد اصلی" : "Source record"}</a>}</article>)}</div></div>
+        <div className="rounded-3xl border border-white/10 bg-[#0d2030] p-6"><h3 className="text-lg font-bold">{t.edges} ({dossier.graph.edges.length})</h3>{dossier.graph.edges.length ? <div className="mt-4 space-y-2">{dossier.graph.edges.map((edge, index) => <div key={index} className="rounded-xl border border-white/10 p-3 text-xs"><p className="font-bold text-teal-100">{edge.source} → {edge.target}</p><p className="mt-1 text-slate-400">{edge.relationship} · {edge.provider} · {edge.basis}</p></div>)}</div> : <p className="mt-3 text-sm text-slate-400">{fa ? "رابطه مستقیمی در رکوردهای دریافتی ثبت نشده است؛ این به معنای نبود رابطه زیستی نیست." : "No direct relationship was recorded in the retrieved records; this does not mean a biological relationship is absent."}</p>}</div>
+        <div className="rounded-3xl border border-amber-300/15 bg-amber-300/5 p-6"><h3 className="text-lg font-bold text-amber-100">{t.gaps}</h3>{dossier.research_gaps.length ? <ul className="mt-3 list-disc space-y-2 ps-5 text-sm text-slate-300">{dossier.research_gaps.map((gap) => <li key={gap.source}><strong>{gap.area}</strong> — {gap.status}. {gap.note}</li>)}</ul> : <p className="mt-3 text-sm text-slate-300">{fa ? "برای منابع درخواستی داده‌ای دریافت شد؛ پوشش کامل یا جامع بودن آن تضمین نمی‌شود." : "Records were returned for the requested sources; completeness is not guaranteed."}</p>}</div>
+        <p className="rounded-2xl border border-sky-300/15 bg-sky-300/5 p-4 text-xs leading-7 text-sky-100"><strong>{t.boundary}:</strong> {dossier.interpretation_boundary}</p>
+      </section>}
+    </div>
+  </main>;
+}
