@@ -448,3 +448,20 @@ def list_jobs(engine: sa.Engine, owner_user_id: Any, limit: int = 25) -> list[di
         ).where(jobs.c.owner_user_id == owner).order_by(
             jobs.c.created_at.desc()).limit(bounded)).mappings().all()
     return [dict(row) for row in rows]
+
+
+def get_latest_attempt_artifacts(engine: sa.Engine, owner_user_id: Any,
+                                 job_id: str) -> dict | None:
+    """Return private artifact pointers only for the authenticated owner's succeeded job."""
+    owner = validate_owner_id(owner_user_id)
+    with engine.connect() as conn:
+        row = conn.execute(sa.select(
+            jobs.c.id, jobs.c.status, attempts.c.attempt_number,
+            attempts.c.provenance_object_key, attempts.c.log_object_key,
+            attempts.c.output_bytes, attempts.c.finished_at,
+        ).select_from(jobs.join(attempts, attempts.c.job_id == jobs.c.id)).where(
+            jobs.c.id == str(job_id), jobs.c.owner_user_id == owner,
+            jobs.c.status == "succeeded",
+            attempts.c.provenance_object_key.is_not(None),
+        ).order_by(attempts.c.attempt_number.desc()).limit(1)).mappings().first()
+    return dict(row) if row else None
