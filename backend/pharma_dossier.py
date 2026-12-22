@@ -149,7 +149,7 @@ def build_intelligence_dossier(
             if not isinstance(intervention, dict):
                 continue
             intervention_name = _text(intervention.get("name"), 300).casefold()
-            if compound_id and compound_name and intervention_name == compound_name:
+            if compound_id and compound_name and f"compound:{compound_id}" in seen and intervention_name == compound_name:
                 add_edge(f"compound:{compound_id}", f"clinical_trial:{nid}",
                          "trial_lists_exact_matching_intervention", "ClinicalTrials.gov",
                          study.get("source_url"), "exact_name_match_review_required")
@@ -166,11 +166,11 @@ def build_intelligence_dossier(
         add_node("publication", pid, title or pid, "Europe PMC",
                  publication.get("url"), {"summary": summary})
         searchable = f"{title} {summary}".casefold()
-        if compound_id and compound_name and compound_name in searchable:
+        if compound_id and compound_name and f"compound:{compound_id}" in seen and compound_name in searchable:
             add_edge(f"compound:{compound_id}", f"publication:{pid}",
                      "publication_text_mentions_compound_name", "Europe PMC",
                      publication.get("url"), "literal_text_match_review_required")
-        if target_id and target_symbol and target_symbol in searchable:
+        if target_id and target_symbol and f"target:{target_id}" in seen and target_symbol in searchable:
             add_edge(f"target:{target_id}", f"publication:{pid}",
                      "publication_text_mentions_target_symbol", "Europe PMC",
                      publication.get("url"), "literal_text_match_review_required")
