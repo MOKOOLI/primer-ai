@@ -79,6 +79,7 @@ def main() -> None:
     def stop(_signum, _frame):
         nonlocal stopping
         stopping = True
+        worker.request_shutdown()
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
