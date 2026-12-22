@@ -43,6 +43,7 @@ import sqlalchemy
 from sqlalchemy import text
 import primer3
 from fastapi import FastAPI, HTTPException, Depends, Request
+from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
@@ -2537,7 +2538,7 @@ async def verify_email(request: Request, req: AuthTokenRequest):
 async def request_password_reset(request: Request, req: EmailOnlyRequest):
     # Do not silently report success when the mail transport is unavailable.
     if not EMAIL_ENABLED:
-        log.error("Password-reset requested while SMTP delivery is not configured.")
+        log.error("Password-reset requested while email delivery is not configured.")
         raise HTTPException(503, "Password recovery is temporarily unavailable. Please contact support.")
 
     email = req.email.strip().lower()
@@ -2999,6 +3000,18 @@ async def submit_experimental_feedback(request: Request, req: ExperimentalFeedba
 @app.get("/")
 def read_root():
     return {"message": "Primer AI API is running", "version": VERSION}
+
+
+@app.head("/", include_in_schema=False)
+def read_root_head():
+    """Support platform probes that use HEAD without returning a response body."""
+    payload = {"message": "Primer AI API is running", "version": VERSION}
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return Response(
+        status_code=200,
+        media_type="application/json",
+        headers={"content-length": str(len(body))},
+    )
 
 
 @app.get("/health/live")
