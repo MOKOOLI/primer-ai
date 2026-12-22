@@ -53,6 +53,27 @@ export default function EvidenceReviewPage() {
     finally { setLoading(false); }
   }
 
+  function downloadReport() {
+    if (!result) return;
+    const report = {
+      schema: "bioaiflow-evidence-review/v1",
+      exported_at: new Date().toISOString(),
+      record_type: kind,
+      identifier: identifier.trim().toUpperCase(),
+      assessment: result,
+      scope_notice: "Metadata completeness and source-record flags only; not evidence certainty, risk of bias, efficacy, safety, or clinical advice."
+    };
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `bioaiflow-evidence-review-${identifier.trim().toUpperCase()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   const color = (score: number) => score >= 80 ? "text-emerald-300" : score >= 50 ? "text-amber-300" : "text-rose-300";
   const label = (value: string) => value.replaceAll("_", " ").toLowerCase();
   return <main dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#071522] px-4 py-10 text-slate-100 md:px-8">
@@ -92,6 +113,7 @@ export default function EvidenceReviewPage() {
             {result.assessment && <div className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-center"><p className={`text-4xl font-black tabular-nums ${color(result.assessment.score)}`}>{result.assessment.score}%</p><p className="mt-1 text-[10px] uppercase tracking-wider text-slate-400">{fa ? "کامل‌بودن متادیتا" : "Metadata completeness"}</p></div>}
           </div>
           {result.source_url && <a href={result.source_url} target="_blank" rel="noreferrer" className="mt-4 inline-block text-sm text-teal-300 underline">{fa ? "مشاهده منبع اصلی" : "Open source record"}</a>}
+          <button type="button" onClick={downloadReport} className="mt-4 ms-4 inline-flex rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200 hover:bg-teal-300/10">{fa ? "دریافت گزارش JSON" : "Export JSON report"}</button>
           {result.assessment && <div className="mt-6 grid gap-2 sm:grid-cols-2">{result.assessment.checks.map(c => <div key={c.field} className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-3 py-2 text-xs"><span className="text-slate-300">{label(c.field)}</span><span className={c.present ? "text-emerald-300" : "text-amber-300"}>{c.present ? (fa ? "موجود" : "Present") : (fa ? "ثبت نشده" : "Not recorded")}</span></div>)}</div>}
           {!!result.review_flags?.length && <div className="mt-6"><h3 className="font-bold text-amber-200">{fa ? "موارد نیازمند بازبینی" : "Review flags"}</h3><div className="mt-3 space-y-2">{result.review_flags.map(f => <div key={f.code} className="rounded-xl border border-amber-300/15 bg-amber-300/5 p-3"><p className="text-xs font-bold text-amber-200">{label(f.code)}</p>{f.message && <p className="mt-1 text-xs leading-6 text-slate-300">{f.message}</p>}</div>)}</div></div>}
         </div>
