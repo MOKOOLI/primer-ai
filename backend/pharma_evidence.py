@@ -111,6 +111,22 @@ def load_clinical_study(nct_id: str) -> dict:
     enrollment = design.get("enrollmentInfo") or {}
     criteria = str(eligibility.get("eligibilityCriteria") or "")
     primary = outcomes.get("primaryOutcomes") or []
+    results_section = body.get("resultsSection") or {}
+    if not isinstance(results_section, dict):
+        results_section = {}
+    results_outcomes_module = results_section.get("outcomeMeasuresModule") or {}
+    if not isinstance(results_outcomes_module, dict):
+        results_outcomes_module = {}
+    result_rows = results_outcomes_module.get("outcomeMeasures") or []
+    if not isinstance(result_rows, list):
+        result_rows = []
+    adverse_module = results_section.get("adverseEventsModule") or {}
+    if not isinstance(adverse_module, dict):
+        adverse_module = {}
+    serious_events = adverse_module.get("seriousEvents") or []
+    other_events = adverse_module.get("otherEvents") or []
+    participant_flow = results_section.get("participantFlowModule") or {}
+    baseline_module = results_section.get("baselineCharacteristicsModule") or {}
     return {
         "id": nid, "title": ident.get("briefTitle") or ident.get("officialTitle") or "",
         "official_title": ident.get("officialTitle") or "",
@@ -136,6 +152,23 @@ def load_clinical_study(nct_id: str) -> dict:
         "primary_outcomes": [{"measure": row.get("measure") or "", "time_frame": row.get("timeFrame") or ""}
                              for row in primary[:20] if isinstance(row, dict)],
         "outcomes_truncated": len(primary) > 20,
+        "trial_results": {
+            "available": bool(results_section),
+            "results_first_posted": (status.get("resultsFirstPostDateStruct") or {}).get("date") or "",
+            "outcome_measure_count": len(result_rows),
+            "outcome_measures": [
+                {"type": str(row.get("type") or "")[:80],
+                 "title": str(row.get("title") or "")[:500],
+                 "time_frame": str(row.get("timeFrame") or "")[:300]}
+                for row in result_rows[:20] if isinstance(row, dict)
+            ],
+            "outcome_measures_truncated": len(result_rows) > 20,
+            "serious_adverse_event_categories": len(serious_events) if isinstance(serious_events, list) else 0,
+            "other_adverse_event_categories": len(other_events) if isinstance(other_events, list) else 0,
+            "adverse_events_module_available": bool(adverse_module),
+            "participant_flow_available": bool(participant_flow),
+            "baseline_characteristics_available": bool(baseline_module),
+        },
         "provider": "ClinicalTrials.gov",
         "source_url": f"https://clinicaltrials.gov/study/{nid}",
         "api_url": f"https://clinicaltrials.gov/api/v2/studies/{nid}",
