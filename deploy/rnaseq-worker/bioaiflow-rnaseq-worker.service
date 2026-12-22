@@ -25,7 +25,7 @@ LockPersonality=yes
 RestrictRealtime=yes
 SystemCallArchitectures=native
 ReadWritePaths=/var/lib/bioaiflow/rnaseq
-ReadOnlyPaths=/opt/bioaiflow/pipelines/rnaseq /opt/bioaiflow/references /opt/bioaiflow/containers
+ReadOnlyPaths=/opt/bioaiflow/pipelines/rnaseq /opt/bioaiflow/references /opt/bioaiflow/containers /opt/bioaiflow/containers
 # Keep resource ceilings consistent with the per-attempt transient scope.
 MemoryMax=14G
 CPUQuota=500%
