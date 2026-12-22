@@ -116,6 +116,54 @@ class ReferenceBundle:
                    bundle_sha256=digest.hexdigest())
 
 
+@dataclass(frozen=True)
+class ContainerBundle:
+    root: Path
+    bundle_sha256: str
+    image_digests: dict[str, str]
+
+    REQUIRED_IMAGES = {
+        "fastqc.sif", "fastp.sif", "salmon.sif", "bioconductor.sif", "multiqc.sif",
+    }
+
+    @classmethod
+    def from_env(cls, environ: dict[str, str] | None = None) -> "ContainerBundle":
+        env = environ if environ is not None else os.environ
+        raw_root = env.get("RNASEQ_CONTAINER_ROOT", "/opt/bioaiflow/containers").strip()
+        root = Path(raw_root)
+        if root.is_symlink() or not root.is_dir():
+            raise RuntimeError("A pre-provisioned immutable RNA-seq SIF container directory is required.")
+        root = root.resolve(strict=True)
+        if not re.fullmatch(r"[A-Za-z0-9_./-]+", str(root)):
+            raise RuntimeError("Container bundle path must use safe absolute characters.")
+        lockfile = root / "containers.lock.sha256"
+        if lockfile.is_symlink() or not lockfile.is_file():
+            raise RuntimeError("The RNA-seq container checksum lockfile is missing.")
+        entries: dict[str, str] = {}
+        for line in lockfile.read_text(encoding="utf-8").splitlines():
+            match = re.fullmatch(r"([a-f0-9]{64})  ([A-Za-z0-9._-]+\\.sif)", line.strip())
+            if not match or match.group(2) in entries:
+                raise RuntimeError("The RNA-seq container checksum lockfile is malformed.")
+            entries[match.group(2)] = match.group(1)
+        if set(entries) != cls.REQUIRED_IMAGES:
+            raise RuntimeError("The RNA-seq container lockfile must list exactly the five approved SIF images.")
+        bundle = hashlib.sha256()
+        bundle.update(lockfile.read_bytes())
+        for name in sorted(cls.REQUIRED_IMAGES):
+            image = root / name
+            if image.is_symlink() or not image.is_file():
+                raise RuntimeError(f"Required SIF image is missing or unsafe: {name}")
+            digest = hashlib.sha256()
+            with image.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            actual = digest.hexdigest()
+            if actual != entries[name]:
+                raise RuntimeError(f"RNA-seq SIF checksum mismatch: {name}")
+            bundle.update(name.encode("utf-8") + b"\\0" + bytes.fromhex(actual))
+        return cls(root=root, bundle_sha256=bundle.hexdigest(), image_digests=entries)
+
+
 class ApptainerNextflowRunner:
     """Run the repository-pinned workflow under a dedicated systemd cgroup.
 
@@ -123,14 +171,11 @@ class ApptainerNextflowRunner:
     profile, pipeline path or arbitrary Nextflow parameter from the client.
     """
 
-    def __init__(self, references: ReferenceBundle, *, apptainer_cache: str = "/var/cache/bioaiflow/apptainer",
+    def __init__(self, references: ReferenceBundle, containers: ContainerBundle, *,
                  nextflow_bin: str = "nextflow", systemd_run_bin: str = "systemd-run",
                  systemctl_bin: str = "systemctl", poll_seconds: float = 5.0):
         self.references = references
-        cache = Path(apptainer_cache)
-        if cache.is_symlink() or not cache.is_dir():
-            raise RuntimeError("A pre-populated, non-symlink Apptainer image cache is required.")
-        self.apptainer_cache = cache.resolve(strict=True)
+        self.containers = containers
         self.nextflow_bin = nextflow_bin
         self.systemd_run_bin = systemd_run_bin
         self.systemctl_bin = systemctl_bin
@@ -197,8 +242,8 @@ class ApptainerNextflowRunner:
             "--property=ProtectHome=read-only",
             "--property=PrivateTmp=yes",
             "--property=IPAddressDeny=any",
-            f"--property=ReadWritePaths={workspace} {self.apptainer_cache}",
-            f"--property=ReadOnlyPaths={pipeline} {self.references.root}",
+            f"--property=ReadWritePaths={workspace}",
+            f"--property=ReadOnlyPaths={pipeline} {self.references.root} {self.containers.root}",
             "--",
             self.nextflow_bin, "run", str(pipeline / "main.nf"),
             "-c", str(pipeline / "nextflow.config"),
@@ -220,14 +265,14 @@ class ApptainerNextflowRunner:
             "HOME": str(workspace / "home"),
             "TMPDIR": str(workspace / "tmp"),
             "NXF_HOME": str(workspace / ".nextflow"),
-            "NXF_APPTAINER_CACHEDIR": str(self.apptainer_cache),
+            "NXF_APPTAINER_CACHEDIR": str(workspace / "apptainer-cache"),
             "NXF_ANSI_LOG": "false",
             "NXF_DISABLE_CHECK_LATEST": "true",
-            "APPTAINER_CACHEDIR": str(self.apptainer_cache),
+            "APPTAINER_CACHEDIR": str(workspace / "apptainer-cache"),
             "NXF_OFFLINE": "true",
             "LANG": "C.UTF-8",
         }
-        for key in ("HOME", "TMPDIR", "NXF_HOME"):
+        for key in ("HOME", "TMPDIR", "NXF_HOME", "NXF_APPTAINER_CACHEDIR"):
             Path(env[key]).mkdir(mode=0o700, parents=True, exist_ok=True)
         separator = command.index("--")
         for key, value in env.items():
@@ -264,9 +309,11 @@ class S3PrivateOutputPublisher:
     }
 
     def __init__(self, storage: StorageConfig, references: ReferenceBundle,
-                 *, max_files: int = 1000, max_bytes: int = 5 * 1024**3):
+                 containers: ContainerBundle, *, max_files: int = 1000,
+                 max_bytes: int = 5 * 1024**3):
         self.storage = storage
         self.references = references
+        self.containers = containers
         self.max_files = max(1, min(int(max_files), 5000))
         self.max_bytes = max(1, min(int(max_bytes), 20 * 1024**3))
         self.client = _client(storage)
@@ -393,6 +440,10 @@ class S3PrivateOutputPublisher:
             "workflow_revision": str(job["workflow_revision"]),
             "manifest_sha256": str(job["manifest_sha256"]),
             "reference_bundle_sha256": self.references.bundle_sha256,
+            "container_bundle_sha256": self.containers.bundle_sha256,
+            "container_image_digests": self.containers.image_digests,
+            "container_bundle_sha256": self.containers.bundle_sha256,
+            "container_image_digests": self.containers.image_digests,
             "reference_index": self.references.transcriptome_index.relative_to(
                 self.references.root).as_posix(),
             "tx2gene": self.references.tx2gene.relative_to(
