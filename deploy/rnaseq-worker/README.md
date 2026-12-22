@@ -17,26 +17,26 @@ The worker fails closed when any required path, cache, reference, storage settin
 
 ## Resource and isolation controls
 
-Each attempt is launched as a transient systemd **user service** with a generated unit name, CPU quota, memory ceiling, task limit, runtime ceiling, no-new-privileges, strict filesystem protection, read-only pipeline/reference mounts, writable per-attempt workspace/cache, and `IPAddressDeny=any`. Cancellation and lease loss stop the complete service through the user systemd manager. The Nextflow process tasks run in Apptainer user namespaces with contained filesystems and no inherited home directory.
+Each attempt is launched as a transient systemd **user service** with a generated unit name, CPU quota, memory ceiling, task limit, runtime ceiling, no-new-privileges, strict filesystem protection, read-only pipeline/reference/container mounts and a writable per-attempt workspace, and `IPAddressDeny=any`. Cancellation and lease loss stop the complete service through the user systemd manager. The Nextflow process tasks run in Apptainer user namespaces with contained filesystems and no inherited home directory.
 
 The host must use cgroup v2 and must prove that the user manager can apply `MemoryMax`, `CPUQuota`, `TasksMax`, `IPAddressDeny`, `ProtectSystem`, and path restrictions to transient services. If any property is rejected or not enforced, do not start production jobs. The process is deliberately not granted a Docker socket or host-root container daemon.
 
-Nextflow runs offline. Pre-pull and validate all exact process images into the configured Apptainer cache before enabling the worker. No process task needs internet access; object storage transfers occur outside the restricted service.
+Nextflow runs offline. The pipeline refers only to local SIF files under `/opt/bioaiflow/containers`; the worker verifies every file against `containers.lock.sha256` at startup and records the bundle hash in provenance. No process task needs internet access; object storage transfers occur outside the restricted service.
 
 ## Prepare fixed directories
 
 Create the following directories with owner `bioaiflow:bioaiflow` and mode 0700 unless noted:
 
 - `/var/lib/bioaiflow/rnaseq` — ephemeral per-attempt workspace; ensure sufficient encrypted disk and a scheduled cleanup policy.
-- `/var/cache/bioaiflow/apptainer` — pre-populated image cache.
+- `/opt/bioaiflow/containers` — verified SIF images plus `containers.lock.sha256`, read-only to the worker.
 - `/opt/bioaiflow/pipelines/rnaseq` — checked-out, immutable workflow directory, read-only to the worker.
 - `/opt/bioaiflow/references/salmon-index` and `/opt/bioaiflow/references/tx2gene.tsv` — approved reference bundle, read-only to the worker.
 
 The reference index and tx2gene mapping must come from the same documented transcriptome release. Record source URL, release, genome build, download date, checksums, and index-build command in the reference bundle's own manifest. Do not use an unversioned or user-uploaded reference.
 
-## Pre-populate the Apptainer cache
+## Build the immutable SIF bundle
 
-Use the exact image tags in `pipelines/rnaseq/main.nf` and the same Apptainer cache directory configured below. Perform image pulls during host provisioning while network access is allowed. Validate each resulting SIF digest, then make the cache read-only to all but the worker account. Runtime jobs set `NXF_OFFLINE=true` and run inside a network-denied cgroup service.
+Run `scripts/build_rnaseq_container_bundle.sh /opt/bioaiflow/containers` during host provisioning while network access is allowed. It pulls the exact source tags below into local SIF files, computes SHA-256 checksums, writes `containers.lock.sha256`, verifies the lock, and makes the bundle read-only. The worker independently re-hashes every SIF before it starts. Runtime jobs set `NXF_OFFLINE=true` and run inside a network-denied transient service.
 
 Required image references:
 
@@ -46,7 +46,7 @@ Required image references:
 - `bioconductor/bioconductor_docker:RELEASE_3_20`
 - `quay.io/biocontainers/multiqc:1.21--pyhdfd78af_0`
 
-Do not switch tags without changing the workflow commit and recording new image digests.
+Do not switch source tags without rebuilding and reviewing the SIF lockfile, recording the new bundle hash, and changing the workflow commit.
 
 ## Environment file
 
@@ -65,7 +65,7 @@ RNASEQ_REFERENCE_ROOT=/opt/bioaiflow/references
 RNASEQ_TRANSCRIPTOME_INDEX=salmon-index
 RNASEQ_TX2GENE=tx2gene.tsv
 RNASEQ_WORKSPACE_ROOT=/var/lib/bioaiflow/rnaseq
-RNASEQ_APPTAINER_CACHE=/var/cache/bioaiflow/apptainer
+RNASEQ_CONTAINER_ROOT=/opt/bioaiflow/containers
 RNASEQ_PIPELINE_DIR=/opt/bioaiflow/pipelines/rnaseq
 RNASEQ_WORKFLOW_REVISION=<40-character-deployed-git-commit>
 RNASEQ_WORKER_VERSION=bioaiflow-rnaseq-worker-v1
