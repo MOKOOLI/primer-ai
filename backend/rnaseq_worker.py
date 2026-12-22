@@ -171,9 +171,19 @@ class RnaSeqWorker:
         control_reason = None
         preserve_workspace = False
         try:
+            stage_heartbeat = [0.0]
+            stage_last_check = [0.0]
+            stage_reason = [None]
+            def staging_control_check():
+                now = time.monotonic()
+                if now - stage_last_check[0] >= 5:
+                    stage_reason[0] = self._control_check(job_id, token, stage_heartbeat)
+                    stage_last_check[0] = now
+                return stage_reason[0]
             staged = stage_verified_inputs(
                 self.storage_config, job_id, job["manifest"],
                 self._uploads_for_job(job_id), workspace,
+                control_check=staging_control_check,
             )
             input_bytes = int(staged["input_bytes"])
             if str(job["workflow_revision"]) != self.config.workflow_revision:
@@ -256,6 +266,13 @@ class RnaSeqWorker:
             return {"claimed": True, "job_id": job_id, "status": "succeeded",
                     "output_bytes": output_bytes}
         except Exception as exc:
+            control_reason = getattr(exc, "control_reason", None)
+            if control_reason == "cancel":
+                finish_attempt(self.engine, job_id, token, exit_code=130, input_bytes=input_bytes)
+                transition_job(self.engine, job_id, token, "cancelled")
+                return {"claimed": True, "job_id": job_id, "status": "cancelled"}
+            if control_reason == "lease_lost":
+                return {"claimed": True, "job_id": job_id, "status": "lease_lost"}
             preserve_workspace = bool(getattr(exc, "preserve_workspace", False))
             allowed_errors = {
                 "workflow_revision_not_allowlisted", "sandbox_runner_invalid_result",
