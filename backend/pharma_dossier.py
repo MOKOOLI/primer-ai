@@ -9,6 +9,12 @@ from datetime import datetime, timezone
 from typing import Any
 
 SCHEMA = "bioaiflow-pharma-dossier/v1"
+SOURCE_LICENSES = {
+    "Open Targets Platform": "Open Targets Platform data: CC0 1.0; upstream records retain their own terms",
+    "ChEMBL": "ChEMBL data: CC BY-SA 3.0; verify record-level terms",
+    "ClinicalTrials.gov": "Public registry; review record-level terms and attribution",
+    "Europe PMC": "Varies by publication; follow the linked record's terms",
+}
 
 
 def _text(value: Any, limit: int = 500) -> str:
@@ -22,7 +28,7 @@ def _source(provider: str, record: dict | None, status: str = "available", error
         "status": status,
         "retrieved_at": _text(record.get("retrieved_at"), 80),
         "source_url": _text(record.get("source_url") or record.get("url"), 1000),
-        "license": _text(record.get("license"), 500),
+        "license": _text(record.get("license") or SOURCE_LICENSES.get(provider), 500),
         "error": _text(error, 160),
     }
 
