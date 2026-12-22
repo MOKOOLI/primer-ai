@@ -109,7 +109,7 @@ class RnaSeqStorageContractTests(unittest.TestCase):
 
     def test_download_stops_when_worker_control_is_withdrawn(self):
         config = StorageConfig("private-bucket", "eu-central-1")
-        payload = b"\\x1f\\x8b" + b"compressed-test-data"
+        payload = b"\x1f\x8b" + b"compressed-test-data"
         digest = hashlib.sha256(payload).hexdigest()
         key = make_object_key(str(uuid.uuid4()))
         class FakeBody(io.BytesIO):
