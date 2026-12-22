@@ -27,6 +27,8 @@ class PharmaDossierTests(unittest.TestCase):
                            ("open_targets", "chembl", "clinical_trials", "europe_pmc")},
         )
         edges = dossier["graph"]["edges"]
+        node_ids = {node["id"] for node in dossier["graph"]["nodes"]}
+        self.assertTrue(all(edge["source"] in node_ids and edge["target"] in node_ids for edge in edges))
         relationships = {edge["relationship"] for edge in edges}
         self.assertIn("drug_mechanism_target", relationships)
         self.assertIn("target_has_pathway", relationships)
@@ -70,6 +72,25 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertEqual(sum(edge["relationship"] == "compound_has_recorded_activity"
                              for edge in dossier["graph"]["edges"]), 1)
         self.assertEqual(len(dossier["research_gaps"]), 4)
+
+    def test_partial_provider_records_never_create_dangling_edges(self):
+        dossier = build_intelligence_dossier(
+            compound_id="CHEMBL25",
+            # The selected compound record is absent, but activity rows exist.
+            activities={"items": [
+                {"activity_id": 11, "standard_type": "IC50", "target_chembl_id": "CHEMBL240"},
+            ]},
+            target_id="ENSG00000141510",
+            target={"id": "ENSG00000141510", "symbol": "TP53",
+                    "pathways": [{"name": "Pathway with missing identifier"}]},
+        )
+        node_ids = {node["id"] for node in dossier["graph"]["nodes"]}
+        self.assertTrue(all(edge["source"] in node_ids and edge["target"] in node_ids
+                            for edge in dossier["graph"]["edges"]))
+        self.assertFalse(any(edge["relationship"] == "compound_has_recorded_activity"
+                             for edge in dossier["graph"]["edges"]))
+        self.assertFalse(any(edge["relationship"] == "target_has_pathway"
+                             for edge in dossier["graph"]["edges"]))
 
     def test_unrequested_sources_are_not_reported_as_success(self):
         dossier = build_intelligence_dossier()
