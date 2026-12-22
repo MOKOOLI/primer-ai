@@ -38,6 +38,8 @@ class WorkerRunSpec:
     max_runtime_seconds: int
     max_memory_bytes: int
     max_cpus: int
+    control: str
+    treatment: str
 
 
 @dataclass(frozen=True)
@@ -77,7 +79,7 @@ class RnaSeqWorker:
     """One-job-at-a-time coordinator; runner and publisher are trusted adapters.
 
     runner.run(spec, control_check) must return a mapping with integer exit_code.
-    It must poll control_check and kill the entire sandbox/process group on
+    It must poll control_check and stop the complete transient systemd service on
     'cancel' or 'lease_lost'. publisher.publish(job, workspace, control_check) must persist
     allowlisted outputs privately and return output_bytes plus optional opaque
     log_object_key/provenance_object_key. Neither adapter may accept user commands.
@@ -95,6 +97,11 @@ class RnaSeqWorker:
         self.config = config
         self.runner = runner
         self.publisher = publisher
+        self._shutdown_requested = False
+
+    def request_shutdown(self) -> None:
+        """Ask an active attempt to stop its whole transient service before worker exit."""
+        self._shutdown_requested = True
 
     def _uploads_for_job(self, job_id: str) -> list[dict]:
         with self.engine.connect() as conn:
@@ -110,6 +117,8 @@ class RnaSeqWorker:
     def _control_check(self, job_id: str, token: str,
                        last_heartbeat: list[float]) -> str | None:
         """Return None, 'cancel', or 'lease_lost'; renew only the current live lease."""
+        if self._shutdown_requested:
+            return "lease_lost"
         now = time.monotonic()
         token_hash = hashlib.sha256(token.encode()).hexdigest()
         with self.engine.connect() as conn:
@@ -160,10 +169,21 @@ class RnaSeqWorker:
         output_bytes = 0
         exit_code = -1
         control_reason = None
+        preserve_workspace = False
         try:
+            stage_heartbeat = [0.0]
+            stage_last_check = [0.0]
+            stage_reason = [None]
+            def staging_control_check():
+                now = time.monotonic()
+                if now - stage_last_check[0] >= 5:
+                    stage_reason[0] = self._control_check(job_id, token, stage_heartbeat)
+                    stage_last_check[0] = now
+                return stage_reason[0]
             staged = stage_verified_inputs(
                 self.storage_config, job_id, job["manifest"],
                 self._uploads_for_job(job_id), workspace,
+                control_check=staging_control_check,
             )
             input_bytes = int(staged["input_bytes"])
             if str(job["workflow_revision"]) != self.config.workflow_revision:
@@ -187,6 +207,8 @@ class RnaSeqWorker:
                 max_runtime_seconds=self.config.max_runtime_seconds,
                 max_memory_bytes=self.config.max_memory_bytes,
                 max_cpus=self.config.max_cpus,
+                control=str(job["manifest"].get("design", {}).get("control") or "control"),
+                treatment=str(job["manifest"].get("design", {}).get("treatment") or "treatment"),
             )
             Path(spec.output_dir).mkdir(mode=0o700)
             heartbeat = [0.0]
@@ -224,6 +246,8 @@ class RnaSeqWorker:
                 return {"claimed": True, "job_id": job_id, "status": "cancelled"}
             if not isinstance(published, dict):
                 raise RuntimeError("output_publisher_invalid_result")
+            if published.get("control_reason") not in (None, "cancel", "lease_lost"):
+                raise RuntimeError("output_publisher_invalid_result")
             raw_output_bytes = published.get("output_bytes", 0)
             if isinstance(raw_output_bytes, bool) or not isinstance(raw_output_bytes, int):
                 raise RuntimeError("output_publisher_invalid_size")
@@ -242,6 +266,14 @@ class RnaSeqWorker:
             return {"claimed": True, "job_id": job_id, "status": "succeeded",
                     "output_bytes": output_bytes}
         except Exception as exc:
+            control_reason = getattr(exc, "control_reason", None)
+            if control_reason == "cancel":
+                finish_attempt(self.engine, job_id, token, exit_code=130, input_bytes=input_bytes)
+                transition_job(self.engine, job_id, token, "cancelled")
+                return {"claimed": True, "job_id": job_id, "status": "cancelled"}
+            if control_reason == "lease_lost":
+                return {"claimed": True, "job_id": job_id, "status": "lease_lost"}
+            preserve_workspace = bool(getattr(exc, "preserve_workspace", False))
             allowed_errors = {
                 "workflow_revision_not_allowlisted", "sandbox_runner_invalid_result",
                 "sandbox_runner_invalid_control_state", "nextflow_execution_failed",
@@ -254,4 +286,5 @@ class RnaSeqWorker:
             return {"claimed": True, "job_id": job_id, "status": "failed",
                     "error_code": safe_code[:80]}
         finally:
-            shutil.rmtree(workspace, ignore_errors=True)
+            if not preserve_workspace:
+                shutil.rmtree(workspace, ignore_errors=True)

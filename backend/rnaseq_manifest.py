@@ -7,14 +7,16 @@ from collections import Counter
 
 _REQUIRED = {"sample", "fastq_1", "fastq_2", "condition"}
 _SAMPLE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
+_CONDITION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 
 def validate_rnaseq_samplesheet(text: str, control: str, treatment: str) -> dict:
     """Validate a two-condition paired-end CSV manifest; does not inspect FASTQ bytes."""
     if not isinstance(text, str) or not text.strip() or len(text.encode("utf-8")) > 250_000:
         raise ValueError("Provide a non-empty CSV sample sheet no larger than 250 KB.")
     control, treatment = str(control or "").strip(), str(treatment or "").strip()
-    if not control or not treatment or control == treatment:
-        raise ValueError("Control and treatment labels must be distinct and non-empty.")
+    if (not _CONDITION_ID.fullmatch(control) or not _CONDITION_ID.fullmatch(treatment)
+            or control == treatment):
+        raise ValueError("Control and treatment labels must be distinct safe identifiers (1–80 letters, digits, dot, underscore or hyphen).")
     try:
         reader = csv.DictReader(io.StringIO(text))
         headers = {str(x or "").strip() for x in (reader.fieldnames or [])}

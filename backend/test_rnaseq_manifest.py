@@ -29,6 +29,11 @@ class RnaSeqManifestTests(unittest.TestCase):
             validate_rnaseq_samplesheet(self.csv.replace("treatment\n", "treated\n", 1), "control", "treatment")
         with self.assertRaisesRegex(ValueError, "Missing required columns"):
             validate_rnaseq_samplesheet("sample,fastq_1,condition\nc1,a,control", "control", "treatment")
+    def test_rejects_shell_metacharacters_in_condition_labels(self):
+        with self.assertRaisesRegex(ValueError, "safe identifiers"):
+            validate_rnaseq_samplesheet(self.csv, "control; touch /tmp/pwned", "treatment")
+        with self.assertRaisesRegex(ValueError, "safe identifiers"):
+            validate_rnaseq_samplesheet(self.csv, "control", "treat'ment")
     def test_rejects_identical_group_labels(self):
         with self.assertRaisesRegex(ValueError, "distinct"):
             validate_rnaseq_samplesheet(self.csv, "control", "control")

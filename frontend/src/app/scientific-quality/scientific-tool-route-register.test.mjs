@@ -30,7 +30,7 @@ test("protein, literature and asynchronous job routes match the backend API inve
     "GET /verify-primer/{job_id}",
     "GET/POST /suggest-protocol",
   ]) assert.ok(keys.has(key), `Missing backend route: ${key}`);
-  assert.equal(scientificToolRoutes.length, 36);
+  assert.equal(scientificToolRoutes.length, 37);
 });
 
 test("RNA-seq routes never imply a deployed production runner", () => {

@@ -11,6 +11,7 @@ Nothing here is a clinical, diagnostic or treatment recommendation.
 from typing import Optional
 import logging
 import math
+import os
 import re
 import statistics
 from datetime import datetime, timezone
@@ -1085,15 +1086,25 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
             manifest = await run_in_threadpool(
                 validate_rnaseq_samplesheet, req.samplesheet_csv, req.control, req.treatment
             )
-            # The workflow revision is server-owned; clients cannot choose executable code.
+            # Only create executable jobs against an immutable, deployment-pinned commit.
+            workflow_revision = os.environ.get("RNASEQ_WORKFLOW_REVISION", "").strip().lower()
+            if os.environ.get("RNASEQ_WORKER_ENABLED", "").strip().lower() != "true":
+                raise HTTPException(503, "The isolated RNA-seq worker has not been enabled for production.")
+            if not re.fullmatch(r"[a-f0-9]{40}", workflow_revision):
+                raise HTTPException(503, "RNA-seq execution is not configured with a pinned workflow revision.")
+            try:
+                from rnaseq_storage import StorageConfig
+                StorageConfig.from_env()
+            except RuntimeError as exc:
+                raise HTTPException(503, "Private RNA-seq storage is not configured.") from exc
             job = await run_in_threadpool(
-                create_job, engine, owner_id, manifest, "rnaseq-nextflow-v1"
+                create_job, engine, owner_id, manifest, workflow_revision
             )
             return {
                 **job,
                 "workflow": manifest["workflow"],
                 "validation_scope": manifest["validation_scope"],
-                "execution_status": "queued_for_worker_not_yet_deployed",
+                "execution_status": "queued_for_worker",
             }
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
@@ -1193,6 +1204,35 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
             # Do not reveal whether a job owned by another account exists.
             raise HTTPException(404, "RNA-seq job not found or no longer cancellable.")
         return {"id": job_id, "cancellation_requested": True}
+
+    @router.get("/rnaseq/jobs/{job_id}/outputs")
+    @limiter.limit("20/minute")
+    async def r_rnaseq_job_outputs(request: Request, job_id: str,
+                                   user=Depends(current_user)):
+        owner_id = _rnaseq_owner_id(user)
+        _rnaseq_store()
+        from rnaseq_job_store import get_latest_attempt_artifacts
+        record = await run_in_threadpool(
+            get_latest_attempt_artifacts, engine, owner_id, job_id
+        )
+        if record is None:
+            raise HTTPException(404, "RNA-seq outputs are not available for this job.")
+        try:
+            from rnaseq_storage import StorageConfig, create_output_download_links
+            config = StorageConfig.from_env()
+            return await run_in_threadpool(
+                create_output_download_links, config, job_id=job_id,
+                attempt_number=record["attempt_number"],
+                provenance_object_key=record["provenance_object_key"],
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            log.warning("RNA-seq private output storage unavailable: %s", exc)
+            raise HTTPException(503, "Private RNA-seq output storage is unavailable.") from exc
+        except Exception as exc:
+            log.exception("RNA-seq output retrieval failed")
+            raise HTTPException(503, "RNA-seq output retrieval is temporarily unavailable.") from exc
 
     @router.post("/variant")
     @limiter.limit("12/minute")

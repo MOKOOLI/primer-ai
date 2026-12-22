@@ -1,0 +1,34 @@
+[Unit]
+Description=BioAIFlow isolated RNA-seq worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/bioaiflow
+EnvironmentFile=/etc/bioaiflow/rnaseq-worker.env
+ExecStart=/opt/bioaiflow/.venv/bin/python /opt/bioaiflow/backend/rnaseq_worker_service.py
+Restart=always
+RestartSec=10
+UMask=0077
+LimitNOFILE=65536
+Delegate=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/bioaiflow/rnaseq
+ReadOnlyPaths=/opt/bioaiflow/pipelines/rnaseq /opt/bioaiflow/references /opt/bioaiflow/containers /opt/bioaiflow/containers
+# Keep resource ceilings consistent with the per-attempt transient scope.
+MemoryMax=14G
+CPUQuota=500%
+
+[Install]
+WantedBy=default.target
