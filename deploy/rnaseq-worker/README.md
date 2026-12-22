@@ -103,7 +103,7 @@ The API deliberately rejects job creation with HTTP 503 unless the worker flag, 
 
 1. Deploy the exact commit to `/opt/bioaiflow` and install `backend/requirements.rnaseq-worker.txt` in a dedicated virtual environment.
 2. Confirm the account can read the pipeline/reference directories and write only the workspace/cache directories.
-3. Enable the user manager to remain available: `loginctl enable-linger bioaiflow`.
+3. Enable the user manager to remain available: `loginctl enable-linger bioaiflow`. The system service sets `XDG_RUNTIME_DIR` and the user-manager D-Bus socket explicitly; verify the socket is present before starting the worker.
 4. Verify cgroup v2 and user-manager delegation. Run a non-production test service and prove resource, filesystem, and network restrictions are active.
 5. Create and enable `bioaiflow-rnaseq-worker.service` from the unit file in this directory.
 6. Only after a disposable PostgreSQL branch passes concurrent-claim, lease-recovery, cancellation, and owner-isolation tests should production tables be initialized.
