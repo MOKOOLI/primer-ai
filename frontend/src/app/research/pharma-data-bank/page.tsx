@@ -40,7 +40,7 @@ export default function PharmaDataBankPage() {
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-300">Research intelligence</p>
           <h1 className="mt-4 text-3xl font-extrabold leading-tight md:text-5xl">Pharmaceutical Research Data Bank</h1>
           <p className="mt-5 text-base leading-8 text-slate-200 md:text-lg">A research workspace for exploring public biomedical evidence and connecting target, pathway, compound, protein, literature and clinical-study context. Use it to orient a research question and follow the evidence back to its original sources.</p>
-          <Link href="/?tool=pharma" className="mt-8 inline-flex rounded-xl bg-[#5ef0a8] px-6 py-3 font-bold text-[#06231a] hover:bg-[#7bf5b9]">Open Research Data Bank <span aria-hidden="true" className="ms-2">→</span></Link>
+          <div className="mt-8 flex flex-wrap gap-3"><Link href="/?tool=pharma" className="inline-flex rounded-xl bg-[#5ef0a8] px-6 py-3 font-bold text-[#06231a] hover:bg-[#7bf5b9]">Open Research Data Bank <span aria-hidden="true" className="ms-2">→</span></Link><Link href="/research/evidence-review" className="inline-flex rounded-xl border border-emerald-300/40 px-6 py-3 font-bold text-white hover:bg-white/10">Evidence quality review ↗</Link></div>
         </header>
         <section className="space-y-4">
           <h2 className="text-2xl font-bold text-[#101a30]">Connected public research sources</h2>
