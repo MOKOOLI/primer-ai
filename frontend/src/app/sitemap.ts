@@ -56,6 +56,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/fa/tools/gene-protein-explorer",
     "/research/pharma-data-bank",
     "/fa/research/pharma-data-bank",
+    "/fa/orders",
     "/fa/methodology",
     "/fa/scientific-quality",
     "/fa/institutional",
