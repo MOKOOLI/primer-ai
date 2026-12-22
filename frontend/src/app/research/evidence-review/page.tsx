@@ -33,11 +33,21 @@ export default function EvidenceReviewPage() {
   const fa = lang === "fa";
 
   useEffect(() => {
-    try { setLang(window.localStorage.getItem("lang") === "en" ? "en" : "fa"); setToken(window.sessionStorage.getItem("token") || ""); }
-    catch { setLang("fa"); }
-    const sync = () => { try { setLang(window.localStorage.getItem("lang") === "en" ? "en" : "fa"); } catch { setLang("fa"); } };
+    const sync = () => {
+      try {
+        setLang(window.localStorage.getItem("lang") === "en" ? "en" : "fa");
+        setToken(window.sessionStorage.getItem("token") || "");
+      } catch {
+        setLang("fa");
+        setToken("");
+      }
+    };
+    const timer = window.setTimeout(sync, 0);
     window.addEventListener("bioaiflow:language-change", sync);
-    return () => window.removeEventListener("bioaiflow:language-change", sync);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("bioaiflow:language-change", sync);
+    };
   }, []);
 
   async function loadChemblPage(offset: number) {
