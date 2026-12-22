@@ -55,6 +55,7 @@ def build_intelligence_dossier(
     nodes: list[dict] = []
     edges: list[dict] = []
     seen: set[tuple[str, str]] = set()
+    node_ids: set[str] = set()
     seen_edges: set[tuple[str, str, str, str, str, str]] = set()
 
     def add_node(kind: str, identifier: str, label: str, provider: str, url: str = "",
@@ -63,10 +64,12 @@ def build_intelligence_dossier(
         if not identifier or key in seen:
             return
         seen.add(key)
+        node_id = f"{kind}:{identifier}"
+        node_ids.add(node_id)
         record = source_record if isinstance(source_record, dict) else {}
         source_url = _text(url, 1000)
         nodes.append({
-            "id": f"{kind}:{identifier}", "type": kind, "identifier": identifier,
+            "id": node_id, "type": kind, "identifier": identifier,
             "label": _text(label or identifier, 300), "provider": provider,
             "source_url": source_url, "metadata": metadata or {},
             "provenance": {
@@ -86,7 +89,9 @@ def build_intelligence_dossier(
                  source_url: str = "", basis: str = "explicit_provider_record"):
         normalized_url = _text(source_url, 1000)
         edge_key = (source, target_key, relationship, provider, normalized_url, basis)
-        if source and target_key and edge_key not in seen_edges:
+        # Never emit dangling graph relationships when a provider returned only a
+        # partial record (for example, an activity without its selected compound).
+        if source in node_ids and target_key in node_ids and edge_key not in seen_edges:
             seen_edges.add(edge_key)
             edges.append({
                 "source": source, "target": target_key, "relationship": relationship,
