@@ -342,7 +342,7 @@ export default function BioinformaticsSuitePage() {
                 </select>
               </label>
               <div className="flex flex-wrap items-center gap-2">
-                <input type="file" multiple accept=".fastq,.fq,.fastq.gz,.fq.gz" onChange={e=>setRnaFiles(Array.from(e.target.files || []))} className="min-w-0 flex-1 text-[10px] text-slate-300"/>
+                <input type="file" multiple accept=".fastq.gz" onChange={e=>setRnaFiles(Array.from(e.target.files || []))} className="min-w-0 flex-1 text-[10px] text-slate-300"/>
                 <button type="button" onClick={()=>void uploadRnaInputs()} disabled={rnaJobBusy || !selectedRnaJob || !rnaFiles.length} className="rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">Upload & verify</button>
               </div>
               {rnaFiles.length > 0 && <p className="text-[10px] text-slate-500">{rnaFiles.length} file(s) selected · max 256 MiB each in this browser interface. Names must exactly match the sample sheet.</p>}
