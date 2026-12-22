@@ -5,7 +5,7 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
-type Node = { id: string; type: string; identifier: string; label: string; provider: string; source_url?: string; metadata?: Record<string, unknown> };
+type Node = { id: string; type: string; identifier: string; label: string; provider: string; source_url?: string; metadata?: Record<string, unknown>; provenance?: { provider?: string; source_record_id?: string; source_url?: string; retrieved_at?: string | null; license?: string } };
 type Edge = { source: string; target: string; relationship: string; provider: string; source_url?: string; basis: string };
 type Dossier = {
   schema: string; generated_at: string; research_question: string;
@@ -111,9 +111,9 @@ export default function PharmaIntelligenceDossierPage() {
   function exportCsv() {
     if (!dossier) return;
     const rows = [
-      ["record_type", "id", "label", "provider", "source_url", "metadata_or_relationship"],
-      ...dossier.graph.nodes.map((node) => ["node", node.id, node.label, node.provider, node.source_url || "", JSON.stringify(node.metadata || {})]),
-      ...dossier.graph.edges.map((edge) => ["edge", edge.source, edge.target, edge.provider, edge.source_url || "", edge.relationship]),
+      ["record_type", "id", "label", "provider", "source_url", "source_record_id", "retrieved_at", "license", "metadata_or_relationship"],
+      ...dossier.graph.nodes.map((node) => ["node", node.id, node.label, node.provider, node.source_url || "", node.provenance?.source_record_id || "", node.provenance?.retrieved_at || "", node.provenance?.license || "", JSON.stringify(node.metadata || {})]),
+      ...dossier.graph.edges.map((edge) => ["edge", edge.source, edge.target, edge.provider, edge.source_url || "", "", "", "", edge.relationship]),
     ];
     download("\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n"), "bioaiflow-pharma-dossier.csv", "text/csv;charset=utf-8");
   }
@@ -131,6 +131,11 @@ export default function PharmaIntelligenceDossierPage() {
     gaps: fa ? "خلأهای پژوهشی و پوشش منبع" : "Research gaps & source coverage",
     sources: fa ? "وضعیت منابع" : "Source status",
     boundary: fa ? "مرز تفسیر" : "Interpretation boundary",
+    provenance: fa ? "منشأ و رهگیری رکورد" : "Record provenance",
+    recordId: fa ? "شناسه رکورد منبع" : "Source record ID",
+    retrievedAt: fa ? "زمان بازیابی" : "Retrieved at",
+    license: fa ? "مجوز / شرایط استفاده" : "License / terms",
+    notProvided: fa ? "در داده منبع ارائه نشده" : "Not supplied by source",
   };
 
   return <main dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#071522] px-4 py-10 text-slate-100 md:px-8">
@@ -158,7 +163,7 @@ export default function PharmaIntelligenceDossierPage() {
           {[[t.nodes, dossier.coverage.node_count], [t.edges, dossier.coverage.edge_count], [fa ? "فعالیت‌ها" : "Assays", dossier.coverage.activity_records], [fa ? "مقالات" : "Publications", dossier.coverage.publication_records]].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-white/10 bg-[#0d2030] p-4"><p className="text-xs text-slate-400">{label}</p><p className="mt-2 text-3xl font-black tabular-nums text-teal-200">{value}</p></div>)}
         </div>
         <div className="rounded-3xl border border-white/10 bg-[#0d2030] p-6"><h3 className="text-lg font-bold">{t.sources}</h3><div className="mt-4 grid gap-3 sm:grid-cols-2">{dossier.sources.map((source) => <article key={source.provider} className="rounded-xl border border-white/10 p-3"><div className="flex items-center justify-between gap-2"><strong className="text-sm">{source.provider}</strong><span className={source.status === "available" ? "text-xs text-emerald-300" : "text-xs text-amber-300"}>{source.status}</span></div>{source.retrieved_at && <p className="mt-1 text-[11px] text-slate-400">{source.retrieved_at}</p>}{source.license && <p className="mt-1 text-[10px] leading-5 text-slate-500">{source.license}</p>}{source.source_url && <a href={source.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-teal-300 underline">{fa ? "منبع" : "Source"}</a>}</article>)}</div></div>
-        <div className="rounded-3xl border border-white/10 bg-[#0d2030] p-6"><h3 className="text-lg font-bold">{t.nodes} ({dossier.graph.nodes.length})</h3><div className="mt-4 grid gap-3 md:grid-cols-2">{dossier.graph.nodes.map((node) => <article key={node.id} className="rounded-xl border border-white/10 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-teal-100">{node.label}</strong><span className="text-[10px] uppercase tracking-wide text-slate-400">{node.type}</span></div><p className="mt-1 text-xs text-slate-400">{node.identifier} · {node.provider}</p>{node.source_url && <a href={node.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-teal-300 underline">{fa ? "رکورد اصلی" : "Source record"}</a>}</article>)}</div></div>
+        <div className="rounded-3xl border border-white/10 bg-[#0d2030] p-6"><h3 className="text-lg font-bold">{t.nodes} ({dossier.graph.nodes.length})</h3><div className="mt-4 grid gap-3 md:grid-cols-2">{dossier.graph.nodes.map((node) => <article key={node.id} className="rounded-xl border border-white/10 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-teal-100">{node.label}</strong><span className="text-[10px] uppercase tracking-wide text-slate-400">{node.type}</span></div><p className="mt-1 text-xs text-slate-400">{node.identifier} · {node.provider}</p>{node.source_url && <a href={node.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-teal-300 underline">{fa ? "رکورد اصلی" : "Source record"}</a>}{node.provenance && <div className="mt-3 rounded-lg border border-white/5 bg-[#071522]/70 p-3 text-[10px] leading-5 text-slate-400"><p className="mb-1 font-bold text-slate-300">{t.provenance}</p>{node.provenance.source_record_id && <p>{t.recordId}: <span className="text-slate-300">{node.provenance.source_record_id}</span></p>}{node.provenance.retrieved_at && <p>{t.retrievedAt}: <span className="text-slate-300">{node.provenance.retrieved_at}</span></p>}<p>{t.license}: <span className="text-slate-300">{node.provenance.license && node.provenance.license !== "not_provided" ? node.provenance.license : t.notProvided}</span></p></div>}</article>)}</div></div>
         <div className="rounded-3xl border border-white/10 bg-[#0d2030] p-6"><h3 className="text-lg font-bold">{t.edges} ({dossier.graph.edges.length})</h3>{dossier.graph.edges.length ? <div className="mt-4 space-y-2">{dossier.graph.edges.map((edge, index) => <div key={index} className="rounded-xl border border-white/10 p-3 text-xs"><p className="font-bold text-teal-100">{edge.source} → {edge.target}</p><p className="mt-1 text-slate-400">{edge.relationship} · {edge.provider} · {edge.basis}</p></div>)}</div> : <p className="mt-3 text-sm text-slate-400">{fa ? "رابطه مستقیمی در رکوردهای دریافتی ثبت نشده است؛ این به معنای نبود رابطه زیستی نیست." : "No direct relationship was recorded in the retrieved records; this does not mean a biological relationship is absent."}</p>}</div>
         <div className="rounded-3xl border border-amber-300/15 bg-amber-300/5 p-6"><h3 className="text-lg font-bold text-amber-100">{t.gaps}</h3>{dossier.research_gaps.length ? <ul className="mt-3 list-disc space-y-2 ps-5 text-sm text-slate-300">{dossier.research_gaps.map((gap) => <li key={gap.source}><strong>{gap.area}</strong> — {gap.status}. {gap.note}</li>)}</ul> : <p className="mt-3 text-sm text-slate-300">{fa ? "برای منابع درخواستی داده‌ای دریافت شد؛ پوشش کامل یا جامع بودن آن تضمین نمی‌شود." : "Records were returned for the requested sources; completeness is not guaranteed."}</p>}</div>
         <div className="grid gap-4 md:grid-cols-2">
