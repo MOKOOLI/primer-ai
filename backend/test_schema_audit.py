@@ -21,6 +21,9 @@ class SchemaAuditTests(unittest.TestCase):
         self.assertEqual(result["missing_tables"], [])
         self.assertEqual(result["missing_columns"], [])
         self.assertEqual(result["primary_key_mismatches"], [])
+        self.assertEqual(result["missing_foreign_keys"], [])
+        self.assertEqual(result["missing_unique_constraints"], [])
+        self.assertEqual(result["missing_unique_indexes"], [])
 
     def test_missing_table_and_column_are_reported_without_mutation(self):
         engine = sqlalchemy.create_engine("sqlite:///:memory:")
@@ -57,6 +60,41 @@ class SchemaAuditTests(unittest.TestCase):
         result = audit_schema(engine, expected)
         self.assertEqual(result["status"], "in_sync")
         self.assertEqual(result["extra_tables"], ["legacy_archive"])
+
+    def test_foreign_keys_unique_constraints_and_indexes_are_compared(self):
+        engine = sqlalchemy.create_engine("sqlite:///:memory:")
+        expected = sqlalchemy.MetaData()
+        sqlalchemy.Table(
+            "researchers", expected,
+            sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+            sqlalchemy.Column("email", sqlalchemy.String(120), nullable=False),
+            sqlalchemy.UniqueConstraint("email", name="uq_researchers_email"),
+        )
+        sqlalchemy.Table(
+            "projects", expected,
+            sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
+            sqlalchemy.Column("owner_id", sqlalchemy.Integer,
+                              sqlalchemy.ForeignKey("researchers.id", ondelete="CASCADE")),
+            sqlalchemy.Column("slug", sqlalchemy.String(80), nullable=False),
+            sqlalchemy.Index("ix_projects_slug_unique", "slug", unique=True),
+        )
+        expected.create_all(engine)
+
+        matched = audit_schema(engine, expected)
+        self.assertEqual(matched["status"], "in_sync")
+        self.assertEqual(matched["missing_foreign_keys"], [])
+        self.assertEqual(matched["missing_unique_constraints"], [])
+        self.assertEqual(matched["missing_unique_indexes"], [])
+
+        drift_engine = sqlalchemy.create_engine("sqlite:///:memory:")
+        with drift_engine.begin() as connection:
+            connection.exec_driver_sql("CREATE TABLE researchers (id INTEGER PRIMARY KEY, email VARCHAR(120) NOT NULL)")
+            connection.exec_driver_sql("CREATE TABLE projects (id INTEGER PRIMARY KEY, owner_id INTEGER, slug VARCHAR(80) NOT NULL)")
+        drift = audit_schema(drift_engine, expected)
+        self.assertEqual(drift["status"], "drift_detected")
+        self.assertEqual(len(drift["missing_foreign_keys"]), 1)
+        self.assertEqual(len(drift["missing_unique_constraints"]), 1)
+        self.assertEqual(len(drift["missing_unique_indexes"]), 1)
 
 
 if __name__ == "__main__":
