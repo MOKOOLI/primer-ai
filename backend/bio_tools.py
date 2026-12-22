@@ -11,6 +11,7 @@ Nothing here is a clinical, diagnostic or treatment recommendation.
 from typing import Optional
 import logging
 import math
+import os
 import re
 import statistics
 from datetime import datetime, timezone
@@ -1085,9 +1086,12 @@ def create_bio_router(limiter, get_optional_user, egress=None, engine=None):
             manifest = await run_in_threadpool(
                 validate_rnaseq_samplesheet, req.samplesheet_csv, req.control, req.treatment
             )
-            # The workflow revision is server-owned; clients cannot choose executable code.
+            # Only create executable jobs against an immutable, deployment-pinned commit.
+            workflow_revision = os.environ.get("RNASEQ_WORKFLOW_REVISION", "").strip().lower()
+            if not re.fullmatch(r"[a-f0-9]{40}", workflow_revision):
+                raise HTTPException(503, "RNA-seq execution is not configured with a pinned workflow revision.")
             job = await run_in_threadpool(
-                create_job, engine, owner_id, manifest, "rnaseq-nextflow-v1"
+                create_job, engine, owner_id, manifest, workflow_revision
             )
             return {
                 **job,
