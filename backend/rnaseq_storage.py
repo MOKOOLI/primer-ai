@@ -30,6 +30,9 @@ class StorageConfig:
     region: str
     endpoint_url: str | None = None
     address_style: str = "path"
+    access_key_id: str | None = None
+    secret_access_key: str | None = None
+    session_token: str | None = None
 
     @classmethod
     def from_env(cls, environ: dict[str, str] | None = None) -> "StorageConfig":
@@ -42,9 +45,15 @@ class StorageConfig:
         style = env.get("RNASEQ_S3_ADDRESSING_STYLE", "path").strip().lower()
         if style not in {"path", "virtual"}:
             raise RuntimeError("Unsupported S3 addressing style.")
+        access_key = env.get("RNASEQ_S3_ACCESS_KEY_ID", "").strip() or None
+        secret_key = env.get("RNASEQ_S3_SECRET_ACCESS_KEY", "").strip() or None
+        session_token = env.get("RNASEQ_S3_SESSION_TOKEN", "").strip() or None
+        if bool(access_key) != bool(secret_key):
+            raise RuntimeError("Both RNA-seq S3 access-key and secret-key values are required together.")
         return cls(bucket=bucket, region=region,
                    endpoint_url=env.get("RNASEQ_S3_ENDPOINT_URL", "").strip() or None,
-                   address_style=style)
+                   address_style=style, access_key_id=access_key,
+                   secret_access_key=secret_key, session_token=session_token)
 
 
 def validate_fastq_name(filename: Any) -> str:
@@ -90,6 +99,9 @@ def _client(config: StorageConfig):
     return boto3.client(
         "s3", region_name=config.region, endpoint_url=config.endpoint_url,
         config=Config(s3={"addressing_style": config.address_style}),
+        aws_access_key_id=config.access_key_id,
+        aws_secret_access_key=config.secret_access_key,
+        aws_session_token=config.session_token,
     )
 
 
