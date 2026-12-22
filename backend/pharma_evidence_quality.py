@@ -92,7 +92,7 @@ def assess_chembl_activity(payload: dict) -> dict:
             ("document_year", _present(row.get("document_year")), 5),
         ]
         flags = []
-        if row.get("potential_duplicate"):
+        if row.get("potential_duplicate") in (1, "1", True):
             flags.append({"code": "POTENTIAL_DUPLICATE", "severity": "review"})
         if _present(row.get("data_validity_comment")) or _present(row.get("data_validity_description")):
             flags.append({"code": "DATA_VALIDITY_COMMENT", "severity": "review"})
@@ -108,7 +108,7 @@ def assess_chembl_activity(payload: dict) -> dict:
             "standard_value": row.get("standard_value"),
             "standard_units": row.get("standard_units"),
             "assay_type": row.get("assay_type"),
-            "source_url": row.get("document_url") or row.get("assay_url") or payload.get("source_url"),
+            "source_url": row.get("document_url") or row.get("assay_url") or row.get("target_url") or payload.get("source_url"),
             "assessment": _score(checks),
             "review_flags": flags,
         })
@@ -116,6 +116,7 @@ def assess_chembl_activity(payload: dict) -> dict:
         "chembl_id": payload.get("chembl_id"),
         "assay_type": payload.get("assay_type"),
         "provider": "ChEMBL",
+        "source_url": payload.get("source_url"),
         "retrieved_at": payload.get("retrieved_at"),
         "total_count": payload.get("total_count"),
         "offset": payload.get("offset"),
