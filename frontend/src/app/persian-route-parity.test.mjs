@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const app = resolve(root, "src/app");
+
+const localizedRoutes = [
+  "fa/research/pharma-data-bank/page.tsx",
+  "fa/research/evidence-review/page.tsx",
+  "fa/research/evidence-review/layout.tsx",
+  "fa/research/intelligence-dossier/page.tsx",
+  "fa/research/intelligence-dossier/layout.tsx",
+  "fa/pharma/workspace/page.tsx",
+  "fa/pharma/workspace/operations/page.tsx",
+  "fa/pharma/workspace/reviews/page.tsx",
+  "fa/orders/page.tsx",
+  "fa/about/page.tsx",
+  "fa/methodology/page.tsx",
+  "fa/scientific-quality/page.tsx",
+  "fa/institutional/page.tsx",
+  "fa/privacy/page.tsx",
+];
+
+test("primary Persian navigation destinations have explicit route implementations", () => {
+  for (const route of localizedRoutes) {
+    assert.ok(existsSync(resolve(app, route)), `Missing localized route: /${route.replace(/\/page\.tsx$/, "")}`);
+  }
+});
+
+test("homepage exposes all six specialist hubs", () => {
+  const homepage = readFileSync(resolve(app, "page.tsx"), "utf8");
+  assert.match(homepage, /research-development-validation/);
+  assert.match(homepage, /شش حوزه تخصصی، یک جهان به‌هم‌پیوسته/);
+  assert.match(homepage, /SIX SPECIALIST HUBS/);
+});
+
+test("private Persian research workspaces remain noindex", () => {
+  for (const route of ["fa/research/evidence-review/layout.tsx", "fa/research/intelligence-dossier/layout.tsx", "fa/pharma/workspace/layout.tsx"]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /index:\s*false/);
+  }
+});
+
+test("public Persian research pages are discoverable in sitemap", () => {
+  const sitemap = readFileSync(resolve(app, "sitemap.ts"), "utf8");
+  for (const route of ["/fa/research/pharma-data-bank", "/fa/methodology", "/fa/scientific-quality", "/fa/institutional", "/fa/about", "/fa/privacy"]) {
+    assert.ok(sitemap.includes(route), `Sitemap is missing ${route}`);
+  }
+});
