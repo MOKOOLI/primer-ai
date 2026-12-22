@@ -68,6 +68,31 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertTrue(all(source["status"] == "not_requested" for source in dossier["sources"]))
         self.assertEqual(dossier["graph"]["edges"], [])
 
+    def test_literal_mentions_are_review_required_and_follow_up_is_coverage_based(self):
+        dossier = build_intelligence_dossier(
+            target_id="ENSG00000141510",
+            compound_id="CHEMBL25",
+            research_question="TP53 CHEMBL25",
+            target={"id": "ENSG00000141510", "symbol": "TP53", "pathways": []},
+            compound={"id": "CHEMBL25", "name": "Example compound"},
+            trials=[{"id": "NCT00000001", "title": "Study", "interventions": [
+                {"name": "Example compound", "type": "DRUG"}
+            ], "source_url": "https://clinicaltrials.gov/study/NCT00000001"}],
+            publications=[{"id": "123", "title": "TP53 and Example compound", "url": "https://europepmc.org/article/MED/123"}],
+            source_status={
+                "open_targets": {"status": "available"},
+                "chembl": {"status": "failed", "error": "timeout"},
+                "clinical_trials": {"status": "available"},
+                "europe_pmc": {"status": "available"},
+            },
+        )
+        bases = {edge["basis"] for edge in dossier["graph"]["edges"]}
+        self.assertIn("exact_name_match_review_required", bases)
+        self.assertIn("literal_text_match_review_required", bases)
+        self.assertIsNone(dossier["target_review"]["biological_priority_score"])
+        self.assertEqual(dossier["target_review"]["status"], "source_context_available")
+        self.assertEqual(dossier["follow_up_queue"][0]["source"], "chembl")
+
 
 if __name__ == "__main__":
     unittest.main()
