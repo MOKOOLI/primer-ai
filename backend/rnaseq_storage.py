@@ -180,7 +180,8 @@ def verify_uploaded_object(config: StorageConfig, *, object_key: str,
 
 def download_verified_object(config: StorageConfig, *, object_key: str,
                              destination: str | Path, expected_size: int,
-                             expected_sha256: str) -> dict:
+                             expected_sha256: str,
+                             control_check=None) -> dict:
     """Stream one verified object into a fresh worker directory and re-check bytes."""
     if not re.fullmatch(
         r"rnaseq/v1/jobs/[0-9a-f-]{36}/inputs/[0-9a-f-]{36}\.fastq\.gz",
