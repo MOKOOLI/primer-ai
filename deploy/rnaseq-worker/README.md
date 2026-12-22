@@ -81,7 +81,7 @@ Do not paste actual credentials into GitHub issues, pull requests, or chat.
 
 ## Install and enable
 
-1. Deploy the exact commit to `/opt/bioaiflow` and install `backend/requirements.txt` in a dedicated virtual environment.
+1. Deploy the exact commit to `/opt/bioaiflow` and install `backend/requirements.rnaseq-worker.txt` in a dedicated virtual environment.
 2. Confirm the account can read the pipeline/reference directories and write only the workspace/cache directories.
 3. Enable the user manager to remain available: `loginctl enable-linger bioaiflow`.
 4. Verify cgroup v2 and user-manager delegation. Run a non-production test scope and prove resource, filesystem, and network restrictions are active.
