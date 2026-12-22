@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import os
 import re
 import tempfile
@@ -222,3 +223,75 @@ def download_verified_object(config: StorageConfig, *, object_key: str,
         close = getattr(body, "close", None)
         if callable(close):
             close()
+
+
+def create_output_download_links(config: StorageConfig, *, job_id: str,
+                                 attempt_number: int, provenance_object_key: str,
+                                 ttl_seconds: int = 300) -> dict:
+    """Return short-lived links for a bounded, owner-authorized output manifest."""
+    try:
+        normalized_job = str(uuid.UUID(str(job_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Invalid RNA-seq job identifier.") from None
+    if isinstance(attempt_number, bool) or int(attempt_number) < 1:
+        raise ValueError("Invalid RNA-seq attempt number.")
+    if not 60 <= int(ttl_seconds) <= 900:
+        raise ValueError("Output link lifetime must be between 60 and 900 seconds.")
+    prefix = f"rnaseq/v1/jobs/{normalized_job}/outputs/attempt-{int(attempt_number)}"
+    expected_key = f"{prefix}/provenance.json"
+    if str(provenance_object_key or "") != expected_key:
+        raise ValueError("Invalid private output manifest reference.")
+    client = _client(config)
+    response = client.get_object(Bucket=config.bucket, Key=expected_key)
+    body = response.get("Body")
+    if body is None:
+        raise ValueError("Output manifest is unavailable.")
+    try:
+        raw = body.read(1_000_001)
+        if len(raw) > 1_000_000:
+            raise ValueError("Output manifest exceeds the supported size.")
+    finally:
+        close = getattr(body, "close", None)
+        if callable(close):
+            close()
+    try:
+        manifest = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("Output manifest is invalid.") from None
+    if (not isinstance(manifest, dict) or manifest.get("schema_version") != 1
+            or manifest.get("job_id") != normalized_job
+            or manifest.get("attempt") != int(attempt_number)
+            or not isinstance(manifest.get("files"), list)
+            or len(manifest["files"]) > 1000):
+        raise ValueError("Output manifest does not match this job attempt.")
+    links = []
+    for item in manifest["files"]:
+        if not isinstance(item, dict):
+            raise ValueError("Output manifest entry is invalid.")
+        relative = str(item.get("path") or "")
+        key = str(item.get("object_key") or "")
+        parts = relative.split("/")
+        if (not relative or relative.startswith("/") or any(p in {"", ".", ".."} for p in parts)
+                or len(relative) > 240 or key != f"{prefix}/{relative}"):
+            raise ValueError("Output manifest contains an unsafe path.")
+        suffix = Path(relative).suffix.lower()
+        if suffix not in {".csv", ".tsv", ".txt", ".json", ".html", ".htm", ".pdf",
+                          ".png", ".svg", ".zip", ".gz", ".sf", ".rds", ".yaml",
+                          ".yml", ".md", ".log"}:
+            raise ValueError("Output manifest contains a disallowed file type.")
+        size = item.get("size_bytes")
+        digest = str(item.get("sha256") or "")
+        if (isinstance(size, bool) or not isinstance(size, int) or size < 0
+                or size > 5 * 1024**3 or not _SHA256_RE.fullmatch(digest)):
+            raise ValueError("Output manifest file metadata is invalid.")
+        url = client.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": config.bucket, "Key": key,
+                    "ResponseContentDisposition": "attachment"},
+            ExpiresIn=int(ttl_seconds),
+        )
+        links.append({"path": relative, "size_bytes": size, "sha256": digest,
+                      "content_type": str(item.get("content_type") or "application/octet-stream"),
+                      "download_url": url, "expires_in_seconds": int(ttl_seconds)})
+    return {"job_id": normalized_job, "attempt": int(attempt_number),
+            "files": links, "count": len(links), "expires_in_seconds": int(ttl_seconds)}
