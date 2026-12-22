@@ -9,6 +9,8 @@ User=bioaiflow
 Group=bioaiflow
 WorkingDirectory=/opt/bioaiflow
 EnvironmentFile=/etc/bioaiflow/rnaseq-worker.env
+Environment=XDG_RUNTIME_DIR=/run/user/%U
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/%U/bus
 ExecStart=/opt/bioaiflow/.venv/bin/python /opt/bioaiflow/backend/rnaseq_worker_service.py
 Restart=always
 RestartSec=10
