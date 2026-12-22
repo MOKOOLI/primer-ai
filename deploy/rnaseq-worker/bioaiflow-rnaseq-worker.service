@@ -33,4 +33,4 @@ MemoryMax=14G
 CPUQuota=500%
 
 [Install]
-WantedBy=default.target
+WantedBy=multi-user.target
