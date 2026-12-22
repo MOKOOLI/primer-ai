@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "Pharma Intelligence Dossier | BioAIFlow",
@@ -7,6 +8,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export default function IntelligenceDossierLayout({ children }: { children: React.ReactNode }) {
+export default function IntelligenceDossierLayout({ children }: { children: ReactNode }) {
   return children;
 }
