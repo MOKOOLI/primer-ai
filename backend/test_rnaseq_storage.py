@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from rnaseq_storage import (
     MAX_FASTQ_BYTES, StorageConfig, make_object_key, download_verified_object,
-    validate_fastq_name, validate_upload_declaration, create_output_download_links,
+    validate_fastq_name, validate_upload_declaration, create_output_download_links, StorageTransferInterrupted,
 )
 
 
@@ -106,6 +106,26 @@ class RnaSeqStorageContractTests(unittest.TestCase):
         self.assertEqual(result["files"][0]["download_url"], "https://private.example/signed")
         self.assertEqual(result["files"][0]["expires_in_seconds"], 300)
         self.assertEqual(client.key, key)
+
+    def test_download_stops_when_worker_control_is_withdrawn(self):
+        config = StorageConfig("private-bucket", "eu-central-1")
+        payload = b"\\x1f\\x8b" + b"compressed-test-data"
+        digest = hashlib.sha256(payload).hexdigest()
+        key = make_object_key(str(uuid.uuid4()))
+        class FakeBody(io.BytesIO):
+            pass
+        class FakeClient:
+            def get_object(self, **kwargs):
+                return {"Body": FakeBody(payload)}
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "sample_R1.fastq.gz"
+            with patch("rnaseq_storage._client", return_value=FakeClient()):
+                with self.assertRaises(StorageTransferInterrupted) as raised:
+                    download_verified_object(config, object_key=key, destination=target,
+                                             expected_size=len(payload), expected_sha256=digest,
+                                             control_check=lambda: "cancel")
+            self.assertEqual(raised.exception.control_reason, "cancel")
+            self.assertFalse(target.exists())
 
     def test_download_rejects_checksum_mismatch_without_publishing(self):
         config = StorageConfig("private-bucket", "eu-central-1")
