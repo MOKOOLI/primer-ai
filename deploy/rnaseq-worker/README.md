@@ -9,8 +9,8 @@ This is a deployment package for the **separate** RNA-seq execution host. It is 
 - Nextflow 24.10+ and Apptainer installed and version-pinned.
 - A pre-populated, read-only-at-runtime Apptainer cache containing every image tag used by `pipelines/rnaseq/main.nf`.
 - A versioned Salmon transcriptome index and matching `tx2gene.tsv` under one fixed reference root. The worker hashes this bundle and records the hash in provenance.
-- Private S3-compatible storage with server-side encryption enabled and credentials serviced only to the RNA-seq input/output prefixes.
-- A PostgreSQL connection to the same database used by the API, serviced to the RNA-seq job tables where practical.
+- Private S3-compatible storage with server-side encryption enabled and credentials scoped only to the RNA-seq input/output prefixes.
+- A PostgreSQL connection to the same database used by the API, scoped to the RNA-seq job tables where practical.
 - The exact same immutable Git commit deployed to the API and worker. Set `RNASEQ_WORKFLOW_REVISION` to that 40-character commit SHA on both.
 
 The worker fails closed when any required path, cache, reference, storage setting, or workflow revision is absent. No user-supplied command, container image, workflow path, reference path, or Nextflow parameter is executed.
