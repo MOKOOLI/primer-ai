@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from rnaseq_storage import StorageConfig
 from rnaseq_worker import RnaSeqWorker, WorkerConfig
 from rnaseq_worker_runtime import (
-    ApptainerNextflowRunner, ReferenceBundle, S3PrivateOutputPublisher,
+    ApptainerNextflowRunner, ContainerBundle, ReferenceBundle, S3PrivateOutputPublisher,
 )
 
 log = logging.getLogger("bioaiflow.rnaseq.worker")
@@ -33,6 +33,7 @@ def build_worker() -> RnaSeqWorker:
     engine = sa.create_engine(database_url, pool_pre_ping=True, pool_recycle=300)
     storage = StorageConfig.from_env()
     references = ReferenceBundle.from_env()
+    containers = ContainerBundle.from_env()
     workspace_root = Path(os.environ.get("RNASEQ_WORKSPACE_ROOT", "/var/lib/bioaiflow/rnaseq"))
     pipeline_dir = Path(os.environ.get("RNASEQ_PIPELINE_DIR", "/opt/bioaiflow/pipelines/rnaseq"))
     workflow_revision = os.environ.get("RNASEQ_WORKFLOW_REVISION", "").strip()
@@ -53,14 +54,13 @@ def build_worker() -> RnaSeqWorker:
         max_cpus=int(os.environ.get("RNASEQ_MAX_CPUS", "4")),
     )
     runner = ApptainerNextflowRunner(
-        references,
+        references, containers,
         nextflow_bin=os.environ.get("RNASEQ_NEXTFLOW_BIN", "nextflow"),
-        apptainer_cache=os.environ.get("RNASEQ_APPTAINER_CACHE", "/var/cache/bioaiflow/apptainer"),
         systemd_run_bin=os.environ.get("RNASEQ_SYSTEMD_RUN_BIN", "systemd-run"),
         systemctl_bin=os.environ.get("RNASEQ_SYSTEMCTL_BIN", "systemctl"),
     )
     publisher = S3PrivateOutputPublisher(
-        storage, references,
+        storage, references, containers,
         max_files=int(os.environ.get("RNASEQ_MAX_OUTPUT_FILES", "1000")),
         max_bytes=int(os.environ.get("RNASEQ_MAX_OUTPUT_BYTES", str(5 * 1024**3))),
     )
