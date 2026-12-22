@@ -163,7 +163,7 @@ class ApptainerNextflowRunner:
             "--",
             self.nextflow_bin, "run", str(pipeline / "main.nf"),
             "-c", str(pipeline / "nextflow.config"),
-            "-profile", "singularity",
+            "-profile", "apptainer",
             "--input", str(samplesheet),
             "--transcriptome_index", str(self.references.transcriptome_index),
             "--tx2gene", str(self.references.tx2gene),
