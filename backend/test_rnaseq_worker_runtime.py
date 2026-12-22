@@ -88,7 +88,7 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
             )
             process = FakeProcess()
             with patch("rnaseq_worker_runtime.subprocess.Popen", return_value=process) as popen, \
-                 patch("rnaseq_worker_runtime.subprocess.run") as run, \
+                 patch("rnaseq_worker_runtime.subprocess.run", return_value=SimpleNamespace(returncode=0)) as run, \
                  patch("rnaseq_worker_runtime.time.sleep"):
                 runner = ApptainerNextflowRunner(refs, apptainer_cache=str(cache))
                 result = runner.run(spec, lambda: "cancel")
