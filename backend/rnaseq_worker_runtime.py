@@ -326,7 +326,6 @@ class S3PrivateOutputPublisher:
                         transfer_callback(0)
                     except OutputPublicationInterrupted as exc:
                         return {"output_bytes": output_bytes, "control_reason": exc.control_reason}
-            checksum = digest.digest()
             key = f"{prefix}/{relative}"
             content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
             try:
@@ -352,6 +351,10 @@ class S3PrivateOutputPublisher:
             with log_path.open("rb") as log_handle:
                 for chunk in iter(lambda: log_handle.read(1024 * 1024), b""):
                     log_digest.update(chunk)
+                    try:
+                        transfer_callback(0)
+                    except OutputPublicationInterrupted as exc:
+                        return {"output_bytes": output_bytes, "control_reason": exc.control_reason}
             log_digest = log_digest.hexdigest()
             try:
                 self.client.upload_file(str(log_path), self.storage.bucket, log_key,
