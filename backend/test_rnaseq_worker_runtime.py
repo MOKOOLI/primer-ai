@@ -122,6 +122,8 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
             self.assertTrue(any(arg.startswith("--property=ReadOnlyPaths=") and str(containers.root) in arg for arg in argv))
             self.assertIn("--property=MemoryMax=1073741824", argv)
             self.assertIn("--input", argv)
+            self.assertIn("--container_root", argv)
+            self.assertIn(str(containers.root), argv)
             self.assertIn("--wait", argv)
             self.assertIn("--pipe", argv)
             self.assertIn("--property=Type=exec", argv)
