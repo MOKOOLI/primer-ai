@@ -19,6 +19,7 @@ type RunState = "idle" | "running" | "done" | "error";
 type SavedProject = { id: number; title: string; organism: string; content_hash: string; created_at: string; updated_at: string };
 type RnaSeqJob = { id: string; status: string; created_at?: string; updated_at?: string; attempt_count?: number; error_code?: string | null; manifest_sha256?: string };
 type RnaSeqOutputFile = { path: string; size_bytes: number; sha256: string; content_type: string; download_url: string; expires_in_seconds: number };
+const RNASEQ_SUBMISSION_ENABLED = process.env.NEXT_PUBLIC_RNASEQ_ENABLED === "true";
 
 function accountToken() { return typeof window === "undefined" ? "" : sessionStorage.getItem("token") || localStorage.getItem("token") || ""; }
 
@@ -344,7 +345,7 @@ export default function BioinformaticsSuitePage() {
               <p className="mt-1 text-[10px] leading-5 text-amber-100/70">Job submission is blocked until the dedicated worker, private storage, approved transcriptome reference bundle and immutable workflow revision are configured. No FASTQ analysis runs inside the public API.</p>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={()=>void createRnaJob()} disabled={rnaJobBusy} className="rounded-lg bg-emerald-300 px-3 py-2 text-xs font-black text-[#04111b] disabled:opacity-40">{rnaJobBusy ? "Working…" : "Submit RNA-seq job"}</button>
+              <button type="button" onClick={()=>void createRnaJob()} disabled={rnaJobBusy || !RNASEQ_SUBMISSION_ENABLED} className="rounded-lg bg-emerald-300 px-3 py-2 text-xs font-black text-[#04111b] disabled:opacity-40">{rnaJobBusy ? "Working…" : RNASEQ_SUBMISSION_ENABLED ? "Submit RNA-seq job" : "Worker not enabled"}</button>
               <button type="button" onClick={()=>void refreshRnaJobs()} disabled={rnaJobBusy} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-slate-200 disabled:opacity-40">Refresh jobs</button>
             </div>
             {rnaJobs.length > 0 && <div className="mt-3 space-y-2">
@@ -355,8 +356,8 @@ export default function BioinformaticsSuitePage() {
                 </select>
               </label>
               <div className="flex flex-wrap items-center gap-2">
-                <input type="file" multiple accept=".fastq.gz" onChange={e=>setRnaFiles(Array.from(e.target.files || []))} className="min-w-0 flex-1 text-[10px] text-slate-300"/>
-                <button type="button" onClick={()=>void uploadRnaInputs()} disabled={rnaJobBusy || !selectedRnaJob || !rnaFiles.length} className="rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">Upload & verify</button>
+                <input type="file" multiple accept=".fastq.gz" disabled={!RNASEQ_SUBMISSION_ENABLED} onChange={e=>setRnaFiles(Array.from(e.target.files || []))} className="min-w-0 flex-1 text-[10px] text-slate-300"/>
+                <button type="button" onClick={()=>void uploadRnaInputs()} disabled={!RNASEQ_SUBMISSION_ENABLED || rnaJobBusy || !selectedRnaJob || !rnaFiles.length} className="rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-xs font-bold text-cyan-100 disabled:opacity-40">Upload & verify</button>
               </div>
               {rnaFiles.length > 0 && <p className="text-[10px] text-slate-500">{rnaFiles.length} file(s) selected · max 256 MiB each in this browser interface. Names must exactly match the sample sheet.</p>}
               <div className="space-y-2">
