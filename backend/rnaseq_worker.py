@@ -162,6 +162,7 @@ class RnaSeqWorker:
         output_bytes = 0
         exit_code = -1
         control_reason = None
+        preserve_workspace = False
         try:
             staged = stage_verified_inputs(
                 self.storage_config, job_id, job["manifest"],
@@ -248,6 +249,7 @@ class RnaSeqWorker:
             return {"claimed": True, "job_id": job_id, "status": "succeeded",
                     "output_bytes": output_bytes}
         except Exception as exc:
+            preserve_workspace = bool(getattr(exc, "preserve_workspace", False))
             allowed_errors = {
                 "workflow_revision_not_allowlisted", "sandbox_runner_invalid_result",
                 "sandbox_runner_invalid_control_state", "nextflow_execution_failed",
@@ -260,4 +262,5 @@ class RnaSeqWorker:
             return {"claimed": True, "job_id": job_id, "status": "failed",
                     "error_code": safe_code[:80]}
         finally:
-            shutil.rmtree(workspace, ignore_errors=True)
+            if not preserve_workspace:
+                shutil.rmtree(workspace, ignore_errors=True)
