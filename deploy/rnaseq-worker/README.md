@@ -7,13 +7,13 @@ This is a deployment package for the **separate** RNA-seq execution host. It is 
 - Linux VM with cgroup v2, a systemd user manager, user lingering enabled, and delegated cgroup controllers.
 - A dedicated unprivileged account named `bioaiflow`.
 - Nextflow 24.10+ and Apptainer installed and version-pinned.
-- A pre-populated, read-only-at-runtime Apptainer cache containing every image tag used by `pipelines/rnaseq/main.nf`.
+- A read-only local SIF bundle containing the five approved process images and a SHA-256 lockfile verified at worker startup.
 - A versioned Salmon transcriptome index and matching `tx2gene.tsv` under one fixed reference root. The worker hashes this bundle and records the hash in provenance.
 - Private S3-compatible storage with server-side encryption enabled and credentials scoped only to the RNA-seq input/output prefixes.
 - A PostgreSQL connection to the same database used by the API, scoped to the RNA-seq job tables where practical.
 - The exact same immutable Git commit deployed to the API and worker. Set `RNASEQ_WORKFLOW_REVISION` to that 40-character commit SHA on both.
 
-The worker fails closed when any required path, cache, reference, storage setting, or workflow revision is absent. No user-supplied command, container image, workflow path, reference path, or Nextflow parameter is executed.
+The worker fails closed when any required path, SIF bundle, reference, storage setting, or workflow revision is absent. No user-supplied command, container image, workflow path, reference path, or Nextflow parameter is executed.
 
 ## Resource and isolation controls
 
@@ -102,7 +102,7 @@ The API deliberately rejects job creation with HTTP 503 unless the worker flag, 
 ## Install and enable
 
 1. Deploy the exact commit to `/opt/bioaiflow` and install `backend/requirements.rnaseq-worker.txt` in a dedicated virtual environment.
-2. Confirm the account can read the pipeline/reference directories and write only the workspace/cache directories.
+2. Confirm the account can read the pipeline/reference directories and write only the per-attempt workspace directory.
 3. Enable the user manager to remain available: `loginctl enable-linger bioaiflow`. Verify the lingering user manager and its D-Bus socket are available before starting the worker.
 4. Verify cgroup v2 and user-manager delegation. Run a non-production test service and prove resource, filesystem, and network restrictions are active.
 5. Install the unit under `/home/bioaiflow/.config/systemd/user/bioaiflow-rnaseq-worker.service`, then run `systemctl --user daemon-reload` and `systemctl --user enable --now bioaiflow-rnaseq-worker.service` as `bioaiflow`. The worker and per-job transient services must share this user manager; each job unit is `BindsTo` the worker so a worker crash/stop also stops its analysis process group.
@@ -117,7 +117,7 @@ The API deliberately rejects job creation with HTTP 503 unless the worker flag, 
 - [ ] Database migrations/tables initialized on a disposable PostgreSQL branch and concurrency tested on PostgreSQL.
 - [ ] Private bucket, encryption, lifecycle/retention and least-privilege IAM policies verified.
 - [ ] Reference provenance manifest and all checksums independently reviewed.
-- [ ] All Apptainer image digests pinned and cache verified.
+- [ ] All local SIF files match `containers.lock.sha256`; the bundle hash is recorded with every run.
 - [ ] Cgroup v2 and systemd user-service resource/network/filesystem restrictions demonstrated.
 - [ ] Synthetic paired-end test passes FastQC, fastp, Salmon, tximport, DESeq2 and MultiQC.
 - [ ] Cancellation, lease expiry, retry, worker restart and partial-output cleanup tests pass.
