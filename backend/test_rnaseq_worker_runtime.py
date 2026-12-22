@@ -124,7 +124,7 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
                     "workflow_revision": "a" * 40, "manifest_sha256": "b" * 64,
                 }, workspace, lambda: None)
             self.assertTrue(result["provenance_object_key"].endswith("/provenance.json"))
-            self.assertEqual(len(fake.objects), 1)
+            self.assertEqual(len(fake.objects), 2)
             manifest = json.loads(fake.objects[result["provenance_object_key"]])
             paths = {item["path"] for item in manifest["files"]}
             self.assertIn("differential-expression.csv", paths)
