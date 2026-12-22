@@ -404,7 +404,11 @@ def register_research_routes(
                     "Europe PMC", "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
                     {"query": research_question.strip()[:300], "format": "json", "pageSize": 25, "resultType": "core"},
                 )
-                return normalize_publications(raw, research_question.strip()[:300])
+                rows = normalize_publications(raw, research_question.strip()[:300])
+                retrieved_at = datetime.now(timezone.utc).isoformat()
+                for row in rows:
+                    row["retrieved_at"] = retrieved_at
+                return rows
             jobs.append(safe_source("europe_pmc", "Europe PMC", "intelligence_dossier_publications", fetch_publications))
             job_keys.append("publications")
 
@@ -414,6 +418,7 @@ def register_research_routes(
                 target = record
                 if target:
                     target["source_url"] = OT_TARGET_URL.format(id=target_id)
+                    target["retrieved_at"] = datetime.now(timezone.utc).isoformat()
             elif key == "drug":
                 drug = record
             elif key == "compound":
