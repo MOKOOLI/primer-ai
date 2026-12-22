@@ -24,6 +24,11 @@ from rnaseq_storage import StorageConfig, _client
 
 
 @dataclass(frozen=True)
+class SandboxTerminationError(RuntimeError):
+    preserve_workspace = True
+
+
+@dataclass(frozen=True)
 class ReferenceBundle:
     root: Path
     transcriptome_index: Path
@@ -113,27 +118,33 @@ class ApptainerNextflowRunner:
         self.poll_seconds = max(1.0, min(float(poll_seconds), 15.0))
 
     def _stop_unit(self, unit: str, process: subprocess.Popen) -> None:
+        """Stop the complete systemd service; never mistake killing the client for stopping tasks."""
         try:
-            subprocess.run([self.systemctl_bin, "--user", "stop", unit], check=False,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           timeout=20)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+            stopped = subprocess.run(
+                [self.systemctl_bin, "--user", "stop", unit], check=False,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise SandboxTerminationError("Could not contact the worker service manager.") from exc
+        if stopped.returncode != 0:
+            raise SandboxTerminationError("The transient worker service did not stop cleanly.")
         try:
-            process.wait(timeout=5)
+            process.wait(timeout=15)
         except subprocess.TimeoutExpired:
             try:
-                os.killpg(process.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+                killed = subprocess.run(
+                    [self.systemctl_bin, "--user", "kill", "--kill-who=all",
+                     "--signal=KILL", unit], check=False,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise SandboxTerminationError("Could not terminate the complete worker service.") from exc
+            if killed.returncode != 0:
+                raise SandboxTerminationError("The worker service refused forced termination.")
             try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait(timeout=5)
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired as exc:
+                raise SandboxTerminationError("Worker service termination could not be confirmed.") from exc
 
     def run(self, spec: Any, control_check) -> dict:
         workspace = Path(spec.workspace).resolve(strict=True)
@@ -210,7 +221,7 @@ class ApptainerNextflowRunner:
                     return {"exit_code": 130, "control_reason": reason,
                             "runtime_seconds": int(time.monotonic() - started)}
                 if time.monotonic() - started > int(spec.max_runtime_seconds) + 30:
-                    self._stop_scope(unit, process)
+                    self._stop_unit(unit, process)
                     return {"exit_code": 124, "runtime_seconds": int(time.monotonic() - started)}
                 time.sleep(self.poll_seconds)
             code = int(process.returncode or 0)
