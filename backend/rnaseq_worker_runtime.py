@@ -91,10 +91,14 @@ class ApptainerNextflowRunner:
     profile, pipeline path or arbitrary Nextflow parameter from the client.
     """
 
-    def __init__(self, references: ReferenceBundle, *, nextflow_bin: str = "nextflow",
-                 systemd_run_bin: str = "systemd-run", systemctl_bin: str = "systemctl",
-                 poll_seconds: float = 5.0):
+    def __init__(self, references: ReferenceBundle, *, apptainer_cache: str = "/var/cache/bioaiflow/apptainer",
+                 nextflow_bin: str = "nextflow", systemd_run_bin: str = "systemd-run",
+                 systemctl_bin: str = "systemctl", poll_seconds: float = 5.0):
         self.references = references
+        cache = Path(apptainer_cache)
+        if cache.is_symlink() or not cache.is_dir():
+            raise RuntimeError("A pre-populated, non-symlink Apptainer image cache is required.")
+        self.apptainer_cache = cache.resolve(strict=True)
         self.nextflow_bin = nextflow_bin
         self.systemd_run_bin = systemd_run_bin
         self.systemctl_bin = systemctl_bin
@@ -137,13 +141,20 @@ class ApptainerNextflowRunner:
 
         unit = f"bioaiflow-rnaseq-{uuid.uuid4().hex[:20]}.scope"
         command = [
-            self.systemd_run_bin, "--scope", "--quiet", "--collect",
+            self.systemd_run_bin, "--scope", "--quiet",
             f"--unit={unit}",
             f"--property=MemoryMax={int(spec.max_memory_bytes)}",
             f"--property=CPUQuota={int(spec.max_cpus) * 100}%",
             "--property=TasksMax=4096",
             f"--property=RuntimeMaxSec={int(spec.max_runtime_seconds)}",
             "--property=KillMode=control-group",
+            "--property=NoNewPrivileges=yes",
+            "--property=ProtectSystem=strict",
+            "--property=ProtectHome=yes",
+            "--property=PrivateTmp=yes",
+            "--property=IPAddressDeny=any",
+            f"--property=ReadWritePaths={workspace} {self.apptainer_cache}",
+            f"--property=ReadOnlyPaths={pipeline} {self.references.root}",
             "--",
             self.nextflow_bin, "run", str(pipeline / "main.nf"),
             "-c", str(pipeline / "nextflow.config"),
@@ -168,7 +179,8 @@ class ApptainerNextflowRunner:
             "NXF_SINGULARITY_CACHEDIR": str(workspace / "apptainer-cache"),
             "NXF_ANSI_LOG": "false",
             "NXF_DISABLE_CHECK_LATEST": "true",
-            "APPTAINER_CACHEDIR": str(workspace / "apptainer-cache"),
+            "APPTAINER_CACHEDIR": str(self.apptainer_cache),
+            "NXF_OFFLINE": "true",
             "LANG": "C.UTF-8",
         }
         for key in ("HOME", "TMPDIR", "NXF_HOME", "NXF_SINGULARITY_CACHEDIR"):
