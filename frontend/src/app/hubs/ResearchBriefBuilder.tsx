@@ -124,7 +124,7 @@ export function ResearchBriefBuilder({ language = "en", sampleSizeSummary = null
       `- ${fa ? "خلاصه بررسی شواهد و استناد" : "Evidence and citation review summary"}: ${evidenceSummary || t.missing}`,
       `- ${fa ? "خلاصه پیش‌نویس پروتکل و SOP" : "Protocol and SOP draft summary"}: ${protocolSummary || t.missing}`,
       `- ${fa ? "خلاصه منشأ پژوهش و بازتولیدپذیری" : "Research lineage and reproducibility summary"}: ${lineageSummary || t.missing}`,
-      ...t.checklistItems.map((item, index) => `- [ ] ${item}`),
+      ...t.checklistItems.map((item) => `- [ ] ${item}`),
       "",
       `## ${t.limitations}`,
       ...list.filter((field) => !values[field.key]?.trim()).map((field) => `- ${field.label}: ${t.gap}`),
