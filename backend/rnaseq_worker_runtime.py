@@ -338,8 +338,12 @@ class S3PrivateOutputPublisher:
                                "ChecksumAlgorithm": "SHA256"},
                     Callback=transfer_callback,
                 )
-            except OutputPublicationInterrupted as exc:
-                return {"output_bytes": output_bytes, "control_reason": exc.control_reason}
+            except Exception:
+                if transfer_callback.reason:
+                    return {"output_bytes": output_bytes, "control_reason": transfer_callback.reason}
+                raise
+            if transfer_callback.reason:
+                return {"output_bytes": output_bytes, "control_reason": transfer_callback.reason}
             manifest_files.append({
                 "path": relative, "object_key": key, "size_bytes": size,
                 "sha256": digest.hexdigest(), "content_type": content_type,
@@ -364,8 +368,12 @@ class S3PrivateOutputPublisher:
                                                    "Metadata": {"sha256": log_digest},
                                                    "ChecksumAlgorithm": "SHA256"},
                                         Callback=transfer_callback)
-            except OutputPublicationInterrupted as exc:
-                return {"output_bytes": output_bytes, "control_reason": exc.control_reason}
+            except Exception:
+                if transfer_callback.reason:
+                    return {"output_bytes": output_bytes, "control_reason": transfer_callback.reason}
+                raise
+            if transfer_callback.reason:
+                return {"output_bytes": output_bytes, "control_reason": transfer_callback.reason}
             log_size = log_path.stat().st_size
             if output_bytes + log_size > self.max_bytes:
                 raise RuntimeError("output_size_limit_exceeded")
