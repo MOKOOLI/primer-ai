@@ -346,7 +346,7 @@ def register_research_routes(
             raise HTTPException(422, "target_id must be a valid Ensembl gene identifier.")
         if compound_id and not CHEMBL_RE.fullmatch(compound_id):
             raise HTTPException(422, "compound_id must be a valid ChEMBL identifier.")
-        if any(not re.fullmatch(r"NCT\\d{8}", item) for item in trial_ids):
+        if any(not re.fullmatch(r"NCT\d{8}", item) for item in trial_ids):
             raise HTTPException(422, "trial_ids must contain valid NCT identifiers.")
         if not (target_id or compound_id or trial_ids or research_question.strip()):
             raise HTTPException(422, "Provide a target, compound, trial identifier or research question.")
@@ -360,6 +360,16 @@ def register_research_routes(
         async def safe_source(key, provider, operation, fn, *args):
             try:
                 record = await external_call(fn, provider, operation, *args)
+                source_status[key] = {"status": "available", "record": record}
+                return record
+            except Exception as exc:
+                log.warning("Pharma dossier source %s failed: %s", key, exc.__class__.__name__)
+                source_status[key] = {"status": "failed", "error": exc.__class__.__name__}
+                return None
+
+        async def safe_async_source(key, operation, fn):
+            try:
+                record = await fn()
                 source_status[key] = {"status": "available", "record": record}
                 return record
             except Exception as exc:
