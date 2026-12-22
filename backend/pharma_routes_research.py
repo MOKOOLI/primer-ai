@@ -51,6 +51,7 @@ from pharma_normalize import (
 from pharma_schemas import DockingRequest
 from pharma_structures import load_experimental_structure
 from pharma_evidence import load_chembl_activities, load_clinical_study
+from pharma_evidence_quality import assess_chembl_activity, assess_clinical_study
 from pharma_discovery import load_compound_profile, search_uniprot_structures
 from pharma_molecule import load_pubchem_structure, PubChemNotFound, PubChemUnavailable
 from pharma_docking import (
@@ -233,6 +234,39 @@ def register_research_routes(
         return {"target_id": eid, "symbol": target.get("approvedSymbol") or "",
                 "proteins": valid[:30], "truncated": len(valid) > 30,
                 "source_url": OT_TARGET_URL.format(id=eid), "retrieved_at": _iso(ts)}
+
+    @router.get("/evidence/assessment/clinical/{nct_id}")
+    async def assess_clinical_evidence(nct_id: str, user=Depends(get_current_user)):
+        """Assess registry-record completeness; this is not a clinical evidence grade."""
+        try:
+            study = await external_call(load_clinical_study, "ClinicalTrials.gov", "evidence_assessment", nct_id)
+            return assess_clinical_study(study)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except LookupError as exc:
+            raise HTTPException(404, "Clinical study not found") from exc
+        except RuntimeError as exc:
+            upstream_event(provider="ClinicalTrials.gov", operation="evidence_assessment", ok=False, error=str(exc))
+            raise HTTPException(502, "Clinical study data unavailable") from exc
+
+    @router.get("/evidence/assessment/chembl/{chembl_id}")
+    async def assess_chembl_evidence(
+        chembl_id: str,
+        assay_type: Literal["A", "T", "P", "B", "F"] = "A",
+        offset: int = Query(0, ge=0, le=10000),
+        user=Depends(get_current_user),
+    ):
+        """Assess assay-record metadata quality without ranking biological potency."""
+        try:
+            payload = await external_call(load_chembl_activities, "ChEMBL", "evidence_assessment", chembl_id, assay_type, offset)
+            return assess_chembl_activity(payload)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except LookupError as exc:
+            raise HTTPException(404, "ChEMBL record not found") from exc
+        except RuntimeError as exc:
+            upstream_event(provider="ChEMBL", operation="evidence_assessment", ok=False, error=str(exc))
+            raise HTTPException(502, "ChEMBL activity data unavailable") from exc
 
     @router.get("/clinical-studies/{nct_id}")
     async def clinical_study(nct_id: str, user=Depends(get_current_user)):
