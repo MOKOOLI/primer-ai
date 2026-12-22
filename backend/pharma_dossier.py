@@ -11,6 +11,7 @@ from typing import Any
 SCHEMA = "bioaiflow-pharma-dossier/v1"
 SOURCE_LICENSES = {
     "Open Targets Platform": "Open Targets Platform data: CC0 1.0; upstream records retain their own terms",
+    "Reactome": "Reactome data: CC0 1.0",
     "ChEMBL": "ChEMBL data: CC BY-SA 3.0; verify record-level terms",
     "ClinicalTrials.gov": "Public registry; review record-level terms and attribution",
     "Europe PMC": "Varies by publication; follow the linked record's terms",
@@ -54,24 +55,42 @@ def build_intelligence_dossier(
     nodes: list[dict] = []
     edges: list[dict] = []
     seen: set[tuple[str, str]] = set()
+    seen_edges: set[tuple[str, str, str, str, str, str]] = set()
 
-    def add_node(kind: str, identifier: str, label: str, provider: str, url: str = "", metadata: dict | None = None):
+    def add_node(kind: str, identifier: str, label: str, provider: str, url: str = "",
+                 metadata: dict | None = None, source_record: dict | None = None):
         key = (kind, identifier)
         if not identifier or key in seen:
             return
         seen.add(key)
+        record = source_record if isinstance(source_record, dict) else {}
+        source_url = _text(url, 1000)
         nodes.append({
             "id": f"{kind}:{identifier}", "type": kind, "identifier": identifier,
             "label": _text(label or identifier, 300), "provider": provider,
-            "source_url": _text(url, 1000), "metadata": metadata or {},
+            "source_url": source_url, "metadata": metadata or {},
+            "provenance": {
+                "provider": provider,
+                "source_record_id": _text(record.get("source_record_id") or record.get("activity_id")
+                                          or record.get("id") or record.get("ensembl_id")
+                                          or record.get("chembl_id") or record.get("record_id")
+                                          or identifier, 100),
+                "source_url": source_url,
+                "retrieved_at": _text(record.get("retrieved_at"), 80) or None,
+                "license": _text(record.get("license") or SOURCE_LICENSES.get(provider), 500)
+                           or "not_provided",
+            },
         })
 
     def add_edge(source: str, target_key: str, relationship: str, provider: str,
                  source_url: str = "", basis: str = "explicit_provider_record"):
-        if source and target_key:
+        normalized_url = _text(source_url, 1000)
+        edge_key = (source, target_key, relationship, provider, normalized_url, basis)
+        if source and target_key and edge_key not in seen_edges:
+            seen_edges.add(edge_key)
             edges.append({
                 "source": source, "target": target_key, "relationship": relationship,
-                "provider": provider, "source_url": _text(source_url, 1000), "basis": basis,
+                "provider": provider, "source_url": normalized_url, "basis": basis,
             })
 
     target = target if isinstance(target, dict) else {}
@@ -85,14 +104,15 @@ def build_intelligence_dossier(
         tid = _text(target.get("ensembl_id") or target.get("id") or target_id, 32)
         add_node("target", tid, target.get("symbol") or target.get("approvedSymbol") or tid,
                  "Open Targets Platform", target.get("url") or target.get("source_url"),
-                 {"name": _text(target.get("name") or target.get("approvedName"), 300)})
+                 {"name": _text(target.get("name") or target.get("approvedName"), 300)},
+                 source_record=target)
         target_key = f"target:{tid}"
         for pathway in (target.get("pathways") or [])[:40]:
             if not isinstance(pathway, dict):
                 continue
             pid = _text(pathway.get("id") or pathway.get("pathwayId"), 40)
             add_node("pathway", pid, pathway.get("name") or pathway.get("pathway") or pid,
-                     "Reactome", pathway.get("url"))
+                     "Reactome", pathway.get("url"), source_record=pathway)
             add_edge(target_key, f"pathway:{pid}", "target_has_pathway", "Open Targets Platform",
                      target.get("source_url") or target.get("url"))
 
@@ -100,7 +120,8 @@ def build_intelligence_dossier(
         did = _text(drug.get("id") or compound_id, 32)
         add_node("drug", did, drug.get("name") or did, "Open Targets Platform",
                  drug.get("url") or drug.get("source_url"),
-                 {"clinical_stage": drug.get("clinical_stage"), "max_clinical_phase": drug.get("max_clinical_phase")})
+                 {"clinical_stage": drug.get("clinical_stage"), "max_clinical_phase": drug.get("max_clinical_phase")},
+                 source_record=drug)
         drug_key = f"drug:{did}"
         for linked in (drug.get("targets") or [])[:100]:
             if not isinstance(linked, dict):
@@ -108,7 +129,8 @@ def build_intelligence_dossier(
             tid = _text(linked.get("ensembl_id"), 32)
             if not tid:
                 continue
-            add_node("target", tid, linked.get("symbol") or tid, "Open Targets Platform", linked.get("url"))
+            add_node("target", tid, linked.get("symbol") or tid, "Open Targets Platform",
+                     linked.get("url"), source_record=linked)
             add_edge(drug_key, f"target:{tid}", "drug_mechanism_target", "Open Targets Platform",
                      drug.get("url") or drug.get("source_url"))
 
@@ -118,7 +140,8 @@ def build_intelligence_dossier(
                  compound.get("molecule_url") or compound.get("source_url"),
                  {"formula": _text(compound.get("formula"), 120),
                   "molecular_weight": compound.get("molecular_weight"),
-                  "standard_inchi_key": _text(compound.get("standard_inchi_key"), 64)})
+                  "standard_inchi_key": _text(compound.get("standard_inchi_key"), 64)},
+                 source_record=compound)
 
     for row in (activities.get("items") or [])[:25]:
         if not isinstance(row, dict):
@@ -129,14 +152,15 @@ def build_intelligence_dossier(
         add_node("assay_activity", aid, row.get("standard_type") or f"Activity {aid}", "ChEMBL",
                  row.get("assay_url") or row.get("source_url"),
                  {"value": row.get("standard_value"), "units": _text(row.get("standard_units"), 40),
-                  "assay_type": _text(row.get("assay_type"), 8), "data_validity_comment": _text(row.get("data_validity_comment"), 300)})
+                  "assay_type": _text(row.get("assay_type"), 8), "data_validity_comment": _text(row.get("data_validity_comment"), 300)},
+                 source_record=row)
         if compound_id:
             add_edge(f"compound:{compound_id}", f"assay_activity:{aid}", "compound_has_recorded_activity",
                      "ChEMBL", row.get("source_url"))
         target_chembl = _text(row.get("target_chembl_id"), 32)
         if target_chembl:
             add_node("chembl_target", target_chembl, row.get("target_pref_name") or target_chembl,
-                     "ChEMBL", row.get("target_url"))
+                     "ChEMBL", row.get("target_url"), source_record=row)
             add_edge(f"assay_activity:{aid}", f"chembl_target:{target_chembl}", "assay_record_targets",
                      "ChEMBL", row.get("target_url"))
 
@@ -149,7 +173,8 @@ def build_intelligence_dossier(
             continue
         add_node("clinical_trial", nid, study.get("title") or nid, "ClinicalTrials.gov",
                  study.get("source_url"), {"status": _text(study.get("status"), 80),
-                 "phases": study.get("phases") if isinstance(study.get("phases"), list) else []})
+                 "phases": study.get("phases") if isinstance(study.get("phases"), list) else []},
+                 source_record=study)
         interventions = study.get("interventions") if isinstance(study.get("interventions"), list) else []
         for intervention in interventions[:30]:
             if not isinstance(intervention, dict):
@@ -170,7 +195,7 @@ def build_intelligence_dossier(
         title = _text(publication.get("title"), 500)
         summary = _text(publication.get("summary"), 500)
         add_node("publication", pid, title or pid, "Europe PMC",
-                 publication.get("url"), {"summary": summary})
+                 publication.get("url"), {"summary": summary}, source_record=publication)
         searchable = f"{title} {summary}".casefold()
         if compound_id and compound_name and f"compound:{compound_id}" in seen and compound_name in searchable:
             add_edge(f"compound:{compound_id}", f"publication:{pid}",

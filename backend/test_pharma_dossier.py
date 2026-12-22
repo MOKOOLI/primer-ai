@@ -8,7 +8,9 @@ class PharmaDossierTests(unittest.TestCase):
         dossier = build_intelligence_dossier(
             target_id="ENSG00000141510",
             compound_id="CHEMBL25",
-            target={"id": "ENSG00000141510", "symbol": "TP53", "pathways": [
+            target={"id": "ENSG00000141510", "symbol": "TP53",
+                    "retrieved_at": "2026-12-22T09:00:00Z", "license": "CC0",
+                    "pathways": [
                 {"id": "R-HSA-12345", "name": "Example pathway", "url": "https://reactome.org/content/detail/R-HSA-12345"}
             ]},
             drug={"id": "CHEMBL25", "name": "Example", "targets": [
@@ -28,6 +30,10 @@ class PharmaDossierTests(unittest.TestCase):
         relationships = {edge["relationship"] for edge in edges}
         self.assertIn("drug_mechanism_target", relationships)
         self.assertIn("target_has_pathway", relationships)
+        target_node = next(node for node in dossier["graph"]["nodes"] if node["id"] == "target:ENSG00000141510")
+        self.assertEqual(target_node["provenance"]["retrieved_at"], "2026-12-22T09:00:00Z")
+        self.assertEqual(target_node["provenance"]["license"], "CC0")
+        self.assertEqual(target_node["provenance"]["source_record_id"], "ENSG00000141510")
         self.assertIn("compound_has_recorded_activity", relationships)
         self.assertIn("assay_record_targets", relationships)
         self.assertTrue(all(edge["basis"] == "explicit_provider_record" for edge in edges))
@@ -61,6 +67,8 @@ class PharmaDossierTests(unittest.TestCase):
         nodes = dossier["graph"]["nodes"]
         self.assertEqual(sum(node["type"] == "assay_activity" for node in nodes), 1)
         self.assertEqual(dossier["coverage"]["activity_records"], 1)
+        self.assertEqual(sum(edge["relationship"] == "compound_has_recorded_activity"
+                             for edge in dossier["graph"]["edges"]), 1)
         self.assertEqual(len(dossier["research_gaps"]), 4)
 
     def test_unrequested_sources_are_not_reported_as_success(self):
