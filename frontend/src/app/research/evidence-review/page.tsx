@@ -9,6 +9,11 @@ type Flag = { code: string; severity: string; message?: string };
 type Result = {
   provider?: string; record_id?: string; chembl_id?: string; source_url?: string; retrieved_at?: string;
   assessment?: { score: number; scale: string; checks: Check[] };
+  trial_results?: { available?: boolean; results_first_posted?: string; outcome_measure_count?: number;
+    outcome_measures?: { type?: string; title?: string; time_frame?: string }[];
+    outcome_measures_truncated?: boolean; serious_adverse_event_categories?: number;
+    other_adverse_event_categories?: number; adverse_events_module_available?: boolean;
+    participant_flow_available?: boolean; baseline_characteristics_available?: boolean };
   review_flags?: Flag[]; interpretation?: string;
   items?: { activity_id?: number; target_chembl_id?: string; standard_type?: string; standard_value?: string;
     standard_units?: string; source_url?: string; assessment?: { score: number }; review_flags?: Flag[] }[];
@@ -118,6 +123,17 @@ export default function EvidenceReviewPage() {
           {result.assessment && <div className="mt-6 grid gap-2 sm:grid-cols-2">{result.assessment.checks.map(c => <div key={c.field} className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-3 py-2 text-xs"><span className="text-slate-300">{label(c.field)}</span><span className={c.present ? "text-emerald-300" : "text-amber-300"}>{c.present ? (fa ? "موجود" : "Present") : (fa ? "ثبت نشده" : "Not recorded")}</span></div>)}</div>}
           {!!result.review_flags?.length && <div className="mt-6"><h3 className="font-bold text-amber-200">{fa ? "موارد نیازمند بازبینی" : "Review flags"}</h3><div className="mt-3 space-y-2">{result.review_flags.map(f => <div key={f.code} className="rounded-xl border border-amber-300/15 bg-amber-300/5 p-3"><p className="text-xs font-bold text-amber-200">{label(f.code)}</p>{f.message && <p className="mt-1 text-xs leading-6 text-slate-300">{f.message}</p>}</div>)}</div></div>}
         </div>
+        {result.trial_results && <div className="rounded-3xl border border-white/10 bg-[#0d2030] p-6 md:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">{fa ? "داده‌های نتایج ثبت‌شده" : "Posted trial results"}</h3><span className={result.trial_results.available ? "text-emerald-300 text-xs font-bold" : "text-amber-300 text-xs font-bold"}>{result.trial_results.available ? (fa ? "بخش نتایج موجود است" : "Results section available") : (fa ? "بخش نتایج ثبت نشده" : "No results section recorded")}</span></div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl bg-white/[0.04] p-3"><p className="text-[10px] text-slate-400">{fa ? "تاریخ ثبت نتایج" : "Results first posted"}</p><p className="mt-1 text-sm font-bold">{result.trial_results.results_first_posted || "—"}</p></div>
+            <div className="rounded-xl bg-white/[0.04] p-3"><p className="text-[10px] text-slate-400">{fa ? "شاخص‌های نتیجه" : "Outcome measures"}</p><p className="mt-1 text-sm font-bold">{result.trial_results.outcome_measure_count ?? 0}</p></div>
+            <div className="rounded-xl bg-white/[0.04] p-3"><p className="text-[10px] text-slate-400">{fa ? "دسته‌های عوارض جدی" : "Serious AE categories"}</p><p className="mt-1 text-sm font-bold">{result.trial_results.serious_adverse_event_categories ?? 0}</p></div>
+            <div className="rounded-xl bg-white/[0.04] p-3"><p className="text-[10px] text-slate-400">{fa ? "دسته‌های سایر عوارض" : "Other AE categories"}</p><p className="mt-1 text-sm font-bold">{result.trial_results.other_adverse_event_categories ?? 0}</p></div>
+          </div>
+          {!!result.trial_results.outcome_measures?.length && <div className="mt-5 space-y-2">{result.trial_results.outcome_measures.map((outcome, index) => <article key={index} className="rounded-xl border border-white/10 p-3"><p className="text-sm font-semibold text-teal-100">{outcome.title || (fa ? "شاخص نتیجه" : "Outcome measure")}</p><p className="mt-1 text-xs text-slate-400">{[outcome.type, outcome.time_frame].filter(Boolean).join(" · ")}</p></article>)}</div>}
+          <p className="mt-4 text-xs leading-6 text-slate-400">{fa ? "این بخش فقط دسترس‌پذیری و فهرست شاخص‌های ثبت‌شده را نشان می‌دهد؛ شمار دسته‌ها تعداد رخدادها نیست و این داده‌ها به‌تنهایی نتیجه اثربخشی یا ایمنی را تعیین نمی‌کنند." : "This section reports availability and registered outcome headings only. Category counts are not event counts and do not establish efficacy or safety."}</p>
+        </div>}
         {!!result.items?.length && <div className="rounded-3xl border border-white/10 bg-[#0d2030] p-6"><h3 className="text-lg font-bold">{fa ? "فعالیت‌های ChEMBL" : "ChEMBL activities"} ({result.items.length})</h3><div className="mt-4 space-y-3">{result.items.map((item, i) => <article key={item.activity_id ?? i} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><p className="font-bold text-teal-100">{item.standard_type || "Activity"} · {item.standard_value ?? "—"} {item.standard_units || ""}</p><span className={`text-sm font-black ${color(item.assessment?.score ?? 0)}`}>{item.assessment?.score ?? 0}%</span></div><p className="mt-2 text-xs text-slate-400">Assay #{item.activity_id ?? "—"} · Target {item.target_chembl_id || "not reported"}</p>{!!item.review_flags?.length && <p className="mt-2 text-xs text-amber-200">{item.review_flags.map(f => label(f.code)).join(" · ")}</p>}{item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-teal-300 underline">{fa ? "منبع" : "Source"}</a>}</article>)}</div></div>}
         <p className="rounded-2xl border border-sky-300/15 bg-sky-300/5 p-4 text-xs leading-7 text-sky-100">{result.interpretation}</p>
       </section>}
