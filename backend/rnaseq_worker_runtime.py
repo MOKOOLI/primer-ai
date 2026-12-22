@@ -147,7 +147,7 @@ class ApptainerNextflowRunner:
         if self.references.root.is_symlink():
             raise RuntimeError("reference_bundle_unavailable")
 
-        unit = f"bioaiflow-rnaseq-{uuid.uuid4().hex[:20]}.scope"
+        unit = f"bioaiflow-rnaseq-{uuid.uuid4().hex[:20]}.service"
         command = [
             self.systemd_run_bin, "--user", "--scope", "--quiet",
             f"--unit={unit}",
