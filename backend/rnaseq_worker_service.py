@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import signal
 import time
 from pathlib import Path
@@ -35,8 +36,8 @@ def build_worker() -> RnaSeqWorker:
     workspace_root = Path(os.environ.get("RNASEQ_WORKSPACE_ROOT", "/var/lib/bioaiflow/rnaseq"))
     pipeline_dir = Path(os.environ.get("RNASEQ_PIPELINE_DIR", "/opt/bioaiflow/pipelines/rnaseq"))
     workflow_revision = os.environ.get("RNASEQ_WORKFLOW_REVISION", "").strip()
-    if not workflow_revision or len(workflow_revision) > 80:
-        raise RuntimeError("RNASEQ_WORKFLOW_REVISION must pin the deployed pipeline commit.")
+    if not re.fullmatch(r"[a-f0-9]{40}", workflow_revision):
+        raise RuntimeError("RNASEQ_WORKFLOW_REVISION must be a 40-character immutable commit SHA.")
     for path in (workspace_root, pipeline_dir):
         if path.is_symlink() or not path.is_dir():
             raise RuntimeError(f"Required worker directory is missing or unsafe: {path.name}")
