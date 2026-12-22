@@ -67,7 +67,10 @@ class ReferenceBundle:
         index = inside(raw_index, True)
         mapping = inside(raw_tx2gene, False)
         digest = hashlib.sha256()
-        files = sorted(p for p in index.rglob("*") if p.is_file()) + [mapping]
+        index_entries = list(index.rglob("*"))
+        if any(path.is_symlink() for path in index_entries):
+            raise RuntimeError("Reference bundle cannot contain symlinks.")
+        files = sorted(p for p in index_entries if p.is_file()) + [mapping]
         if not files or len(files) > 100_000:
             raise RuntimeError("Reference bundle file count is outside the supported range.")
         total = 0
@@ -294,8 +297,12 @@ class S3PrivateOutputPublisher:
 
         log_path = Path(workspace) / "worker.log"
         log_key = f"{prefix}/worker.log"
-        if log_path.is_file():
-            log_digest = hashlib.sha256(log_path.read_bytes()).hexdigest()
+        if log_path.is_file() and log_path.stat().st_size <= 50 * 1024 * 1024:
+            log_digest = hashlib.sha256()
+            with log_path.open("rb") as log_handle:
+                for chunk in iter(lambda: log_handle.read(1024 * 1024), b""):
+                    log_digest.update(chunk)
+            log_digest = log_digest.hexdigest()
             self.client.upload_file(str(log_path), self.storage.bucket, log_key,
                                     ExtraArgs={"ServerSideEncryption": "AES256",
                                                "Metadata": {"sha256": log_digest}})
