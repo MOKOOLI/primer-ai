@@ -50,6 +50,7 @@ Computational outputs are research aids, not clinical diagnoses or guarantees of
 - backend/egress.py — external-data egress ledger and per-user private mode.
 - backend/workspace_tools.py — workspace validation and analysis helpers.
 - backend/schema_migrations.py — ordered, idempotent additive compatibility migrations.
+- backend/schema_audit.py — read-only comparison of live tables, columns, types, nullability and primary keys against application metadata.
 - .github/workflows/ci.yml — backend tests, byte-compilation and frontend build.
 
 ## Local development
@@ -92,11 +93,12 @@ Backend health endpoints:
 - GET / and HEAD / — basic API identity and bodyless platform-probe response.
 - GET /health/live — process liveness.
 - GET /health — readiness; returns HTTP 503 when the database is unavailable.
+- GET /admin/schema-audit — allowlisted-admin-only, read-only schema drift report; does not read application rows or modify the database.
 
 Configure the Render web service health-check path as `/health` in the Render Dashboard. The connected service configuration currently has an empty health-check path, so this dashboard setting is still required. Keep the service to one worker unless in-memory job state and caches are moved to shared infrastructure.
 
 ## Database migrations
-The application retains legacy SQLAlchemy metadata bootstrap for existing installations. The migration ledger in backend/schema_migrations.py records ordered, idempotent additive compatibility changes. Existing columns are detected before alteration, and migrations must preserve existing user data.
+The application retains legacy SQLAlchemy metadata bootstrap for existing installations. The migration ledger in backend/schema_migrations.py records ordered, idempotent additive compatibility changes. Existing columns are detected before alteration, and migrations must preserve existing user data. The admin-only `/admin/schema-audit` endpoint compares the live schema with current metadata without applying changes; extra legacy tables are reported separately and are not treated as blocking drift.
 
 For future schema work:
 1. Add a new, uniquely named migration in order.
