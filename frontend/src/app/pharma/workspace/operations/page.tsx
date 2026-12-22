@@ -54,7 +54,7 @@ export default function PharmaOperationsPage() {
   }, [fa]);
 
   useEffect(() => {
-    const sync = () => { try { setLang(window.localStorage.getItem("lang") === "en" ? "en" : "fa"); } catch { setLang("fa"); } };
+    const sync = () => { try { setLang(window.location.pathname === "/fa" || window.location.pathname.startsWith("/fa/") ? "fa" : "en"); } catch { setLang("fa"); } };
     sync(); window.addEventListener("bioaiflow:language-change", sync);
     const auth = window.sessionStorage.getItem("token") || "";
     setToken(auth);

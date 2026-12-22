@@ -51,7 +51,7 @@ export default function PharmaIntelligenceDossierPage() {
   useEffect(() => {
     const sync = () => {
       try {
-        setLang(window.localStorage.getItem("lang") === "en" ? "en" : "fa");
+        setLang(window.location.pathname === "/fa" || window.location.pathname.startsWith("/fa/") ? "fa" : "en");
         setToken(window.sessionStorage.getItem("token") || "");
       } catch {
         setLang("fa");

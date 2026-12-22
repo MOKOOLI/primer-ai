@@ -40,6 +40,22 @@ test("homepage exposes all six specialist hubs", () => {
   assert.match(homepage, /SIX SPECIALIST HUBS/);
 });
 
+test("localized client workspaces derive language from the URL, not stale local storage", () => {
+  const localizedClients = [
+    "research/evidence-review/page.tsx",
+    "research/intelligence-dossier/page.tsx",
+    "pharma/workspace/page.tsx",
+    "pharma/workspace/operations/page.tsx",
+    "pharma/workspace/reviews/page.tsx",
+  ];
+  for (const route of localizedClients) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /window\.location\.pathname/ , `Locale must follow the route in ${route}`);
+    assert.doesNotMatch(source, /setLang\(window\.localStorage\.getItem\(["']lang["']\)/,
+      `Stale local-storage locale must not override ${route}`);
+  }
+});
+
 test("private Persian research workspaces remain noindex", () => {
   for (const route of ["fa/research/evidence-review/layout.tsx", "fa/research/intelligence-dossier/layout.tsx", "fa/pharma/workspace/layout.tsx"]) {
     const source = readFileSync(resolve(app, route), "utf8");
