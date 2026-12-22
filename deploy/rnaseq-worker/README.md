@@ -58,6 +58,9 @@ RNASEQ_S3_BUCKET=<private-bucket>
 RNASEQ_S3_REGION=<region>
 RNASEQ_S3_ENDPOINT_URL=
 RNASEQ_S3_ADDRESSING_STYLE=path
+RNASEQ_S3_ACCESS_KEY_ID=<least-privilege-access-key>
+RNASEQ_S3_SECRET_ACCESS_KEY=<secret>
+RNASEQ_S3_SESSION_TOKEN=
 RNASEQ_REFERENCE_ROOT=/opt/bioaiflow/references
 RNASEQ_TRANSCRIPTOME_INDEX=salmon-index
 RNASEQ_TX2GENE=tx2gene.tsv
@@ -87,7 +90,7 @@ Do not paste actual credentials into GitHub issues, pull requests, or chat.
 4. Verify cgroup v2 and user-manager delegation. Run a non-production test service and prove resource, filesystem, and network restrictions are active.
 5. Create and enable `bioaiflow-rnaseq-worker.service` from the unit file in this directory.
 6. Only after a disposable PostgreSQL branch passes concurrent-claim, lease-recovery, cancellation, and owner-isolation tests should production tables be initialized.
-7. Set `RNASEQ_WORKFLOW_REVISION` to the exact same commit SHA on the API service and worker. Configure the private bucket credentials on both services. The API needs only presign/verify/read access; the worker needs input-read/output-write access.
+7. Set `RNASEQ_WORKFLOW_REVISION` to the exact same commit SHA on the API service and worker. Configure the private bucket credentials on both services. Use separate credentials for API and worker. The API role needs input `PutObject`, input `HeadObject`, and output-manifest/object `GetObject` permissions. The worker role needs input `GetObject` and output `PutObject` permissions. The API must never receive the worker credential.
 8. Run a synthetic FASTQ fixture end-to-end, verify private artifacts and expiring download links, then run a real small research dataset under an approved reference bundle. Verify that cancellation kills the complete service and no task can reach the network.
 9. Keep the feature labeled unavailable until all acceptance checks pass.
 
