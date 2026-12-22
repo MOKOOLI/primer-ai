@@ -18,6 +18,7 @@ type Result = { data: ApiPayload | null; error?: string; retrievedAt: string };
 type RunState = "idle" | "running" | "done" | "error";
 type SavedProject = { id: number; title: string; organism: string; content_hash: string; created_at: string; updated_at: string };
 type RnaSeqJob = { id: string; status: string; created_at?: string; updated_at?: string; attempt_count?: number; error_code?: string | null; manifest_sha256?: string };
+type RnaSeqOutputFile = { path: string; size_bytes: number; sha256: string; content_type: string; download_url: string; expires_in_seconds: number };
 
 function accountToken() { return typeof window === "undefined" ? "" : sessionStorage.getItem("token") || localStorage.getItem("token") || ""; }
 
@@ -58,6 +59,8 @@ export default function BioinformaticsSuitePage() {
   const [rnaFiles, setRnaFiles] = useState<File[]>([]);
   const [rnaJobBusy, setRnaJobBusy] = useState(false);
   const [rnaJobMessage, setRnaJobMessage] = useState("");
+  const [rnaOutputs, setRnaOutputs] = useState<Record<string, RnaSeqOutputFile[]>>({});
+  const [rnaOutputBusy, setRnaOutputBusy] = useState("");
 
   const [controlSamplesText, setControlSamplesText] = useState("control_1, control_2, control_3");
   const [treatmentSamplesText, setTreatmentSamplesText] = useState("treatment_1, treatment_2, treatment_3");
@@ -142,6 +145,16 @@ export default function BioinformaticsSuitePage() {
     }
   }
 
+  async function loadRnaOutputs(jobId: string) {
+    setRnaOutputBusy(jobId); setRnaJobMessage("");
+    try {
+      const payload = await rnaApi(`/bio/rnaseq/jobs/${encodeURIComponent(jobId)}/outputs`);
+      setRnaOutputs(current => ({ ...current, [jobId]: Array.isArray(payload.files) ? payload.files : [] }));
+    } catch (error) {
+      setRnaJobMessage(error instanceof Error ? error.message : "Could not retrieve private result links.");
+    } finally { setRnaOutputBusy(""); }
+  }
+
   async function createRnaJob() {
     setRnaJobBusy(true); setRnaJobMessage("");
     try {
@@ -149,7 +162,7 @@ export default function BioinformaticsSuitePage() {
         samplesheet_csv: rnaSamplesheet, control: rnaControl, treatment: rnaTreatment,
       }) });
       setSelectedRnaJob(String(payload.id || ""));
-      setRnaJobMessage("Job metadata created. It is queued for a worker that is not yet deployed; no FASTQ analysis has started.");
+      setRnaJobMessage("Private job record created. It remains queued until the isolated worker, private storage and pinned reference bundle are deployed; no analysis has started.");
       await refreshRnaJobs();
     } catch (error) {
       setRnaJobMessage(error instanceof Error ? error.message : "Could not create RNA-seq job.");
@@ -347,9 +360,21 @@ export default function BioinformaticsSuitePage() {
               </div>
               {rnaFiles.length > 0 && <p className="text-[10px] text-slate-500">{rnaFiles.length} file(s) selected · max 256 MiB each in this browser interface. Names must exactly match the sample sheet.</p>}
               <div className="space-y-2">
-                {rnaJobs.map(job=><div key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/15 p-2">
-                  <div><p className="font-mono text-[10px] text-slate-300">{job.id}</p><p className="text-[10px] text-slate-500">{job.status} · {job.created_at ? new Date(job.created_at).toLocaleString() : "created time unavailable"}{job.error_code ? ` · ${job.error_code}` : ""}</p></div>
-                  {["queued","claimed","running"].includes(job.status) && <button type="button" onClick={()=>void cancelRnaJob(job.id)} disabled={rnaJobBusy} className="rounded-md border border-rose-300/25 px-2 py-1 text-[10px] text-rose-200 disabled:opacity-40">Request cancel</button>}
+                {rnaJobs.map(job=><div key={job.id} className="rounded-lg border border-white/10 bg-black/15 p-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div><p className="font-mono text-[10px] text-slate-300">{job.id}</p><p className="text-[10px] text-slate-500">{job.status} · {job.created_at ? new Date(job.created_at).toLocaleString() : "created time unavailable"}{job.error_code ? ` · ${job.error_code}` : ""}</p></div>
+                    <div className="flex flex-wrap gap-2">
+                      {job.status === "succeeded" && <button type="button" onClick={()=>void loadRnaOutputs(job.id)} disabled={rnaOutputBusy===job.id} className="rounded-md border border-emerald-300/25 px-2 py-1 text-[10px] text-emerald-200 disabled:opacity-40">{rnaOutputBusy===job.id ? "Preparing links…" : "View result files"}</button>}
+                      {["queued","claimed","running","cancelling"].includes(job.status) && <button type="button" onClick={()=>void cancelRnaJob(job.id)} disabled={rnaJobBusy} className="rounded-md border border-rose-300/25 px-2 py-1 text-[10px] text-rose-200 disabled:opacity-40">Request cancel</button>}
+                    </div>
+                  </div>
+                  {rnaOutputs[job.id]?.length > 0 && <div className="mt-2 space-y-1 border-t border-white/10 pt-2">
+                    {rnaOutputs[job.id].map(file=><div key={file.path} className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                      <span className="min-w-0 break-all text-slate-300">{file.path} · {(file.size_bytes/1024/1024).toFixed(2)} MiB</span>
+                      <a href={file.download_url} target="_blank" rel="noopener noreferrer" className="shrink-0 text-cyan-200 underline">Download</a>
+                    </div>)}
+                    <p className="text-[9px] text-slate-500">Private links expire in {rnaOutputs[job.id][0]?.expires_in_seconds ?? 300} seconds. Refresh to issue new links.</p>
+                  </div>}
                 </div>)}
               </div>
             </div>}
