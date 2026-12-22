@@ -84,10 +84,12 @@ Required backend variables:
 Important optional variables:
 - ALLOWED_ORIGINS — comma-separated exact browser origins. For production use trusted BioAIFlow frontend origins, such as https://bioaiflow.ir and https://www.bioaiflow.ir; do not use *.
 - NCBI_API_KEY, ANTHROPIC_API_KEY, LLM_MODEL, MAX_SEQ_LEN.
-- SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, APP_BASE_URL.
+- Resend transactional email: RESEND_API_KEY and RESEND_FROM (a sender identity verified with Resend), plus APP_BASE_URL.
+- SMTP fallback: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_STARTTLS, plus APP_BASE_URL.
+- Email delivery remains disabled unless one complete sender configuration is present. Without a sender, registration does not send verification mail (accounts are created as verified) and password recovery returns HTTP 503; do not interpret a successful registration response as evidence that email was delivered.
 
 Backend health endpoints:
-- GET / — basic API identity.
+- GET / and HEAD / — basic API identity and bodyless platform-probe response.
 - GET /health/live — process liveness.
 - GET /health — readiness; returns HTTP 503 when the database is unavailable.
 
