@@ -50,6 +50,16 @@ class RnaSeqStorageContractTests(unittest.TestCase):
         })
         self.assertEqual(config.bucket, "private-bucket")
         self.assertEqual(config.address_style, "path")
+        explicit = StorageConfig.from_env({
+            "RNASEQ_S3_BUCKET": "private-bucket", "RNASEQ_S3_REGION": "eu-central-1",
+            "RNASEQ_S3_ACCESS_KEY_ID": "access", "RNASEQ_S3_SECRET_ACCESS_KEY": "secret",
+        })
+        self.assertEqual(explicit.access_key_id, "access")
+        with self.assertRaisesRegex(RuntimeError, "Both RNA-seq S3"):
+            StorageConfig.from_env({
+                "RNASEQ_S3_BUCKET": "private-bucket", "RNASEQ_S3_REGION": "eu-central-1",
+                "RNASEQ_S3_ACCESS_KEY_ID": "access",
+            })
 
     def test_download_rechecks_size_checksum_and_gzip_before_atomic_publish(self):
         config = StorageConfig("private-bucket", "eu-central-1")
