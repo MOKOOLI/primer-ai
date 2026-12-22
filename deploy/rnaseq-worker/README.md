@@ -9,19 +9,19 @@ This is a deployment package for the **separate** RNA-seq execution host. It is 
 - Nextflow 24.10+ and Apptainer installed and version-pinned.
 - A pre-populated, read-only-at-runtime Apptainer cache containing every image tag used by `pipelines/rnaseq/main.nf`.
 - A versioned Salmon transcriptome index and matching `tx2gene.tsv` under one fixed reference root. The worker hashes this bundle and records the hash in provenance.
-- Private S3-compatible storage with server-side encryption enabled and credentials scoped only to the RNA-seq input/output prefixes.
-- A PostgreSQL connection to the same database used by the API, scoped to the RNA-seq job tables where practical.
+- Private S3-compatible storage with server-side encryption enabled and credentials serviced only to the RNA-seq input/output prefixes.
+- A PostgreSQL connection to the same database used by the API, serviced to the RNA-seq job tables where practical.
 - The exact same immutable Git commit deployed to the API and worker. Set `RNASEQ_WORKFLOW_REVISION` to that 40-character commit SHA on both.
 
 The worker fails closed when any required path, cache, reference, storage setting, or workflow revision is absent. No user-supplied command, container image, workflow path, reference path, or Nextflow parameter is executed.
 
 ## Resource and isolation controls
 
-Each attempt is launched as a transient systemd **user scope** with a generated unit name, CPU quota, memory ceiling, task limit, runtime ceiling, no-new-privileges, strict filesystem protection, read-only pipeline/reference mounts, writable per-attempt workspace/cache, and `IPAddressDeny=any`. Cancellation and lease loss stop the complete scope through the user systemd manager. The Nextflow process tasks run in Apptainer user namespaces with contained filesystems and no inherited home directory.
+Each attempt is launched as a transient systemd **user service** with a generated unit name, CPU quota, memory ceiling, task limit, runtime ceiling, no-new-privileges, strict filesystem protection, read-only pipeline/reference mounts, writable per-attempt workspace/cache, and `IPAddressDeny=any`. Cancellation and lease loss stop the complete service through the user systemd manager. The Nextflow process tasks run in Apptainer user namespaces with contained filesystems and no inherited home directory.
 
-The host must use cgroup v2 and must prove that the user manager can apply `MemoryMax`, `CPUQuota`, `TasksMax`, `IPAddressDeny`, `ProtectSystem`, and path restrictions to transient scopes. If any property is rejected or not enforced, do not start production jobs. The process is deliberately not granted a Docker socket or host-root container daemon.
+The host must use cgroup v2 and must prove that the user manager can apply `MemoryMax`, `CPUQuota`, `TasksMax`, `IPAddressDeny`, `ProtectSystem`, and path restrictions to transient services. If any property is rejected or not enforced, do not start production jobs. The process is deliberately not granted a Docker socket or host-root container daemon.
 
-Nextflow runs offline. Pre-pull and validate all exact process images into the configured Apptainer cache before enabling the worker. No process task needs internet access; object storage transfers occur outside the restricted scope.
+Nextflow runs offline. Pre-pull and validate all exact process images into the configured Apptainer cache before enabling the worker. No process task needs internet access; object storage transfers occur outside the restricted service.
 
 ## Prepare fixed directories
 
@@ -36,7 +36,7 @@ The reference index and tx2gene mapping must come from the same documented trans
 
 ## Pre-populate the Apptainer cache
 
-Use the exact image tags in `pipelines/rnaseq/main.nf` and the same Apptainer cache directory configured below. Perform image pulls during host provisioning while network access is allowed. Validate each resulting SIF digest, then make the cache read-only to all but the worker account. Runtime jobs set `NXF_OFFLINE=true` and run inside a network-denied cgroup scope.
+Use the exact image tags in `pipelines/rnaseq/main.nf` and the same Apptainer cache directory configured below. Perform image pulls during host provisioning while network access is allowed. Validate each resulting SIF digest, then make the cache read-only to all but the worker account. Runtime jobs set `NXF_OFFLINE=true` and run inside a network-denied cgroup service.
 
 Required image references:
 
@@ -84,11 +84,11 @@ Do not paste actual credentials into GitHub issues, pull requests, or chat.
 1. Deploy the exact commit to `/opt/bioaiflow` and install `backend/requirements.rnaseq-worker.txt` in a dedicated virtual environment.
 2. Confirm the account can read the pipeline/reference directories and write only the workspace/cache directories.
 3. Enable the user manager to remain available: `loginctl enable-linger bioaiflow`.
-4. Verify cgroup v2 and user-manager delegation. Run a non-production test scope and prove resource, filesystem, and network restrictions are active.
+4. Verify cgroup v2 and user-manager delegation. Run a non-production test service and prove resource, filesystem, and network restrictions are active.
 5. Create and enable `bioaiflow-rnaseq-worker.service` from the unit file in this directory.
 6. Only after a disposable PostgreSQL branch passes concurrent-claim, lease-recovery, cancellation, and owner-isolation tests should production tables be initialized.
 7. Set `RNASEQ_WORKFLOW_REVISION` to the exact same commit SHA on the API service and worker. Configure the private bucket credentials on both services. The API needs only presign/verify/read access; the worker needs input-read/output-write access.
-8. Run a synthetic FASTQ fixture end-to-end, verify private artifacts and expiring download links, then run a real small research dataset under an approved reference bundle. Verify that cancellation kills the complete scope and no task can reach the network.
+8. Run a synthetic FASTQ fixture end-to-end, verify private artifacts and expiring download links, then run a real small research dataset under an approved reference bundle. Verify that cancellation kills the complete service and no task can reach the network.
 9. Keep the feature labeled unavailable until all acceptance checks pass.
 
 ## Acceptance checklist
@@ -98,7 +98,7 @@ Do not paste actual credentials into GitHub issues, pull requests, or chat.
 - [ ] Private bucket, encryption, lifecycle/retention and least-privilege IAM policies verified.
 - [ ] Reference provenance manifest and all checksums independently reviewed.
 - [ ] All Apptainer image digests pinned and cache verified.
-- [ ] Cgroup v2 and systemd user-scope resource/network/filesystem restrictions demonstrated.
+- [ ] Cgroup v2 and systemd user-service resource/network/filesystem restrictions demonstrated.
 - [ ] Synthetic paired-end test passes FastQC, fastp, Salmon, tximport, DESeq2 and MultiQC.
 - [ ] Cancellation, lease expiry, retry, worker restart and partial-output cleanup tests pass.
 - [ ] Owner A cannot list, inspect, cancel or download Owner B's jobs or artifacts.
