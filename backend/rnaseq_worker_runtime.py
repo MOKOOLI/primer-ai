@@ -250,6 +250,8 @@ class S3PrivateOutputPublisher:
         if root.is_symlink() or not root.is_dir():
             raise RuntimeError("output_directory_invalid")
         prefix = f"rnaseq/v1/jobs/{job_id}/outputs/attempt-{attempt}"
+        log_path = Path(workspace) / "worker.log"
+        publish_log = log_path.is_file() and log_path.stat().st_size <= 50 * 1024 * 1024
         manifest_files = []
         output_bytes = 0
         paths = []
@@ -264,7 +266,7 @@ class S3PrivateOutputPublisher:
                     continue
                 paths.append((path, relative))
         paths.sort(key=lambda item: item[1])
-        if not paths or len(paths) > self.max_files:
+        if not paths or len(paths) + int(publish_log) > self.max_files:
             raise RuntimeError("output_file_count_out_of_range")
         for path, relative in paths:
             control_reason = control_check()
@@ -296,10 +298,9 @@ class S3PrivateOutputPublisher:
             })
             output_bytes += size
 
-        log_path = Path(workspace) / "worker.log"
         log_key = f"{prefix}/worker.log"
         published_log_key = None
-        if log_path.is_file() and log_path.stat().st_size <= 50 * 1024 * 1024:
+        if publish_log:
             log_digest = hashlib.sha256()
             with log_path.open("rb") as log_handle:
                 for chunk in iter(lambda: log_handle.read(1024 * 1024), b""):
@@ -309,6 +310,8 @@ class S3PrivateOutputPublisher:
                                     ExtraArgs={"ServerSideEncryption": "AES256",
                                                "Metadata": {"sha256": log_digest}})
             log_size = log_path.stat().st_size
+            if output_bytes + log_size > self.max_bytes:
+                raise RuntimeError("output_size_limit_exceeded")
             manifest_files.append({"path": "worker.log", "object_key": log_key,
                                    "size_bytes": log_size, "sha256": log_digest,
                                    "content_type": "text/plain"})
@@ -329,6 +332,8 @@ class S3PrivateOutputPublisher:
             "output_bytes": output_bytes,
         }
         payload = json.dumps(provenance, sort_keys=True, separators=(",", ":")).encode()
+        if output_bytes + len(payload) > self.max_bytes:
+            raise RuntimeError("output_size_limit_exceeded")
         provenance_key = f"{prefix}/provenance.json"
         checksum = hashlib.sha256(payload).digest()
         self.client.put_object(
