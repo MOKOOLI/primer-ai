@@ -189,8 +189,8 @@ class RnaSeqWorker:
                 max_runtime_seconds=self.config.max_runtime_seconds,
                 max_memory_bytes=self.config.max_memory_bytes,
                 max_cpus=self.config.max_cpus,
-                control=str(job["manifest"].get("control") or "control"),
-                treatment=str(job["manifest"].get("treatment") or "treatment"),
+                control=str(job["manifest"].get("design", {}).get("control") or "control"),
+                treatment=str(job["manifest"].get("design", {}).get("treatment") or "treatment"),
             )
             Path(spec.output_dir).mkdir(mode=0o700)
             heartbeat = [0.0]
