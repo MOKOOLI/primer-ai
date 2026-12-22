@@ -43,7 +43,7 @@ test("JSON export preserves the complete review object", () => {
 });
 
 test("filename strips path separators and unsupported characters", () => {
-  assert.equal(evidenceExportFilename("../../nct-123", "csv"), "bioaiflow-evidence-review-_ _NCT-123.csv".replace("_ _", "__"));
+  assert.equal(evidenceExportFilename("../../nct-123", "csv"), "bioaiflow-evidence-review-______NCT-123.csv");
   assert.equal(evidenceExportFilename("CHEMBL25", "json"), "bioaiflow-evidence-review-CHEMBL25.json");
 });
 
