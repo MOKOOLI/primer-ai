@@ -1,9 +1,41 @@
 import unittest
+from unittest.mock import patch
 
+from pharma_evidence import load_clinical_study
 from pharma_evidence_quality import assess_chembl_activity, assess_clinical_study
 
 
 class ClinicalRegistryAssessmentTests(unittest.TestCase):
+    @patch("pharma_evidence._fetch_json")
+    def test_clinical_study_exposes_results_and_adverse_event_module_availability(self, mocked_fetch):
+        mocked_fetch.return_value = {
+            "protocolSection": {
+                "identificationModule": {"nctId": "NCT00000004", "briefTitle": "Example trial"},
+                "statusModule": {"overallStatus": "COMPLETED",
+                                 "resultsFirstPostDateStruct": {"date": "2025-03-01"}},
+                "designModule": {"studyType": "INTERVENTIONAL", "phases": ["PHASE2"],
+                                 "enrollmentInfo": {"count": 40, "type": "ACTUAL"}},
+            },
+            "resultsSection": {
+                "outcomeMeasuresModule": {"outcomeMeasures": [
+                    {"type": "PRIMARY", "title": "Change in score", "timeFrame": "Week 12"}
+                ]},
+                "adverseEventsModule": {"seriousEvents": [{"organSystem": "Cardiac"}],
+                                        "otherEvents": [{"organSystem": "General"}]},
+                "participantFlowModule": {"groups": []},
+                "baselineCharacteristicsModule": {"measures": []},
+            },
+        }
+        study = load_clinical_study("NCT00000004")
+        results = study["trial_results"]
+        self.assertTrue(results["available"])
+        self.assertEqual(results["outcome_measure_count"], 1)
+        self.assertEqual(results["outcome_measures"][0]["title"], "Change in score")
+        self.assertEqual(results["serious_adverse_event_categories"], 1)
+        self.assertEqual(results["other_adverse_event_categories"], 1)
+        self.assertTrue(results["participant_flow_available"])
+        self.assertEqual(study["results_first_posted"], "2025-03-01")
+
     def test_complete_registry_record_scores_full_metadata_completeness(self):
         study = {
             "id": "NCT00000001", "title": "Example", "status": "COMPLETED",
