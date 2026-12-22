@@ -249,6 +249,7 @@ class ApptainerNextflowRunner:
             "-c", str(pipeline / "nextflow.config"),
             "-profile", "apptainer",
             "--input", str(samplesheet),
+            "--container_root", str(self.containers.root),
             "--transcriptome_index", str(self.references.transcriptome_index),
             "--tx2gene", str(self.references.tx2gene),
             "--control", str(spec.control),
