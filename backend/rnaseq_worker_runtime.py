@@ -111,7 +111,7 @@ class ApptainerNextflowRunner:
 
     def _stop_scope(self, unit: str, process: subprocess.Popen) -> None:
         try:
-            subprocess.run([self.systemctl_bin, "stop", unit], check=False,
+            subprocess.run([self.systemctl_bin, "--user", "stop", unit], check=False,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                            timeout=20)
         except (OSError, subprocess.TimeoutExpired):
@@ -146,7 +146,7 @@ class ApptainerNextflowRunner:
 
         unit = f"bioaiflow-rnaseq-{uuid.uuid4().hex[:20]}.scope"
         command = [
-            self.systemd_run_bin, "--scope", "--quiet",
+            self.systemd_run_bin, "--user", "--scope", "--quiet",
             f"--unit={unit}",
             f"--property=MemoryMax={int(spec.max_memory_bytes)}",
             f"--property=CPUQuota={int(spec.max_cpus) * 100}%",
