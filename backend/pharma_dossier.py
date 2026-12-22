@@ -60,12 +60,12 @@ def build_intelligence_dossier(
             "source_url": _text(url, 1000), "metadata": metadata or {},
         })
 
-    def add_edge(source: str, target_key: str, relationship: str, provider: str, source_url: str = ""):
+    def add_edge(source: str, target_key: str, relationship: str, provider: str,
+                 source_url: str = "", basis: str = "explicit_provider_record"):
         if source and target_key:
             edges.append({
                 "source": source, "target": target_key, "relationship": relationship,
-                "provider": provider, "source_url": _text(source_url, 1000),
-                "basis": "explicit_provider_record",
+                "provider": provider, "source_url": _text(source_url, 1000), "basis": basis,
             })
 
     target = target if isinstance(target, dict) else {}
@@ -134,6 +134,7 @@ def build_intelligence_dossier(
             add_edge(f"assay_activity:{aid}", f"chembl_target:{target_chembl}", "assay_record_targets",
                      "ChEMBL", row.get("target_url"))
 
+    compound_name = _text(compound.get("name") or drug.get("name"), 300).casefold()
     for study in trials[:20]:
         if not isinstance(study, dict):
             continue
@@ -143,15 +144,36 @@ def build_intelligence_dossier(
         add_node("clinical_trial", nid, study.get("title") or nid, "ClinicalTrials.gov",
                  study.get("source_url"), {"status": _text(study.get("status"), 80),
                  "phases": study.get("phases") if isinstance(study.get("phases"), list) else []})
+        interventions = study.get("interventions") if isinstance(study.get("interventions"), list) else []
+        for intervention in interventions[:30]:
+            if not isinstance(intervention, dict):
+                continue
+            intervention_name = _text(intervention.get("name"), 300).casefold()
+            if compound_id and compound_name and intervention_name == compound_name:
+                add_edge(f"compound:{compound_id}", f"clinical_trial:{nid}",
+                         "trial_lists_exact_matching_intervention", "ClinicalTrials.gov",
+                         study.get("source_url"), "exact_name_match_review_required")
 
+    target_symbol = _text(target.get("symbol") or target.get("approvedSymbol"), 80).casefold()
     for publication in publications[:25]:
         if not isinstance(publication, dict):
             continue
         pid = _text(publication.get("id"), 40)
         if not pid:
             continue
-        add_node("publication", pid, publication.get("title") or pid, "Europe PMC",
-                 publication.get("url"), {"summary": _text(publication.get("summary"), 500)})
+        title = _text(publication.get("title"), 500)
+        summary = _text(publication.get("summary"), 500)
+        add_node("publication", pid, title or pid, "Europe PMC",
+                 publication.get("url"), {"summary": summary})
+        searchable = f"{title} {summary}".casefold()
+        if compound_id and compound_name and compound_name in searchable:
+            add_edge(f"compound:{compound_id}", f"publication:{pid}",
+                     "publication_text_mentions_compound_name", "Europe PMC",
+                     publication.get("url"), "literal_text_match_review_required")
+        if target_id and target_symbol and target_symbol in searchable:
+            add_edge(f"target:{target_id}", f"publication:{pid}",
+                     "publication_text_mentions_target_symbol", "Europe PMC",
+                     publication.get("url"), "literal_text_match_review_required")
 
     source_status = source_status if isinstance(source_status, dict) else {}
     source_names = {
@@ -178,6 +200,22 @@ def build_intelligence_dossier(
             gaps.append({"source": key, "area": label, "status": status.get("status", "not_requested"),
                          "note": "No complete source record was available in this retrieval."})
 
+    follow_up_queue = []
+    requested = {
+        "open_targets": bool(target_id or compound_id),
+        "chembl": bool(compound_id),
+        "clinical_trials": bool(trial_ids),
+        "europe_pmc": bool(research_question.strip()),
+    }
+    priorities = {"open_targets": "high", "chembl": "high", "clinical_trials": "normal", "europe_pmc": "normal"}
+    for gap in gaps:
+        key = gap["source"]
+        if requested.get(key):
+            follow_up_queue.append({
+                "source": key, "priority": priorities[key], "area": gap["area"],
+                "reason": "Requested source coverage is incomplete; verify or retrieve the primary record.",
+            })
+
     return {
         "schema": SCHEMA,
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -192,6 +230,15 @@ def build_intelligence_dossier(
             "activity_records": sum(1 for node in nodes if node["type"] == "assay_activity"),
         },
         "research_gaps": gaps,
+        "follow_up_queue": follow_up_queue,
+        "target_review": {
+            "target_id": target_id or None,
+            "status": "source_context_available" if target else ("identifier_only" if target_id else "not_requested"),
+            "pathway_records": len(target.get("pathways") or []) if target else 0,
+            "drug_mechanism_links": sum(1 for edge in edges if edge["relationship"] == "drug_mechanism_target"),
+            "biological_priority_score": None,
+            "priority_note": "No biological target ranking is calculated; this section reports source coverage only.",
+        },
         "interpretation_boundary": (
             "This dossier organizes public source records and explicit provider relationships. "
             "Search matches, database associations and assay records do not establish causality, "
