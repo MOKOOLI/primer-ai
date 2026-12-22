@@ -26,6 +26,27 @@ class SandboxTerminationError(RuntimeError):
     preserve_workspace = True
 
 
+class OutputPublicationInterrupted(RuntimeError):
+    def __init__(self, control_reason: str):
+        super().__init__("output_publish_interrupted")
+        self.control_reason = control_reason
+
+
+class _OutputTransferCallback:
+    def __init__(self, control_check):
+        self.control_check = control_check
+        self.last_check = 0.0
+        self.reason = None
+
+    def __call__(self, _bytes_amount: int = 0):
+        now = time.monotonic()
+        if now - self.last_check >= 5:
+            self.reason = self.control_check()
+            self.last_check = now
+        if self.reason:
+            raise OutputPublicationInterrupted(self.reason)
+
+
 @dataclass(frozen=True)
 class ReferenceBundle:
     root: Path
@@ -271,6 +292,7 @@ class S3PrivateOutputPublisher:
         publish_log = log_path.is_file() and log_path.stat().st_size <= 50 * 1024 * 1024
         manifest_files = []
         output_bytes = 0
+        transfer_callback = _OutputTransferCallback(control_check)
         paths = []
         for directory, dirnames, filenames in os.walk(root, followlinks=False):
             base = Path(directory)
@@ -286,9 +308,10 @@ class S3PrivateOutputPublisher:
         if not paths or len(paths) + int(publish_log) > self.max_files:
             raise RuntimeError("output_file_count_out_of_range")
         for path, relative in paths:
-            control_reason = control_check()
-            if control_reason:
-                return {"output_bytes": output_bytes, "control_reason": control_reason}
+            try:
+                transfer_callback(0)
+            except OutputPublicationInterrupted as exc:
+                return {"output_bytes": output_bytes, "control_reason": exc.control_reason}
             size = path.stat().st_size
             if size < 0 or output_bytes + size > self.max_bytes:
                 raise RuntimeError("output_size_limit_exceeded")
@@ -299,16 +322,23 @@ class S3PrivateOutputPublisher:
                     if not chunk:
                         break
                     digest.update(chunk)
+                    try:
+                        transfer_callback(0)
+                    except OutputPublicationInterrupted as exc:
+                        return {"output_bytes": output_bytes, "control_reason": exc.control_reason}
             checksum = digest.digest()
             key = f"{prefix}/{relative}"
             content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-            with path.open("rb") as handle:
-                self.client.put_object(
-                    Bucket=self.storage.bucket, Key=key, Body=handle,
-                    ContentType=content_type, ServerSideEncryption="AES256",
-                    Metadata={"sha256": digest.hexdigest()},
-                    ChecksumSHA256=base64.b64encode(checksum).decode("ascii"),
+            try:
+                self.client.upload_file(
+                    str(path), self.storage.bucket, key,
+                    ExtraArgs={"ContentType": content_type, "ServerSideEncryption": "AES256",
+                               "Metadata": {"sha256": digest.hexdigest()},
+                               "ChecksumAlgorithm": "SHA256"},
+                    Callback=transfer_callback,
                 )
+            except OutputPublicationInterrupted as exc:
+                return {"output_bytes": output_bytes, "control_reason": exc.control_reason}
             manifest_files.append({
                 "path": relative, "object_key": key, "size_bytes": size,
                 "sha256": digest.hexdigest(), "content_type": content_type,
@@ -323,9 +353,14 @@ class S3PrivateOutputPublisher:
                 for chunk in iter(lambda: log_handle.read(1024 * 1024), b""):
                     log_digest.update(chunk)
             log_digest = log_digest.hexdigest()
-            self.client.upload_file(str(log_path), self.storage.bucket, log_key,
-                                    ExtraArgs={"ServerSideEncryption": "AES256",
-                                               "Metadata": {"sha256": log_digest}})
+            try:
+                self.client.upload_file(str(log_path), self.storage.bucket, log_key,
+                                        ExtraArgs={"ServerSideEncryption": "AES256",
+                                                   "Metadata": {"sha256": log_digest},
+                                                   "ChecksumAlgorithm": "SHA256"},
+                                        Callback=transfer_callback)
+            except OutputPublicationInterrupted as exc:
+                return {"output_bytes": output_bytes, "control_reason": exc.control_reason}
             log_size = log_path.stat().st_size
             if output_bytes + log_size > self.max_bytes:
                 raise RuntimeError("output_size_limit_exceeded")
@@ -334,6 +369,11 @@ class S3PrivateOutputPublisher:
                                    "content_type": "text/plain"})
             output_bytes += log_size
             published_log_key = log_key
+
+        try:
+            transfer_callback(0)
+        except OutputPublicationInterrupted as exc:
+            return {"output_bytes": output_bytes, "control_reason": exc.control_reason}
 
         provenance = {
             "schema_version": 1, "job_id": job_id, "attempt": attempt,
