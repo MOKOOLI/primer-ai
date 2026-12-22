@@ -18,8 +18,30 @@ def _type_sql(value: Any, dialect: Any) -> str:
         return type(value).__name__.lower()
 
 
+def _fk_signature(
+    constrained: list[str],
+    referred_schema: str | None,
+    referred_table: str,
+    referred_columns: list[str],
+    options: dict[str, Any] | None = None,
+) -> tuple:
+    options = options or {}
+    return (
+        tuple(constrained or []),
+        referred_schema,
+        referred_table,
+        tuple(referred_columns or []),
+        (options.get("ondelete") or "").upper(),
+        (options.get("onupdate") or "").upper(),
+    )
+
+
+def _unique_signature(columns: list[str]) -> tuple[str, ...]:
+    return tuple(columns or [])
+
+
 def audit_schema(engine: sqlalchemy.Engine, metadata: sqlalchemy.MetaData) -> dict:
-    """Compare expected tables/columns/types/nullability/PKs without reading row data."""
+    """Compare expected tables and structural constraints without reading row data."""
     inspector = sqlalchemy.inspect(engine)
     actual_tables = set(inspector.get_table_names())
     expected_tables = {table.name for table in metadata.tables.values()}
@@ -30,6 +52,12 @@ def audit_schema(engine: sqlalchemy.Engine, metadata: sqlalchemy.MetaData) -> di
     type_mismatches: list[dict[str, str]] = []
     nullability_mismatches: list[dict[str, Any]] = []
     primary_key_mismatches: list[dict[str, Any]] = []
+    missing_foreign_keys: list[dict[str, Any]] = []
+    extra_foreign_keys: list[dict[str, Any]] = []
+    missing_unique_constraints: list[dict[str, Any]] = []
+    extra_unique_constraints: list[dict[str, Any]] = []
+    missing_unique_indexes: list[dict[str, Any]] = []
+    extra_unique_indexes: list[dict[str, Any]] = []
     checked_tables = 0
 
     for table in metadata.sorted_tables:
@@ -63,12 +91,67 @@ def audit_schema(engine: sqlalchemy.Engine, metadata: sqlalchemy.MetaData) -> di
                 "table": table.name, "expected": expected_pk, "actual": actual_pk,
             })
 
-    drift = bool(
+        expected_fks = {
+            _fk_signature(
+                [element.parent.name for element in constraint.elements],
+                next(iter(constraint.elements)).column.table.schema,
+                next(iter(constraint.elements)).column.table.name,
+                [element.column.name for element in constraint.elements],
+                {"ondelete": constraint.ondelete, "onupdate": constraint.onupdate},
+            )
+            for constraint in table.foreign_key_constraints
+        }
+        actual_fks = {
+            _fk_signature(
+                item.get("constrained_columns") or [],
+                item.get("referred_schema"),
+                item.get("referred_table") or "",
+                item.get("referred_columns") or [],
+                item.get("options") or {},
+            )
+            for item in inspector.get_foreign_keys(table.name)
+        }
+        for signature in sorted(expected_fks - actual_fks, key=repr):
+            missing_foreign_keys.append({"table": table.name, "signature": list(signature)})
+        for signature in sorted(actual_fks - expected_fks, key=repr):
+            extra_foreign_keys.append({"table": table.name, "signature": list(signature)})
+
+        expected_uniques = {
+            _unique_signature([column.name for column in constraint.columns])
+            for constraint in table.constraints
+            if isinstance(constraint, sqlalchemy.UniqueConstraint)
+        }
+        actual_uniques = {
+            _unique_signature(item.get("column_names") or [])
+            for item in inspector.get_unique_constraints(table.name)
+            if item.get("column_names")
+        }
+        for signature in sorted(expected_uniques - actual_uniques):
+            missing_unique_constraints.append({"table": table.name, "columns": list(signature)})
+        for signature in sorted(actual_uniques - expected_uniques):
+            extra_unique_constraints.append({"table": table.name, "columns": list(signature)})
+
+        expected_unique_indexes = {
+            _unique_signature([column.name for column in index.columns])
+            for index in table.indexes if index.unique
+        }
+        actual_unique_indexes = {
+            _unique_signature(item.get("column_names") or [])
+            for item in inspector.get_indexes(table.name)
+            if item.get("unique") and item.get("column_names")
+        }
+        for signature in sorted(expected_unique_indexes - actual_unique_indexes):
+            missing_unique_indexes.append({"table": table.name, "columns": list(signature)})
+        for signature in sorted(actual_unique_indexes - expected_unique_indexes):
+            extra_unique_indexes.append({"table": table.name, "columns": list(signature)})
+
+    blocking_drift = bool(
         missing_tables or missing_columns or type_mismatches
         or nullability_mismatches or primary_key_mismatches
+        or missing_foreign_keys or missing_unique_constraints or missing_unique_indexes
     )
     return {
-        "status": "drift_detected" if drift else "in_sync",
+        "status": "drift_detected" if blocking_drift else "in_sync",
         "read_only": True,
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "dialect": engine.dialect.name,
@@ -80,4 +163,10 @@ def audit_schema(engine: sqlalchemy.Engine, metadata: sqlalchemy.MetaData) -> di
         "type_mismatches": type_mismatches,
         "nullability_mismatches": nullability_mismatches,
         "primary_key_mismatches": primary_key_mismatches,
+        "missing_foreign_keys": missing_foreign_keys,
+        "extra_foreign_keys": extra_foreign_keys,
+        "missing_unique_constraints": missing_unique_constraints,
+        "extra_unique_constraints": extra_unique_constraints,
+        "missing_unique_indexes": missing_unique_indexes,
+        "extra_unique_indexes": extra_unique_indexes,
     }
