@@ -104,6 +104,8 @@ class RnaSeqWorkerRuntimeTests(unittest.TestCase):
             self.assertIn("--wait", argv)
             self.assertIn("--pipe", argv)
             self.assertIn("--property=Type=exec", argv)
+            self.assertIn("--property=BindsTo=bioaiflow-rnaseq-worker.service", argv)
+            self.assertIn("--property=After=bioaiflow-rnaseq-worker.service", argv)
             self.assertNotIn("--scope", argv)
             self.assertNotIn("shell", popen.call_args.kwargs)
             run.assert_called_once()
