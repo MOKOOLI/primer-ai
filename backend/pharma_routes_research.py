@@ -408,11 +408,30 @@ def register_research_routes(
                 retrieved_at = datetime.now(timezone.utc).isoformat()
                 for row in rows:
                     row["retrieved_at"] = retrieved_at
-                return rows
+                return {
+                    "items": rows, "retrieved_at": retrieved_at,
+                    "source_url": "https://europepmc.org/search?query=" + quote(research_question.strip()[:300]),
+                }
             jobs.append(safe_source("europe_pmc", "Europe PMC", "intelligence_dossier_publications", fetch_publications))
             job_keys.append("publications")
 
         results = await asyncio.gather(*jobs) if jobs else []
+        provider_for = {
+            "target": "open_targets", "drug": "open_targets",
+            "compound": "chembl", "activities": "chembl",
+            "trial": "clinical_trials", "publications": "europe_pmc",
+        }
+        grouped = {}
+        for key, record in zip(job_keys, results):
+            grouped.setdefault(provider_for[key], []).append(record)
+        for provider, records in grouped.items():
+            successful = [record for record in records if record is not None]
+            failed = len(records) - len(successful)
+            source_status[provider] = {
+                "status": "partial" if successful and failed else ("available" if successful else "failed"),
+                "record": successful[-1] if successful else None,
+                "error": "one_or_more_source_requests_failed" if successful and failed else ("source_request_failed" if not successful else ""),
+            }
         for key, record in zip(job_keys, results):
             if key == "target":
                 target = record
@@ -428,7 +447,7 @@ def register_research_routes(
             elif key == "trial" and record:
                 trials.append(record)
             elif key == "publications" and record:
-                publications = record
+                publications = record.get("items") or []
 
         for key in ("open_targets", "chembl", "clinical_trials", "europe_pmc"):
             if source_status[key]["status"] == "available":
