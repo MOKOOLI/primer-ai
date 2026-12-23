@@ -167,12 +167,14 @@ def register_org_routes(
         return item
 
     @router.get("/organizations/{organization_id}/library")
-    async def list_library(organization_id: str, user=Depends(get_current_user)):
+    async def list_library(
+        organization_id: str, kind: str | None = None, user=Depends(get_current_user)
+    ):
         role = await require(organization_id, user)
-        rows = await database.fetch_all(
-            sqlalchemy.select(library).where(library.c.organization_id == organization_id)
-            .order_by(library.c.created_at.desc()).limit(500)
-        )
+        query = sqlalchemy.select(library).where(library.c.organization_id == organization_id)
+        if kind:
+            query = query.where(library.c.kind == kind)
+        rows = await database.fetch_all(query.order_by(library.c.created_at.desc()).limit(500))
         return {"items": [library_item_out(row, user, role) for row in rows]}
 
     @router.post("/organizations/{organization_id}/library", status_code=201)
