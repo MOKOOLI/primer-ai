@@ -153,6 +153,3 @@ Operational verification:
 - Establish an audited Alembic baseline before relying on multi-step production schema changes.
 - Review admin approval configuration and production environment variable names in the hosting dashboard without exposing their values.
 
-## Project collaboration
-
-- **Project partner & collaborator:** [fatemengh79@gmail.com](mailto:fatemengh79@gmail.com)
