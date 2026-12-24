@@ -122,5 +122,5 @@ test("privacy notice discloses restricted Telegram handling in both locales", ()
   assert.match(source, /گفت‌وگوی محدود مدیران BioAIFlow در تلگرام/);
   assert.match(source, /کانال عمومی فقط اعلان محدود و فاقد اطلاعات هویتی دریافت می‌کند/);
   assert.match(source, /تلگرام محیط امن تبادل داده‌های پژوهشی نیست/);
-  assert.match(source, /ارسال آن برای مدیران مجاز در گفت‌وگوی محدود تلگرام/);
+  assert.match(source, /ارسال جزئیات مرتبط سفارش برای مدیران مجاز در گفت‌وگوی محدود تلگرام/);
 });
