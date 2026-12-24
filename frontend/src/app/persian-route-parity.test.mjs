@@ -69,3 +69,29 @@ test("public Persian research pages are discoverable in sitemap", () => {
     assert.ok(sitemap.includes(route), `Sitemap is missing ${route}`);
   }
 });
+
+
+test("public metadata uses the non-www canonical production origin", () => {
+  const metadataFiles = [
+    "layout.tsx",
+    "primer-metadata.ts",
+    "about/page.tsx",
+    "fa/about/page.tsx",
+    "hubs/page.tsx",
+    "fa/hubs/page.tsx",
+    "hubs/[slug]/page.tsx",
+    "fa/hubs/[slug]/page.tsx",
+  ];
+  for (const file of metadataFiles) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/,
+      `Legacy www origin must not appear in ${file}`);
+    assert.match(source, /https:\/\/bioaiflow\.ir/,
+      `Canonical production origin fallback must be explicit in ${file}`);
+  }
+});
+
+test("English hub collection advertises reciprocal Persian and English alternates", () => {
+  const source = readFileSync(resolve(app, "hubs/page.tsx"), "utf8");
+  assert.match(source, /languages:\s*\{\s*en:\s*["']\/hubs["'],\s*fa:\s*["']\/fa\/hubs["']\s*\}/);
+});
