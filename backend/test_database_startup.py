@@ -37,11 +37,12 @@ class DatabaseStartupTests(unittest.TestCase):
             migration_runner=lambda value: events.append(("migrations", value)),
             job_store_initializer=lambda value: events.append(("rnaseq", value)),
             pharma_initializer=lambda value, schema: events.append(("pharma", value, schema)),
+            telemetry_initializer=lambda value, schema: events.append(("telemetry", value, schema)),
         )
 
         self.assertEqual(
             [event[0] for event in events],
-            ["core_research", "migrations", "rnaseq", "egress", "pharma"],
+            ["core_research", "migrations", "rnaseq", "egress", "pharma", "telemetry"],
         )
         self.assertIs(events[0][1], engine)
         self.assertEqual(events[0][2], base_tables)
