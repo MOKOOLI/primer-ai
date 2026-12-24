@@ -15,6 +15,7 @@ def initialize_database_schema(
     migration_runner=None,
     job_store_initializer=None,
     pharma_initializer=None,
+    telemetry_initializer=None,
 ) -> None:
     """Initialize schemas in the same order used by the legacy startup path.
 
@@ -31,6 +32,9 @@ def initialize_database_schema(
     if pharma_initializer is None:
         from pharma_db import initialize_pharma_schema
         pharma_initializer = initialize_pharma_schema
+    if telemetry_initializer is None:
+        from pharma_scheduler_telemetry import initialize_pharma_scheduler_telemetry_schema
+        telemetry_initializer = initialize_pharma_scheduler_telemetry_schema
 
     metadata.create_all(bind=engine, tables=list(base_tables))
     migration_runner(engine)
@@ -38,3 +42,4 @@ def initialize_database_schema(
     if egress is not None:
         egress.initialize_schema(engine)
     pharma_initializer(engine, metadata)
+    telemetry_initializer(engine, metadata)
