@@ -215,38 +215,37 @@ QUEUE_THREAD = None
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global QUEUE_THREAD, _engine
-    # Engine construction, schema DDL, and compatibility migrations are explicit
-    # startup work; importing this module remains side-effect-free.
+    connected = False
     _engine = sqlalchemy.create_engine(
         DATABASE_URL,
         connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
     )
     try:
+        # Engine construction, schema DDL, and compatibility migrations are explicit
+        # startup work; importing this module remains side-effect-free.
         initialize_database_schema(
             _engine, metadata, base_schema_tables, egress=egress,
             enable_workspace=bool(register_workspace_routes is not None and egress is not None),
         )
         await database.connect()
-    except Exception:
-        _engine.dispose()
-        _engine = None
-        raise
+        connected = True
 
-    # A job left running by a crashed single-worker deployment is safely re-queued.
-    with get_engine().begin() as conn:
-        conn.execute(background_jobs_table.update().where(background_jobs_table.c.status == "running")
-                     .values(status="queued", updated_at=datetime.now(timezone.utc)))
-    QUEUE_STOP.clear()
-    QUEUE_THREAD = threading.Thread(target=_queue_dispatch_loop, daemon=True, name="primer-job-queue")
-    QUEUE_THREAD.start()
-    try:
+        # A job left running by a crashed single-worker deployment is safely re-queued.
+        with get_engine().begin() as conn:
+            conn.execute(background_jobs_table.update().where(background_jobs_table.c.status == "running")
+                         .values(status="queued", updated_at=datetime.now(timezone.utc)))
+        QUEUE_STOP.clear()
+        QUEUE_THREAD = threading.Thread(target=_queue_dispatch_loop, daemon=True, name="primer-job-queue")
+        QUEUE_THREAD.start()
         yield
     finally:
         QUEUE_STOP.set()
         if QUEUE_THREAD:
             QUEUE_THREAD.join(timeout=3)
+            QUEUE_THREAD = None
         try:
-            await database.disconnect()
+            if connected:
+                await database.disconnect()
         finally:
             if _engine is not None:
                 _engine.dispose()
