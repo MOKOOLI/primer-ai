@@ -92,7 +92,6 @@ def define_pharma_scheduler_heartbeat_table(metadata):
         sqlalchemy.Column("completed_at", sqlalchemy.String(40), nullable=True),
         sqlalchemy.UniqueConstraint("workflow_run_id", "run_attempt", name="uq_pharma_workflow_run_attempt"),
     )
-    metadata.create_all(bind=engine, tables=[table])
     return table
 
 
