@@ -349,13 +349,52 @@ export default function ResearchOrdersPage() {
   const displayService = (item:string) => isEnglish ? serviceEnglish[item] || item : item;
   const progress = (Number(!!form.full_name)+Number(!!form.email)+Number(!!form.project_title)+Number(form.project_summary.length>=30)+Number(services.length>0)+Number(selectedDeliverables.length>0))/6*100;
 
+  function buildPharmaNotes() {
+    if (!isPharmaRequest) return form.additional_notes;
+    const labels = isEnglish ? {
+      heading: "Additional organizational request details:",
+      department: "Requesting department",
+      role: "Requester role",
+      nda: "NDA status",
+      procurement: "Procurement method",
+      classification: "Data classification",
+      unspecified: "Not specified",
+      departments: { rnd: "Research & Development (R&D)", medical: "Medical Affairs", regulatory: "Regulatory Affairs", qa: "Quality Assurance (QA)", qc: "Quality Control (QC)", cmc: "CMC / Manufacturing", bd: "Business Development & Partnerships", procurement: "Procurement", other: "Other" },
+      ndaValues: { not_discussed: "Not discussed yet", required_before_details: "Required before sharing details", already_signed: "Already signed", not_required: "Not required" },
+      procurementValues: { to_be_discussed: "To be determined after review", purchase_order: "Purchase order (PO)", contract: "Corporate contract", direct_invoice: "Direct invoice" },
+      classifications: { public_or_non_sensitive: "Public or non-sensitive", internal_non_sensitive: "Internal, non-confidential", confidential_pending_nda: "Confidential; only after NDA and secure-channel approval" },
+    } : {
+      heading: "اطلاعات تکمیلی درخواست سازمانی:",
+      department: "واحد درخواست‌کننده",
+      role: "سمت متقاضی",
+      nda: "وضعیت NDA",
+      procurement: "روش خرید/تأمین",
+      classification: "طبقه‌بندی اطلاعات",
+      unspecified: "اعلام نشده",
+      departments: { rnd: "تحقیق‌وتوسعه (R&D)", medical: "امور پزشکی (Medical Affairs)", regulatory: "رگولاتوری", qa: "تضمین کیفیت (QA)", qc: "کنترل کیفیت (QC)", cmc: "توسعه و تولید (CMC)", bd: "توسعه کسب‌وکار و مشارکت‌ها", procurement: "تدارکات و خرید", other: "سایر واحدها" },
+      ndaValues: { not_discussed: "هنوز مطرح نشده", required_before_details: "پیش از تبادل جزئیات لازم است", already_signed: "قبلاً امضا شده است", not_required: "نیازی نیست" },
+      procurementValues: { to_be_discussed: "پس از بررسی مشخص می‌شود", purchase_order: "سفارش خرید (PO)", contract: "قرارداد سازمانی", direct_invoice: "فاکتور مستقیم" },
+      classifications: { public_or_non_sensitive: "اطلاعات عمومی یا غیرحساس", internal_non_sensitive: "اطلاعات داخلیِ غیرمحرمانه", confidential_pending_nda: "اطلاعات محرمانه؛ فقط پس از NDA و تأیید مسیر امن" },
+    };
+    const lookup = (values: Record<string, string>, key: string) => values[key] || key || labels.unspecified;
+    return [
+      labels.heading,
+      `${labels.department}: ${lookup(labels.departments, pharmaDetails.department)}`,
+      `${labels.role}: ${pharmaDetails.requester_role || labels.unspecified}`,
+      `${labels.nda}: ${lookup(labels.ndaValues, pharmaDetails.nda_status)}`,
+      `${labels.procurement}: ${lookup(labels.procurementValues, pharmaDetails.procurement_mode)}`,
+      `${labels.classification}: ${lookup(labels.classifications, pharmaDetails.data_classification)}`,
+      (form.additional_notes || "").slice(0, 1800),
+    ].filter(Boolean).join("\n").slice(0, 3000);
+  }
+
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setResult(null);
     if(!selectedGroups.length||!services.length||!selectedDeliverables.length){setResult({error:t.requiredChoices});return;}
     if(!form.consent){setResult({error:t.consentError});return;}
     setLoading(true);
     try{
-      const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,additional_notes:(isPharmaRequest?[`اطلاعات تکمیلی درخواست سازمانی:`,`واحد درخواست‌کننده: ${pharmaDetails.department||"اعلام نشده"}`,`سمت متقاضی: ${pharmaDetails.requester_role||"اعلام نشده"}`,`وضعیت NDA: ${pharmaDetails.nda_status}`,`روش خرید/تأمین: ${pharmaDetails.procurement_mode}`,`طبقه‌بندی اطلاعات: ${pharmaDetails.data_classification}`,(form.additional_notes||"").slice(0,1800)].filter(Boolean).join("\n"):form.additional_notes).slice(0,3000),service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
+      const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,additional_notes:buildPharmaNotes(),service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok){
         const detail=data?.detail;
