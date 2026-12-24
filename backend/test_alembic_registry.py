@@ -63,6 +63,40 @@ class AlembicRegistryTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_autogenerate_works_against_disposable_sqlite(self):
+        import os
+        import tempfile
+        from unittest.mock import patch
+
+        from alembic import command
+        from alembic.config import Config
+
+        root = Path(__file__).parent
+        with tempfile.TemporaryDirectory() as temp:
+            scratch = Path(temp)
+            versions = scratch / "versions"
+            versions.mkdir()
+            database = scratch / "scratch.db"
+            config = Config(str(root / "alembic.ini"))
+            config.set_main_option("version_locations", str(versions))
+            url = "sqlite:///" + str(database)
+            with patch.dict(os.environ, {"DATABASE_URL": url}):
+                command.revision(
+                    config,
+                    message="scratch-only schema registry validation",
+                    autogenerate=True,
+                )
+            generated = list(versions.glob("*.py"))
+            self.assertEqual(len(generated), 1)
+            source = generated[0].read_text(encoding="utf-8")
+            for table_name in (
+                "users", "research_artifacts_v1", "pharma_organizations",
+                "rnaseq_jobs_v1", "egress_log", "research_service_orders",
+                "pharma_safety_alerts", "pharma_scheduler_workflow_heartbeats",
+                "ws_dossiers", "ws_partner_invitations",
+            ):
+                self.assertIn(table_name, source)
+
     def test_alembic_config_and_template_are_present(self):
         from alembic.config import Config
         from alembic.script import ScriptDirectory
