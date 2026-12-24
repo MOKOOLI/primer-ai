@@ -40,3 +40,15 @@ test("private token and no-store backend contract remain intact", () => {
   assert.match(source, /return \(\) => \{ active = false; \}/);
   assert.match(source, /\/orders\/track\/\$\{encodeURIComponent\(value\)\}/);
 });
+
+const englishLayout = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
+const persianLayout = readFileSync(new URL("../../fa/orders/track/layout.tsx", import.meta.url), "utf8");
+
+test("private tracking routes are noindex and expose reciprocal locale alternates", () => {
+  for (const layout of [englishLayout, persianLayout]) {
+    assert.match(layout, /index: false, follow: false/);
+    assert.match(layout, /canonical: "\/orders\/track"/);
+    assert.match(layout, /canonical: "\/fa\/orders\/track"/);
+    assert.match(layout, /languages: \{ en: "\/orders\/track", fa: "\/fa\/orders\/track", "x-default": "\/orders\/track" \}/);
+  }
+});
