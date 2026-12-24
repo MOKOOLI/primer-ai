@@ -27,7 +27,7 @@ const vazirmatn = Vazirmatn({
 });
 
 // Canonical production origin. Override with NEXT_PUBLIC_SITE_URL if the domain changes.
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
 
 const base = primerMetadata;
 
