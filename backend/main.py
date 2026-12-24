@@ -56,7 +56,8 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from pharma_module import create_pharma_router
+from pharma_module import create_pharma_router, register_workspace_routes
+from database_startup import initialize_database_schema
 from orders_module import create_orders_router
 from bio_project_store import serialize_dossier, decode_dossier
 from research_core import define_research_core_tables, create_research_core_router
@@ -153,161 +154,47 @@ ORGANISMS = {
 # Database
 # =====================================================================
 database = databases.Database(DATABASE_URL)
-metadata = sqlalchemy.MetaData()
-_now = sqlalchemy.func.now()
-
-users_table = sqlalchemy.Table(
-    "users", metadata,
-    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("email", sqlalchemy.String, unique=True, index=True),
-    sqlalchemy.Column("hashed_password", sqlalchemy.String),
-    sqlalchemy.Column("plan", sqlalchemy.String, default="free"),
-    sqlalchemy.Column("email_verified", sqlalchemy.Boolean, default=True, nullable=False),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime, server_default=_now),
-)
-# legacy tables (kept so existing data is not lost; read-only for saved primers)
-saved_primers_table = sqlalchemy.Table(
-    "saved_primers", metadata,
-    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("user_email", sqlalchemy.String),
-    sqlalchemy.Column("name", sqlalchemy.String),
-    sqlalchemy.Column("left_seq", sqlalchemy.String),
-    sqlalchemy.Column("right_seq", sqlalchemy.String),
-    sqlalchemy.Column("tm", sqlalchemy.Float),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime, server_default=_now),
-)
-# v2 tables (new names => no ALTER TABLE migration needed)
-saved_primers_v2 = sqlalchemy.Table(
-    "saved_primers_v2", metadata,
-    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True),
-    sqlalchemy.Column("name", sqlalchemy.String),
-    sqlalchemy.Column("gene", sqlalchemy.String),
-    sqlalchemy.Column("left_seq", sqlalchemy.String),
-    sqlalchemy.Column("right_seq", sqlalchemy.String),
-    sqlalchemy.Column("left_tm", sqlalchemy.Float),
-    sqlalchemy.Column("right_tm", sqlalchemy.Float),
-    sqlalchemy.Column("product_size", sqlalchemy.Integer),
-    sqlalchemy.Column("anneal_temp", sqlalchemy.Float),
-    sqlalchemy.Column("params", sqlalchemy.Text),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime, server_default=_now),
-)
-experimental_feedback_v2 = sqlalchemy.Table(
-    "experimental_feedback_v2", metadata,
-    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("user_id", sqlalchemy.Integer, nullable=True, index=True),
-    sqlalchemy.Column("primer_pair", sqlalchemy.String),
-    sqlalchemy.Column("result", sqlalchemy.String),
-    sqlalchemy.Column("polymerase", sqlalchemy.String),
-    sqlalchemy.Column("template", sqlalchemy.String),
-    sqlalchemy.Column("anneal_temp", sqlalchemy.Float),
-    sqlalchemy.Column("notes", sqlalchemy.String),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime, server_default=_now),
-)
-
-# Account-scoped BioAIFlow research projects. JSON is stored as a versioned dossier.
-bio_projects_table = sqlalchemy.Table(
-    "bioinformatics_projects_v1", metadata,
-    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
-    sqlalchemy.Column("title", sqlalchemy.String(120), nullable=False),
-    sqlalchemy.Column("organism", sqlalchemy.String(80), nullable=False, default=""),
-    sqlalchemy.Column("dossier_json", sqlalchemy.Text, nullable=False),
-    sqlalchemy.Column("content_hash", sqlalchemy.String(64), nullable=False),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-    sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
+from db_schema.core import (
+    metadata,
+    users_table,
+    saved_primers_table,
+    saved_primers_v2,
+    experimental_feedback_v2,
+    bio_projects_table,
+    auth_tokens,
+    google_identities,
+    classrooms_table,
+    classroom_members_table,
+    assignments_table,
+    submissions_table,
+    consent_events_table,
+    background_jobs_table,
 )
 
 # Persistent Research Core tables share the existing account-scoped project database.
 research_core_tables = define_research_core_tables(metadata)
+# Capture core + Research Core tables before optional subsystem schemas are registered.
+base_schema_tables = tuple(metadata.tables.values())
 
-auth_tokens = sqlalchemy.Table(
-    "auth_tokens", metadata,
-    sqlalchemy.Column("token_hash", sqlalchemy.String(64), primary_key=True),
-    sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
-    sqlalchemy.Column("purpose", sqlalchemy.String(24), index=True, nullable=False),
-    sqlalchemy.Column("expires_at", sqlalchemy.DateTime(timezone=True), nullable=False),
-    sqlalchemy.Column("used_at", sqlalchemy.DateTime(timezone=True)),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-)
+_engine = None
 
-# Google identity is keyed by Google's immutable subject, not a client-supplied email.
-google_identities = sqlalchemy.Table(
-    "google_identities", metadata,
-    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
-    sqlalchemy.Column("subject", sqlalchemy.String(255), unique=True, nullable=False),
-    sqlalchemy.Column("email", sqlalchemy.String(254), index=True, nullable=False),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-)
 
-classrooms_table = sqlalchemy.Table(
-    "classrooms", metadata,
-    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("name", sqlalchemy.String(120), nullable=False),
-    sqlalchemy.Column("owner_id", sqlalchemy.Integer, index=True, nullable=False),
-    sqlalchemy.Column("join_code_hash", sqlalchemy.String(64), unique=True, nullable=False),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-)
-classroom_members_table = sqlalchemy.Table(
-    "classroom_members", metadata,
-    sqlalchemy.Column("classroom_id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("user_id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("role", sqlalchemy.String(16), nullable=False),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-)
-assignments_table = sqlalchemy.Table(
-    "classroom_assignments", metadata,
-    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("classroom_id", sqlalchemy.Integer, index=True, nullable=False),
-    sqlalchemy.Column("title", sqlalchemy.String(160), nullable=False),
-    sqlalchemy.Column("instructions", sqlalchemy.String(4000), nullable=False, default=""),
-    sqlalchemy.Column("due_at", sqlalchemy.String(40), nullable=False, default=""),
-    sqlalchemy.Column("created_by", sqlalchemy.Integer, nullable=False),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-)
-submissions_table = sqlalchemy.Table(
-    "classroom_submissions", metadata,
-    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("assignment_id", sqlalchemy.Integer, index=True, nullable=False),
-    sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
-    sqlalchemy.Column("payload", sqlalchemy.Text, nullable=False),
-    sqlalchemy.Column("feedback", sqlalchemy.String(4000), nullable=False, default=""),
-    sqlalchemy.Column("grade", sqlalchemy.String(40), nullable=False, default=""),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-    sqlalchemy.Column("reviewed_at", sqlalchemy.DateTime(timezone=True)),
-)
-consent_events_table = sqlalchemy.Table(
-    "consent_events", metadata,
-    sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
-    sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True),
-    sqlalchemy.Column("provider", sqlalchemy.String(40), nullable=False),
-    sqlalchemy.Column("purpose", sqlalchemy.String(80), nullable=False),
-    sqlalchemy.Column("accepted", sqlalchemy.Boolean, nullable=False, default=True),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-)
-background_jobs_table = sqlalchemy.Table(
-    "background_jobs", metadata,
-    sqlalchemy.Column("id", sqlalchemy.String(32), primary_key=True),
-    sqlalchemy.Column("user_id", sqlalchemy.Integer, index=True, nullable=False),
-    sqlalchemy.Column("status", sqlalchemy.String(16), index=True, nullable=False),
-    sqlalchemy.Column("payload", sqlalchemy.Text, nullable=False),
-    sqlalchemy.Column("result", sqlalchemy.Text),
-    sqlalchemy.Column("error", sqlalchemy.String(500)),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-    sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-)
+def get_engine():
+    """Return the process Engine after FastAPI startup has initialized it."""
+    if _engine is None:
+        raise RuntimeError("Database engine is unavailable before application startup.")
+    return _engine
 
-engine = sqlalchemy.create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
-)
-metadata.create_all(engine)
-from schema_migrations import run_schema_migrations
-run_schema_migrations(engine)
-# Additive, versioned RNA-seq job metadata tables; no FASTQ/object storage is created.
-from rnaseq_job_store import initialize_job_store
-initialize_job_store(engine)
+
+class _LazyEngine:
+    """Compatibility proxy for route factories that need an Engine at request time."""
+
+    def __getattr__(self, name):
+        return getattr(get_engine(), name)
+
+
+# Constructing the API module must not construct an Engine or connect to a database.
+engine = _LazyEngine()
 
 # =====================================================================
 # App, rate limiting, CORS
@@ -327,22 +214,42 @@ QUEUE_THREAD = None
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    global QUEUE_THREAD
-    await database.connect()
-    # A job left running by a crashed single-worker deployment is safely re-queued.
-    with engine.begin() as conn:
-        conn.execute(background_jobs_table.update().where(background_jobs_table.c.status == "running")
-                     .values(status="queued", updated_at=datetime.now(timezone.utc)))
-    QUEUE_STOP.clear()
-    QUEUE_THREAD = threading.Thread(target=_queue_dispatch_loop, daemon=True, name="primer-job-queue")
-    QUEUE_THREAD.start()
+    global QUEUE_THREAD, _engine
+    connected = False
+    _engine = sqlalchemy.create_engine(
+        DATABASE_URL,
+        connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
+    )
     try:
+        # Engine construction, schema DDL, and compatibility migrations are explicit
+        # startup work; importing this module remains side-effect-free.
+        initialize_database_schema(
+            _engine, metadata, base_schema_tables, egress=egress,
+            enable_workspace=bool(register_workspace_routes is not None and egress is not None),
+        )
+        await database.connect()
+        connected = True
+
+        # A job left running by a crashed single-worker deployment is safely re-queued.
+        with get_engine().begin() as conn:
+            conn.execute(background_jobs_table.update().where(background_jobs_table.c.status == "running")
+                         .values(status="queued", updated_at=datetime.now(timezone.utc)))
+        QUEUE_STOP.clear()
+        QUEUE_THREAD = threading.Thread(target=_queue_dispatch_loop, daemon=True, name="primer-job-queue")
+        QUEUE_THREAD.start()
         yield
     finally:
         QUEUE_STOP.set()
         if QUEUE_THREAD:
             QUEUE_THREAD.join(timeout=3)
-        await database.disconnect()
+            QUEUE_THREAD = None
+        try:
+            if connected:
+                await database.disconnect()
+        finally:
+            if _engine is not None:
+                _engine.dispose()
+                _engine = None
 
 
 app = FastAPI(title="Primer AI API", version=VERSION, lifespan=lifespan)
@@ -509,7 +416,7 @@ async def get_admin_user(user: dict = Depends(get_current_user)):
 @app.get("/admin/schema-audit")
 def admin_schema_audit(_: dict = Depends(get_admin_user)):
     """Read-only schema drift report; never changes database objects or reads row data."""
-    return audit_schema(engine, metadata)
+    return audit_schema(get_engine(), metadata)
 
 # Research-service intake and administrator workflow.
 app.include_router(create_orders_router(database, metadata, engine, limiter, get_optional_user, get_admin_user))

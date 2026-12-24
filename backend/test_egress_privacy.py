@@ -14,6 +14,21 @@ class EgressPrivacyTests(unittest.IsolatedAsyncioTestCase):
     def tearDown(self):
         CURRENT_USER.reset(self.user_token)
 
+    def test_constructor_is_ddl_free_and_explicit_initializer_creates_tables(self):
+        import sqlalchemy
+
+        engine = sqlalchemy.create_engine("sqlite://")
+        metadata = sqlalchemy.MetaData()
+        try:
+            egress = Egress(object(), metadata, engine)
+            self.assertEqual(sqlalchemy.inspect(engine).get_table_names(), [])
+            egress.initialize_schema(engine)
+            self.assertTrue({
+                "egress_log", "egress_user_settings"
+            }.issubset(set(sqlalchemy.inspect(engine).get_table_names())))
+        finally:
+            engine.dispose()
+
     async def test_unreadable_private_mode_blocks_external_call(self):
         egress = object.__new__(Egress)
 

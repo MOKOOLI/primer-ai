@@ -79,7 +79,11 @@ class WorkflowHeartbeat(BaseModel):
     conclusion: str | None = Field(default=None, pattern=r"^(success|failure|cancelled|skipped|timed_out|action_required|stale)$")
 
 
-def register_pharma_workflow_heartbeat(scheduler_router: APIRouter, *, database, metadata, engine, require_admin):
+def define_pharma_scheduler_heartbeat_table(metadata):
+    """Register the scheduler heartbeat table without executing DDL."""
+    existing = metadata.tables.get("pharma_scheduler_workflow_heartbeats")
+    if existing is not None:
+        return existing
     table = sqlalchemy.Table(
         "pharma_scheduler_workflow_heartbeats", metadata,
         sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
@@ -91,7 +95,17 @@ def register_pharma_workflow_heartbeat(scheduler_router: APIRouter, *, database,
         sqlalchemy.Column("completed_at", sqlalchemy.String(40), nullable=True),
         sqlalchemy.UniqueConstraint("workflow_run_id", "run_attempt", name="uq_pharma_workflow_run_attempt"),
     )
+    return table
+
+
+def initialize_pharma_scheduler_telemetry_schema(engine, metadata):
+    """Create scheduler telemetry storage during explicit application startup."""
+    table = define_pharma_scheduler_heartbeat_table(metadata)
     metadata.create_all(bind=engine, tables=[table])
+
+
+def register_pharma_workflow_heartbeat(scheduler_router: APIRouter, *, database, metadata, engine=None, require_admin):
+    table = define_pharma_scheduler_heartbeat_table(metadata)
 
     @scheduler_router.post("/alerts/internal/scheduler/workflow-heartbeat")
     async def record_workflow_heartbeat(

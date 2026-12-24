@@ -59,7 +59,10 @@ class Egress:
             sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True)),
             extend_existing=True,
         )
-        metadata.create_all(bind=engine, tables=[self.log, self.settings])
+
+    def initialize_schema(self, engine) -> None:
+        """Create egress tables during explicit application startup."""
+        self.log.metadata.create_all(bind=engine, tables=[self.log, self.settings])
 
     async def is_private(self, uid: int) -> bool:
         row = await self.db.fetch_one(sqlalchemy.select(self.settings.c.private_mode).where(self.settings.c.user_id == uid))

@@ -50,6 +50,13 @@ def _scheduler_retry_at(now: datetime | None = None) -> str:
 
 
 def define_alert_tables(metadata):
+    names = (
+        "pharma_safety_watchlist", "pharma_safety_alerts",
+        "pharma_safety_refresh_runs", "pharma_safety_alert_versions",
+        "pharma_safety_schedule_preferences", "pharma_safety_scheduler_runs",
+    )
+    if all(name in metadata.tables for name in names):
+        return tuple(metadata.tables[name] for name in names)
     watchlist = sqlalchemy.Table(
         "pharma_safety_watchlist", metadata,
         sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
@@ -125,6 +132,12 @@ def define_alert_tables(metadata):
         sqlalchemy.Column("duration_ms", sqlalchemy.Integer, nullable=False, default=0),
     )
     return watchlist, alerts, runs, versions, versions_schedule, scheduler_runs
+
+
+def initialize_alert_schema(engine, metadata):
+    """Create safety-alert tables during explicit application startup."""
+    tables = define_alert_tables(metadata)
+    metadata.create_all(bind=engine, tables=list(tables))
 
 
 def _safe_url(value: str, provider: str) -> str:
@@ -253,7 +266,7 @@ def _load_ema(kind: str) -> dict:
 def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None, scheduler_router: APIRouter | None = None, require_admin=None):
     watchlist, alerts, runs, versions, schedules, scheduler_runs = define_alert_tables(metadata)
     # Additive tables preserve existing user alerts and audit history.
-    metadata.create_all(bind=engine, tables=[watchlist, alerts, runs, versions, schedules, scheduler_runs])
+    # Table creation is owned by the application startup lifecycle.
     scheduler_lock = asyncio.Lock()
     scheduler_target = scheduler_router or router
 

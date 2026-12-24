@@ -111,7 +111,7 @@ def create_pharma_router(database, metadata, engine, users_table, get_current_us
     library = tables["library"]
     cache = tables["cache"]
     access = tables["access"]
-    metadata.create_all(bind=engine, tables=[organizations, members, projects, library, cache, access])
+    # Schema creation is owned by the application startup lifecycle.
 
 
     if egress is None and build_egress is not None:

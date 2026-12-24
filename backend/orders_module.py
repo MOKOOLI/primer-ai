@@ -185,7 +185,8 @@ async def _notify_telegram_new_order(order: dict) -> str:
         return "failed"
 
 
-def create_orders_router(database, metadata, engine, limiter, get_optional_user, get_admin_user):
+def define_order_tables(metadata):
+    """Register research-order tables without connecting or executing DDL."""
     orders_table = sqlalchemy.Table(
         "research_service_orders", metadata,
         sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
@@ -212,6 +213,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         sqlalchemy.Column("consent", sqlalchemy.Boolean, nullable=False, default=True),
         sqlalchemy.Column("status", sqlalchemy.String(24), nullable=False, default="received"),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        extend_existing=True,
     )
     quotes_table = sqlalchemy.Table(
         "research_order_quotes", metadata,
@@ -222,6 +224,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         sqlalchemy.Column("expires_at", sqlalchemy.DateTime(timezone=True), nullable=False),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
         sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        extend_existing=True,
     )
     payments_table = sqlalchemy.Table(
         "research_order_payments", metadata,
@@ -234,19 +237,34 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         sqlalchemy.Column("gateway_code", sqlalchemy.Integer, nullable=True),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
         sqlalchemy.Column("verified_at", sqlalchemy.DateTime(timezone=True), nullable=True),
+        extend_existing=True,
     )
-    orders_table.create(engine, checkfirst=True)
-    quotes_table.create(engine, checkfirst=True)
-    payments_table.create(engine, checkfirst=True)
-
     tracking_tokens_table = sqlalchemy.Table(
         "research_order_tracking_tokens", metadata,
         sqlalchemy.Column("token_hash", sqlalchemy.String(64), primary_key=True),
         sqlalchemy.Column("order_code", sqlalchemy.String(20), nullable=False, index=True),
         sqlalchemy.Column("expires_at", sqlalchemy.DateTime(timezone=True), nullable=False),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        extend_existing=True,
     )
-    tracking_tokens_table.create(engine, checkfirst=True)
+    return {
+        "orders": orders_table, "quotes": quotes_table,
+        "payments": payments_table, "tracking_tokens": tracking_tokens_table,
+    }
+
+
+def initialize_orders_schema(engine, metadata):
+    """Create research-order tables during explicit application startup."""
+    tables = define_order_tables(metadata)
+    metadata.create_all(bind=engine, tables=list(tables.values()))
+
+
+def create_orders_router(database, metadata, engine, limiter, get_optional_user, get_admin_user):
+    tables = define_order_tables(metadata)
+    orders_table = tables["orders"]
+    quotes_table = tables["quotes"]
+    payments_table = tables["payments"]
+    tracking_tokens_table = tables["tracking_tokens"]
 
     class OrderCreate(BaseModel):
         full_name: str = Field(min_length=2, max_length=120)

@@ -83,11 +83,8 @@ def _dedupe_partner_files(rows):
     return list(unique.values())
 
 
-def register_partner_access_routes(
-    router: APIRouter, *, database, metadata, engine, users_table,
-    get_current_user, require, MANAGERS, send_email, app_base_url,
-):
-    """Register authenticated invitation, grant, and partner-only vault routes."""
+def define_partner_access_tables(metadata):
+    """Register partner-access tables without executing DDL."""
     S = sqlalchemy
     now = S.func.now()
     invitations = S.Table(
@@ -130,7 +127,24 @@ def register_partner_access_routes(
         S.Column("created_at", S.DateTime(timezone=True), server_default=now),
         extend_existing=True,
     )
-    metadata.create_all(bind=engine, tables=[invitations, grants, audit])
+    return {"invitations": invitations, "grants": grants, "audit": audit}
+
+
+def initialize_partner_access_schema(engine, metadata):
+    """Create partner-access tables during explicit application startup."""
+    tables = define_partner_access_tables(metadata)
+    metadata.create_all(bind=engine, tables=list(tables.values()))
+
+
+def register_partner_access_routes(
+    router: APIRouter, *, database, metadata, engine, users_table,
+    get_current_user, require, MANAGERS, send_email, app_base_url,
+):
+    """Register authenticated invitation, grant, and partner-only vault routes."""
+    tables = define_partner_access_tables(metadata)
+    invitations = tables["invitations"]
+    grants = tables["grants"]
+    audit = tables["audit"]
 
     # The vault table is registered by the workspace module at application startup.
     vault = metadata.tables.get("ws_dataroom_files")
