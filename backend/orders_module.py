@@ -213,6 +213,7 @@ def define_order_tables(metadata):
         sqlalchemy.Column("consent", sqlalchemy.Boolean, nullable=False, default=True),
         sqlalchemy.Column("status", sqlalchemy.String(24), nullable=False, default="received"),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        extend_existing=True,
     )
     quotes_table = sqlalchemy.Table(
         "research_order_quotes", metadata,
@@ -223,6 +224,7 @@ def define_order_tables(metadata):
         sqlalchemy.Column("expires_at", sqlalchemy.DateTime(timezone=True), nullable=False),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
         sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        extend_existing=True,
     )
     payments_table = sqlalchemy.Table(
         "research_order_payments", metadata,
@@ -235,12 +237,15 @@ def define_order_tables(metadata):
         sqlalchemy.Column("gateway_code", sqlalchemy.Integer, nullable=True),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
         sqlalchemy.Column("verified_at", sqlalchemy.DateTime(timezone=True), nullable=True),
-    )tracking_tokens_table = sqlalchemy.Table(
+        extend_existing=True,
+    )
+    tracking_tokens_table = sqlalchemy.Table(
         "research_order_tracking_tokens", metadata,
         sqlalchemy.Column("token_hash", sqlalchemy.String(64), primary_key=True),
         sqlalchemy.Column("order_code", sqlalchemy.String(20), nullable=False, index=True),
         sqlalchemy.Column("expires_at", sqlalchemy.DateTime(timezone=True), nullable=False),
         sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), nullable=False),
+        extend_existing=True,
     )
     return {
         "orders": orders_table, "quotes": quotes_table,
