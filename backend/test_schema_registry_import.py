@@ -50,11 +50,10 @@ class SchemaRegistryImportTests(unittest.TestCase):
                 "rnaseq_job_events_v1", "rnaseq_job_uploads_v1",
             }
 
-            assert set(core.metadata.tables) == expected_core, sorted(set(core.metadata.tables))
+            assert set(core.metadata.tables) == expected_core | expected_research | expected_pharma, sorted(set(core.metadata.tables))
             assert {table.name for table in research_tables.values()} == expected_research, sorted(table.name for table in research_tables.values())
             assert {table.name for table in pharma_tables.values()} == expected_pharma, sorted(table.name for table in pharma_tables.values())
-            assert set(core.metadata.tables) == expected_core | expected_research | expected_pharma, sorted(set(core.metadata.tables) ^ (expected_core | expected_research | expected_pharma))
-            assert set(rnaseq.metadata.tables) == expected_rnaseq, sorted(set(rnaseq.metadata.tables))
+                        assert set(rnaseq.metadata.tables) == expected_rnaseq, sorted(set(rnaseq.metadata.tables))
             assert rnaseq.metadata is not core.metadata
             assert not any(hasattr(module, "engine") for module in (core, research, pharma, rnaseq))
             """
