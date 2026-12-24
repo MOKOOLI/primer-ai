@@ -80,3 +80,9 @@ test("remaining visible section headings, hero tags and footer are localized", (
   assert.match(source, /طراحی مطالعه/);
   assert.match(source, /آمار زیستی/);
 });
+
+test("success and network-error fallbacks follow the active locale", () => {
+  assert.match(source, /data\.order_code\|\|\(isEnglish\?"Submitted":"ثبت شد"\)/);
+  assert.match(source, /untranslatedEnglishError=!isEnglish/);
+  assert.match(source, /!message\|\|untranslatedEnglishError\?t\.networkError:message/);
+});
