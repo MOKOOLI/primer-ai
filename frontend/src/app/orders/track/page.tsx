@@ -108,7 +108,7 @@ export default function OrderTrackingPage() {
         setError(!message || untranslated ? t.networkError : message);
       })
       .finally(() => setLoading(false));
-  }, [t.invalid, t.fetchError, t.networkError]);
+  }, [isPersian, t.invalid, t.fetchError, t.networkError]);
 
   const currentIndex = data ? statusSteps.indexOf(data.status as OrderStatus) : -1;
   const homeHref = isPersian ? "/fa" : "/";
