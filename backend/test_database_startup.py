@@ -34,6 +34,7 @@ class DatabaseStartupTests(unittest.TestCase):
             metadata,
             base_tables,
             egress=_Egress(events),
+            enable_workspace=True,
             migration_runner=lambda value: events.append(("migrations", value)),
             job_store_initializer=lambda value: events.append(("rnaseq", value)),
             pharma_initializer=lambda value, schema: events.append(("pharma", value, schema)),
@@ -75,7 +76,7 @@ class DatabaseStartupTests(unittest.TestCase):
         try:
             self.assertEqual(sqlalchemy.inspect(engine).get_table_names(), [])
             from database_startup import initialize_database_schema
-            initialize_database_schema(engine, core.metadata, base_tables, egress=_Egress([]))
+            initialize_database_schema(engine, core.metadata, base_tables, egress=_Egress([]), enable_workspace=True)
             created = set(sqlalchemy.inspect(engine).get_table_names())
             self.assertTrue(base_names.issubset(created))
             self.assertTrue({
