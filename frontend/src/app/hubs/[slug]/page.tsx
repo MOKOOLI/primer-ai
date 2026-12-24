@@ -8,7 +8,7 @@ import { HubText } from "../HubText";
 
 import { getHub, hubs } from "../hub-data";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
 const palettes: Record<string, { accent: string; pale: string; mark: string }> = {
   bioinformatics: { accent: "#087f8c", pale: "#d8f3ef", mark: "⌘" },
   "molecular-biology": { accent: "#4772bd", pale: "#e1eafa", mark: "DNA" },
