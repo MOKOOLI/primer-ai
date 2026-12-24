@@ -75,7 +75,7 @@ class DatabaseStartupTests(unittest.TestCase):
         try:
             self.assertEqual(sqlalchemy.inspect(engine).get_table_names(), [])
             from database_startup import initialize_database_schema
-            initialize_database_schema(engine, core.metadata, base_tables)
+            initialize_database_schema(engine, core.metadata, base_tables, egress=_Egress([]))
             created = set(sqlalchemy.inspect(engine).get_table_names())
             self.assertTrue(base_names.issubset(created))
             self.assertTrue({
