@@ -95,7 +95,7 @@ test("public metadata uses the non-www canonical production origin", () => {
   ];
   for (const file of metadataFiles) {
     const source = readFileSync(resolve(app, file), "utf8");
-    assert.doesNotMatch(source, /https:\\/\\/www\\.bioaiflow\\.ir/,
+    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/,
       `Legacy www origin must not appear in ${file}`);
   }
 
@@ -103,7 +103,7 @@ test("public metadata uses the non-www canonical production origin", () => {
   // Sitemap URLs are absolute and must independently use the same origin.
   for (const file of ["primer-metadata.ts", "sitemap.ts"]) {
     const source = readFileSync(resolve(app, file), "utf8");
-    assert.match(source, /https:\\/\\/bioaiflow\\.ir/,
+    assert.match(source, /https:\/\/bioaiflow\.ir/,
       `Canonical production origin fallback must be explicit in ${file}`);
   }
 });
