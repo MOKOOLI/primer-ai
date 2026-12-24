@@ -113,7 +113,7 @@ assignments_table = sqlalchemy.Table(
     sqlalchemy.Column("instructions", sqlalchemy.String(4000), nullable=False, default=""),
     sqlalchemy.Column("due_at", sqlalchemy.String(40), nullable=False, default=""),
     sqlalchemy.Column("created_by", sqlalchemy.Integer, nullable=False),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime, server_default=_now),
+    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
 )
 submissions_table = sqlalchemy.Table(
     "classroom_submissions", metadata,
@@ -123,7 +123,7 @@ submissions_table = sqlalchemy.Table(
     sqlalchemy.Column("payload", sqlalchemy.Text, nullable=False),
     sqlalchemy.Column("feedback", sqlalchemy.String(4000), nullable=False, default=""),
     sqlalchemy.Column("grade", sqlalchemy.String(40), nullable=False, default=""),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime, server_default=_now),
+    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
     sqlalchemy.Column("reviewed_at", sqlalchemy.DateTime),
 )
 consent_events_table = sqlalchemy.Table(
@@ -133,7 +133,7 @@ consent_events_table = sqlalchemy.Table(
     sqlalchemy.Column("provider", sqlalchemy.String(40), nullable=False),
     sqlalchemy.Column("purpose", sqlalchemy.String(80), nullable=False),
     sqlalchemy.Column("accepted", sqlalchemy.Boolean, nullable=False, default=True),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime, server_default=_now),
+    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
 )
 background_jobs_table = sqlalchemy.Table(
     "background_jobs", metadata,
@@ -143,6 +143,6 @@ background_jobs_table = sqlalchemy.Table(
     sqlalchemy.Column("payload", sqlalchemy.Text, nullable=False),
     sqlalchemy.Column("result", sqlalchemy.Text),
     sqlalchemy.Column("error", sqlalchemy.String(500)),
-    sqlalchemy.Column("created_at", sqlalchemy.DateTime, server_default=_now),
-    sqlalchemy.Column("updated_at", sqlalchemy.DateTime, server_default=_now),
+    sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
+    sqlalchemy.Column("updated_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
 )
