@@ -57,7 +57,6 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from pharma_module import create_pharma_router
-from pharma_db import initialize_pharma_schema
 from database_startup import initialize_database_schema
 from orders_module import create_orders_router
 from bio_project_store import serialize_dossier, decode_dossier
