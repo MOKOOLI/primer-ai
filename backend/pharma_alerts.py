@@ -127,6 +127,12 @@ def define_alert_tables(metadata):
     return watchlist, alerts, runs, versions, versions_schedule, scheduler_runs
 
 
+def initialize_alert_schema(engine, metadata):
+    """Create safety-alert tables during explicit application startup."""
+    tables = define_alert_tables(metadata)
+    metadata.create_all(bind=engine, tables=list(tables))
+
+
 def _safe_url(value: str, provider: str) -> str:
     """Accept only HTTPS URLs on the relevant regulator's official domain."""
     fallback = DATASETS["dhpc"]["url"] if provider == "EMA" else "https://api.fda.gov/drug/event.json"
@@ -253,7 +259,7 @@ def _load_ema(kind: str) -> dict:
 def register_safety_alert_routes(router: APIRouter, *, database, metadata, engine, get_current_user, egress=None, scheduler_router: APIRouter | None = None, require_admin=None):
     watchlist, alerts, runs, versions, schedules, scheduler_runs = define_alert_tables(metadata)
     # Additive tables preserve existing user alerts and audit history.
-    metadata.create_all(bind=engine, tables=[watchlist, alerts, runs, versions, schedules, scheduler_runs])
+    # Table creation is owned by the application startup lifecycle.
     scheduler_lock = asyncio.Lock()
     scheduler_target = scheduler_router or router
 
