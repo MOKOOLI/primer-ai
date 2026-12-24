@@ -25,7 +25,7 @@ test("all known order states are localized and unknown states are not leaked", (
   assert.match(source, /\|\| t\.unknownStatus/);
   assert.match(source, /statusSteps: OrderStatus\[\] = \["received", "under_review", "quoted", "awaiting_payment", "paid"/);
   assert.match(source, /const done = currentIndex >= index;/);
-  assert.doesNotMatch(source, /currentIndex >= index \\|\\| data\\.status === "cancelled"/);
+  assert.doesNotMatch(source, /currentIndex >= index \|\| data\.status === "cancelled"/);
 });
 
 test("tracking errors use locale-safe fallback copy", () => {
