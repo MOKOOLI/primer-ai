@@ -23,6 +23,7 @@ test("all known order states are localized and unknown states are not leaked", (
   assert.match(source, /unknownStatus: "وضعیت در حال بررسی"/);
   assert.match(source, /unknownStatus: "Status update pending"/);
   assert.match(source, /\|\| t\.unknownStatus/);
+  assert.match(source, /statusSteps: OrderStatus\[\] = \["received", "under_review", "quoted", "awaiting_payment", "paid"/);
 });
 
 test("tracking errors use locale-safe fallback copy", () => {
