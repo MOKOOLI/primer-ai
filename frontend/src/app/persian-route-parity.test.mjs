@@ -77,6 +77,11 @@ test("public metadata uses the non-www canonical production origin", () => {
     "primer-metadata.ts",
     "about/page.tsx",
     "fa/about/page.tsx",
+    "sitemap.ts",
+    "methodology/page.tsx",
+    "fa/methodology/page.tsx",
+    "scientific-quality/page.tsx",
+    "fa/scientific-quality/page.tsx",
     "hubs/page.tsx",
     "fa/hubs/page.tsx",
     "hubs/[slug]/page.tsx",
@@ -94,4 +99,28 @@ test("public metadata uses the non-www canonical production origin", () => {
 test("English hub collection advertises reciprocal Persian and English alternates", () => {
   const source = readFileSync(resolve(app, "hubs/page.tsx"), "utf8");
   assert.match(source, /languages:\s*\{\s*en:\s*["']\/hubs["'],\s*fa:\s*["']\/fa\/hubs["']\s*\}/);
+});
+
+
+test("methodology and scientific-quality pages publish reciprocal locale alternates", () => {
+  const pairs = [
+    ["methodology/page.tsx", "/methodology", "/fa/methodology"],
+    ["fa/methodology/page.tsx", "/methodology", "/fa/methodology"],
+    ["scientific-quality/page.tsx", "/scientific-quality", "/fa/scientific-quality"],
+    ["fa/scientific-quality/page.tsx", "/scientific-quality", "/fa/scientific-quality"],
+  ];
+  for (const [file, english, persian] of pairs) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.ok(source.includes(english), `Missing English alternate in ${file}`);
+    assert.ok(source.includes(persian), `Missing Persian alternate in ${file}`);
+  }
+});
+
+test("sitemap uses the canonical non-www origin and includes both public locale pages", () => {
+  const sitemap = readFileSync(resolve(app, "sitemap.ts"), "utf8");
+  assert.doesNotMatch(sitemap, /https:\/\/www\.bioaiflow\.ir/);
+  assert.match(sitemap, /https:\/\/bioaiflow\.ir/);
+  for (const route of ["/methodology", "/fa/methodology", "/scientific-quality", "/fa/scientific-quality"]) {
+    assert.ok(sitemap.includes(route), `Sitemap is missing ${route}`);
+  }
 });
