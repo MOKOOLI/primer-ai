@@ -41,19 +41,13 @@ def initialize_database_schema(
     if telemetry_initializer is None:
         from pharma_scheduler_telemetry import initialize_pharma_scheduler_telemetry_schema
         telemetry_initializer = initialize_pharma_scheduler_telemetry_schema
-    if egress is not None and workspace_initializer is None:
-        try:
+    if egress is not None and workspace_initializer is None and partner_initializer is None:
+        from pharma_module import register_workspace_routes
+        if register_workspace_routes is not None:
             from pharma_workspace import initialize_workspace_schema
-            workspace_initializer = initialize_workspace_schema
-        except Exception:
-            # Match the optional workspace-route import behavior in pharma_module.
-            workspace_initializer = None
-    if egress is not None and workspace_initializer is not None and partner_initializer is None:
-        try:
             from pharma_partner_access import initialize_partner_access_schema
+            workspace_initializer = initialize_workspace_schema
             partner_initializer = initialize_partner_access_schema
-        except Exception:
-            partner_initializer = None
 
     metadata.create_all(bind=engine, tables=list(base_tables))
     migration_runner(engine)
