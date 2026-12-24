@@ -124,7 +124,7 @@ submissions_table = sqlalchemy.Table(
     sqlalchemy.Column("feedback", sqlalchemy.String(4000), nullable=False, default=""),
     sqlalchemy.Column("grade", sqlalchemy.String(40), nullable=False, default=""),
     sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
-    sqlalchemy.Column("reviewed_at", sqlalchemy.DateTime),
+    sqlalchemy.Column("reviewed_at", sqlalchemy.DateTime(timezone=True)),
 )
 consent_events_table = sqlalchemy.Table(
     "consent_events", metadata,
