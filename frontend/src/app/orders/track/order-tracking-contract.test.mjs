@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const source = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
+
+test("tracking page has route-aware Persian and English presentation", () => {
+  assert.match(source, /usePathname\(\)/);
+  assert.match(source, /pathname === "\/fa\/orders\/track"/);
+  assert.match(source, /lang=\{locale\} dir=\{t\.direction\}/);
+  assert.match(source, /eyebrow: "پیگیری سفارش"/);
+  assert.match(source, /eyebrow: "ORDER TRACKING"/);
+});
+
+test("all known order states are localized and unknown states are not leaked", () => {
+  for (const status of [
+    "received", "under_review", "needs_information", "quoted",
+    "awaiting_payment", "paid", "in_progress", "quality_review",
+    "delivered", "completed", "cancelled",
+  ]) {
+    assert.match(source, new RegExp(status + ":"));
+  }
+  assert.match(source, /unknownStatus: "وضعیت در حال بررسی"/);
+  assert.match(source, /unknownStatus: "Status update pending"/);
+  assert.match(source, /\|\| t\.unknownStatus/);
+});
+
+test("tracking errors use locale-safe fallback copy", () => {
+  assert.match(source, /containsPersian = \/\[\\u0600-\\u06FF\]\//);
+  assert.match(source, /containsEnglish = \/\[A-Za-z\]\//);
+  assert.match(source, /untranslated \? t\.networkError/);
+});
+
+test("private token and no-store backend contract remain intact", () => {
+  assert.match(source, /get\("token"\)/);
+  assert.match(source, /encodeURIComponent\(value\)/);
+  assert.match(source, /cache: "no-store"/);
+  assert.match(source, /\/orders\/track\/\$\{encodeURIComponent\(value\)\}/);
+});
