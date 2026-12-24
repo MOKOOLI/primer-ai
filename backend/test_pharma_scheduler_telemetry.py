@@ -12,6 +12,7 @@ from pharma_scheduler_telemetry import (
     WorkflowHeartbeat,
     _workflow_health,
     register_pharma_workflow_heartbeat,
+    initialize_pharma_scheduler_telemetry_schema,
 )
 
 
@@ -58,6 +59,12 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
             self.router, database=self.database, metadata=self.metadata,
             engine=self.engine, require_admin=require_admin,
         )
+        self.assertNotIn(
+            "pharma_scheduler_workflow_heartbeats",
+            sqlalchemy.inspect(self.engine).get_table_names(),
+            "registering the router must not create database tables",
+        )
+        initialize_pharma_scheduler_telemetry_schema(self.engine, self.metadata)
         self.routes = {route.path: route.endpoint for route in self.router.routes}
         self.record = self.routes["/alerts/internal/scheduler/workflow-heartbeat"]
         self.status = self.routes["/alerts/internal/scheduler/workflow-status"]
