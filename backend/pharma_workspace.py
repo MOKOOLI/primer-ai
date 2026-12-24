@@ -30,7 +30,8 @@ from workspace_tools import (canonical_json, clean_sections, content_hash, gener
 log = logging.getLogger("primerai.workspace")
 
 
-def register_workspace_routes(router, *, database, metadata, engine, get_current_user, require, WRITERS, MANAGERS, egress):
+def define_workspace_tables(metadata):
+    """Register workspace tables without connecting or executing DDL."""
     S = sqlalchemy
     now_col = S.func.now()
 
@@ -73,7 +74,29 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
                         S.Column("confidentiality", S.String(24), nullable=False),
                         S.Column("uploaded_by", S.Integer, nullable=False),
                         S.Column("is_deleted", S.Boolean, nullable=False, server_default=S.false()), ts())
-    metadata.create_all(bind=engine, tables=[dossiers, versions, reviews, audit_t, challenges, submissions, actions, vault_files])
+    return {
+        "dossiers": dossiers, "versions": versions, "reviews": reviews,
+        "audit": audit_t, "challenges": challenges, "submissions": submissions,
+        "actions": actions, "vault_files": vault_files,
+    }
+
+
+def initialize_workspace_schema(engine, metadata):
+    """Create workspace tables during the explicit API startup lifecycle."""
+    tables = define_workspace_tables(metadata)
+    metadata.create_all(bind=engine, tables=list(tables.values()))
+
+
+def register_workspace_routes(router, *, database, metadata, engine, get_current_user, require, WRITERS, MANAGERS, egress):
+    tables = define_workspace_tables(metadata)
+    dossiers = tables["dossiers"]
+    versions = tables["versions"]
+    reviews = tables["reviews"]
+    audit_t = tables["audit"]
+    challenges = tables["challenges"]
+    submissions = tables["submissions"]
+    actions = tables["actions"]
+    vault_files = tables["vault_files"]
 
     # ------------------------------------------------------------- models
     class DossierCreate(BaseModel):
