@@ -95,17 +95,16 @@ test("public metadata uses the non-www canonical production origin", () => {
   ];
   for (const file of metadataFiles) {
     const source = readFileSync(resolve(app, file), "utf8");
-    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/,
+    assert.doesNotMatch(source, /https:\\/\\/www\\.bioaiflow\\.ir/,
       `Legacy www origin must not appear in ${file}`);
-    if (file === "partners/page.tsx" || file === "fa/partners/page.tsx") {
-      // These pages intentionally use relative canonical URLs; the root layout's
-      // metadataBase resolves them to the canonical non-www production origin.
-      assert.match(source, /canonical:\s*["']\/(?:fa\/)?partners["']/ ,
-        `Expected a locale-correct relative canonical URL in ${file}`);
-    } else {
-      assert.match(source, /https:\/\/bioaiflow\.ir/,
-        `Canonical production origin fallback must be explicit in ${file}`);
-    }
+  }
+
+  // The shared metadata base resolves relative canonical URLs across the app.
+  // Sitemap URLs are absolute and must independently use the same origin.
+  for (const file of ["primer-metadata.ts", "sitemap.ts"]) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.match(source, /https:\\/\\/bioaiflow\\.ir/,
+      `Canonical production origin fallback must be explicit in ${file}`);
   }
 });
 
