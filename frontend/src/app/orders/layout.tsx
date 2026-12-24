@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
+
 export const metadata: Metadata = {
   title: "Bioinformatics & Research Analysis Services | BioAIFlow",
   description:
@@ -11,7 +13,7 @@ export const metadata: Metadata = {
     title: "Bioinformatics & Research Analysis Services | BioAIFlow",
     description:
       "Explore computational biology, genomics, gene-expression, CRISPR, molecular modelling and biostatistics support for research projects.",
-    url: "https://www.bioaiflow.ir/orders",
+    url: `${SITE_URL}/orders`,
   },
 };
 export default function OrdersLayout({ children }: { children: React.ReactNode }) {
