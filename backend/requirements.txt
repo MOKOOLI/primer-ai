@@ -2,6 +2,7 @@ fastapi
 uvicorn
 databases
 sqlalchemy
+alembic>=1.13,<2
 asyncpg
 psycopg[binary]
 python-dotenv
