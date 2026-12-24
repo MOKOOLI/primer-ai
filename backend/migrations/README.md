@@ -22,6 +22,14 @@ unique constraints, server defaults, timezone-aware timestamps, and all
 optional Pharma/workspace tables. Do not run `alembic upgrade head` against
 an existing application database as a way to adopt the baseline.
 
+## Remote database guard
+
+Alembic refuses to connect to a non-local database unless
+`ALEMBIC_ALLOW_REMOTE_DATABASE=1` is explicitly set in the command environment.
+This guard applies to both online and offline Alembic commands. Set it only
+after verifying the exact target and completing the approval/release checks;
+it is not a substitute for backup, staging validation, or explicit approval.
+
 ## Existing database adoption (future, approval-gated)
 
 1. Take and verify a restorable database backup/snapshot.
