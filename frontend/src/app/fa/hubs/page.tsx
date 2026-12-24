@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { hubs } from "../../hubs/hub-data";
 
-const SITE_URL=(process.env.NEXT_PUBLIC_SITE_URL||"https://www.bioaiflow.ir").replace(/\/$/,"");
+const SITE_URL=(process.env.NEXT_PUBLIC_SITE_URL||"https://bioaiflow.ir").replace(/\/$/,"");
 export const metadata:Metadata={title:"هاب‌های تخصصی | BioAIFlow",description:"شش هاب تخصصی BioAIFlow برای بیوانفورماتیک، زیست‌شناسی مولکولی، هوشمندی دارویی، توسعه پژوهش، آموزش و همکاری.",alternates:{canonical:"/fa/hubs",languages:{fa:"/fa/hubs",en:"/hubs"}},openGraph:{type:"website",url:`${SITE_URL}/fa/hubs`,title:"هاب‌های تخصصی | BioAIFlow",description:"شش مسیر تخصصی در زیست‌بوم BioAIFlow."}};
 const fa:Record<string,{title:string;eyebrow:string;summary:string;audience:string}> = {
  bioinformatics:{title:"هاب بیوانفورماتیک",eyebrow:"زیست‌شناسی محاسباتی",summary:"از فهرست ژن‌ها و داده‌های اُمیکس عمومی به شواهد زیستی قابل‌تفسیر و رهگیری‌پذیر برسید.",audience:"متخصصان بیوانفورماتیک، پژوهشگران و تیم‌های علوم زیستی"},
