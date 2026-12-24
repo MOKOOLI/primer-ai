@@ -12,10 +12,18 @@ from db_schema import core, pharma, rnaseq, research
 
 metadata = sa.MetaData()
 
-# Copy the stable Core declarations without mutating the application's runtime
-# metadata object.
-for _table in core.metadata.sorted_tables:
-    _table.to_metadata(metadata)
+# Copy only the stable Core table set. Keeping this list explicit prevents
+# unrelated tables registered on core.metadata by other import paths from
+# being duplicated into the aggregate registry.
+CORE_TABLE_NAMES = (
+    "users", "saved_primers", "saved_primers_v2",
+    "experimental_feedback_v2", "bioinformatics_projects_v1",
+    "auth_tokens", "google_identities", "classrooms",
+    "classroom_members", "classroom_assignments",
+    "classroom_submissions", "consent_events", "background_jobs",
+)
+for _name in CORE_TABLE_NAMES:
+    core.metadata.tables[_name].to_metadata(metadata)
 
 research.define_research_core_tables(metadata)
 pharma.define_pharma_tables(metadata)
