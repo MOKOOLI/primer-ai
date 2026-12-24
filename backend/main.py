@@ -56,7 +56,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from pharma_module import create_pharma_router
+from pharma_module import create_pharma_router, register_workspace_routes
 from database_startup import initialize_database_schema
 from orders_module import create_orders_router
 from bio_project_store import serialize_dossier, decode_dossier
@@ -202,7 +202,7 @@ async def lifespan(_: FastAPI):
     global QUEUE_THREAD
     # All schema DDL and compatibility migrations run in the explicit startup lifecycle,
     # not while importing this module or constructing route factories.
-    initialize_database_schema(engine, metadata, base_schema_tables, egress=egress)
+    initialize_database_schema(engine, metadata, base_schema_tables, egress=egress, enable_workspace=bool(register_workspace_routes is not None and egress is not None))
     await database.connect()
     # A job left running by a crashed single-worker deployment is safely re-queued.
     with engine.begin() as conn:
