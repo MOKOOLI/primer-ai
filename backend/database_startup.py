@@ -19,6 +19,7 @@ def initialize_database_schema(
     alerts_initializer=None,
     workspace_initializer=None,
     partner_initializer=None,
+    enable_workspace: bool = False,
 ) -> None:
     """Initialize schemas in the same order used by the legacy startup path.
 
@@ -41,12 +42,12 @@ def initialize_database_schema(
     if telemetry_initializer is None:
         from pharma_scheduler_telemetry import initialize_pharma_scheduler_telemetry_schema
         telemetry_initializer = initialize_pharma_scheduler_telemetry_schema
-    if egress is not None and workspace_initializer is None and partner_initializer is None:
-        from pharma_module import register_workspace_routes
-        if register_workspace_routes is not None:
+    if enable_workspace and egress is not None:
+        if workspace_initializer is None:
             from pharma_workspace import initialize_workspace_schema
-            from pharma_partner_access import initialize_partner_access_schema
             workspace_initializer = initialize_workspace_schema
+        if partner_initializer is None:
+            from pharma_partner_access import initialize_partner_access_schema
             partner_initializer = initialize_partner_access_schema
 
     metadata.create_all(bind=engine, tables=list(base_tables))
