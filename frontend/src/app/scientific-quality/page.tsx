@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { ResearchPageShell, SectionHeading, GlassCard, Metric } from "../components/ResearchPageShell";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
 export const metadata: Metadata = {
   title: "Scientific Quality Center | BioAIFlow",
   description: "Tool-level validation evidence, scientific limitations, provenance and reproducibility for computational biology.",
-  alternates: { canonical: "/scientific-quality" },
+  alternates: { canonical: "/scientific-quality", languages: { en: "/scientific-quality", fa: "/fa/scientific-quality" } },
   openGraph: {
     type: "website",
     url: `${SITE_URL}/scientific-quality`,
