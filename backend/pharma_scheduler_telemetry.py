@@ -81,6 +81,9 @@ class WorkflowHeartbeat(BaseModel):
 
 def define_pharma_scheduler_heartbeat_table(metadata):
     """Register the scheduler heartbeat table without executing DDL."""
+    existing = metadata.tables.get("pharma_scheduler_workflow_heartbeats")
+    if existing is not None:
+        return existing
     table = sqlalchemy.Table(
         "pharma_scheduler_workflow_heartbeats", metadata,
         sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
