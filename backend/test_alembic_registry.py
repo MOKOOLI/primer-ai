@@ -97,6 +97,23 @@ class AlembicRegistryTests(unittest.TestCase):
             ):
                 self.assertIn(table_name, source)
 
+    def test_remote_database_requires_explicit_opt_in(self):
+        import os
+        from unittest.mock import patch
+
+        from alembic import command
+        from alembic.config import Config
+
+        root = Path(__file__).parent
+        config = Config(str(root / "alembic.ini"))
+        remote_url = "postgresql://user:password@example.neon.tech/bioaiflow"
+        with patch.dict(os.environ, {
+            "DATABASE_URL": remote_url,
+            "ALEMBIC_ALLOW_REMOTE_DATABASE": "",
+        }):
+            with self.assertRaisesRegex(RuntimeError, "Refusing remote database access"):
+                command.current(config)
+
     def test_alembic_config_and_template_are_present(self):
         from alembic.config import Config
         from alembic.script import ScriptDirectory
