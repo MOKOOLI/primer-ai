@@ -400,7 +400,7 @@ export default function ResearchOrdersPage() {
             <span className="inline-flex items-center gap-2 rounded-full border border-teal-300/25 bg-teal-300/10 px-3 py-2 text-[10px] font-extrabold tracking-[.18em] text-teal-200"><span className="h-1.5 w-1.5 rounded-full bg-teal-300"/> {isPharmaRequest?t.pharmaBadge:isResearchValidationRequest?t.validationBadge:t.researchBadge}</span>
             <h1 className="mt-5 max-w-3xl text-3xl font-black leading-[1.5] sm:text-5xl">{isPharmaRequest?<>{t.pharmaTitle} <span className="text-teal-300">{t.pharmaAccent}</span></>:isResearchValidationRequest?<>{t.validationTitle} <span className="text-teal-300">{t.validationAccent}</span></>:<>{t.generalTitle} <span className="text-teal-300">{t.generalAccent}</span></>}</h1>
             <p className="mt-4 max-w-2xl text-sm leading-8 text-slate-300 sm:text-base">{isPharmaRequest?t.pharmaIntro:isResearchValidationRequest?t.validationIntro:t.generalIntro}</p>
-            <div className="mt-7 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-300">{(isPharmaRequest?["Drug target assessment","MoA analysis","Clinical evidence","Regulatory monitoring","Competitive intelligence"]:isResearchValidationRequest?["Study design","Sample size","Biostatistics","Method validation","Reproducibility","Publication readiness"]:["Biostatistics","Gene expression","CRISPR","Molecular docking","Multi-omics","RNA-seq"]).map(x=><span key={x} dir="ltr" className="rounded-full border border-white/10 bg-white/5 px-3 py-2">{x}</span>)}</div>
+            <div className="mt-7 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-300">{(isPharmaRequest?(isEnglish?["Drug target assessment","MoA analysis","Clinical evidence","Regulatory monitoring","Competitive intelligence"]:["ارزیابی اهداف دارویی","تحلیل مکانیسم اثر","شواهد بالینی","پایش رگولاتوری","هوشمندی رقابتی"]):isResearchValidationRequest?(isEnglish?["Study design","Sample size","Biostatistics","Method validation","Reproducibility","Publication readiness"]:["طراحی مطالعه","حجم نمونه","آمار زیستی","اعتبارسنجی روش","تکرارپذیری","آمادگی انتشار"]):(isEnglish?["Biostatistics","Gene expression","CRISPR","Molecular docking","Multi-omics","RNA-seq"]:["آمار زیستی","بیان ژن","CRISPR","داکینگ مولکولی","چنداُمیکس","RNA-seq"])).map(x=><span key={x} dir={isEnglish?"ltr":"rtl"} className="rounded-full border border-white/10 bg-white/5 px-3 py-2">{x}</span>)}</div>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/[.06] p-5 backdrop-blur">
             <div className="flex items-center justify-between text-xs"><span className="font-bold text-slate-200">{t.progress}</span><b className="text-teal-300">{Math.round(progress)}{isEnglish?"%":"٪"}</b></div>
@@ -420,7 +420,7 @@ export default function ResearchOrdersPage() {
             {["#services","#project","#deliverables","#review"].map((href,i)=>{const n=String(i+1).padStart(2,"0");const title=t.stages[i];return <a key={href} href={href} className="flex items-center gap-2 rounded-xl px-3 py-3 text-xs font-bold text-slate-600 transition hover:bg-teal-50 hover:text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-[10px] font-black text-teal-800">{n}</span><span>{title}</span></a>})}
           </nav>
           <section id="services" className="scroll-mt-24 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
-            <div className="flex flex-wrap items-end justify-between gap-3"><div><span className="text-[10px] font-black tracking-[.18em] text-teal-700">01 / SELECT SERVICES</span><h2 className="mt-2 text-2xl font-black">{t.title}</h2><p className="mt-2 text-xs leading-6 text-slate-500">{isEnglish?"Expand a category, select services or search for an analysis.":"دسته‌ها را باز کن، خدمت‌ها را انتخاب کن یا نام تحلیل را جست‌وجو کن."}</p></div><span className="rounded-full bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800">{services.length} {t.count}</span></div>
+            <div className="flex flex-wrap items-end justify-between gap-3"><div><span className="text-[10px] font-black tracking-[.18em] text-teal-700">{isEnglish?"01 / SELECT SERVICES":"۰۱ / انتخاب خدمات"}</span><h2 className="mt-2 text-2xl font-black">{t.title}</h2><p className="mt-2 text-xs leading-6 text-slate-500">{isEnglish?"Expand a category, select services or search for an analysis.":"دسته‌ها را باز کن، خدمت‌ها را انتخاب کن یا نام تحلیل را جست‌وجو کن."}</p></div><span className="rounded-full bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800">{services.length} {t.count}</span></div>
             <div className="relative mt-5"><input aria-label={t.search} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.searchPlaceholder} className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-12 py-4 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-500/10"/><span className="absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">⌕</span><span className="absolute left-4 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">{visibleGroups.reduce((n,g)=>n+g.items.length,0)} {t.results}</span></div>
             <div className="mt-5 space-y-3">
               {visibleGroups.map((g)=>{const chosen=services.filter(x=>g.items.includes(x));const expanded=!!search||openGroups.includes(g.id)||(isPharmaRequest&&g.id==="pharma")||(isResearchValidationRequest&&["design","statistics","publication"].includes(g.id));return <article key={g.id} className={"overflow-hidden rounded-2xl border transition "+(chosen.length?"border-teal-300 bg-teal-50/30":"border-slate-200 bg-white hover:border-slate-300")}>
@@ -437,7 +437,7 @@ export default function ResearchOrdersPage() {
           </section>
 
           <section id="project" className="scroll-mt-24 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
-            <span className="text-[10px] font-black tracking-[.18em] text-teal-700">02 / PROJECT BRIEF</span><h2 className="mt-2 text-2xl font-black">{t.project}</h2><p className="mt-2 text-xs leading-6 text-slate-500">{t.projectIntro}</p>
+            <span className="text-[10px] font-black tracking-[.18em] text-teal-700">{isEnglish?"02 / PROJECT BRIEF":"۰۲ / مشخصات پروژه"}</span><h2 className="mt-2 text-2xl font-black">{t.project}</h2><p className="mt-2 text-xs leading-6 text-slate-500">{t.projectIntro}</p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>{t.name}<input required minLength={2} maxLength={120} className={inputClass} value={form.full_name} onChange={e=>field("full_name",e.target.value)} placeholder={t.namePlaceholder}/></label>
               <label className={labelClass}>{t.email}<input required type="email" maxLength={254} className={inputClass} value={form.email} onChange={e=>field("email",e.target.value)} placeholder="name@example.com" dir="ltr"/></label>
@@ -463,7 +463,7 @@ export default function ResearchOrdersPage() {
           </section>
 
           <section id="deliverables" className="scroll-mt-24 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
-            <span className="text-[10px] font-black tracking-[.18em] text-teal-700">03 / DELIVERABLES</span><h2 className="mt-2 text-2xl font-black">{t.deliverables}</h2><p className="mt-2 text-xs text-slate-500">{t.deliverablesIntro}</p>
+            <span className="text-[10px] font-black tracking-[.18em] text-teal-700">{isEnglish?"03 / DELIVERABLES":"۰۳ / خروجی‌ها"}</span><h2 className="mt-2 text-2xl font-black">{t.deliverables}</h2><p className="mt-2 text-xs text-slate-500">{t.deliverablesIntro}</p>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">{deliverables.map(item=><label key={item} className={"flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-xs transition "+(selectedDeliverables.includes(item)?"border-teal-300 bg-teal-50":"border-slate-200 hover:border-slate-300")}><input type="checkbox" checked={selectedDeliverables.includes(item)} onChange={()=>toggleDeliverable(item)} className="h-4 w-4 accent-teal-700"/>{displayService(item)}</label>)}</div>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>{t.deadline}<select className={inputClass} value={form.deadline} onChange={e=>field("deadline",e.target.value)}><option value="flexible">{isEnglish?"Flexible / negotiable":"شناور / قابل مذاکره"}</option><option value="1_week">{isEnglish?"Within one week":"حداکثر یک هفته"}</option><option value="2_weeks">{isEnglish?"Within two weeks":"حداکثر دو هفته"}</option><option value="1_month">{isEnglish?"Within one month":"حداکثر یک ماه"}</option><option value="urgent">{isEnglish?"Urgent; subject to review":"فوری؛ نیازمند بررسی"}</option></select></label>
@@ -473,7 +473,7 @@ export default function ResearchOrdersPage() {
           </section>
 
           <section id="review" className="scroll-mt-24 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
-            <span className="text-[10px] font-black tracking-[.18em] text-teal-700">04 / REVIEW & SUBMIT</span><h2 className="mt-2 text-2xl font-black">{t.review}</h2>
+            <span className="text-[10px] font-black tracking-[.18em] text-teal-700">{isEnglish?"04 / REVIEW & SUBMIT":"۰۴ / بازبینی و ثبت"}</span><h2 className="mt-2 text-2xl font-black">{t.review}</h2>
             <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-7 text-amber-950"><b>{t.privacy}</b> {t.privacyText}</div>
             <label className="mt-5 flex cursor-pointer items-start gap-3 text-xs leading-7 text-slate-600"><input type="checkbox" checked={form.consent} onChange={e=>field("consent",e.target.checked)} className="mt-2 h-4 w-4 accent-teal-700"/><span>{t.consent}</span></label>
             <div className="hidden" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" value={form.website} onChange={e=>field("website",e.target.value)}/></label></div>
@@ -485,7 +485,7 @@ export default function ResearchOrdersPage() {
 
         <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
           <div className="rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-sm">
-            <span className="text-[10px] font-black tracking-[.16em] text-teal-700">YOUR REQUEST</span><h3 className="mt-2 text-lg font-black">{t.summaryTitle}</h3>
+            <span className="text-[10px] font-black tracking-[.16em] text-teal-700">{isEnglish?"YOUR REQUEST":"خلاصه درخواست"}</span><h3 className="mt-2 text-lg font-black">{t.summaryTitle}</h3>
             <div className="mt-5 flex items-center justify-between text-xs"><span className="text-slate-500">{t.groups}</span><b>{selectedGroups.length}</b></div>
             <div className="mt-2 flex items-center justify-between text-xs"><span className="text-slate-500">{t.services}</span><b className="text-teal-700">{services.length}</b></div>
             <div className="mt-2 flex items-center justify-between text-xs"><span className="text-slate-500">{t.outputs}</span><b>{selectedDeliverables.length}</b></div>
@@ -498,7 +498,7 @@ export default function ResearchOrdersPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-5"><b className="text-xs">{t.consult}</b><p className="mt-2 text-[11px] leading-6 text-slate-500">{t.consultText}</p><Link href={isEnglish?"/about":"/fa/about"} className="mt-3 inline-flex text-xs font-bold text-teal-700 hover:underline">{t.contact}</Link></div>
         </aside>
       </div>
-      <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6 text-[10px] text-slate-400"><span>BioAIFlow · Research & Computational Biology</span><Link href={isEnglish?"/privacy":"/fa/privacy"} className="font-bold text-teal-800 underline">{t.privacyLink}</Link></footer>
+      <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6 text-[10px] text-slate-400"><span>{isEnglish?"BioAIFlow · Research & Computational Biology":"BioAIFlow · پژوهش و زیست‌شناسی محاسباتی"}</span><Link href={isEnglish?"/privacy":"/fa/privacy"} className="font-bold text-teal-800 underline">{t.privacyLink}</Link></footer>
     </div>
   </main>;
 }
