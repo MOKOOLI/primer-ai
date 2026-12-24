@@ -88,26 +88,34 @@ export default function OrderTrackingPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
     const value = new URLSearchParams(window.location.search).get("token") || "";
     if (!value) {
-      setError(t.invalid);
-      setLoading(false);
-      return;
+      queueMicrotask(() => {
+        if (!active) return;
+        setError(t.invalid);
+        setLoading(false);
+      });
+      return () => { active = false; };
     }
     fetch(`${API}/orders/track/${encodeURIComponent(value)}`, { cache: "no-store" })
       .then(async response => {
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : t.fetchError);
-        setData(payload as Tracking);
+        if (active) setData(payload as Tracking);
       })
       .catch(reason => {
+        if (!active) return;
         const message = reason instanceof Error ? reason.message : "";
         const containsPersian = /[\u0600-\u06FF]/.test(message);
         const containsEnglish = /[A-Za-z]/.test(message);
         const untranslated = isPersian ? containsEnglish && !containsPersian : containsPersian;
         setError(!message || untranslated ? t.networkError : message);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
   }, [isPersian, t.invalid, t.fetchError, t.networkError]);
 
   const currentIndex = data ? statusSteps.indexOf(data.status as OrderStatus) : -1;
