@@ -36,5 +36,7 @@ test("private token and no-store backend contract remain intact", () => {
   assert.match(source, /get\("token"\)/);
   assert.match(source, /encodeURIComponent\(value\)/);
   assert.match(source, /cache: "no-store"/);
+  assert.match(source, /queueMicrotask\(\(\) =>/);
+  assert.match(source, /return \(\) => \{ active = false; \}/);
   assert.match(source, /\/orders\/track\/\$\{encodeURIComponent\(value\)\}/);
 });
