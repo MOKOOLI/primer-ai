@@ -45,10 +45,10 @@ const englishLayout = readFileSync(new URL("./layout.tsx", import.meta.url), "ut
 const persianLayout = readFileSync(new URL("../../fa/orders/track/layout.tsx", import.meta.url), "utf8");
 
 test("private tracking routes are noindex and expose reciprocal locale alternates", () => {
+  assert.match(englishLayout, /canonical: "\/orders\/track"/);
+  assert.match(persianLayout, /canonical: "\/fa\/orders\/track"/);
   for (const layout of [englishLayout, persianLayout]) {
     assert.match(layout, /index: false, follow: false/);
-    assert.match(layout, /canonical: "\/orders\/track"/);
-    assert.match(layout, /canonical: "\/fa\/orders\/track"/);
     assert.match(layout, /languages: \{ en: "\/orders\/track", fa: "\/fa\/orders\/track", "x-default": "\/orders\/track" \}/);
   }
 });
