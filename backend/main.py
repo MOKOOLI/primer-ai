@@ -57,6 +57,8 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from pharma_module import create_pharma_router
+from pharma_db import initialize_pharma_schema
+from database_startup import initialize_database_schema
 from orders_module import create_orders_router
 from bio_project_store import serialize_dossier, decode_dossier
 from research_core import define_research_core_tables, create_research_core_router
@@ -172,17 +174,13 @@ from db_schema.core import (
 
 # Persistent Research Core tables share the existing account-scoped project database.
 research_core_tables = define_research_core_tables(metadata)
+# Capture core + Research Core tables before optional subsystem schemas are registered.
+base_schema_tables = tuple(metadata.tables.values())
 
 engine = sqlalchemy.create_engine(
     DATABASE_URL,
     connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
 )
-metadata.create_all(engine)
-from schema_migrations import run_schema_migrations
-run_schema_migrations(engine)
-# Additive, versioned RNA-seq job metadata tables; no FASTQ/object storage is created.
-from rnaseq_job_store import initialize_job_store
-initialize_job_store(engine)
 
 # =====================================================================
 # App, rate limiting, CORS
@@ -203,6 +201,9 @@ QUEUE_THREAD = None
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global QUEUE_THREAD
+    # All schema DDL and compatibility migrations run in the explicit startup lifecycle,
+    # not while importing this module or constructing route factories.
+    initialize_database_schema(engine, metadata, base_schema_tables, egress=egress)
     await database.connect()
     # A job left running by a crashed single-worker deployment is safely re-queued.
     with engine.begin() as conn:
