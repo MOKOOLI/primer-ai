@@ -61,7 +61,7 @@ const copy = {
     cancelled: "This request has been cancelled.", quote: "Technical and financial proposal",
     expires: "Proposal valid until", paid: "Payment for this order has been confirmed.",
     private: "This is a private link. Share it only with people authorized to view this order. The link is valid until",
-    toman: "IRR", locale: "en-US", direction: "ltr",
+    toman: "Toman", locale: "en-US", direction: "ltr",
   },
 } as const;
 
