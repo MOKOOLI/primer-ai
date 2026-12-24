@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import AboutUs from "../AboutUs";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
 const title = "About BioAIFlow | Pharmaceutical Research Intelligence";
 const description = "Learn how BioAIFlow connects scientific evidence, biological data and computational workflows to support pharmaceutical research and development.";
 
