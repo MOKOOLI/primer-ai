@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const directory = dirname(fileURLToPath(import.meta.url));
+const source = readFileSync(resolve(directory, "page.tsx"), "utf8");
+
+function quotedValues(block) {
+  return [...block.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+}
+
+test("every service and deliverable has an English display label", () => {
+  const groupsBlock = source.slice(source.indexOf("const groups ="), source.indexOf("const deliverables ="));
+  const serviceBlocks = [...groupsBlock.matchAll(/items:\s*\[([\s\S]*?)\]\s*\}/g)];
+  assert.equal(serviceBlocks.length, 10, "Expected all ten service groups");
+
+  const services = [...new Set(serviceBlocks.flatMap((match) => quotedValues(match[1])))];
+  const deliverablesBlock = source.slice(source.indexOf("const deliverables ="), source.indexOf("const inputClass ="));
+  const deliverables = quotedValues(deliverablesBlock.slice(deliverablesBlock.indexOf("["), deliverablesBlock.indexOf("];")));
+  const labelsBlock = source.slice(source.indexOf("const serviceEnglish"), source.indexOf("const initialForm"));
+  const labels = new Set([...labelsBlock.matchAll(/^\s*"([^"]+)":/gm)].map((match) => match[1]));
+
+  for (const item of [...services, ...deliverables]) {
+    assert.ok(labels.has(item), `Missing English label for canonical catalogue value: ${item}`);
+  }
+  assert.equal(services.length, 101, "Catalogue size changed; review translations and update this contract");
+  assert.equal(deliverables.length, 9, "Deliverable catalogue size changed; review translations and update this contract");
+});
+
+test("locale and direction are derived from the route", () => {
+  assert.match(source, /const pathname = usePathname\(\)/);
+  assert.match(source, /const isEnglish = !pathname\.startsWith\("\/fa"\)/);
+  assert.match(source, /lang=\{isEnglish\?"en":"fa"\} dir=\{isEnglish\?"ltr":"rtl"\}/);
+  assert.match(source, /sector=pharma/);
+  assert.match(source, /sector=research-validation/);
+});
+
+test("English display labels do not replace canonical service and deliverable payload values", () => {
+  assert.match(source, /const displayService = \(item:string\) => isEnglish \? serviceEnglish\[item\] \|\| item : item/);
+  assert.match(source, /const next = services\.includes\(item\) \? services\.filter\(x=>x!==item\) : \[\.\.\.services,item\]/);
+  assert.match(source, /service_groups:selectedGroups,services,deliverables:selectedDeliverables/);
+  assert.match(source, /<option key=\{x\} value=\{x\}>/);
+});
+
+test("localized success tracking links retain the private token and locale route", () => {
+  assert.match(source, /isEnglish\?"\/orders\/track":"\/fa\/orders\/track"/);
+  assert.match(source, /token=\$\{encodeURIComponent\(data\.tracking_token\)\}/);
+});
+
+test("order submission safeguards and field limits remain in place", () => {
+  assert.match(source, /if\(!form\.consent\)/);
+  assert.match(source, /form\.website/);
+  assert.match(source, /autoComplete="off"/);
+  assert.match(source, /type="email" maxLength=\{254\}/);
+  assert.match(source, /required minLength=\{30\} maxLength=\{6000\}/);
+  assert.match(source, /maxLength=\{3000\}/);
+  assert.match(source, /type="url" maxLength=\{1000\}/);
+  assert.match(source, /t\.privacyWarning|t\.pharmaWarning/);
+});
