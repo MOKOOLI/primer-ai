@@ -74,6 +74,11 @@ class PharmaSchedulerEndToEndTests(unittest.IsolatedAsyncioTestCase):
             get_current_user=lambda: {"id": 71001},
             require_admin=require_admin,
         )
+        self.assertEqual(
+            sqlalchemy.inspect(self.engine).get_table_names(),
+            [],
+            "registering safety routes must not create database tables",
+        )
         initialize_alert_schema(self.engine, self.metadata)
         self.routes = {
             route.path: route.endpoint
