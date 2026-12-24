@@ -142,7 +142,7 @@ export default function OrderTrackingPage() {
             <h3 className="font-black text-[#102b3b]">{t.progress}</h3>
             <ol className="mt-5 space-y-4">
               {statusSteps.map((step, index) => {
-                const done = currentIndex >= index || data.status === "cancelled";
+                const done = currentIndex >= index;
                 return <li key={step} className="flex items-center gap-3">
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black ${done ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-400"}`}>{done ? "✓" : index + 1}</span>
                   <span className={`text-sm ${data.status === step ? "font-black text-teal-900" : done ? "text-slate-700" : "text-slate-400"}`}>{statusLabels[locale][step]}</span>
