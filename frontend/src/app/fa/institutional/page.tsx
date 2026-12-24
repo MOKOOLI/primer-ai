@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
+
 export const metadata: Metadata = {
   title: "پژوهش سازمانی و همکاری علمی | BioAIFlow",
   description: "همکاری پژوهشی ساختاریافته برای دانشگاه‌ها، آزمایشگاه‌ها و تیم‌های تحقیق‌وتوسعه زیست‌فناوری و دارویی.",
-  alternates: { canonical: "/fa/institutional" },
-  openGraph: { type: "website", url: "https://www.bioaiflow.ir/fa/institutional", title: "پژوهش سازمانی و همکاری علمی | BioAIFlow", description: "تعریف دامنه، مسئولیت‌ها و تحویل‌دادنی‌های پژوهش سازمانی." },
+  alternates: { canonical: "/fa/institutional", languages: { en: "/institutional", fa: "/fa/institutional" } },
+  openGraph: { type: "website", url: `${SITE_URL}/fa/institutional`, title: "پژوهش سازمانی و همکاری علمی | BioAIFlow", description: "تعریف دامنه، مسئولیت‌ها و تحویل‌دادنی‌های پژوهش سازمانی." },
 };
 
 const features = [
