@@ -13,7 +13,8 @@
     "test:scientific-validation": "node --test src/app/scientific-quality/scientific-validation-register.test.mjs",
     "test:scientific-routes": "node --test src/app/scientific-quality/scientific-tool-route-register.test.mjs",
     "test:evidence-export": "node --test src/app/research/evidence-review/evidence-review-export.test.mjs",
-    "test:persian-routes": "node --test src/app/persian-route-parity.test.mjs"
+    "test:persian-routes": "node --test src/app/persian-route-parity.test.mjs",
+    "test:orders-i18n": "node --test src/app/orders/order-form-contract.test.mjs"
   },
   "dependencies": {
     "next": "16.4.5",
