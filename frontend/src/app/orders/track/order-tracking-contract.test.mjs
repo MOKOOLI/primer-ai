@@ -49,6 +49,7 @@ test("private tracking routes are noindex and expose reciprocal locale alternate
   assert.match(persianLayout, /canonical: "\/fa\/orders\/track"/);
   for (const layout of [englishLayout, persianLayout]) {
     assert.match(layout, /index: false, follow: false/);
+    assert.match(layout, /referrer: "no-referrer"/);
     assert.match(layout, /languages: \{ en: "\/orders\/track", fa: "\/fa\/orders\/track", "x-default": "\/orders\/track" \}/);
   }
 });
