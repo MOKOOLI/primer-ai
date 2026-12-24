@@ -49,6 +49,43 @@ class DatabaseStartupTests(unittest.TestCase):
         self.assertIs(events[-1][1], engine)
         self.assertIs(events[-1][2], metadata)
 
+    def test_sqlite_schema_initialization_creates_all_subsystem_tables(self):
+        import sqlalchemy
+        from db_schema import core, research
+
+        research.define_research_core_tables(core.metadata)
+        base_names = {
+            "users", "saved_primers", "saved_primers_v2",
+            "experimental_feedback_v2", "bioinformatics_projects_v1",
+            "auth_tokens", "google_identities", "classrooms",
+            "classroom_members", "classroom_assignments",
+            "classroom_submissions", "consent_events", "background_jobs",
+            "research_artifacts_v1", "research_artifact_versions_v1",
+            "research_lineage_edges_v1", "research_project_lifecycle_v1",
+            "research_audit_events_v1", "research_review_cycles_v1",
+            "research_review_events_v1", "research_project_milestones_v1",
+            "research_project_tasks_v1", "research_project_claims_v1",
+            "research_claim_evidence_v1", "research_quality_deviations_v1",
+        }
+        base_tables = tuple(core.metadata.tables[name] for name in sorted(base_names))
+        engine = sqlalchemy.create_engine("sqlite://")
+        try:
+            self.assertEqual(sqlalchemy.inspect(engine).get_table_names(), [])
+            from database_startup import initialize_database_schema
+            initialize_database_schema(engine, core.metadata, base_tables)
+            created = set(sqlalchemy.inspect(engine).get_table_names())
+            self.assertTrue(base_names.issubset(created))
+            self.assertTrue({
+                "rnaseq_jobs_v1", "rnaseq_job_attempts_v1",
+                "rnaseq_job_events_v1", "rnaseq_job_uploads_v1",
+                "pharma_organizations", "pharma_organization_members",
+                "pharma_projects_v2", "pharma_library_items_v1",
+                "pharma_source_cache", "pharma_access_requests_v1",
+                "pharma_scheduler_workflow_heartbeats", "schema_migrations",
+            }.issubset(created))
+        finally:
+            engine.dispose()
+
     def test_import_does_not_construct_engine_or_run_ddl(self):
         script = """
 import sqlalchemy
