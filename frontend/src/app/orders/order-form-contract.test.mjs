@@ -86,3 +86,19 @@ test("success and network-error fallbacks follow the active locale", () => {
   assert.match(source, /untranslatedEnglishError=!isEnglish/);
   assert.match(source, /!message\|\|untranslatedEnglishError\?t\.networkError:message/);
 });
+
+test("pharma organization metadata is localized without changing canonical option values", () => {
+  assert.match(source, /function buildPharmaNotes\(\)/);
+  assert.match(source, /Additional organizational request details:/);
+  assert.match(source, /اطلاعات تکمیلی درخواست سازمانی:/);
+  assert.match(source, /Research & Development \(R&D\)/);
+  assert.match(source, /تحقیق‌وتوسعه \(R&D\)/);
+  assert.match(source, /Required before sharing details/);
+  assert.match(source, /پیش از تبادل جزئیات لازم است/);
+  assert.match(source, /Confidential; only after NDA and secure-channel approval/);
+  assert.match(source, /اطلاعات محرمانه؛ فقط پس از NDA و تأیید مسیر امن/);
+  assert.match(source, /additional_notes:buildPharmaNotes\(\)/);
+  assert.match(source, /value="confidential_pending_nda"/);
+  assert.match(source, /value="required_before_details"/);
+  assert.match(source, /value="purchase_order"/);
+});
