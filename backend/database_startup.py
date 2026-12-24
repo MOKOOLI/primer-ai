@@ -19,6 +19,7 @@ def initialize_database_schema(
     alerts_initializer=None,
     workspace_initializer=None,
     partner_initializer=None,
+    orders_initializer=None,
     enable_workspace: bool = False,
 ) -> None:
     """Initialize schemas in the same order used by the legacy startup path.
@@ -36,6 +37,9 @@ def initialize_database_schema(
     if pharma_initializer is None:
         from pharma_db import initialize_pharma_schema
         pharma_initializer = initialize_pharma_schema
+    if orders_initializer is None:
+        from orders_module import initialize_orders_schema
+        orders_initializer = initialize_orders_schema
     if alerts_initializer is None:
         from pharma_alerts import initialize_alert_schema
         alerts_initializer = initialize_alert_schema
@@ -62,3 +66,4 @@ def initialize_database_schema(
         workspace_initializer(engine, metadata)
         if partner_initializer is not None:
             partner_initializer(engine, metadata)
+    orders_initializer(engine, metadata)
