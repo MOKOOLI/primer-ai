@@ -34,7 +34,8 @@ const statusLabels = {
   },
 } satisfies Record<"fa" | "en", Record<string, string>>;
 
-const statusSteps = ["received", "under_review", "quoted", "paid", "in_progress", "quality_review", "delivered", "completed"];
+type OrderStatus = keyof typeof statusLabels.en;
+const statusSteps: OrderStatus[] = ["received", "under_review", "quoted", "paid", "in_progress", "quality_review", "delivered", "completed"];
 
 const copy = {
   fa: {
@@ -101,7 +102,7 @@ export default function OrderTrackingPage() {
       .finally(() => setLoading(false));
   }, [t.invalid, t.fetchError, t.networkError]);
 
-  const currentIndex = data ? statusSteps.indexOf(data.status) : -1;
+  const currentIndex = data ? statusSteps.indexOf(data.status as OrderStatus) : -1;
   const homeHref = isPersian ? "/fa" : "/";
   return <main lang={locale} dir={t.direction} className="min-h-screen bg-[#f5f8f8] px-4 py-10 text-slate-800 sm:px-6">
     <div className="mx-auto max-w-3xl">
@@ -117,7 +118,7 @@ export default function OrderTrackingPage() {
         <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><p className="text-xs text-slate-500">{t.code}</p><p dir="ltr" className="mt-1 text-xl font-black text-[#102b3b]">{data.order_code}</p></div>
-            <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-bold text-teal-900">{statusLabels[locale][data.status] || data.status}</span>
+            <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-bold text-teal-900">{statusLabels[locale][data.status as OrderStatus] || data.status}</span>
           </div>
           <h2 className="mt-6 text-lg font-bold">{data.project_title}</h2>
           <p className="mt-2 text-xs text-slate-500">{t.created}: {formatDate(data.created_at, t.locale)}</p>
