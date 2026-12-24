@@ -50,6 +50,13 @@ def _scheduler_retry_at(now: datetime | None = None) -> str:
 
 
 def define_alert_tables(metadata):
+    names = (
+        "pharma_safety_watchlist", "pharma_safety_alerts",
+        "pharma_safety_refresh_runs", "pharma_safety_alert_versions",
+        "pharma_safety_schedule_preferences", "pharma_safety_scheduler_runs",
+    )
+    if all(name in metadata.tables for name in names):
+        return tuple(metadata.tables[name] for name in names)
     watchlist = sqlalchemy.Table(
         "pharma_safety_watchlist", metadata,
         sqlalchemy.Column("id", sqlalchemy.Integer, primary_key=True),
