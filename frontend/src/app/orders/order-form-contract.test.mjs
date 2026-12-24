@@ -107,9 +107,9 @@ const englishLayout = readFileSync(resolve(directory, "layout.tsx"), "utf8");
 const persianLayout = readFileSync(resolve(directory, "../fa/orders/layout.tsx"), "utf8");
 
 test("order form pages publish reciprocal language alternates and canonical URLs", () => {
+  assert.match(englishLayout, /canonical: "\/orders"/);
+  assert.match(persianLayout, /canonical: "\/fa\/orders"/);
   for (const layout of [englishLayout, persianLayout]) {
-    assert.match(layout, /canonical: "\/orders"/);
-    assert.match(layout, /canonical: "\/fa\/orders"/);
     assert.match(layout, /languages: \{ en: "\/orders", fa: "\/fa\/orders", "x-default": "\/orders" \}/);
   }
 });
