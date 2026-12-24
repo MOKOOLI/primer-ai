@@ -42,11 +42,12 @@ class DatabaseStartupTests(unittest.TestCase):
             telemetry_initializer=lambda value, schema: events.append(("telemetry", value, schema)),
             workspace_initializer=lambda value, schema: events.append(("workspace", value, schema)),
             partner_initializer=lambda value, schema: events.append(("partner", value, schema)),
+            orders_initializer=lambda value, schema: events.append(("orders", value, schema)),
         )
 
         self.assertEqual(
             [event[0] for event in events],
-            ["core_research", "migrations", "rnaseq", "egress", "pharma", "alerts", "telemetry", "workspace", "partner"],
+            ["core_research", "migrations", "rnaseq", "egress", "pharma", "alerts", "telemetry", "workspace", "partner", "orders"],
         )
         self.assertIs(events[0][1], engine)
         self.assertEqual(events[0][2], base_tables)
@@ -92,6 +93,8 @@ class DatabaseStartupTests(unittest.TestCase):
                 "ws_dossiers", "ws_dossier_versions", "ws_reviews", "ws_audit",
                 "ws_challenges", "ws_submissions", "ws_action_items", "ws_dataroom_files",
                 "ws_partner_invitations", "ws_vault_file_grants", "ws_partner_access_audit",
+                "research_service_orders", "research_order_quotes",
+                "research_order_payments", "research_order_tracking_tokens",
             }.issubset(created))
         finally:
             engine.dispose()
