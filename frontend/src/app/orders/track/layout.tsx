@@ -8,6 +8,7 @@ export const metadata: Metadata = {
     languages: { en: "/orders/track", fa: "/fa/orders/track", "x-default": "/orders/track" },
   },
   robots: { index: false, follow: false },
+  referrer: "no-referrer",
 };
 
 export default function OrderTrackingLayout({ children }: Readonly<{ children: React.ReactNode }>) {
