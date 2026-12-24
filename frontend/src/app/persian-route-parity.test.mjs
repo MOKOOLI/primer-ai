@@ -82,6 +82,12 @@ test("public metadata uses the non-www canonical production origin", () => {
     "fa/methodology/page.tsx",
     "scientific-quality/page.tsx",
     "fa/scientific-quality/page.tsx",
+    "partners/page.tsx",
+    "fa/partners/page.tsx",
+    "portfolio/page.tsx",
+    "fa/portfolio/page.tsx",
+    "institutional/page.tsx",
+    "fa/institutional/page.tsx",
     "hubs/page.tsx",
     "fa/hubs/page.tsx",
     "hubs/[slug]/page.tsx",
@@ -108,6 +114,12 @@ test("methodology and scientific-quality pages publish reciprocal locale alterna
     ["fa/methodology/page.tsx", "/methodology", "/fa/methodology"],
     ["scientific-quality/page.tsx", "/scientific-quality", "/fa/scientific-quality"],
     ["fa/scientific-quality/page.tsx", "/scientific-quality", "/fa/scientific-quality"],
+    ["partners/page.tsx", "/partners", "/fa/partners"],
+    ["fa/partners/page.tsx", "/partners", "/fa/partners"],
+    ["portfolio/page.tsx", "/portfolio", "/fa/portfolio"],
+    ["fa/portfolio/page.tsx", "/portfolio", "/fa/portfolio"],
+    ["institutional/page.tsx", "/institutional", "/fa/institutional"],
+    ["fa/institutional/page.tsx", "/institutional", "/fa/institutional"],
   ];
   for (const [file, english, persian] of pairs) {
     const source = readFileSync(resolve(app, file), "utf8");
