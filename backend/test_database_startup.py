@@ -37,12 +37,15 @@ class DatabaseStartupTests(unittest.TestCase):
             migration_runner=lambda value: events.append(("migrations", value)),
             job_store_initializer=lambda value: events.append(("rnaseq", value)),
             pharma_initializer=lambda value, schema: events.append(("pharma", value, schema)),
+            alerts_initializer=lambda value, schema: events.append(("alerts", value, schema)),
             telemetry_initializer=lambda value, schema: events.append(("telemetry", value, schema)),
+            workspace_initializer=lambda value, schema: events.append(("workspace", value, schema)),
+            partner_initializer=lambda value, schema: events.append(("partner", value, schema)),
         )
 
         self.assertEqual(
             [event[0] for event in events],
-            ["core_research", "migrations", "rnaseq", "egress", "pharma", "telemetry"],
+            ["core_research", "migrations", "rnaseq", "egress", "pharma", "alerts", "telemetry", "workspace", "partner"],
         )
         self.assertIs(events[0][1], engine)
         self.assertEqual(events[0][2], base_tables)
@@ -82,6 +85,12 @@ class DatabaseStartupTests(unittest.TestCase):
                 "pharma_projects_v2", "pharma_library_items_v1",
                 "pharma_source_cache", "pharma_access_requests_v1",
                 "pharma_scheduler_workflow_heartbeats", "schema_migrations",
+                "pharma_safety_watchlist", "pharma_safety_refresh_runs",
+                "pharma_safety_alerts", "pharma_safety_alert_versions",
+                "pharma_safety_schedule_preferences", "pharma_safety_scheduler_runs",
+                "ws_dossiers", "ws_dossier_versions", "ws_reviews", "ws_audit",
+                "ws_challenges", "ws_submissions", "ws_action_items", "ws_dataroom_files",
+                "ws_partner_invitations", "ws_vault_file_grants", "ws_partner_access_audit",
             }.issubset(created))
         finally:
             engine.dispose()
