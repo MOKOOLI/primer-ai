@@ -1,13 +1,14 @@
 """Alembic environment for BioAIFlow's aggregate schema registry.
 
-Use DATABASE_URL from an explicitly selected environment. This file never
-loads production secrets from Render/Neon or runs migrations on application
-startup; Alembic commands are an operator-controlled workflow.
+Use DATABASE_URL from an explicitly selected environment. Remote databases
+require an additional explicit opt-in; this file never loads production
+secrets or runs migrations on application startup.
 """
 from __future__ import annotations
 
 import logging.config
 import os
+from urllib.parse import urlsplit
 
 from alembic import context
 import sqlalchemy as sa
@@ -26,6 +27,14 @@ def database_url() -> str:
         raise RuntimeError("Set DATABASE_URL explicitly before running Alembic.")
     if url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql://", 1)
+
+    host = (urlsplit(url).hostname or "").lower()
+    local_hosts = {"", "localhost", "127.0.0.1", "::1"}
+    if host not in local_hosts and os.getenv("ALEMBIC_ALLOW_REMOTE_DATABASE") != "1":
+        raise RuntimeError(
+            "Refusing remote database access. Set ALEMBIC_ALLOW_REMOTE_DATABASE=1 "
+            "only after selecting and verifying the intended staging/production target."
+        )
     return url
 
 
