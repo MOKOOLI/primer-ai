@@ -69,7 +69,7 @@ class AlembicRegistryTests(unittest.TestCase):
 
         root = Path(__file__).parent
         config = Config(str(root / "alembic.ini"))
-        self.assertEqual(config.get_main_option("script_location"), "%(here)s/migrations")
+        self.assertEqual(Path(config.get_main_option("script_location")).resolve(), (root / "migrations").resolve())
         scripts = ScriptDirectory.from_config(config)
         self.assertEqual(Path(scripts.dir).resolve(), (root / "migrations").resolve())
         self.assertTrue((root / "migrations" / "script.py.mako").is_file())
