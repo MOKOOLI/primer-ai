@@ -54,6 +54,13 @@ class SchemaRegistryImportTests(unittest.TestCase):
             assert {table.name for table in research_tables.values()} == expected_research, sorted(table.name for table in research_tables.values())
             assert {table.name for table in pharma_tables.values()} == expected_pharma, sorted(table.name for table in pharma_tables.values())
             assert set(rnaseq.metadata.tables) == expected_rnaseq, sorted(set(rnaseq.metadata.tables))
+            # Preserve the original timezone-aware timestamp declarations from main.py.
+            assert core.metadata.tables["classroom_assignments"].c.created_at.type.timezone is True
+            assert core.metadata.tables["classroom_submissions"].c.created_at.type.timezone is True
+            assert core.metadata.tables["classroom_submissions"].c.reviewed_at.type.timezone is True
+            assert core.metadata.tables["consent_events"].c.created_at.type.timezone is True
+            assert core.metadata.tables["background_jobs"].c.created_at.type.timezone is True
+            assert core.metadata.tables["background_jobs"].c.updated_at.type.timezone is True
             assert rnaseq.metadata is not core.metadata
             assert not any(hasattr(module, "engine") for module in (core, research, pharma, rnaseq))
             """
