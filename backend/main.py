@@ -176,10 +176,25 @@ research_core_tables = define_research_core_tables(metadata)
 # Capture core + Research Core tables before optional subsystem schemas are registered.
 base_schema_tables = tuple(metadata.tables.values())
 
-engine = sqlalchemy.create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
-)
+_engine = None
+
+
+def get_engine():
+    """Return the process Engine after FastAPI startup has initialized it."""
+    if _engine is None:
+        raise RuntimeError("Database engine is unavailable before application startup.")
+    return _engine
+
+
+class _LazyEngine:
+    """Compatibility proxy for route factories that need an Engine at request time."""
+
+    def __getattr__(self, name):
+        return getattr(get_engine(), name)
+
+
+# Constructing the API module must not construct an Engine or connect to a database.
+engine = _LazyEngine()
 
 # =====================================================================
 # App, rate limiting, CORS
@@ -199,13 +214,26 @@ QUEUE_THREAD = None
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    global QUEUE_THREAD
-    # All schema DDL and compatibility migrations run in the explicit startup lifecycle,
-    # not while importing this module or constructing route factories.
-    initialize_database_schema(engine, metadata, base_schema_tables, egress=egress, enable_workspace=bool(register_workspace_routes is not None and egress is not None))
-    await database.connect()
+    global QUEUE_THREAD, _engine
+    # Engine construction, schema DDL, and compatibility migrations are explicit
+    # startup work; importing this module remains side-effect-free.
+    _engine = sqlalchemy.create_engine(
+        DATABASE_URL,
+        connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
+    )
+    try:
+        initialize_database_schema(
+            _engine, metadata, base_schema_tables, egress=egress,
+            enable_workspace=bool(register_workspace_routes is not None and egress is not None),
+        )
+        await database.connect()
+    except Exception:
+        _engine.dispose()
+        _engine = None
+        raise
+
     # A job left running by a crashed single-worker deployment is safely re-queued.
-    with engine.begin() as conn:
+    with get_engine().begin() as conn:
         conn.execute(background_jobs_table.update().where(background_jobs_table.c.status == "running")
                      .values(status="queued", updated_at=datetime.now(timezone.utc)))
     QUEUE_STOP.clear()
@@ -217,7 +245,12 @@ async def lifespan(_: FastAPI):
         QUEUE_STOP.set()
         if QUEUE_THREAD:
             QUEUE_THREAD.join(timeout=3)
-        await database.disconnect()
+        try:
+            await database.disconnect()
+        finally:
+            if _engine is not None:
+                _engine.dispose()
+                _engine = None
 
 
 app = FastAPI(title="Primer AI API", version=VERSION, lifespan=lifespan)
@@ -384,7 +417,7 @@ async def get_admin_user(user: dict = Depends(get_current_user)):
 @app.get("/admin/schema-audit")
 def admin_schema_audit(_: dict = Depends(get_admin_user)):
     """Read-only schema drift report; never changes database objects or reads row data."""
-    return audit_schema(engine, metadata)
+    return audit_schema(get_engine(), metadata)
 
 # Research-service intake and administrator workflow.
 app.include_router(create_orders_router(database, metadata, engine, limiter, get_optional_user, get_admin_user))
