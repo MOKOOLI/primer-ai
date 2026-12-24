@@ -35,7 +35,7 @@ const statusLabels = {
 } satisfies Record<"fa" | "en", Record<string, string>>;
 
 type OrderStatus = keyof typeof statusLabels.en;
-const statusSteps: OrderStatus[] = ["received", "under_review", "quoted", "paid", "in_progress", "quality_review", "delivered", "completed"];
+const statusSteps: OrderStatus[] = ["received", "under_review", "quoted", "awaiting_payment", "paid", "in_progress", "quality_review", "delivered", "completed"];
 
 const copy = {
   fa: {
