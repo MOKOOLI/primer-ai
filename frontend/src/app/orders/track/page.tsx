@@ -48,6 +48,7 @@ const copy = {
     moreInfo: "برای ادامه بررسی، اطلاعات تکمیلی از شما درخواست شده است. لطفاً از طریق پشتیبانی با ما در ارتباط باشید.",
     cancelled: "این درخواست لغو شده است.", quote: "پیشنهاد فنی و مالی",
     expires: "اعتبار پیشنهاد تا", paid: "پرداخت این سفارش تأیید شده است.",
+    eyebrow: "پیگیری سفارش", unknownStatus: "وضعیت در حال بررسی",
     private: "این لینک اختصاصی است؛ آن را فقط با افراد مجاز به مشاهده اطلاعات سفارش به اشتراک بگذارید. اعتبار لینک تا",
     toman: "تومان", locale: "fa-IR", direction: "rtl",
   },
@@ -61,6 +62,7 @@ const copy = {
     moreInfo: "Additional information is needed to continue the review. Please contact our support team.",
     cancelled: "This request has been cancelled.", quote: "Technical and financial proposal",
     expires: "Proposal valid until", paid: "Payment for this order has been confirmed.",
+    eyebrow: "ORDER TRACKING", unknownStatus: "Status update pending",
     private: "This is a private link. Share it only with people authorized to view this order. The link is valid until",
     toman: "Toman", locale: "en-US", direction: "ltr",
   },
@@ -98,7 +100,13 @@ export default function OrderTrackingPage() {
         if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : t.fetchError);
         setData(payload as Tracking);
       })
-      .catch(reason => setError(reason instanceof Error ? reason.message : t.networkError))
+      .catch(reason => {
+        const message = reason instanceof Error ? reason.message : "";
+        const containsPersian = /[\u0600-\u06FF]/.test(message);
+        const containsEnglish = /[A-Za-z]/.test(message);
+        const untranslated = isPersian ? containsEnglish && !containsPersian : containsPersian;
+        setError(!message || untranslated ? t.networkError : message);
+      })
       .finally(() => setLoading(false));
   }, [t.invalid, t.fetchError, t.networkError]);
 
@@ -108,7 +116,7 @@ export default function OrderTrackingPage() {
     <div className="mx-auto max-w-3xl">
       <Link href={homeHref} className="text-sm font-bold text-teal-800">{t.back}</Link>
       <header className="mt-6 rounded-[2rem] bg-[#102b3b] p-7 text-white sm:p-10">
-        <p className="text-xs font-black tracking-[.18em] text-teal-300">CUSTOMER ORDER TRACKING</p>
+        <p className="text-xs font-black tracking-[.18em] text-teal-300">{t.eyebrow}</p>
         <h1 className="mt-3 text-3xl font-black">{t.title}</h1>
         <p className="mt-3 text-sm leading-7 text-slate-300">{t.intro}</p>
       </header>
@@ -118,7 +126,7 @@ export default function OrderTrackingPage() {
         <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><p className="text-xs text-slate-500">{t.code}</p><p dir="ltr" className="mt-1 text-xl font-black text-[#102b3b]">{data.order_code}</p></div>
-            <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-bold text-teal-900">{statusLabels[locale][data.status as OrderStatus] || data.status}</span>
+            <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-bold text-teal-900">{statusLabels[locale][data.status as OrderStatus] || t.unknownStatus}</span>
           </div>
           <h2 className="mt-6 text-lg font-bold">{data.project_title}</h2>
           <p className="mt-2 text-xs text-slate-500">{t.created}: {formatDate(data.created_at, t.locale)}</p>
