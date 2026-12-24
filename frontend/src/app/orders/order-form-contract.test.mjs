@@ -113,3 +113,14 @@ test("order form pages publish reciprocal language alternates and canonical URLs
     assert.match(layout, /languages: \{ en: "\/orders", fa: "\/fa\/orders", "x-default": "\/orders" \}/);
   }
 });
+
+test("privacy notice discloses restricted Telegram handling in both locales", () => {
+  assert.match(source, /restricted BioAIFlow administrator chat in Telegram/);
+  assert.match(source, /a public channel receives only a limited non-identifying notice/);
+  assert.match(source, /Telegram is not a secure research-data workspace/);
+  assert.match(source, /authorized administrators through a restricted Telegram chat/);
+  assert.match(source, /گفت‌وگوی محدود مدیران BioAIFlow در تلگرام/);
+  assert.match(source, /کانال عمومی فقط اعلان محدود و فاقد اطلاعات هویتی دریافت می‌کند/);
+  assert.match(source, /تلگرام محیط امن تبادل داده‌های پژوهشی نیست/);
+  assert.match(source, /ارسال آن برای مدیران مجاز در گفت‌وگوی محدود تلگرام/);
+});
