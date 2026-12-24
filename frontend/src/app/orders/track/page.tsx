@@ -118,7 +118,8 @@ export default function OrderTrackingPage() {
     return () => { active = false; };
   }, [isPersian, t.invalid, t.fetchError, t.networkError]);
 
-  const currentIndex = data ? statusSteps.indexOf(data.status as OrderStatus) : -1;
+  const progressStatus = data?.status === "needs_information" ? "under_review" : data?.status;
+  const currentIndex = progressStatus ? statusSteps.indexOf(progressStatus as OrderStatus) : -1;
   const homeHref = isPersian ? "/fa" : "/";
   return <main lang={locale} dir={t.direction} className="min-h-screen bg-[#f5f8f8] px-4 py-10 text-slate-800 sm:px-6">
     <div className="mx-auto max-w-3xl">
@@ -145,7 +146,7 @@ export default function OrderTrackingPage() {
                 const done = currentIndex >= index;
                 return <li key={step} className="flex items-center gap-3">
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black ${done ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-400"}`}>{done ? "✓" : index + 1}</span>
-                  <span className={`text-sm ${data.status === step ? "font-black text-teal-900" : done ? "text-slate-700" : "text-slate-400"}`}>{statusLabels[locale][step]}</span>
+                  <span className={`text-sm ${progressStatus === step ? "font-black text-teal-900" : done ? "text-slate-700" : "text-slate-400"}`}>{statusLabels[locale][step]}</span>
                 </li>;
               })}
               {data.status === "needs_information" && <li className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t.moreInfo}</li>}
