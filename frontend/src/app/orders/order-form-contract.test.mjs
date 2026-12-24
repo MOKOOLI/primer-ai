@@ -111,7 +111,11 @@ test("order form pages publish reciprocal language alternates and canonical URLs
   assert.match(persianLayout, /canonical: "\/fa\/orders"/);
   for (const layout of [englishLayout, persianLayout]) {
     assert.match(layout, /languages: \{ en: "\/orders", fa: "\/fa\/orders", "x-default": "\/orders" \}/);
+    assert.match(layout, /https:\/\/bioaiflow\.ir/);
+    assert.doesNotMatch(layout, /https:\/\/www\.bioaiflow\.ir/);
   }
+  assert.match(englishLayout, /url: \$\{SITE_URL\}\/orders/);
+  assert.match(persianLayout, /url: \$\{SITE_URL\}\/fa\/orders/);
 });
 
 test("privacy notice discloses restricted Telegram handling in both locales", () => {
