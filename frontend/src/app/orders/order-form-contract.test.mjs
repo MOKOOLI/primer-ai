@@ -59,3 +59,24 @@ test("order submission safeguards and field limits remain in place", () => {
   assert.match(source, /type="url" maxLength=\{1000\}/);
   assert.match(source, /t\.privacyWarning|t\.pharmaWarning/);
 });
+
+test("remaining visible section headings, hero tags and footer are localized", () => {
+  for (const label of [
+    "01 / SELECT SERVICES",
+    "02 / PROJECT BRIEF",
+    "03 / DELIVERABLES",
+    "04 / REVIEW & SUBMIT",
+    "YOUR REQUEST",
+  ]) {
+    assert.ok(source.includes(label), `Missing English locale label: ${label}`);
+  }
+  assert.match(source, /isEnglish\?"01 \/ SELECT SERVICES":"۰۱ \/ انتخاب خدمات"/);
+  assert.match(source, /isEnglish\?"02 \/ PROJECT BRIEF":"۰۲ \/ مشخصات پروژه"/);
+  assert.match(source, /isEnglish\?"03 \/ DELIVERABLES":"۰۳ \/ خروجی‌ها"/);
+  assert.match(source, /isEnglish\?"04 \/ REVIEW & SUBMIT":"۰۴ \/ بازبینی و ثبت"/);
+  assert.match(source, /isEnglish\?"YOUR REQUEST":"خلاصه درخواست"/);
+  assert.match(source, /isEnglish\?"BioAIFlow · Research & Computational Biology":"BioAIFlow · پژوهش و زیست‌شناسی محاسباتی"/);
+  assert.match(source, /ارزیابی اهداف دارویی/);
+  assert.match(source, /طراحی مطالعه/);
+  assert.match(source, /آمار زیستی/);
+});
