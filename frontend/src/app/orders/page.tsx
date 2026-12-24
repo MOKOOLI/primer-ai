@@ -345,7 +345,7 @@ export default function ResearchOrdersPage() {
   }
   function toggleDeliverable(item:string){setSelectedDeliverables(old=>old.includes(item)?old.filter(x=>x!==item):[...old,item]);}
   function toggleGroup(id:string){setOpenGroups(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
-  const visibleGroups = useMemo(()=>groups.map(g=>({...g,items:g.items.filter(item=>(g.title+" "+g.en+" "+item+" "+(serviceEnglish[item]||"")).toLowerCase().includes(search.toLowerCase()))})).filter(g=>!search||g.items.length||g.title.toLowerCase().includes(search.toLowerCase())||g.en.toLowerCase().includes(search.toLowerCase())),[search]);
+  const visibleGroups = useMemo(()=>groups.map(g=>({...g,items:g.items.filter(item=>(g.title+" "+g.en+" "+item+" "+(serviceEnglish[item]||"")).toLowerCase().includes(search.toLowerCase()))})).filter(g=>!search||g.items.length||g.title.toLowerCase().includes(search.toLowerCase())||g.en.toLowerCase().includes(search.toLowerCase())),[search,isEnglish]);
   const displayService = (item:string) => isEnglish ? serviceEnglish[item] || item : item;
   const progress = (Number(!!form.full_name)+Number(!!form.email)+Number(!!form.project_title)+Number(form.project_summary.length>=30)+Number(services.length>0)+Number(selectedDeliverables.length>0))/6*100;
 
@@ -360,7 +360,7 @@ export default function ResearchOrdersPage() {
       if(!response.ok){
         const detail=data?.detail;
         let message=t.submitError;
-        if(typeof detail==="string" && detail.trim()) message=detail;
+        if(typeof detail==="string" && detail.trim() && !isEnglish) message=detail;
         else if(Array.isArray(detail)){
           const items=detail.map((item: unknown)=>{
             const issue = item && typeof item === "object" ? item as Record<string, unknown> : {};
@@ -368,12 +368,12 @@ export default function ResearchOrdersPage() {
             const description=typeof issue.msg==="string"?issue.msg:typeof issue.message==="string"?issue.message:"";
             return [location,description].filter(Boolean).join(": ");
           }).filter(Boolean);
-          if(items.length) message=items.join("؛ ");
+          if(items.length && !isEnglish) message=items.join("؛ ");
         }else if(detail && typeof detail==="object"){
-          if(typeof detail.message==="string") message=detail.message;
+          if(!isEnglish){if(typeof detail.message==="string") message=detail.message;
           else if(typeof detail.msg==="string") message=detail.msg;
           else if(typeof detail.error==="string") message=detail.error;
-          else if(typeof detail.detail==="string") message=detail.detail;
+          else if(typeof detail.detail==="string") message=detail.detail;}
         }
         throw new Error(message);
       }
@@ -388,7 +388,7 @@ export default function ResearchOrdersPage() {
     <div className="pointer-events-none fixed inset-0 -z-0 opacity-60" style={{backgroundImage:"radial-gradient(#cbd5e1 0.7px, transparent 0.7px)",backgroundSize:"22px 22px"}}/>
     <div className="relative mx-auto max-w-[1320px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
       <nav className="flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-slate-950 text-sm font-black text-teal-300 shadow-lg">B.</span><span><b className="block text-sm tracking-tight">BioAIFlow</b><span className="text-[11px] text-slate-500">Research services</span></span></Link>
+        <Link href={isEnglish?"/":"/fa"} className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-slate-950 text-sm font-black text-teal-300 shadow-lg">B.</span><span><b className="block text-sm tracking-tight">BioAIFlow</b><span className="text-[11px] text-slate-500">Research services</span></span></Link>
         <div className="flex items-center gap-2"><Link href={isEnglish?"/fa/orders"+(isPharmaRequest?"?sector=pharma":isResearchValidationRequest?"?sector=research-validation":""):"/orders"+(isPharmaRequest?"?sector=pharma":isResearchValidationRequest?"?sector=research-validation":"")} className="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:border-teal-300 hover:text-teal-800">{isEnglish?"فارسی":"English"}</Link><Link href={isEnglish?"/":"/fa"} className="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:border-teal-300 hover:text-teal-800">{t.home}</Link></div>
       </nav>
 
@@ -424,7 +424,7 @@ export default function ResearchOrdersPage() {
             <div className="relative mt-5"><input aria-label={t.search} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.searchPlaceholder} className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-12 py-4 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-500/10"/><span className="absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">⌕</span><span className="absolute left-4 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">{visibleGroups.reduce((n,g)=>n+g.items.length,0)} {t.results}</span></div>
             <div className="mt-5 space-y-3">
               {visibleGroups.map((g)=>{const chosen=services.filter(x=>g.items.includes(x));const expanded=!!search||openGroups.includes(g.id)||(isPharmaRequest&&g.id==="pharma")||(isResearchValidationRequest&&["design","statistics","publication"].includes(g.id));return <article key={g.id} className={"overflow-hidden rounded-2xl border transition "+(chosen.length?"border-teal-300 bg-teal-50/30":"border-slate-200 bg-white hover:border-slate-300")}>
-                <button type="button" onClick={()=>toggleGroup(g.id)} aria-expanded={expanded} className="flex w-full items-center gap-4 p-4 text-right sm:p-5">
+                <button type="button" onClick={()=>toggleGroup(g.id)} aria-expanded={expanded} className={"flex w-full items-center gap-4 p-4 sm:p-5 "+(isEnglish?"text-left":"text-right")}>
                   <span className={"grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-xs font-black "+(chosen.length?"bg-teal-700 text-white":"bg-slate-100 text-slate-500")}>{g.icon}</span>
                   <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b className="text-sm sm:text-base">{isEnglish?g.en:g.title}</b>{g.featured&&<i className="rounded-full bg-amber-50 px-2 py-1 text-[9px] not-italic font-bold text-amber-700">{isEnglish?"Featured":"پرکاربرد"}</i>}</span><span dir="ltr" className="mt-1 block text-right text-[9px] font-bold tracking-[.12em] text-slate-400">{g.en}</span><span className="mt-1 block text-[11px] leading-5 text-slate-500">{isEnglish?groupDescriptions[g.id]||g.desc:g.desc}</span></span>
                   <span className="flex shrink-0 flex-col items-center gap-1"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{chosen.length}/{g.items.length}</span><span className={"text-lg text-slate-400 transition "+(expanded?"rotate-180":"")}>⌄</span></span>
@@ -444,7 +444,7 @@ export default function ResearchOrdersPage() {
               <label className={labelClass}>{t.phone}<input maxLength={40} className={inputClass} value={form.phone} onChange={e=>field("phone",e.target.value)} placeholder={t.phonePlaceholder}/></label>
               <label className={labelClass}>{isPharmaRequest?t.pharmaOrg:t.organization}<input required={isPharmaRequest} maxLength={180} className={inputClass} value={form.institution} onChange={e=>field("institution",e.target.value)} placeholder={isPharmaRequest?t.pharmaInstitutionPlaceholder:t.institutionPlaceholder}/></label>
               <label className={labelClass}>{t.titleField}<input required minLength={3} maxLength={220} className={inputClass} value={form.project_title} onChange={e=>field("project_title",e.target.value)} placeholder={t.projectPlaceholder}/></label>
-              <label className={labelClass}>{isPharmaRequest?t.pharmaField:t.field}<input maxLength={120} className={inputClass} value={form.discipline} onChange={e=>field("discipline",e.target.value)} placeholder={isPharmaRequest?"مثلاً فارماکولوژی، زیست‌نشانگرها، ژنومیکس":"مثلاً ژنتیک، داروسازی، پزشکی"}/></label>
+              <label className={labelClass}>{isPharmaRequest?t.pharmaField:t.field}<input maxLength={120} className={inputClass} value={form.discipline} onChange={e=>field("discipline",e.target.value)} placeholder={isEnglish?(isPharmaRequest?"e.g. pharmacology, biomarkers, genomics":"e.g. genetics, pharmacy, medicine"):(isPharmaRequest?"مثلاً فارماکولوژی، زیست‌نشانگرها، ژنومیکس":"مثلاً ژنتیک، داروسازی، پزشکی")}/></label>
               {isPharmaRequest&&<>
                 <label className={labelClass}>{t.pharmaDepartment}<select required className={inputClass} value={pharmaDetails.department} onChange={e=>pharmaField("department",e.target.value)}><option value="">{t.departmentPlaceholder}</option>{[["rnd",isEnglish?"Research & Development (R&D)":"تحقیق‌وتوسعه (R&D)"],["medical",isEnglish?"Medical Affairs":"امور پزشکی (Medical Affairs)"],["regulatory",isEnglish?"Regulatory Affairs":"رگولاتوری"],["qa",isEnglish?"Quality Assurance (QA)":"تضمین کیفیت (QA)"],["qc",isEnglish?"Quality Control (QC)":"کنترل کیفیت (QC)"],["cmc",isEnglish?"CMC / Manufacturing":"توسعه و تولید (CMC)"],["bd",isEnglish?"Business Development & Partnerships":"توسعه کسب‌وکار و مشارکت‌ها"],["procurement",isEnglish?"Procurement":"تدارکات و خرید"],["other",isEnglish?"Other":"سایر واحدها"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
                 <label className={labelClass}>{t.requesterRole}<input maxLength={120} className={inputClass} value={pharmaDetails.requester_role} onChange={e=>pharmaField("requester_role",e.target.value)} placeholder={isEnglish?"e.g. Project Manager, R&D Specialist":"مثلاً مدیر پروژه، کارشناس R&D"}/></label>
@@ -455,7 +455,7 @@ export default function ResearchOrdersPage() {
               </>}
               <label className={labelClass}>{t.dataType}<select className={inputClass} value={form.data_type} onChange={e=>field("data_type",e.target.value)}><option value="">{t.chooseData}</option>{["Excel / CSV","SPSS / SAV","R / RDS","FASTQ / FASTA","Counts / TPM / FPKM","VCF / BAM / CRAM","H5AD / Seurat","PDB / SDF / MOL2","تصاویر آزمایشگاهی","هنوز داده آماده نیست","سایر"].map(x=><option key={x}>{isEnglish?({"تصاویر آزمایشگاهی":"Laboratory images","هنوز داده آماده نیست":"Data not yet available","سایر":"Other"}[x]||x):x}</option>)}</select></label>
               <label className={labelClass}>{t.sampleSize}<input maxLength={100} className={inputClass} value={form.sample_size} onChange={e=>field("sample_size",e.target.value)} placeholder={isEnglish?"e.g. 60 samples, 3 groups, 2 time points":"مثلاً ۶۰ نمونه، ۳ گروه، ۲ زمان"}/></label>
-              <label className={labelClass}>{t.targetJournal}<input> maxLength={180} className={inputClass} value={form.target_journal} onChange={e=>field("target_journal",e.target.value)} placeholder={t.optional}/></label>
+              <label className={labelClass}>{t.targetJournal}<input maxLength={180} className={inputClass} value={form.target_journal} onChange={e=>field("target_journal",e.target.value)} placeholder={t.optional}/></label>
               <label className={labelClass}>{t.methods}<input maxLength={1500} className={inputClass} value={form.methods_software} onChange={e=>field("methods_software",e.target.value)} placeholder={isEnglish?"e.g. R, GraphPad, DESeq2, GROMACS":"مثلاً R، GraphPad، DESeq2، GROMACS"}/></label>
             </div>
             <label className={labelClass+" mt-5"}>{t.summary}<textarea required minLength={30} maxLength={6000} rows={5} className={inputClass+" resize-y"} value={form.project_summary} onChange={e=>field("project_summary",e.target.value)} placeholder={t.summaryPlaceholder}/></label>
@@ -495,10 +495,10 @@ export default function ResearchOrdersPage() {
             <div className="my-4 h-px bg-slate-100"/>
             <div className="rounded-2xl bg-slate-950 p-4 text-white"><b className="text-xs">{t.next}</b><ol className="mt-3 space-y-3 text-[10px] leading-5 text-slate-300"><li><span className="ml-2 text-teal-300">01</span>{t.step1}</li><li><span className="ml-2 text-teal-300">02</span>{t.step2}</li><li><span className="ml-2 text-teal-300">03</span>{t.step3}</li></ol></div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5"><b className="text-xs">{t.consult}</b><p className="mt-2 text-[11px] leading-6 text-slate-500">{t.consultText}</p><Link href="/about" className="mt-3 inline-flex text-xs font-bold text-teal-700 hover:underline">{t.contact}</Link></div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5"><b className="text-xs">{t.consult}</b><p className="mt-2 text-[11px] leading-6 text-slate-500">{t.consultText}</p><Link href={isEnglish?"/about":"/fa/about"} className="mt-3 inline-flex text-xs font-bold text-teal-700 hover:underline">{t.contact}</Link></div>
         </aside>
       </div>
-      <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6 text-[10px] text-slate-400"><span>BioAIFlow · Research & Computational Biology</span><Link href="/privacy" className="font-bold text-teal-800 underline">{t.privacyLink}</Link></footer>
+      <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6 text-[10px] text-slate-400"><span>BioAIFlow · Research & Computational Biology</span><Link href={isEnglish?"/privacy":"/fa/privacy"} className="font-bold text-teal-800 underline">{t.privacyLink}</Link></footer>
     </div>
   </main>;
 }
