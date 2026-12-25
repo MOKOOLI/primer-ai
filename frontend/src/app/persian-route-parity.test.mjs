@@ -23,6 +23,9 @@ const localizedRoutes = [
   "fa/forgot-password/layout.tsx",
   "fa/reset-password/page.tsx",
   "fa/reset-password/layout.tsx",
+  "fa/orders/track/page.tsx", "fa/orders/track/layout.tsx",
+  "fa/pay/[token]/page.tsx", "fa/pay/[token]/layout.tsx",
+  "fa/pay/result/page.tsx", "fa/pay/result/layout.tsx",
   "fa/orders/layout.tsx",
   "fa/about/page.tsx",
   "fa/methodology/page.tsx",
@@ -106,6 +109,7 @@ test("login and password-reset routes are excluded from search indexing", () => 
   for (const route of [
     "login/layout.tsx", "forgot-password/layout.tsx", "reset-password/layout.tsx",
     "fa/login/layout.tsx", "fa/forgot-password/layout.tsx", "fa/reset-password/layout.tsx",
+    "fa/orders/track/layout.tsx", "fa/pay/[token]/layout.tsx", "fa/pay/result/layout.tsx",
     "admin/orders/layout.tsx", "orders/track/layout.tsx", "pay/[token]/layout.tsx", "pay/result/layout.tsx", "workspace/layout.tsx",
   ]) {
     const source = readFileSync(resolve(app, route), "utf8");
