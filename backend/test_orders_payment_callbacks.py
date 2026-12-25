@@ -111,21 +111,21 @@ class ZarinpalCallbackTests(unittest.TestCase):
             self.assertIn("status != 'paid'", self.sql(statement))
 
     def test_success_without_provider_reference_does_not_mark_paid(self):
-        with (patch.dict(os.environ, {"ZARINPAL_MERCHANT_ID": "test-merchant"}),
-              patch("orders_module.requests.post", return_value=FakeGatewayResponse({
-                 "data": {"code": 100},
-             }))):
-            response = self.run_callback()
+        with patch.dict(os.environ, {"ZARINPAL_MERCHANT_ID": "test-merchant"}):
+            with patch("orders_module.requests.post", return_value=FakeGatewayResponse({
+                "data": {"code": 100},
+            })):
+                response = self.run_callback()
 
         self.assertIn("status=verify_error", response.headers["location"])
         self.assertEqual(self.database.statements, [])
 
     def test_verified_success_persists_paid_status_and_reference(self):
-        with patch.dict(os.environ, {"ZARINPAL_MERCHANT_ID": "test-merchant"}), \\
-             patch("orders_module.requests.post", return_value=FakeGatewayResponse({
-                 "data": {"code": 100, "ref_id": "987654321"},
-             })):
-            response = self.run_callback()
+        with patch.dict(os.environ, {"ZARINPAL_MERCHANT_ID": "test-merchant"}):
+            with patch("orders_module.requests.post", return_value=FakeGatewayResponse({
+                "data": {"code": 100, "ref_id": "987654321"},
+            })):
+                response = self.run_callback()
 
         self.assertIn("status=paid", response.headers["location"])
         self.assertIn("ref=987654321", response.headers["location"])
@@ -137,11 +137,11 @@ class ZarinpalCallbackTests(unittest.TestCase):
         self.assertIn("status='paid'", order_update)
 
     def test_failed_verification_updates_are_guarded_against_paid_status(self):
-        with patch.dict(os.environ, {"ZARINPAL_MERCHANT_ID": "test-merchant"}), \\
-             patch("orders_module.requests.post", return_value=FakeGatewayResponse({
-                 "data": {"code": -51},
-             })):
-            response = self.run_callback()
+        with patch.dict(os.environ, {"ZARINPAL_MERCHANT_ID": "test-merchant"}):
+            with patch("orders_module.requests.post", return_value=FakeGatewayResponse({
+                "data": {"code": -51},
+            })):
+                response = self.run_callback()
 
         self.assertIn("status=failed", response.headers["location"])
         self.assertEqual(len(self.database.statements), 2)
