@@ -173,3 +173,13 @@ test("About page declares the active language and text direction", () => {
   assert.match(about, /lang=\{lang\} dir=\{fa \? "rtl" : "ltr"\}/);
   assert.match(about, /pharmaceutical research intelligence/);
 });
+
+
+test("tracking and payment pages follow the active route language", () => {
+  for (const route of ["orders/track/page.tsx", "pay/[token]/page.tsx", "pay/result/page.tsx"]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /usePathname/);
+    assert.match(source, /lang=\{fa\?"fa":"en"\}/);
+    assert.match(source, /dir=\{fa\?"rtl":"ltr"\}/);
+  }
+});
