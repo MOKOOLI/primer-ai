@@ -400,9 +400,11 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "tracking_expires_at": expires.isoformat(),
         }
 
-    # Keep the legacy GET route working for already-issued tracking URLs.
+    # Keep the legacy GET route working for already-issued tracking URLs,
+    # but apply the same per-client limit to reduce token-guessing attempts.
     @router.get("/orders/track/{token}")
-    async def track_order(token: str):
+    @limiter.limit("30/minute")
+    async def track_order(request: Request, token: str):
         return await _track_order_for_token(token)
 
     # New clients submit bearer tokens in the request body, not in URL paths or query strings.
