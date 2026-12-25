@@ -194,6 +194,15 @@ test("tracking and payment pages follow the active route language", () => {
 });
 
 
+test("Persian order tracking localizes expired, invalid and unavailable responses", () => {
+  const tracking = readFileSync(resolve(app, "orders/track/page.tsx"), "utf8");
+  assert.match(tracking, /fa && response\.status === 404/);
+  assert.match(tracking, /fa && response\.status === 410/);
+  assert.match(tracking, /اعتبار لینک پیگیری به پایان رسیده است/);
+  assert.match(tracking, /دریافت وضعیت سفارش ناموفق بود/);
+  assert.match(tracking, /ارتباط با سرور برقرار نشد/);
+});
+
 test("payment result does not treat URL parameters alone as proof of payment", () => {
   const result = readFileSync(resolve(app, "pay/result/page.tsx"), "utf8");
   assert.match(result, /Payment gateway return received/);
