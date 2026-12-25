@@ -224,3 +224,10 @@ test("password reset token routes suppress referrer headers", () => {
     assert.match(source, /referrer: "no-referrer"/);
   }
 });
+
+
+test("homepage language selector broadcasts changes to the global site header", () => {
+  const homepage = readFileSync(resolve(app, "page.tsx"), "utf8");
+  assert.match(homepage, /document\.documentElement\.lang = lang/);
+  assert.match(homepage, /new CustomEvent\("bioaiflow:language-change", \{ detail: lang \}\)/);
+});
