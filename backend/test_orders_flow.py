@@ -1,0 +1,164 @@
+"""Isolated contract tests for research-order submission and tracking routes."""
+import asyncio
+import hashlib
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock, patch
+
+from fastapi import HTTPException
+from sqlalchemy import MetaData, create_engine
+
+import orders_module
+
+
+class NoopLimiter:
+    def limit(self, _rule):
+        return lambda function: function
+
+
+class RecordingDatabase:
+    def __init__(self, fetch_one_result=None):
+        self.statements = []
+        self.fetch_one_result = fetch_one_result
+
+    async def execute(self, statement):
+        self.statements.append(statement)
+        return "ok"
+
+    async def fetch_one(self, statement):
+        self.statements.append(statement)
+        return self.fetch_one_result
+
+
+class OrderRouteHarness:
+    def __init__(self, fetch_one_result=None):
+        self.database = RecordingDatabase(fetch_one_result)
+        self.engine = create_engine("sqlite:///:memory:")
+        self.router = orders_module.create_orders_router(
+            self.database,
+            MetaData(),
+            self.engine,
+            NoopLimiter(),
+            lambda: None,
+            lambda: None,
+        )
+        self.post_order = next(
+            route.endpoint for route in self.router.routes
+            if getattr(route, "path", None) == "/orders" and "POST" in getattr(route, "methods", set())
+        )
+        self.track_order = next(
+            route.endpoint for route in self.router.routes
+            if getattr(route, "path", None) == "/orders/track/{token}"
+        )
+        self.payload_model = self.post_order.__annotations__["payload"]
+
+    def payload(self, **overrides):
+        values = {
+            "full_name": "Test Researcher",
+            "email": "researcher@example.test",
+            "project_title": "A test research project",
+            "service_groups": ["bioinformatics"],
+            "services": ["RNA-seq analysis"],
+            "project_summary": "A sufficiently detailed research summary for an isolated test.",
+            "deliverables": ["Analysis report"],
+            "consent": True,
+            "website": "",
+            "file_link": "",
+        }
+        values.update(overrides)
+        return self.payload_model(**values)
+
+
+class OrderSubmissionContractTests(unittest.TestCase):
+    def test_honeypot_returns_decoy_without_persisting_or_notifying(self):
+        harness = OrderRouteHarness()
+        notify = AsyncMock(return_value="not_configured")
+
+        with patch("orders_module._notify_telegram_new_order", notify):
+            result = asyncio.run(harness.post_order(
+                request=object(), payload=harness.payload(website="bot-filled-field"), user=None
+            ))
+
+        self.assertEqual(result["status"], "received")
+        self.assertTrue(result["order_code"].startswith("BF-"))
+        self.assertNotIn("tracking_token", result)
+        self.assertEqual(harness.database.statements, [])
+        notify.assert_not_awaited()
+
+    def test_missing_consent_is_rejected_before_any_database_write(self):
+        harness = OrderRouteHarness()
+
+        with self.assertRaises(HTTPException) as caught:
+            asyncio.run(harness.post_order(
+                request=object(), payload=harness.payload(consent=False), user=None
+            ))
+
+        self.assertEqual(caught.exception.status_code, 400)
+        self.assertEqual(harness.database.statements, [])
+
+    def test_non_https_file_link_is_rejected_before_any_database_write(self):
+        harness = OrderRouteHarness()
+
+        with self.assertRaises(HTTPException) as caught:
+            asyncio.run(harness.post_order(
+                request=object(), payload=harness.payload(file_link="http://files.example.test/data"), user=None
+            ))
+
+        self.assertEqual(caught.exception.status_code, 400)
+        self.assertEqual(harness.database.statements, [])
+
+    def test_success_persists_only_tracking_token_hash_with_ninety_day_expiry(self):
+        harness = OrderRouteHarness()
+        now = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+        raw_token = "test-only-raw-tracking-token"
+        notify = AsyncMock(return_value="not_configured")
+
+        with patch("orders_module._utcnow", side_effect=[now, now]), \
+             patch("orders_module.secrets.token_hex", return_value="a1b2c3d4e5"), \
+             patch("orders_module.secrets.token_urlsafe", return_value=raw_token), \
+             patch("orders_module._notify_telegram_new_order", notify):
+            result = asyncio.run(harness.post_order(
+                request=object(), payload=harness.payload(), user=None
+            ))
+
+        self.assertEqual(result["tracking_token"], raw_token)
+        self.assertEqual(result["notification_status"], "not_configured")
+        self.assertEqual(len(harness.database.statements), 2)
+
+        token_insert = next(
+            statement for statement in harness.database.statements
+            if statement.is_insert and statement.table.name == "research_order_tracking_tokens"
+        )
+        stored = {
+            column.name: bind.value
+            for column, bind in token_insert._values.items()
+        }
+        self.assertEqual(stored["token_hash"], hashlib.sha256(raw_token.encode("utf-8")).hexdigest())
+        self.assertNotIn(raw_token, repr(stored))
+        self.assertEqual(stored["expires_at"], now + timedelta(days=90))
+        notify.assert_awaited_once()
+
+
+class OrderTrackingContractTests(unittest.TestCase):
+    def test_expired_tracking_token_returns_gone(self):
+        now = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+        harness = OrderRouteHarness({
+            "expires_at": now - timedelta(seconds=1),
+            "order_code": "BF-TEST12345",
+        })
+
+        with patch("orders_module._utcnow", return_value=now):
+            with self.assertRaises(HTTPException) as caught:
+                asyncio.run(harness.track_order("expired-token"))
+
+        self.assertEqual(caught.exception.status_code, 410)
+        self.assertEqual(len(harness.database.statements), 1)
+        lookup = harness.database.statements[0]
+        self.assertEqual(
+            lookup.compile().params["param_1"],
+            hashlib.sha256(b"expired-token").hexdigest(),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
