@@ -9,10 +9,11 @@ import os
 import unittest
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import sqlalchemy
-from fastapi import Request
+from fastapi import HTTPException, Request
 
 import orders_module
 from orders_module import _payment_advisory_lock_key
@@ -69,9 +70,27 @@ class ZarinpalCallbackTests(unittest.TestCase):
             if getattr(item, "path", None) == "/zarinpal/callback"
         )
         self.handler = getattr(route.endpoint, "__wrapped__", route.endpoint)
+        self._router = router
 
     def tearDown(self):
         self.engine.dispose()
+
+    def test_admin_cannot_manually_mark_order_paid(self):
+        route = next(
+            item for item in self.router_routes()
+            if getattr(item, "path", None) == "/admin/orders/{order_code}/status"
+        )
+        with self.assertRaises(HTTPException) as raised:
+            asyncio.run(route.endpoint(
+                order_code="BF-TEST12345",
+                payload=SimpleNamespace(status="paid"),
+                admin={"id": 1},
+            ))
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(self.database.statements, [])
+
+    def router_routes(self):
+        return self._router.routes
 
     def request(self):
         return Request({
