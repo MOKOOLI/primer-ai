@@ -25,6 +25,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/privacy",
     "/partners",
     "/roadmap",
+    "/fa/roadmap",
     "/methodology",
     "/learn",
     "/fa/learn",

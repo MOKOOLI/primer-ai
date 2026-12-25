@@ -26,6 +26,8 @@ const localizedRoutes = [
   "fa/orders/track/page.tsx", "fa/orders/track/layout.tsx",
   "fa/pay/[token]/page.tsx", "fa/pay/[token]/layout.tsx",
   "fa/pay/result/page.tsx", "fa/pay/result/layout.tsx",
+  "fa/pricing/page.tsx", "fa/pricing/layout.tsx",
+  "fa/roadmap/page.tsx", "fa/roadmap/layout.tsx",
   "fa/orders/layout.tsx",
   "fa/about/page.tsx",
   "fa/methodology/page.tsx",
@@ -74,7 +76,7 @@ test("private Persian research workspaces remain noindex", () => {
 
 test("public Persian research pages are discoverable in sitemap", () => {
   const sitemap = readFileSync(resolve(app, "sitemap.ts"), "utf8");
-  for (const route of ["/fa/research/pharma-data-bank", "/fa/orders", "/fa/methodology", "/fa/scientific-quality", "/fa/institutional", "/fa/about", "/fa/privacy", "/fa/portfolio", "/fa/partners"]) {
+  for (const route of ["/fa/research/pharma-data-bank", "/fa/orders", "/fa/methodology", "/fa/scientific-quality", "/fa/institutional", "/fa/about", "/fa/privacy", "/fa/portfolio", "/fa/partners", "/fa/roadmap"]) {
     assert.ok(sitemap.includes(route), `Sitemap is missing ${route}`);
   }
 });
