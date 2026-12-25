@@ -186,6 +186,14 @@ test("tracking and payment pages follow the active route language", () => {
 });
 
 
+test("payment result does not treat URL parameters alone as proof of payment", () => {
+  const result = readFileSync(resolve(app, "pay/result/page.tsx"), "utf8");
+  assert.match(result, /Payment gateway return received/);
+  assert.match(result, /not, by itself, proof of payment/);
+  assert.match(result, /server-side verification/);
+  assert.doesNotMatch(result, /Payment confirmed|transaction was confirmed by the server/);
+});
+
 test("order tracking progress includes awaiting payment and does not mark cancelled requests complete", () => {
   const tracking = readFileSync(resolve(app, "orders/track/page.tsx"), "utf8");
   assert.match(tracking, /"awaiting_payment"/);
