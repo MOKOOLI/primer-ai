@@ -2428,6 +2428,10 @@ async def register(request: Request, user: UserCreate):
 @app.post("/login")
 @limiter.limit("10/minute")
 async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
+    # Match the 72-byte limit enforced when passwords are created/reset; bcrypt
+    # otherwise ignores bytes beyond that boundary during verification.
+    if len(form_data.password.encode("utf-8")) > 72:
+        raise HTTPException(401, "Incorrect email or password")
     user = await _user_by_email(form_data.username.strip())
     if not user or not user.get("hashed_password") or not verify_password(form_data.password, user["hashed_password"]):
         raise HTTPException(401, "Incorrect email or password")
