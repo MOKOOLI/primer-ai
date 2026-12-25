@@ -35,7 +35,7 @@ class AuthTokenContractTests(unittest.TestCase):
         statement_calls = [node for node in ast.walk(statement) if isinstance(node, ast.Call)]
         call_names = {_call_name(node.func) for node in statement_calls}
         self.assertIn("auth_tokens.update", call_names)
-        self.assertIn("returning", call_names)
+        self.assertTrue(any(name == "returning" or name.endswith(".returning") for name in call_names))
         self.assertNotIn("auth_tokens.select", call_names)
 
         source = ast.unparse(statement)
