@@ -166,7 +166,7 @@ class OrderTrackingContractTests(unittest.TestCase):
         ])
 
         with patch("orders_module._utcnow", return_value=now):
-            result = asyncio.run(harness.track_order("valid-test-token"))
+            result = asyncio.run(harness.track_order(request=object(), token="valid-test-token"))
 
         self.assertEqual(
             set(result),
@@ -254,7 +254,7 @@ class OrderTrackingContractTests(unittest.TestCase):
 
         with patch("orders_module._utcnow", return_value=now):
             with self.assertRaises(HTTPException) as caught:
-                asyncio.run(harness.track_order("expired-token"))
+                asyncio.run(harness.track_order(request=object(), token="expired-token"))
 
         self.assertEqual(caught.exception.status_code, 410)
         self.assertEqual(len(harness.database.statements), 1)
