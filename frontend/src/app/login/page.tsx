@@ -125,13 +125,13 @@ export default function Login() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold mb-1">{fa ? "ایمیل" : "Email"}</label>
-            <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
+            <label htmlFor="login-email" className="block text-sm font-semibold mb-1">{fa ? "ایمیل" : "Email"}</label>
+            <input id="login-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
               className="w-full border border-slate-300 p-3 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" dir="ltr" required />
           </div>
           <div>
-            <label className="block text-sm font-semibold mb-1">{fa ? "رمز عبور" : "Password"}</label>
-            <input type="password" autoComplete={isLogin ? "current-password" : "new-password"} minLength={8}
+            <label htmlFor="login-password" className="block text-sm font-semibold mb-1">{fa ? "رمز عبور" : "Password"}</label>
+            <input id="login-password" type="password" autoComplete={isLogin ? "current-password" : "new-password"} minLength={8}
               value={password} onChange={(e) => setPassword(e.target.value)}
               className="w-full border border-slate-300 p-3 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" dir="ltr" required />
           </div>

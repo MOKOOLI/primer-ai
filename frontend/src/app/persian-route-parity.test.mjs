@@ -96,6 +96,10 @@ test("authentication pages derive their language from the route", () => {
   assert.match(login, /fa \? "\/fa\/forgot-password" : "\/forgot-password"/);
   assert.match(forgot, /fa \? "\/fa\/login" : "\/login"/);
   assert.match(reset, /fa \? "\/fa\/login" : "\/login"/);
+  assert.match(login, /htmlFor="login-email"/);
+  assert.match(login, /id="login-email"/);
+  assert.match(login, /htmlFor="login-password"/);
+  assert.match(login, /id="login-password"/);
 });
 
 test("login and password-reset routes are excluded from search indexing", () => {
