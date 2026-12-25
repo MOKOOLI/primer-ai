@@ -205,7 +205,7 @@ export default function ResearchOrdersPage() {
         }
         throw new Error(message);
       }
-      setResult({code:data.order_code||"ثبت شد",trackUrl:typeof data.tracking_token==="string"?`/orders/track?token=${encodeURIComponent(data.tracking_token)}`:undefined});
+      setResult({code:data.order_code||"ثبت شد",trackUrl:typeof data.tracking_token==="string"?`${isPersianRoute?"/fa":""}/orders/track?token=${encodeURIComponent(data.tracking_token)}`:undefined});
       setForm(initialForm);setPharmaDetails(initialPharmaDetails);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){setResult({error:err instanceof Error?err.message:"خطای ارتباط با سرور."});}
