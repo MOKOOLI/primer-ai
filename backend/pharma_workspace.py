@@ -30,9 +30,11 @@ from workspace_tools import (canonical_json, clean_sections, content_hash, gener
 log = logging.getLogger("primerai.workspace")
 
 
-def _is_production_runtime():
+def _is_production_runtime(environ=None):
     """Match Render and explicit production detection used by the backend entrypoint."""
-    return bool(os.getenv("RENDER")) or os.getenv("ENV", "").lower() == "production"
+    env = os.environ if environ is None else environ
+    return bool(str(env.get("RENDER", "")).strip()) or str(env.get("ENV", "")).strip().lower() == "production"
+
 
 def _vault_storage_configuration_error(environ=None):
     """Return a safe configuration issue without exposing credentials or contacting S3."""
@@ -44,8 +46,7 @@ def _vault_storage_configuration_error(environ=None):
     if not (bucket and access and secret and private_ack):
         return "Private document storage is not configured"
     endpoint = str(env.get("PHARMA_STORAGE_ENDPOINT_URL", "")).strip()
-    is_production = bool(env.get("RENDER")) or str(env.get("ENV", "")).lower() == "production"
-    if endpoint and is_production and not endpoint.lower().startswith("https://"):
+    if endpoint and _is_production_runtime(env) and not endpoint.lower().startswith("https://"):
         return "Private document storage endpoint must use HTTPS"
     return None
 
@@ -191,7 +192,6 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         bucket = os.getenv("PHARMA_STORAGE_BUCKET", "").strip()
         access = os.getenv("PHARMA_STORAGE_ACCESS_KEY_ID", "").strip()
         secret = os.getenv("PHARMA_STORAGE_SECRET_ACCESS_KEY", "").strip()
-        private_ack = os.getenv("PHARMA_STORAGE_PRIVATE_BUCKET_ACK", "").strip().lower() == "true"
         region = os.getenv("PHARMA_STORAGE_REGION", "us-east-1").strip()
         configuration_error = _vault_storage_configuration_error()
         if configuration_error:
