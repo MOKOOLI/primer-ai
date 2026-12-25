@@ -15,12 +15,19 @@ function PaymentContent({fa}:{fa:boolean}) {
   const [error,setError] = useState("");
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState(false);
+  const localizedApiError = (status:number, action:"quote"|"payment") => {
+    if(!fa) return action==="quote" ? "Could not retrieve the quotation. Please try again." : "Could not start the payment. Please try again.";
+    if(status===404 || status===410) return action==="quote" ? "لینک پرداخت معتبر نیست یا اعتبار آن به پایان رسیده است." : "لینک پرداخت معتبر نیست یا اعتبار آن به پایان رسیده است.";
+    if(status===429) return "تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.";
+    if(status>=500) return "در حال حاضر سرویس پرداخت در دسترس نیست. لطفاً کمی بعد دوباره تلاش کنید.";
+    return action==="quote" ? "دریافت پیش‌فاکتور ناموفق بود. لطفاً لینک را بررسی و دوباره تلاش کنید." : "شروع پرداخت ناموفق بود. لطفاً وضعیت سفارش را بررسی و دوباره تلاش کنید.";
+  };
   useEffect(()=>{
     if(!token)return;
     let active=true;
     fetch(API+"/orders/payment/"+encodeURIComponent(token),{cache:"no-store"})
-      .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||(fa?"لینک پرداخت معتبر نیست.":"This payment link is invalid."));if(active)setQuote(d as Quote);})
-      .catch(e=>{if(active)setError(e instanceof Error?e.message:(fa?"خطا در دریافت پیش‌فاکتور":"Could not retrieve the quotation."));})
+      .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(localizedApiError(r.status,"quote"));if(active)setQuote(d as Quote);})
+      .catch(e=>{if(active)setError(e instanceof Error && /^(لینک پرداخت معتبر نیست|تعداد درخواست‌ها|در حال حاضر سرویس پرداخت|دریافت پیش‌فاکتور)/.test(e.message) ? e.message : (fa?"ارتباط با سرور برقرار نشد. لطفاً اتصال اینترنت را بررسی کنید.":"Could not connect to the server. Please check your connection."));})
       .finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
   },[token,fa]);
@@ -29,9 +36,10 @@ function PaymentContent({fa}:{fa:boolean}) {
     try{
       const r=await fetch(API+"/orders/payment/"+encodeURIComponent(token)+"/request",{method:"POST"});
       const d=await r.json().catch(()=>({}));
-      if(!r.ok)throw new Error(d.detail||(fa?"امکان اتصال به درگاه وجود ندارد.":"Could not connect to the payment gateway."));
+      if(!r.ok)throw new Error(localizedApiError(r.status,"payment"));
+      if(typeof d.redirect_url!=="string" || !/^https:\/\//i.test(d.redirect_url)) throw new Error(fa?"نشانی امن درگاه پرداخت از سرور دریافت نشد. لطفاً بعداً دوباره تلاش کنید.":"The payment gateway did not return a valid secure redirect URL.");
       window.location.assign(d.redirect_url);
-    }catch(e){setError(e instanceof Error?e.message:(fa?"خطای پرداخت":"Payment error"));setBusy(false);}
+    }catch(e){setError(e instanceof Error && /^(لینک پرداخت معتبر نیست|تعداد درخواست‌ها|در حال حاضر سرویس پرداخت|شروع پرداخت|نشانی امن درگاه)/.test(e.message) ? e.message : (fa?"ارتباط با سرور یا درگاه برقرار نشد. لطفاً دوباره تلاش کنید.":"Could not connect to the server or payment gateway. Please try again."));setBusy(false);}
   }
   return <main lang={fa?"fa":"en"} dir={fa?"rtl":"ltr"} className="flex min-h-screen items-center justify-center bg-slate-950 p-5 text-slate-900">
     <section className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-2xl sm:p-9">
