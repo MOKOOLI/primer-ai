@@ -17,6 +17,21 @@ const localizedRoutes = [
   "fa/pharma/workspace/operations/page.tsx",
   "fa/pharma/workspace/reviews/page.tsx",
   "fa/orders/page.tsx",
+  "fa/login/page.tsx",
+  "fa/login/layout.tsx",
+  "fa/forgot-password/page.tsx",
+  "fa/forgot-password/layout.tsx",
+  "fa/reset-password/page.tsx",
+  "fa/reset-password/layout.tsx",
+  "fa/orders/track/page.tsx", "fa/orders/track/layout.tsx",
+  "fa/pay/[token]/page.tsx", "fa/pay/[token]/layout.tsx",
+  "fa/pay/result/page.tsx", "fa/pay/result/layout.tsx",
+  "fa/pricing/page.tsx", "fa/pricing/layout.tsx",
+  "fa/research-copilot/page.tsx", "fa/research-copilot/layout.tsx",
+  "fa/research/bioinformatics-suite/page.tsx", "fa/research/bioinformatics-suite/layout.tsx",
+  "fa/services/bioinformatics-analysis/page.tsx", "fa/services/bioinformatics-analysis/layout.tsx",
+  "fa/workspace/page.tsx", "fa/workspace/layout.tsx",
+  "fa/roadmap/page.tsx", "fa/roadmap/layout.tsx",
   "fa/orders/layout.tsx",
   "fa/about/page.tsx",
   "fa/methodology/page.tsx",
@@ -65,7 +80,210 @@ test("private Persian research workspaces remain noindex", () => {
 
 test("public Persian research pages are discoverable in sitemap", () => {
   const sitemap = readFileSync(resolve(app, "sitemap.ts"), "utf8");
-  for (const route of ["/fa/research/pharma-data-bank", "/fa/orders", "/fa/methodology", "/fa/scientific-quality", "/fa/institutional", "/fa/about", "/fa/privacy", "/fa/portfolio", "/fa/partners"]) {
+  for (const route of ["/fa/research/pharma-data-bank", "/fa/orders", "/fa/methodology", "/fa/scientific-quality", "/fa/institutional", "/fa/about", "/fa/privacy", "/fa/portfolio", "/fa/partners", "/fa/roadmap"]) {
     assert.ok(sitemap.includes(route), `Sitemap is missing ${route}`);
   }
+});
+
+
+test("English specialist-hub directory reports the actual six-hub catalogue", () => {
+  const directory = readFileSync(resolve(app, "hubs/page.tsx"), "utf8");
+  const registry = readFileSync(resolve(app, "hubs/hub-data.ts"), "utf8");
+  assert.match(directory, /One platform · Six specialist hubs/);
+  assert.equal((registry.match(/slug: "/g) || []).length, 6);
+});
+
+test("authentication pages derive their language from the route", () => {
+  for (const route of ["login/page.tsx", "forgot-password/page.tsx", "reset-password/page.tsx"]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /usePathname/ , `Missing route-aware locale in ${route}`);
+    assert.ok(source.includes('pathname.startsWith("/fa/")'), `Locale must follow /fa/ in ${route}`);
+  }
+  const login = readFileSync(resolve(app, "login/page.tsx"), "utf8");
+  const forgot = readFileSync(resolve(app, "forgot-password/page.tsx"), "utf8");
+  const reset = readFileSync(resolve(app, "reset-password/page.tsx"), "utf8");
+  assert.match(login, /fa \? "\/fa\/forgot-password" : "\/forgot-password"/);
+  assert.match(forgot, /fa \? "\/fa\/login" : "\/login"/);
+  assert.match(reset, /fa \? "\/fa\/login" : "\/login"/);
+  assert.match(login, /htmlFor="login-email"/);
+  assert.match(login, /id="login-email"/);
+  assert.match(login, /htmlFor="login-password"/);
+  assert.match(login, /id="login-password"/);
+});
+
+test("login and password-reset routes are excluded from search indexing", () => {
+  for (const route of [
+    "login/layout.tsx", "forgot-password/layout.tsx", "reset-password/layout.tsx",
+    "fa/login/layout.tsx", "fa/forgot-password/layout.tsx", "fa/reset-password/layout.tsx",
+    "pricing/layout.tsx", "fa/pricing/layout.tsx",
+    "research-copilot/layout.tsx", "fa/research-copilot/layout.tsx", "fa/workspace/layout.tsx",
+    "fa/orders/track/layout.tsx", "fa/pay/[token]/layout.tsx", "fa/pay/result/layout.tsx",
+    "admin/orders/layout.tsx", "orders/track/layout.tsx", "pay/[token]/layout.tsx", "pay/result/layout.tsx", "workspace/layout.tsx",
+  ]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /index:\s*false/, `Auth route must be noindex: ${route}`);
+  }
+});
+
+
+test("orders route renders a real English form outside the Persian namespace", () => {
+  const route = readFileSync(resolve(app, "orders/page.tsx"), "utf8");
+  const english = readFileSync(resolve(app, "orders/EnglishOrdersPage.tsx"), "utf8");
+  assert.match(route, /usePathname/);
+  assert.match(route, /if \(!isPersianRoute\) return <EnglishOrdersPage \/>/);
+  assert.match(english, /lang="en" dir="ltr"/);
+  assert.match(english, /Submit research request/);
+  assert.match(english, /fetch\(API \+ "\/orders"/);
+  assert.match(english, /service_groups: selectedGroups/);
+});
+
+
+test("order confirmation preserves the Persian tracking route", () => {
+  const route = readFileSync(resolve(app, "orders/page.tsx"), "utf8");
+  assert.match(route, /\$\{isPersianRoute\?"\/fa":""\}\/orders\/track\?token=/);
+  const english = readFileSync(resolve(app, "orders/EnglishOrdersPage.tsx"), "utf8");
+  assert.match(english, /\/orders\/track\?token=/);
+  assert.doesNotMatch(english, /\/fa\/orders\/track/);
+});
+
+test("research copilot language and shell direction follow the route", () => {
+  const page = readFileSync(resolve(app, "research-copilot/page.tsx"), "utf8");
+  const shell = readFileSync(resolve(app, "components/ResearchPageShell.tsx"), "utf8");
+  assert.match(page, /usePathname/);
+  assert.match(page, /lang=\{fa \? "fa" : "en"\}/);
+  assert.match(shell, /lang\s*=\s*"en"/);
+  assert.match(shell, /dir=\{fa\?"rtl":"ltr"\}/);
+});
+
+
+test("Persian research, service and workspace destinations have dedicated RTL pages", () => {
+  for (const route of [
+    "fa/research/bioinformatics-suite/page.tsx",
+    "fa/services/bioinformatics-analysis/page.tsx",
+    "fa/workspace/page.tsx",
+  ]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /lang="fa" dir="rtl"/, `Persian route must declare RTL language: ${route}`);
+  }
+  const copilotRoute = readFileSync(resolve(app, "fa/research-copilot/page.tsx"), "utf8");
+  assert.match(copilotRoute, /research-copilot\/page/);
+});
+
+test("public Persian bioinformatics and service routes are included in the sitemap", () => {
+  const sitemap = readFileSync(resolve(app, "sitemap.ts"), "utf8");
+  assert.match(sitemap, /"\/fa\/research\/bioinformatics-suite"/);
+  assert.match(sitemap, /"\/fa\/services\/bioinformatics-analysis"/);
+});
+
+
+test("About page declares the active language and text direction", () => {
+  const about = readFileSync(resolve(app, "AboutUs.tsx"), "utf8");
+  assert.match(about, /lang=\{lang\} dir=\{fa \? "rtl" : "ltr"\}/);
+  assert.match(about, /pharmaceutical research intelligence/);
+  assert.doesNotMatch(about, /The Primer AI story/);
+});
+
+
+test("tracking and payment pages follow the active route language", () => {
+  for (const route of ["orders/track/page.tsx", "pay/[token]/page.tsx", "pay/result/page.tsx"]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /usePathname/);
+    assert.match(source, /lang=\{fa\?"fa":"en"\}/);
+    assert.match(source, /dir=\{fa\?"rtl":"ltr"\}/);
+  }
+});
+
+
+test("Persian order tracking localizes expired, invalid and unavailable responses", () => {
+  const tracking = readFileSync(resolve(app, "orders/track/page.tsx"), "utf8");
+  assert.match(tracking, /fa && response\.status === 404/);
+  assert.match(tracking, /fa && response\.status === 410/);
+  assert.match(tracking, /اعتبار لینک پیگیری به پایان رسیده است/);
+  assert.match(tracking, /دریافت وضعیت سفارش ناموفق بود/);
+  assert.match(tracking, /ارتباط با سرور برقرار نشد/);
+});
+
+test("payment result does not treat URL parameters alone as proof of payment", () => {
+  const result = readFileSync(resolve(app, "pay/result/page.tsx"), "utf8");
+  assert.match(result, /Payment gateway return received/);
+  assert.match(result, /not, by itself, proof of payment/);
+  assert.match(result, /server-side verification/);
+  assert.doesNotMatch(result, /Payment confirmed|transaction was confirmed by the server/);
+});
+
+test("order tracking progress includes awaiting payment and does not mark cancelled requests complete", () => {
+  const tracking = readFileSync(resolve(app, "orders/track/page.tsx"), "utf8");
+  assert.match(tracking, /"awaiting_payment"/);
+  assert.match(tracking, /data\.status === "needs_information" \? "under_review" : data\.status/);
+  assert.match(tracking, /const done = currentIndex >= index;/);
+  assert.doesNotMatch(tracking, /currentIndex >= index \|\| data\.status === "cancelled"/);
+});
+
+
+test("global navigation search covers key pharma pages and tools", () => {
+  const header = readFileSync(resolve(app, "GlobalSiteHeader.tsx"), "utf8");
+  for (const item of ["Pharma Data Bank", "Evidence Review", "Intelligence Dossier", "Primer Design", "RT-qPCR Analysis", "Research Copilot"]) {
+    assert.ok(header.includes(item), `Search index should include ${item}`);
+  }
+  assert.match(header, /Find a page, hub or tool/);
+});
+
+test("research evidence pages expose their active document language", () => {
+  for (const route of ["research/evidence-review/page.tsx", "research/intelligence-dossier/page.tsx"]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /lang=\{lang\} dir=\{fa \? "rtl" : "ltr"\}/);
+  }
+});
+
+test("password reset token routes suppress referrer headers", () => {
+  for (const route of ["reset-password/layout.tsx", "fa/reset-password/layout.tsx"]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /referrer: "no-referrer"/);
+  }
+});
+
+
+test("homepage language selector broadcasts changes to the global site header", () => {
+  const homepage = readFileSync(resolve(app, "page.tsx"), "utf8");
+  assert.match(homepage, /document\.documentElement\.lang = lang/);
+  assert.match(homepage, /new CustomEvent\("bioaiflow:language-change", \{ detail: lang \}\)/);
+});
+
+
+test("homepage hero communicates pharmaceutical research intelligence in both languages", () => {
+  const homepage = readFileSync(resolve(app, "page.tsx"), "utf8");
+  assert.match(homepage, /Drug targets · evidence · omics · knowledge graphs/);
+  assert.match(homepage, /اهداف دارویی · شواهد · اُمیکس · گراف دانش/);
+  assert.doesNotMatch(homepage, /hero_lane: "Gene · primers · qPCR · structure"/);
+});
+
+test("global site header listens for homepage locale changes", () => {
+  const header = readFileSync(resolve(app, "GlobalSiteHeader.tsx"), "utf8");
+  assert.match(header, /addEventListener\("bioaiflow:language-change", syncHomepageLocale\)/);
+  assert.match(header, /setLang\(nextLang\)/);
+  assert.match(header, /removeEventListener\("bioaiflow:language-change", syncHomepageLocale\)/);
+});
+
+test("Persian order submission localizes API and network failures", () => {
+  const orders = readFileSync(resolve(app, "orders/page.tsx"), "utf8");
+  assert.match(orders, /if\(isPersianRoute\)\{/);
+  assert.match(orders, /response\.status === 429/);
+  assert.match(orders, /response\.status >= 500/);
+  assert.match(orders, /برخی اطلاعات درخواست نیاز به بررسی دارد/);
+  assert.match(orders, /ارتباط با سرور برقرار نشد/);
+  assert.match(orders, /Your request could not be submitted/);
+});
+
+test("Persian secure payment localizes API and network errors", () => {
+  const payment = readFileSync(resolve(app, "pay/[token]/page.tsx"), "utf8");
+  assert.match(payment, /localizedApiError/);
+  assert.match(payment, /status\s*===\s*404/);
+  assert.match(payment, /تعداد درخواست‌ها بیش از حد مجاز است/);
+  assert.match(payment, /سرویس پرداخت در دسترس نیست/);
+  assert.match(payment, /ارتباط با سرور یا درگاه برقرار نشد/);
+  assert.match(payment, /نشانی امن درگاه پرداخت از سرور دریافت نشد/);
+  assert.match(payment, /www\.zarinpal\.com/);
+  assert.match(payment, /sandbox\.zarinpal\.com/);
+  assert.match(payment, /redirect\.protocol === "https:"/);
+  assert.match(payment, /Please check your connection/);
 });

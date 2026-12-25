@@ -484,6 +484,10 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
     @router.patch("/admin/orders/{order_code}/status")
     async def admin_update_status(order_code: str, payload: StatusUpdate,
                                   admin: dict = Depends(get_admin_user)):
+        # "paid" is a financial fact, not a manually assignable workflow label.
+        # Only the verified gateway callback may transition an order to paid.
+        if payload.status == "paid":
+            raise HTTPException(400, "Payment status can only be set by verified gateway confirmation.")
         result = await database.execute(orders_table.update().where(
             orders_table.c.order_code == order_code
         ).values(status=payload.status))
@@ -494,28 +498,46 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
     @router.post("/admin/orders/{order_code}/quote")
     async def admin_create_quote(order_code: str, payload: QuoteCreate,
                                  admin: dict = Depends(get_admin_user)):
-        order = await database.fetch_one(orders_table.select().where(orders_table.c.order_code == order_code))
-        if not order:
-            raise HTTPException(404, "Order not found.")
-        token = secrets.token_urlsafe(36)
-        now = _utcnow()
-        values = {
-            "order_code": order_code,
-            "amount_toman": payload.amount_toman,
-            "note": payload.note.strip(),
-            "payment_token_hash": _hash_token(token),
-            "expires_at": now + timedelta(days=payload.valid_days),
-            "created_at": now,
-            "updated_at": now,
-        }
-        existing = await database.fetch_one(quotes_table.select().where(quotes_table.c.order_code == order_code))
-        if existing:
-            await database.execute(quotes_table.update().where(quotes_table.c.order_code == order_code).values(**values))
-        else:
-            await database.execute(quotes_table.insert().values(**values))
-        await database.execute(orders_table.update().where(
-            orders_table.c.order_code == order_code
-        ).values(status="quoted"))
+        # Share the same per-order lock as payment initiation. A quote must not
+        # change while a hosted gateway authority is still pending.
+        async with _payment_request_guard(order_code):
+            order = await database.fetch_one(orders_table.select().where(orders_table.c.order_code == order_code))
+            if not order:
+                raise HTTPException(404, "Order not found.")
+            paid_payment = await database.fetch_one(payments_table.select().where(
+                (payments_table.c.order_code == order_code) &
+                (payments_table.c.status == "paid")
+            ))
+            if paid_payment:
+                raise HTTPException(409, "This order has already been paid.")
+            pending_payment = await database.fetch_one(payments_table.select().where(
+                (payments_table.c.order_code == order_code) &
+                (payments_table.c.status == "initiated")
+            ))
+            if pending_payment:
+                raise HTTPException(
+                    409,
+                    "A payment attempt is still pending. Do not replace the quote until the gateway attempt is resolved.",
+                )
+            token = secrets.token_urlsafe(36)
+            now = _utcnow()
+            values = {
+                "order_code": order_code,
+                "amount_toman": payload.amount_toman,
+                "note": payload.note.strip(),
+                "payment_token_hash": _hash_token(token),
+                "expires_at": now + timedelta(days=payload.valid_days),
+                "created_at": now,
+                "updated_at": now,
+            }
+            existing = await database.fetch_one(quotes_table.select().where(quotes_table.c.order_code == order_code))
+            if existing:
+                await database.execute(quotes_table.update().where(quotes_table.c.order_code == order_code).values(**values))
+            else:
+                await database.execute(quotes_table.insert().values(**values))
+            await database.execute(orders_table.update().where(
+                orders_table.c.order_code == order_code
+            ).values(status="quoted"))
         base = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/")
         return {
             "order_code": order_code,
@@ -553,13 +575,21 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
 
     @asynccontextmanager
     async def _payment_request_guard_for_order_token(token: str):
+        # Resolve the order key first, then re-read the quote after acquiring the
+        # per-order lock so a concurrent quote replacement cannot leave us using
+        # a stale amount/token snapshot.
         quote = await database.fetch_one(quotes_table.select().where(
             quotes_table.c.payment_token_hash == _hash_token(token)
         ))
         if not quote:
             raise HTTPException(404, "Payment link not found.")
         async with _payment_request_guard(quote["order_code"]):
-            yield quote
+            current_quote = await database.fetch_one(quotes_table.select().where(
+                quotes_table.c.payment_token_hash == _hash_token(token)
+            ))
+            if not current_quote:
+                raise HTTPException(404, "Payment link not found.")
+            yield current_quote
 
     @router.post("/orders/payment/{token}/request")
     @limiter.limit("5/minute")

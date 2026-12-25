@@ -2,8 +2,13 @@
 
 import { FormEvent, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
+const EnglishOrdersPage = dynamic(() => import("./EnglishOrdersPage"), {
+  loading: () => <main lang="en" dir="ltr" className="min-h-screen bg-slate-50 p-8 text-slate-700">Loading request form…</main>,
+});
 const subscribeToLocation = (onChange: () => void) => {
   window.addEventListener("popstate", onChange);
   return () => window.removeEventListener("popstate", onChange);
@@ -146,6 +151,8 @@ const initialPharmaDetails = { department:"", requester_role:"", nda_status:"not
 const initialForm = {full_name:"",email:"",phone:"",institution:"",project_title:"",discipline:"",project_summary:"",data_type:"",sample_size:"",methods_software:"",deadline:"flexible",budget_range:"to_be_discussed",target_journal:"",file_link:"",additional_notes:"",consent:false,website:""};
 
 export default function ResearchOrdersPage() {
+  const pathname = usePathname();
+  const isPersianRoute = pathname.startsWith("/fa/");
   const [form,setForm] = useState(initialForm);
   const [pharmaDetails,setPharmaDetails] = useState(initialPharmaDetails);
   const [selectedGroups,setSelectedGroups] = useState<string[]>([]);
@@ -179,17 +186,27 @@ export default function ResearchOrdersPage() {
       const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,additional_notes:(isPharmaRequest?[`اطلاعات تکمیلی درخواست سازمانی:`,`واحد درخواست‌کننده: ${pharmaDetails.department||"اعلام نشده"}`,`سمت متقاضی: ${pharmaDetails.requester_role||"اعلام نشده"}`,`وضعیت NDA: ${pharmaDetails.nda_status}`,`روش خرید/تأمین: ${pharmaDetails.procurement_mode}`,`طبقه‌بندی اطلاعات: ${pharmaDetails.data_classification}`,(form.additional_notes||"").slice(0,1800)].filter(Boolean).join("\n"):form.additional_notes).slice(0,3000),service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok){
+        if(isPersianRoute){
+          const message = response.status === 429
+            ? "تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید."
+            : response.status >= 500
+              ? "در حال حاضر سرور قادر به ثبت درخواست نیست. لطفاً کمی بعد دوباره تلاش کنید."
+              : response.status === 400 || response.status === 422
+                ? "برخی اطلاعات درخواست نیاز به بررسی دارد. لطفاً فیلدهای فرم را بازبینی کنید."
+                : "ثبت درخواست ناموفق بود. لطفاً اطلاعات فرم را بررسی و دوباره تلاش کنید.";
+          throw new Error(message);
+        }
         const detail=data?.detail;
-        let message="ثبت درخواست ناموفق بود. لطفاً اطلاعات فرم را بررسی کن.";
+        let message="Your request could not be submitted. Please review the form and try again.";
         if(typeof detail==="string" && detail.trim()) message=detail;
         else if(Array.isArray(detail)){
           const items=detail.map((item: unknown)=>{
             const issue = item && typeof item === "object" ? item as Record<string, unknown> : {};
-            const location=Array.isArray(issue.loc)?issue.loc.filter((part):part is string=>typeof part==="string"&&part!=="body").join(" ← "):"";
+            const location=Array.isArray(issue.loc)?issue.loc.filter((part):part is string=>typeof part==="string"&&part!=="body").join(" → "):"";
             const description=typeof issue.msg==="string"?issue.msg:typeof issue.message==="string"?issue.message:"";
             return [location,description].filter(Boolean).join(": ");
           }).filter(Boolean);
-          if(items.length) message=items.join("؛ ");
+          if(items.length) message=items.join("; ");
         }else if(detail && typeof detail==="object"){
           if(typeof detail.message==="string") message=detail.message;
           else if(typeof detail.msg==="string") message=detail.msg;
@@ -198,14 +215,16 @@ export default function ResearchOrdersPage() {
         }
         throw new Error(message);
       }
-      setResult({code:data.order_code||"ثبت شد",trackUrl:typeof data.tracking_token==="string"?`/orders/track?token=${encodeURIComponent(data.tracking_token)}`:undefined});
+      setResult({code:data.order_code||"ثبت شد",trackUrl:typeof data.tracking_token==="string"?`${isPersianRoute?"/fa":""}/orders/track?token=${encodeURIComponent(data.tracking_token)}`:undefined});
       setForm(initialForm);setPharmaDetails(initialPharmaDetails);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
       window.scrollTo({top:0,behavior:"smooth"});
-    }catch(err){setResult({error:err instanceof Error?err.message:"خطای ارتباط با سرور."});}
+    }catch(err){setResult({error:isPersianRoute ? (err instanceof Error && /^(تعداد درخواست‌ها|در حال حاضر سرور|برخی اطلاعات درخواست|ثبت درخواست ناموفق)/.test(err.message) ? err.message : "ارتباط با سرور برقرار نشد. لطفاً اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.") : (err instanceof Error ? err.message : "Could not connect to the server.")});}
     finally{setLoading(false);}
   }
 
-  return <main dir="rtl" className="min-h-screen overflow-hidden bg-[#f5f8f8] text-slate-900">
+  if (!isPersianRoute) return <EnglishOrdersPage />;
+
+  return <main lang="fa" dir="rtl" className="min-h-screen overflow-hidden bg-[#f5f8f8] text-slate-900">
     <div className="pointer-events-none fixed inset-0 -z-0 opacity-60" style={{backgroundImage:"radial-gradient(#cbd5e1 0.7px, transparent 0.7px)",backgroundSize:"22px 22px"}}/>
     <div className="relative mx-auto max-w-[1320px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
       <nav className="flex items-center justify-between gap-4">

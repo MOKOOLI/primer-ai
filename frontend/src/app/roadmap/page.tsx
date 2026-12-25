@@ -2,19 +2,19 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Product Roadmap | BioAIFlow",
-  description: "See BioAIFlow priorities for research tools, bioinformatics workflows, reproducibility and scientific collaboration.",
+  title: "Pharmaceutical AI & Research Intelligence Roadmap | BioAIFlow",
+  description: "See BioAIFlow priorities for pharmaceutical R&D intelligence, evidence workflows, reproducible analysis and institutional collaboration.",
   alternates: { canonical: "/roadmap" },
 };
 
 const phases = [
   {
     status: "In progress",
-    title: "Reliable research workflows",
+    title: "Pharmaceutical research intelligence and evidence workflows",
     items: [
-      "Versioned research dossiers and knowledge-graph capture",
-      "Evidence-linked research notes and source transparency",
-      "Organization membership and role-aware access",
+      "Source-linked pharmaceutical intelligence dossiers and knowledge-graph capture",
+      "Evidence-linked target, compound, assay and clinical-trial records",
+      "Organization membership and role-aware access for research and pharma teams",
       "End-to-end validation of sign-in, saving and retrieval",
     ],
   },
@@ -70,8 +70,8 @@ export default function RoadmapPage() {
         <Link href="/" className="text-sm font-semibold text-emerald-800 hover:underline">← BioAIFlow</Link>
         <header className="mt-8 max-w-3xl">
           <p className="text-sm font-bold uppercase tracking-[.18em] text-emerald-700">Product roadmap</p>
-          <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">Building a dependable scientific workspace.</h1>
-          <p className="mt-5 text-lg leading-8 text-slate-600">This roadmap communicates priorities, not delivery guarantees. Planned items are not currently available unless explicitly stated.</p>
+          <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">Building a dependable pharmaceutical research intelligence platform.</h1>
+          <p className="mt-5 text-lg leading-8 text-slate-600">This roadmap communicates priorities, not delivery guarantees. Planned items are not available unless explicitly stated.</p>
         </header>
         <div className="mt-10 space-y-5">
           {phases.map((phase, index) => (
@@ -86,7 +86,7 @@ export default function RoadmapPage() {
             </section>
           ))}
         </div>
-        <p className="mt-8 text-sm text-slate-500">Scientific outputs require independent review and appropriate experimental validation. Payment features remain unavailable until provider approval, configuration and end-to-end verification are complete.</p>
+        <p className="mt-8 text-sm text-slate-500">Scientific outputs require independent review and appropriate experimental or clinical validation. Payment features remain unavailable until provider approval, configuration and end-to-end verification are complete.</p>
       </div>
     </main>
   );

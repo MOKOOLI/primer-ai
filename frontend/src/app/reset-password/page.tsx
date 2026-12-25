@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import type { FormEvent } from "react";
 import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
 export default function ResetPasswordPage() {
-  const [lang, setLang] = useState<"en" | "fa">("en");
+  const pathname = usePathname();
+  const fa = pathname.startsWith("/fa/");
   const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -17,8 +19,6 @@ export default function ResetPasswordPage() {
   const [done, setDone] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("lang");
-    if (saved === "fa") setLang("fa");
     const params = new URLSearchParams(window.location.search);
     const value = params.get("token") || "";
     setToken(value);
@@ -26,7 +26,6 @@ export default function ResetPasswordPage() {
     if (value) window.history.replaceState({}, "", window.location.pathname);
   }, []);
 
-  const fa = lang === "fa";
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setMessage(""); setError("");
     if (!token) { setError(fa ? "لینک بازیابی نامعتبر یا منقضی شده است." : "This reset link is invalid or expired."); return; }
@@ -49,7 +48,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <main dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900">
+    <main lang={fa ? "fa" : "en"} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900">
       <section className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-lg shadow-slate-900/5">
         <p className="text-sm font-bold tracking-wide text-emerald-700">BioAIFlow · Primer AI</p>
         <h1 className="mt-2 text-2xl font-extrabold">{fa ? "انتخاب گذرواژه جدید" : "Choose a new password"}</h1>
@@ -75,7 +74,7 @@ export default function ResetPasswordPage() {
         </form>}
         {message && <p role="status" aria-live="polite" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm leading-6 text-emerald-800">{message}</p>}
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm leading-6 text-red-700">{error}</p>}
-        <Link href="/" className="mt-6 inline-block text-sm font-semibold text-emerald-700 underline underline-offset-4">
+        <Link href={fa ? "/fa/login" : "/login"} className="mt-6 inline-block text-sm font-semibold text-emerald-700 underline underline-offset-4">
           {fa ? "بازگشت به ورود" : "Back to sign in"}
         </Link>
       </section>

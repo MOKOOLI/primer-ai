@@ -9,10 +9,11 @@ import os
 import unittest
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import sqlalchemy
-from fastapi import Request
+from fastapi import HTTPException, Request
 
 import orders_module
 from orders_module import _payment_advisory_lock_key
@@ -69,9 +70,27 @@ class ZarinpalCallbackTests(unittest.TestCase):
             if getattr(item, "path", None) == "/zarinpal/callback"
         )
         self.handler = getattr(route.endpoint, "__wrapped__", route.endpoint)
+        self._router = router
 
     def tearDown(self):
         self.engine.dispose()
+
+    def test_admin_cannot_manually_mark_order_paid(self):
+        route = next(
+            item for item in self.router_routes()
+            if getattr(item, "path", None) == "/admin/orders/{order_code}/status"
+        )
+        with self.assertRaises(HTTPException) as raised:
+            asyncio.run(route.endpoint(
+                order_code="BF-TEST12345",
+                payload=SimpleNamespace(status="paid"),
+                admin={"id": 1},
+            ))
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(self.database.statements, [])
+
+    def router_routes(self):
+        return self._router.routes
 
     def request(self):
         return Request({
@@ -207,7 +226,55 @@ class PaymentFlowDatabase:
         return 1
 
 
+class PendingPaymentQuoteDatabase:
+    def __init__(self):
+        self.lock = asyncio.Lock()
+        self.statements = []
+
+    @asynccontextmanager
+    async def transaction(self):
+        async with self.lock:
+            yield
+
+    async def fetch_one(self, query):
+        table = query.get_final_froms()[0].name
+        if table == "research_service_orders":
+            return {"order_code": "BF-PENDING123"}
+        if table == "research_order_payments":
+            sql = str(query.compile(compile_kwargs={"literal_binds": True})).lower()
+            if "status = 'initiated'" in sql:
+                return {"status": "initiated", "authority": "A-OLD"}
+        return None
+
+    async def execute(self, statement, values=None):
+        self.statements.append(statement)
+        return 1
+
+
 class PaymentInitiationConcurrencyTests(unittest.TestCase):
+    def test_admin_cannot_replace_quote_while_gateway_payment_is_pending(self):
+        database = PendingPaymentQuoteDatabase()
+        metadata = sqlalchemy.MetaData()
+        engine = sqlalchemy.create_engine("sqlite:///:memory:")
+        router = orders_module.create_orders_router(
+            database, metadata, engine, IdentityLimiter(),
+            get_optional_user=lambda: None,
+            get_admin_user=lambda: None,
+        )
+        route = next(item for item in router.routes
+                     if getattr(item, "path", None) == "/admin/orders/{order_code}/quote")
+
+        with self.assertRaises(HTTPException) as raised:
+            asyncio.run(route.endpoint(
+                order_code="BF-PENDING123",
+                payload=SimpleNamespace(amount_toman=200000, note="replacement", valid_days=7),
+                admin={"id": 1},
+            ))
+
+        self.assertEqual(raised.exception.status_code, 409)
+        self.assertEqual(database.statements, [])
+        engine.dispose()
+
     def test_advisory_lock_key_is_stable_signed_64_bit(self):
         first = _payment_advisory_lock_key("BF-ORDER1")
         self.assertEqual(first, _payment_advisory_lock_key("BF-ORDER1"))
