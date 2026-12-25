@@ -1,88 +1,111 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 type Props = { lang?: string };
 
-export default function AboutUs({ lang = "en" }: Props) {
+export default function AboutUs({ lang: initialLang = "en" }: Props) {
+  const [lang, setLang] = useState(initialLang);
   const fa = lang === "fa";
 
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("lang");
+      if (saved === "fa" || saved === "en") setLang(saved);
+    } catch {
+      // Keep the route-provided language when browser storage is unavailable.
+    }
+
+    const handleLanguageChange = (event: Event) => {
+      const next = (event as CustomEvent<string>).detail;
+      if (next === "fa" || next === "en") setLang(next);
+    };
+
+    window.addEventListener("bioaiflow:language-change", handleLanguageChange);
+    return () => window.removeEventListener("bioaiflow:language-change", handleLanguageChange);
+  }, []);
+
   return (
-    <main lang={lang} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#f3f6f4} bg-[radial-gradient(1200px_500px_at_100%_-10%,#dcefe6_0%,transparent_60%)] px-4 py-12 text-slate-800 md:px-8">
+    <main lang={lang} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#f3f6f4] bg-[radial-gradient(1200px_500px_at_100%_-10%,#dcefe6_0%,transparent_60%)] px-4 py-12 text-slate-800 md:px-8">
       <div className="mx-auto max-w-3xl space-y-8">
-        {/* Header */}
-        <div className="text-center">
+        <header className="text-center">
           <span className="inline-flex items-center gap-2 rounded-full bg-[#101a30] px-4 py-1.5 text-xs font-semibold tracking-wider text-emerald-300">
             {fa ? "درباره ما" : "About us"}
           </span>
           <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#101a30] md:text-4xl">
-            {fa ? "داستان BioAIFlow" : "The BioAIFlow story"}
+            {fa ? "داستان BioAIFlow" : "About BioAIFlow"}
           </h1>
-        </div>
+        </header>
 
-        {/* Card */}
         <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-10">
           <div className="prose prose-slate max-w-none leading-relaxed">
             {fa ? (
               <>
                 <p>
-                  ما، محسن و فاطمه، دو نفر با یک دغدغه مشترک بودیم: اینکه چرا ابزارهای علمی قدرتمند و
-                  کاربردی، همیشه پیچیده، پراکنده و دور از دسترس دانشجویان و پژوهشگران هستند؟ در
-                  اوقات فراغت خود تصمیم گرفتیم کاری کنیم که این فاصله را کم کنیم.
+                  BioAIFlow (با نام پیشین Primer AI) با یک هدف شکل گرفت: ساده‌تر و در دسترس‌تر کردن
+                  ابزارهای علمی و جریان‌های کاری پژوهش. ما، محسن و فاطمه، این پروژه را با این باور
+                  آغاز کردیم که دانشجویان و پژوهشگران نباید برای استفاده از ابزارهای محاسباتی مفید،
+                  با نرم‌افزارهای پیچیده یا موانع فنی غیرضروری روبه‌رو شوند.
                 </p>
                 <p>
-                  ایده اولیه ساده بود: یک میز کار دیجیتال که همه‌چیز را از یک جا شروع کند. از یک ژن
-                  تا طراحی پرایمر، از تحلیل qPCR تا بررسی ساختار سه‌بعدی پروتئین، و حتی کاوش در
-                  داده‌های دارویی و پژوهشی. جایی که یک دانشجو بتواند بدون نصب نرم‌افزارهای سنگین،
-                  بدون نیاز به دانش برنامه‌نویسی، و فقط با یک مرورگر، به ابزارهای حرفه‌ای دسترسی
-                  داشته باشد.
+                  BioAIFlow امروز در حال توسعه به‌عنوان بستری برای هوش مصنوعی و تحول دیجیتال در
+                  صنعت داروسازی است؛ با تمرکز بر پژوهش و توسعه دارو، هوشمندی و داده‌های صنعت،
+                  جریان‌های کاری دیجیتال و همکاری علمی. در کنار این مسیر، ابزارهای عملی زیست‌شناسی
+                  مولکولی و زیست‌اطلاعاتی مانند طراحی پرایمر، تحلیل qPCR و گردش‌کارهای محاسباتی نیز
+                  بخشی از پلتفرم هستند.
                 </p>
                 <p>
-                  BioAIFlow (با نام پیشین Primer AI) یک میزکار پژوهشی تحت وب برای زیست‌شناسی مولکولی و تحلیل‌های محاسباتی است. ما معتقدیم علم باید در دسترس باشد. به همین دلیل، بخش بزرگی از ابزارهای BioAIFlow
-                  بدون نیاز به ثبت‌نام کار می‌کنند و برای دانشجویانی که در آزمایشگاه‌های دانشگاهی با
-                  منابع محدود کار می‌کنند، طراحی شده‌اند.
+                  هدف ما اتصال دانش علمی به ابزارهای کاربردی در یک محیط تحت وب است. برخی ابزارهای
+                  پژوهشی بدون نیاز به ثبت‌نام در دسترس‌اند؛ قابلیت‌های پیشرفته‌تر و حوزه‌های جدید
+                  نیز به‌صورت مرحله‌ای توسعه می‌یابند. ما میان قابلیت‌های فعال و برنامه‌های آینده
+                  تفاوت قائل می‌شویم و نتایج محاسباتی را جایگزین تأیید علمی یا اعتبارسنجی آزمایشگاهی
+                  نمی‌دانیم.
                 </p>
                 <p>
-                  این پروژه برای ما فقط یک وب‌سایت نیست؛ تلاشی است برای اینکه پژوهشگران جوان بتوانند
-                  روی ایده‌های خود تمرکز کنند، نه روی پیچیدگی‌های فنی. ما همچنان در حال یادگیری و
-                  توسعه هستیم و هر بازخوردی از جامعه علمی را با آغوش باز می‌پذیریم.
+                  این پروژه همچنان در حال رشد است و از بازخورد پژوهشگران، متخصصان صنعت دارو و
+                  جامعه علمی برای بهبود ابزارها و اولویت‌های توسعه استقبال می‌کند.
                 </p>
                 <p className="font-semibold text-[#101a30]">
-                  BioAIFlow — هوشمندی پژوهش دارویی و ابزارهای علمی قابل ردیابی.
+                  BioAIFlow — هوشمندی علمی و ابزارهای پژوهشی برای زیست‌علوم و صنعت دارو.
                 </p>
               </>
             ) : (
               <>
                 <p>
-                  BioAIFlow (formerly known as Primer AI) is a browser-based molecular biology and computational research workbench. We are Mohsen and Fatemeh, two people with a shared concern: why are powerful,
-                  practical scientific tools always complex, scattered, and out of reach for students
-                  and researchers? In our free time, we decided to close that gap.
+                  BioAIFlow, formerly known as Primer AI, began with a practical goal: make useful
+                  scientific tools and research workflows easier to access. We are Mohsen and
+                  Fatemeh, and we started this project around the belief that students and
+                  researchers should not face unnecessary technical barriers when using
+                  computational tools.
                 </p>
                 <p>
-                  The idea was simple: a digital workbench that starts everything from one place. From
-                  a gene to primer design, from qPCR analysis to 3D protein structures, and even
-                  exploring drug and research data. A place where a student can access professional
-                  tools with just a browser, without installing heavy software or needing to know how
-                  to program.
+                  BioAIFlow is evolving into a platform for artificial intelligence and digital
+                  transformation in the pharmaceutical industry, with a focus on drug R&amp;D,
+                  pharmaceutical intelligence, digital workflows and scientific collaboration.
+                  Molecular biology and bioinformatics tools—including primer design, qPCR
+                  analysis and computational research workflows—remain part of the platform.
                 </p>
                 <p>
-                  We believe science should be accessible. That is why many BioAIFlow tools work without
-                  signing in, designed for students working in university labs with limited resources.
+                  Our goal is to connect scientific knowledge with practical browser-based tools.
+                  Some research tools are available without registration, while advanced
+                  capabilities and new areas are being developed in stages. We distinguish
+                  released features from roadmap plans, and computational outputs are intended
+                  to support—not replace—scientific review and experimental validation.
                 </p>
                 <p>
-                  This project is not just a website for us; it is an effort to let young researchers
-                  focus on their ideas instead of technical complexity. We are still learning and
-                  building, and we welcome feedback from the scientific community.
+                  BioAIFlow is an evolving project. We welcome feedback from researchers,
+                  pharmaceutical professionals and the wider scientific community to help guide
+                  our tools and priorities.
                 </p>
                 <p className="font-semibold text-[#101a30]">
-                  BioAIFlow — pharmaceutical research intelligence and traceable scientific tools.
+                  BioAIFlow — scientific intelligence and research tools for life sciences and pharma.
                 </p>
               </>
             )}
           </div>
         </article>
 
-        {/* Back link */}
         <div className="text-center">
           <Link
             href="/"
