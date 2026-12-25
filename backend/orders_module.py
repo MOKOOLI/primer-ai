@@ -551,6 +551,16 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "gateway_enabled": bool(os.getenv("ZARINPAL_MERCHANT_ID")),
         }
 
+    @asynccontextmanager
+    async def _payment_request_guard_for_order_token(token: str):
+        quote = await database.fetch_one(quotes_table.select().where(
+            quotes_table.c.payment_token_hash == _hash_token(token)
+        ))
+        if not quote:
+            raise HTTPException(404, "Payment link not found.")
+        async with _payment_request_guard(quote["order_code"]):
+            yield quote
+
     @router.post("/orders/payment/{token}/request")
     @limiter.limit("5/minute")
     async def request_payment(request: Request, token: str):
