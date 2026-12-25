@@ -517,7 +517,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
 
     @router.get("/orders/payment/{token}")
     @limiter.limit("30/minute")
-    async def public_quote(token: str):
+    async def public_quote(request: Request, token: str):
         quote = await database.fetch_one(quotes_table.select().where(
             quotes_table.c.payment_token_hash == _hash_token(token)
         ))
@@ -543,7 +543,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
 
     @router.post("/orders/payment/{token}/request")
     @limiter.limit("5/hour")
-    async def request_payment(token: str):
+    async def request_payment(request: Request, token: str):
         merchant = os.getenv("ZARINPAL_MERCHANT_ID", "").strip()
         if not merchant:
             raise HTTPException(503, "درگاه پرداخت هنوز فعال نشده است؛ تنظیمات پذیرنده زرین‌پال تکمیل نشده است.")
