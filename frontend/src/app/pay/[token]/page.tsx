@@ -37,8 +37,15 @@ function PaymentContent({fa}:{fa:boolean}) {
       const r=await fetch(API+"/orders/payment/"+encodeURIComponent(token)+"/request",{method:"POST"});
       const d=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(localizedApiError(r.status,"payment"));
-      if(typeof d.redirect_url!=="string" || !/^https:\/\//i.test(d.redirect_url)) throw new Error(fa?"نشانی امن درگاه پرداخت از سرور دریافت نشد. لطفاً بعداً دوباره تلاش کنید.":"The payment gateway did not return a valid secure redirect URL.");
-      window.location.assign(d.redirect_url);
+      let redirect: URL | null = null;
+      try { if(typeof d.redirect_url === "string") redirect = new URL(d.redirect_url); } catch { /* Reject malformed gateway URLs. */ }
+      const trustedGateway = redirect !== null &&
+        redirect.protocol === "https:" &&
+        ["www.zarinpal.com", "sandbox.zarinpal.com"].includes(redirect.hostname) &&
+        redirect.pathname.startsWith("/pg/StartPay/") &&
+        !redirect.username && !redirect.password;
+      if(!trustedGateway) throw new Error(fa?"نشانی امن درگاه پرداخت از سرور دریافت نشد. لطفاً بعداً دوباره تلاش کنید.":"The payment gateway did not return a valid secure redirect URL.");
+      window.location.assign(redirect.href);
     }catch(e){setError(e instanceof Error && /^(لینک پرداخت معتبر نیست|تعداد درخواست‌ها|در حال حاضر سرویس پرداخت|شروع پرداخت|نشانی امن درگاه)/.test(e.message) ? e.message : (fa?"ارتباط با سرور یا درگاه برقرار نشد. لطفاً دوباره تلاش کنید.":"Could not connect to the server or payment gateway. Please try again."));setBusy(false);}
   }
   return <main lang={fa?"fa":"en"} dir={fa?"rtl":"ltr"} className="flex min-h-screen items-center justify-center bg-slate-950 p-5 text-slate-900">
