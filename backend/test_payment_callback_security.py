@@ -39,7 +39,7 @@ def _database_call_expressions(callback, method):
 class PaymentCallbackSecurityTests(unittest.TestCase):
     def test_callback_short_circuits_already_paid_payment(self):
         source = ast.unparse(_callback())
-        self.assertIn('payment["status"] == \'paid\'', source)
+        self.assertIn("payment['status'] == 'paid'", source)
         self.assertIn("status='paid'", source)
 
     def test_payment_state_changes_are_conditional_and_return_claim(self):
