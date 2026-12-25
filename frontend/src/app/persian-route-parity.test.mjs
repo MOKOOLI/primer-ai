@@ -282,5 +282,8 @@ test("Persian secure payment localizes API and network errors", () => {
   assert.match(payment, /سرویس پرداخت در دسترس نیست/);
   assert.match(payment, /ارتباط با سرور یا درگاه برقرار نشد/);
   assert.match(payment, /نشانی امن درگاه پرداخت از سرور دریافت نشد/);
+  assert.match(payment, /www\.zarinpal\.com/);
+  assert.match(payment, /sandbox\.zarinpal\.com/);
+  assert.match(payment, /redirect\.protocol === "https:"/);
   assert.match(payment, /Please check your connection/);
 });
