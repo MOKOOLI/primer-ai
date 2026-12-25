@@ -88,7 +88,7 @@ test("authentication pages derive their language from the route", () => {
   for (const route of ["login/page.tsx", "forgot-password/page.tsx", "reset-password/page.tsx"]) {
     const source = readFileSync(resolve(app, route), "utf8");
     assert.match(source, /usePathname/ , `Missing route-aware locale in ${route}`);
-    assert.match(source, /pathname\.startsWith\(["']\\/fa\\/["']\)/, `Locale must follow /fa/ in ${route}`);
+    assert.ok(source.includes('pathname.startsWith("/fa/")'), `Locale must follow /fa/ in ${route}`);
   }
   const login = readFileSync(resolve(app, "login/page.tsx"), "utf8");
   const forgot = readFileSync(resolve(app, "forgot-password/page.tsx"), "utf8");
