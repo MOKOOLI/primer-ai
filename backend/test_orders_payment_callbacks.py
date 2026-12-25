@@ -156,9 +156,6 @@ class ZarinpalCallbackTests(unittest.TestCase):
             self.assertIn("status != 'paid'", self.sql(statement))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class PaymentFlowDatabase:
     """Small async database fake for exercising concurrent payment requests."""
@@ -258,3 +255,7 @@ class PaymentInitiationConcurrencyTests(unittest.TestCase):
             self.assertEqual(database.inserts, 1)
         finally:
             engine.dispose()
+
+
+if __name__ == "__main__":
+    unittest.main()
