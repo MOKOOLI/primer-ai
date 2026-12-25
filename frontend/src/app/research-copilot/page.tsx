@@ -16,14 +16,15 @@ export default function ResearchCopilotPage() {
   const [context, setContext] = useState("");
   const [consent, setConsent] = useState(false);
   const [shareContext, setShareContext] = useState(false);
-  const [language, setLanguage] = useState(fa ? "fa" : "en");
+  const [languageChoice, setLanguageChoice] = useState<{ path: string; value: "fa" | "en" }>(() => ({ path: pathname, value: fa ? "fa" : "en" }));
+  const language = languageChoice.path === pathname ? languageChoice.value : (fa ? "fa" : "en");
+  const setLanguage = (value: string) => setLanguageChoice({ path: pathname, value: value === "fa" ? "fa" : "en" });
   const [token, setToken] = useState<string | null>(null);
   const [llmEnabled, setLlmEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [model, setModel] = useState("");
 
-  useEffect(() => { setLanguage(fa ? "fa" : "en"); }, [fa]);
   useEffect(() => {
     Promise.resolve().then(() => setToken(sessionStorage.getItem("token")));
     fetch(API + "/config")
