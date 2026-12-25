@@ -9,6 +9,10 @@ updates:
       timezone: "UTC"
     open-pull-requests-limit: 5
     groups:
+      frontend-security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"
       frontend-minor-and-patch:
         applies-to: version-updates
         update-types:
