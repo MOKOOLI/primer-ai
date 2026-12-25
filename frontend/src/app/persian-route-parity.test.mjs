@@ -273,3 +273,14 @@ test("Persian order submission localizes API and network failures", () => {
   assert.match(orders, /ارتباط با سرور برقرار نشد/);
   assert.match(orders, /Your request could not be submitted/);
 });
+
+test("Persian secure payment localizes API and network errors", () => {
+  const payment = readFileSync(resolve(app, "pay/[token]/page.tsx"), "utf8");
+  assert.match(payment, /localizedApiError/);
+  assert.match(payment, /response|r\.status === 404/);
+  assert.match(payment, /تعداد درخواست‌ها بیش از حد مجاز است/);
+  assert.match(payment, /سرویس پرداخت در دسترس نیست/);
+  assert.match(payment, /ارتباط با سرور یا درگاه برقرار نشد/);
+  assert.match(payment, /نشانی امن درگاه پرداخت از سرور دریافت نشد/);
+  assert.match(payment, /Please check your connection/);
+});
