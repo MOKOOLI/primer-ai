@@ -106,6 +106,7 @@ test("login and password-reset routes are excluded from search indexing", () => 
   for (const route of [
     "login/layout.tsx", "forgot-password/layout.tsx", "reset-password/layout.tsx",
     "fa/login/layout.tsx", "fa/forgot-password/layout.tsx", "fa/reset-password/layout.tsx",
+    "admin/orders/layout.tsx", "orders/track/layout.tsx", "pay/[token]/layout.tsx", "pay/result/layout.tsx", "workspace/layout.tsx",
   ]) {
     const source = readFileSync(resolve(app, route), "utf8");
     assert.match(source, /index:\s*false/, `Auth route must be noindex: ${route}`);
