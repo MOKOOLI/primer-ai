@@ -130,7 +130,7 @@ class OrderSubmissionContractTests(unittest.TestCase):
             if statement.is_insert and statement.table.name == "research_order_tracking_tokens"
         )
         stored = {
-            column.name: bind.value
+            column: bind.value
             for column, bind in token_insert._values.items()
         }
         self.assertEqual(stored["token_hash"], hashlib.sha256(raw_token.encode("utf-8")).hexdigest())
@@ -155,7 +155,7 @@ class OrderTrackingContractTests(unittest.TestCase):
         self.assertEqual(len(harness.database.statements), 1)
         lookup = harness.database.statements[0]
         self.assertEqual(
-            lookup.compile().params["param_1"],
+            next(iter(lookup.compile().params.values())),
             hashlib.sha256(b"expired-token").hexdigest(),
         )
 
