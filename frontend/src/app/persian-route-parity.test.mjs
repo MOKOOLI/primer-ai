@@ -142,7 +142,7 @@ test("research copilot language and shell direction follow the route", () => {
   const shell = readFileSync(resolve(app, "components/ResearchPageShell.tsx"), "utf8");
   assert.match(page, /usePathname/);
   assert.match(page, /lang=\{fa \? "fa" : "en"\}/);
-  assert.match(shell, /lang = "en"/);
+  assert.match(shell, /lang\s*=\s*"en"/);
   assert.match(shell, /dir=\{fa\?"rtl":"ltr"\}/);
 });
 
