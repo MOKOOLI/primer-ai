@@ -34,6 +34,21 @@ def _is_production_runtime():
     """Match Render and explicit production detection used by the backend entrypoint."""
     return bool(os.getenv("RENDER")) or os.getenv("ENV", "").lower() == "production"
 
+def _vault_storage_configuration_error(environ=None):
+    """Return a safe configuration issue without exposing credentials or contacting S3."""
+    env = os.environ if environ is None else environ
+    bucket = str(env.get("PHARMA_STORAGE_BUCKET", "")).strip()
+    access = str(env.get("PHARMA_STORAGE_ACCESS_KEY_ID", "")).strip()
+    secret = str(env.get("PHARMA_STORAGE_SECRET_ACCESS_KEY", "")).strip()
+    private_ack = str(env.get("PHARMA_STORAGE_PRIVATE_BUCKET_ACK", "")).strip().lower() == "true"
+    if not (bucket and access and secret and private_ack):
+        return "Private document storage is not configured"
+    endpoint = str(env.get("PHARMA_STORAGE_ENDPOINT_URL", "")).strip()
+    is_production = bool(env.get("RENDER")) or str(env.get("ENV", "")).lower() == "production"
+    if endpoint and is_production and not endpoint.lower().startswith("https://"):
+        return "Private document storage endpoint must use HTTPS"
+    return None
+
 
 def register_workspace_routes(router, *, database, metadata, engine, get_current_user, require, WRITERS, MANAGERS, egress):
     S = sqlalchemy
@@ -178,10 +193,9 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         secret = os.getenv("PHARMA_STORAGE_SECRET_ACCESS_KEY", "").strip()
         private_ack = os.getenv("PHARMA_STORAGE_PRIVATE_BUCKET_ACK", "").strip().lower() == "true"
         region = os.getenv("PHARMA_STORAGE_REGION", "us-east-1").strip()
-        if not (bucket and access and secret and private_ack):
-            raise HTTPException(503, "Private document storage is not configured")
-        if endpoint and not endpoint.startswith("https://") and _is_production_runtime():
-            raise HTTPException(503, "Private document storage endpoint must use HTTPS")
+        configuration_error = _vault_storage_configuration_error()
+        if configuration_error:
+            raise HTTPException(503, configuration_error)
         try:
             import boto3
             from botocore.config import Config
@@ -206,9 +220,8 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         rows = await database.fetch_all(S.select(vault_files).where(
             vault_files.c.organization_id == organization_id, vault_files.c.dossier_id == dossier_id,
             vault_files.c.is_deleted.is_(False)).order_by(vault_files.c.created_at.desc()).limit(200))
-        return {"items": [vault_file_out(r) for r in rows], "storage_configured": bool(
-            os.getenv("PHARMA_STORAGE_BUCKET") and os.getenv("PHARMA_STORAGE_ACCESS_KEY_ID") and
-            os.getenv("PHARMA_STORAGE_SECRET_ACCESS_KEY") and os.getenv("PHARMA_STORAGE_PRIVATE_BUCKET_ACK", "").lower() == "true")}
+        return {"items": [vault_file_out(r) for r in rows],
+                "storage_configured": _vault_storage_configuration_error() is None}
 
     @router.post("/organizations/{organization_id}/dossiers/{dossier_id}/vault/files", status_code=201)
     async def upload_vault_file(organization_id: str, dossier_id: str, file: UploadFile = File(...),
