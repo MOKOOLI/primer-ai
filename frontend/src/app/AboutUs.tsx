@@ -1,30 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 
 type Props = { lang?: string };
 
 export default function AboutUs({ lang: initialLang = "en" }: Props) {
-  const [lang, setLang] = useState(initialLang);
+  const pathname = usePathname();
+  // The URL is authoritative: /fa/about must remain Persian even if local storage is stale.
+  const lang = pathname.startsWith("/fa/") ? "fa" : initialLang;
   const fa = lang === "fa";
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("lang");
-      if (saved === "fa" || saved === "en") setLang(saved);
-    } catch {
-      // Keep the route-provided language when browser storage is unavailable.
-    }
-
-    const handleLanguageChange = (event: Event) => {
-      const next = (event as CustomEvent<string>).detail;
-      if (next === "fa" || next === "en") setLang(next);
-    };
-
-    window.addEventListener("bioaiflow:language-change", handleLanguageChange);
-    return () => window.removeEventListener("bioaiflow:language-change", handleLanguageChange);
-  }, []);
 
   return (
     <main lang={lang} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#f3f6f4] bg-[radial-gradient(1200px_500px_at_100%_-10%,#dcefe6_0%,transparent_60%)] px-4 py-12 text-slate-800 md:px-8">
@@ -99,7 +84,7 @@ export default function AboutUs({ lang: initialLang = "en" }: Props) {
                   our tools and priorities.
                 </p>
                 <p className="font-semibold text-[#101a30]">
-                  BioAIFlow — scientific intelligence and research tools for life sciences and pharma.
+                  BioAIFlow — pharmaceutical research intelligence and scientific tools for life sciences and pharma.
                 </p>
               </>
             )}
