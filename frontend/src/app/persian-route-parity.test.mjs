@@ -263,3 +263,13 @@ test("global site header listens for homepage locale changes", () => {
   assert.match(header, /setLang\(nextLang\)/);
   assert.match(header, /removeEventListener\("bioaiflow:language-change", syncHomepageLocale\)/);
 });
+
+test("Persian order submission localizes API and network failures", () => {
+  const orders = readFileSync(resolve(app, "orders/page.tsx"), "utf8");
+  assert.match(orders, /if\(isPersianRoute\)\{/);
+  assert.match(orders, /response\.status === 429/);
+  assert.match(orders, /response\.status >= 500/);
+  assert.match(orders, /برخی اطلاعات درخواست نیاز به بررسی دارد/);
+  assert.match(orders, /ارتباط با سرور برقرار نشد/);
+  assert.match(orders, /Your request could not be submitted/);
+});
