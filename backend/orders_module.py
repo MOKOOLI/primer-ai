@@ -561,12 +561,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         # Serialize by order before reading payment state or contacting the gateway.
         # The PostgreSQL transaction-scoped lock remains held until the authority
         # and payment row are committed, preventing concurrent duplicate requests.
-        async with _payment_request_guard_for_order_token(token):
-            quote = await database.fetch_one(quotes_table.select().where(
-                quotes_table.c.payment_token_hash == _hash_token(token)
-            ))
-            if not quote:
-                raise HTTPException(404, "Payment link not found.")
+        async with _payment_request_guard_for_order_token(token) as quote:
             expires = quote["expires_at"]
             if expires.tzinfo is None:
                 expires = expires.replace(tzinfo=timezone.utc)
