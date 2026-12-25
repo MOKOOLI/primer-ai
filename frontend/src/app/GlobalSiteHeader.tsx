@@ -67,6 +67,16 @@ export default function GlobalSiteHeader() {
 
   useEffect(() => {
     if (!isHome) return;
+    const syncHomepageLocale = (event: Event) => {
+      const nextLang = (event as CustomEvent<Lang>).detail;
+      if (nextLang === "fa" || nextLang === "en") setLang(nextLang);
+    };
+    window.addEventListener("bioaiflow:language-change", syncHomepageLocale);
+    return () => window.removeEventListener("bioaiflow:language-change", syncHomepageLocale);
+  }, [isHome]);
+
+  useEffect(() => {
+    if (!isHome) return;
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
     try { window.localStorage.setItem("lang", lang); } catch {}
