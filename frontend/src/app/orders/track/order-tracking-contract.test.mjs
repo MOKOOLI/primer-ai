@@ -40,7 +40,7 @@ test("tracking bearer token is delivered in a POST body and removed from the bro
   assert.match(source, /fragmentParams = new URLSearchParams\(window\.location\.hash/);
   assert.match(source, /fragmentParams\.get\("token"\) \|\| queryParams\.get\("token"\)/);
   assert.match(source, /queryParams\.delete\("token"\)/);
-  assert.match(source, /window\.history\.replaceState\(null, "", window\.location\.pathname/);
+  assert.match(source, /window\\.history\\.replaceState\\(window\\.history\\.state, "", window\\.location\\.pathname/);
   assert.match(source, /method: "POST"/);
   assert.match(source, /body: JSON\.stringify\(\{ token: value \}\)/);
   assert.match(source, /cache: "no-store"/);
