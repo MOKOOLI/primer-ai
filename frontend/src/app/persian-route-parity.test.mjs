@@ -172,6 +172,7 @@ test("About page declares the active language and text direction", () => {
   const about = readFileSync(resolve(app, "AboutUs.tsx"), "utf8");
   assert.match(about, /lang=\{lang\} dir=\{fa \? "rtl" : "ltr"\}/);
   assert.match(about, /pharmaceutical research intelligence/);
+  assert.doesNotMatch(about, /The Primer AI story/);
 });
 
 
