@@ -239,3 +239,10 @@ test("homepage hero communicates pharmaceutical research intelligence in both la
   assert.match(homepage, /اهداف دارویی · شواهد · اُمیکس · گراف دانش/);
   assert.doesNotMatch(homepage, /hero_lane: "Gene · primers · qPCR · structure"/);
 });
+
+test("global site header listens for homepage locale changes", () => {
+  const header = readFileSync(resolve(app, "GlobalSiteHeader.tsx"), "utf8");
+  assert.match(header, /addEventListener\("bioaiflow:language-change", syncHomepageLocale\)/);
+  assert.match(header, /setLang\(nextLang\)/);
+  assert.match(header, /removeEventListener\("bioaiflow:language-change", syncHomepageLocale\)/);
+});
