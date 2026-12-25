@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
+from contextlib import asynccontextmanager
 from typing import List, Optional
 
 import requests
@@ -37,6 +38,12 @@ def _utcnow():
 
 def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _payment_advisory_lock_key(order_code: str) -> int:
+    """Stable signed 64-bit PostgreSQL advisory-lock key for one order."""
+    digest = hashlib.sha256(("bioaiflow:payment:" + order_code).encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], byteorder="big", signed=True)
 
 
 
@@ -311,6 +318,31 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
 
     router = APIRouter(tags=["research-orders"])
 
+    # PostgreSQL advisory locks coordinate payment creation across Render workers
+    # and instances. SQLite's lock is only a local-development fallback.
+    _local_payment_locks = {}
+
+    @asynccontextmanager
+    async def _payment_request_guard(order_code: str):
+        if engine.dialect.name == "postgresql":
+            async with database.transaction():
+                await database.execute(
+                    sqlalchemy.text("SELECT pg_advisory_xact_lock(:lock_key)"),
+                    values={"lock_key": _payment_advisory_lock_key(order_code)},
+                )
+                yield
+            return
+        if engine.dialect.name == "sqlite":
+            lock = _local_payment_locks.setdefault(order_code, asyncio.Lock())
+            async with lock:
+                async with database.transaction():
+                    yield
+            return
+        raise HTTPException(
+            status_code=503,
+            detail="Payment initiation is unavailable for this database backend.",
+        )
+
     @router.post("/orders")
     @limiter.limit("5/hour")
     async def create_order(request: Request, payload: OrderCreate,
@@ -525,50 +557,90 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         merchant = os.getenv("ZARINPAL_MERCHANT_ID", "").strip()
         if not merchant:
             raise HTTPException(503, "درگاه پرداخت هنوز فعال نشده است؛ تنظیمات پذیرنده زرین‌پال تکمیل نشده است.")
-        quote = await database.fetch_one(quotes_table.select().where(
-            quotes_table.c.payment_token_hash == _hash_token(token)
-        ))
-        if not quote:
-            raise HTTPException(404, "Payment link not found.")
-        expires = quote["expires_at"]
-        if expires.tzinfo is None: expires = expires.replace(tzinfo=timezone.utc)
-        if expires < _utcnow():
-            raise HTTPException(410, "Quote has expired.")
-        already_paid = await database.fetch_one(payments_table.select().where(
-            (payments_table.c.order_code == quote["order_code"]) & (payments_table.c.status == "paid")
-        ))
-        if already_paid:
-            raise HTTPException(409, "This order has already been paid.")
-        sandbox = os.getenv("ZARINPAL_SANDBOX", "false").lower() == "true"
-        api_base = ZARINPAL_SANDBOX_API if sandbox else ZARINPAL_API
-        callback = os.getenv("ZARINPAL_CALLBACK_URL", "").strip()
-        if not callback:
-            callback = os.getenv("BACKEND_PUBLIC_URL", "https://primer-ai.onrender.com").rstrip("/") + "/zarinpal/callback"
-        order = await database.fetch_one(orders_table.select().where(orders_table.c.order_code == quote["order_code"]))
-        body = {
-            "merchant_id": merchant,
-            "amount": int(quote["amount_toman"]) * 10,
-            "callback_url": callback,
-            "description": f"BioAIFlow research order {quote['order_code']}",
-            "metadata": {"email": order["email"] if order else ""},
-        }
-        try:
-            response = await asyncio.to_thread(requests.post, f"{api_base}/request.json", json=body, timeout=25)
-            response.raise_for_status()
-            payload = response.json()
-        except Exception:
-            raise HTTPException(502, "ارتباط با درگاه پرداخت برقرار نشد؛ بعداً دوباره تلاش کنید.")
-        data = payload.get("data") or {}
-        if data.get("code") not in (100, 101) or not data.get("authority"):
-            errors = payload.get("errors") or {}
-            raise HTTPException(502, f"درگاه درخواست پرداخت را نپذیرفت (code={data.get('code') or errors.get('code')}).")
-        authority = data["authority"]
-        now = _utcnow()
-        await database.execute(payments_table.insert().values(
-            order_code=quote["order_code"], authority=authority,
-            amount_rial=int(quote["amount_toman"]) * 10, status="initiated",
-            created_at=now, ref_id="", gateway_code=data.get("code")))
-        await database.execute(orders_table.update().where(
+
+        # Serialize by order before reading payment state or contacting the gateway.
+        # The PostgreSQL transaction-scoped lock remains held until the authority
+        # and payment row are committed, preventing concurrent duplicate requests.
+        async with _payment_request_guard_for_order_token(token):
+            quote = await database.fetch_one(quotes_table.select().where(
+                quotes_table.c.payment_token_hash == _hash_token(token)
+            ))
+            if not quote:
+                raise HTTPException(404, "Payment link not found.")
+            expires = quote["expires_at"]
+            if expires.tzinfo is None:
+                expires = expires.replace(tzinfo=timezone.utc)
+            if expires < _utcnow():
+                raise HTTPException(410, "Quote has expired.")
+
+            order_code = quote["order_code"]
+            already_paid = await database.fetch_one(payments_table.select().where(
+                (payments_table.c.order_code == order_code) &
+                (payments_table.c.status == "paid")
+            ))
+            if already_paid:
+                raise HTTPException(409, "This order has already been paid.")
+
+            # A retry after a lost HTTP response reuses the existing hosted checkout
+            # authority instead of creating another gateway payment.
+            pending_payment = await database.fetch_one(
+                payments_table.select().where(
+                    (payments_table.c.order_code == order_code) &
+                    (payments_table.c.status == "initiated")
+                ).order_by(payments_table.c.created_at.desc()).limit(1)
+            )
+            sandbox = os.getenv("ZARINPAL_SANDBOX", "false").lower() == "true"
+            gateway_host = (
+                "https://sandbox.zarinpal.com/pg/StartPay/"
+                if sandbox else "https://www.zarinpal.com/pg/StartPay/"
+            )
+            if pending_payment:
+                authority = pending_payment["authority"]
+                return {"redirect_url": gateway_host + authority, "authority": authority}
+
+            api_base = ZARINPAL_SANDBOX_API if sandbox else ZARINPAL_API
+            callback = os.getenv("ZARINPAL_CALLBACK_URL", "").strip()
+            if not callback:
+                callback = os.getenv("BACKEND_PUBLIC_URL", "https://primer-ai.onrender.com").rstrip("/") + "/zarinpal/callback"
+            order = await database.fetch_one(orders_table.select().where(
+                orders_table.c.order_code == order_code
+            ))
+            body = {
+                "merchant_id": merchant,
+                "amount": int(quote["amount_toman"]) * 10,
+                "callback_url": callback,
+                "description": f"BioAIFlow research order {order_code}",
+                "metadata": {"email": order["email"] if order else ""},
+            }
+            try:
+                response = await asyncio.to_thread(
+                    requests.post, f"{api_base}/request.json", json=body, timeout=25
+                )
+                response.raise_for_status()
+                payload = response.json()
+            except Exception:
+                raise HTTPException(502, "ارتباط با درگاه پرداخت برقرار نشد؛ بعداً دوباره تلاش کنید.")
+            data = payload.get("data") or {}
+            if data.get("code") not in (100, 101) or not data.get("authority"):
+                errors = payload.get("errors") or {}
+                raise HTTPException(
+                    502,
+                    f"درگاه درخواست پرداخت را نپذیرفت (code={data.get('code') or errors.get('code')}).",
+                )
+            authority = data["authority"]
+            now = _utcnow()
+            await database.execute(payments_table.insert().values(
+                order_code=order_code, authority=authority,
+                amount_rial=int(quote["amount_toman"]) * 10, status="initiated",
+                created_at=now, ref_id="", gateway_code=data.get("code")
+            ))
+            await database.execute(orders_table.update().where(
+                (orders_table.c.order_code == order_code) &
+                (orders_table.c.status != "paid")
+            ).values(status="awaiting_payment"))
+            return {"redirect_url": gateway_host + authority, "authority": authority}
+
+it database.execute(orders_table.update().where(
             orders_table.c.order_code == quote["order_code"]
         ).values(status="awaiting_payment"))
         gateway_host = "https://sandbox.zarinpal.com/pg/StartPay/" if sandbox else "https://www.zarinpal.com/pg/StartPay/"
