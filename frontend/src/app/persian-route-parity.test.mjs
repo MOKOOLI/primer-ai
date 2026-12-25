@@ -183,3 +183,12 @@ test("tracking and payment pages follow the active route language", () => {
     assert.match(source, /dir=\{fa\?"rtl":"ltr"\}/);
   }
 });
+
+
+test("order tracking progress includes awaiting payment and does not mark cancelled requests complete", () => {
+  const tracking = readFileSync(resolve(app, "orders/track/page.tsx"), "utf8");
+  assert.match(tracking, /"awaiting_payment"/);
+  assert.match(tracking, /data\.status === "needs_information" \? "under_review" : data\.status/);
+  assert.match(tracking, /const done = currentIndex >= index;/);
+  assert.doesNotMatch(tracking, /currentIndex >= index \|\| data\.status === "cancelled"/);
+});

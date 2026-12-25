@@ -15,7 +15,7 @@ type Tracking = {
   tracking_expires_at: string;
 };
 
-const statusSteps = ["received","under_review","quoted","paid","in_progress","quality_review","delivered","completed"];
+const statusSteps = ["received","under_review","quoted","awaiting_payment","paid","in_progress","quality_review","delivered","completed"];
 const statusLabels: Record<string,{fa:string;en:string}> = {
   received: {fa:"درخواست ثبت شد",en:"Request received"},
   under_review: {fa:"در حال بررسی تخصصی",en:"Under expert review"},
@@ -59,7 +59,7 @@ function TrackingContent({ fa }: { fa: boolean }) {
     return () => { active = false; };
   },[token,fa]);
 
-  const currentIndex = data ? statusSteps.indexOf(data.status) : -1;
+  const currentIndex = data ? statusSteps.indexOf(data.status === "needs_information" ? "under_review" : data.status) : -1;
   const visibleError = token ? error : (fa ? "لینک پیگیری معتبر نیست یا توکن آن وجود ندارد." : "This tracking link is invalid or its token is missing.");
   const visibleLoading = Boolean(token) && loading;
   return <main lang={fa?"fa":"en"} dir={fa?"rtl":"ltr"} className="min-h-screen bg-[#f5f8f8] px-4 py-10 text-slate-800 sm:px-6">
@@ -84,7 +84,7 @@ function TrackingContent({ fa }: { fa: boolean }) {
             <h3 className="font-black text-[#102b3b]">{fa ? "روند رسیدگی" : "Request progress"}</h3>
             <ol className="mt-5 space-y-4">
               {statusSteps.map((step,index)=>{
-                const done = currentIndex >= index || data.status === "cancelled";
+                const done = currentIndex >= index;
                 return <li key={step} className="flex items-center gap-3">
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black ${done?"bg-teal-700 text-white":"bg-slate-100 text-slate-400"}`}>{done?"✓":index+1}</span>
                   <span className={`text-sm ${data.status===step?"font-black text-teal-900":done?"text-slate-700":"text-slate-400"}`}>{statusLabels[step]?.[fa?"fa":"en"] || step}</span>
