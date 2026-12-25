@@ -46,7 +46,7 @@ test("English display labels do not replace canonical service and deliverable pa
 
 test("localized success tracking links retain the private token and locale route", () => {
   assert.match(source, /isEnglish\?"\/orders\/track":"\/fa\/orders\/track"/);
-  assert.match(source, /token=\$\{encodeURIComponent\(data\.tracking_token\)\}/);
+  assert.match(source, /#token=\$\{encodeURIComponent\(data\.tracking_token\)\}/);
 });
 
 test("order submission safeguards and field limits remain in place", () => {
