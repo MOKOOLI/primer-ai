@@ -30,6 +30,11 @@ from workspace_tools import (canonical_json, clean_sections, content_hash, gener
 log = logging.getLogger("primerai.workspace")
 
 
+def _is_production_runtime():
+    """Match Render and explicit production detection used by the backend entrypoint."""
+    return bool(os.getenv("RENDER")) or os.getenv("ENV", "").lower() == "production"
+
+
 def register_workspace_routes(router, *, database, metadata, engine, get_current_user, require, WRITERS, MANAGERS, egress):
     S = sqlalchemy
     now_col = S.func.now()
@@ -175,7 +180,7 @@ def register_workspace_routes(router, *, database, metadata, engine, get_current
         region = os.getenv("PHARMA_STORAGE_REGION", "us-east-1").strip()
         if not (bucket and access and secret and private_ack):
             raise HTTPException(503, "Private document storage is not configured")
-        if endpoint and not endpoint.startswith("https://") and os.getenv("ENV", "").lower() == "production":
+        if endpoint and not endpoint.startswith("https://") and _is_production_runtime():
             raise HTTPException(503, "Private document storage endpoint must use HTTPS")
         try:
             import boto3
