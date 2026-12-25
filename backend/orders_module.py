@@ -484,6 +484,10 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
     @router.patch("/admin/orders/{order_code}/status")
     async def admin_update_status(order_code: str, payload: StatusUpdate,
                                   admin: dict = Depends(get_admin_user)):
+        # "paid" is a financial fact, not a manually assignable workflow label.
+        # Only the verified gateway callback may transition an order to paid.
+        if payload.status == "paid":
+            raise HTTPException(400, "Payment status can only be set by verified gateway confirmation.")
         result = await database.execute(orders_table.update().where(
             orders_table.c.order_code == order_code
         ).values(status=payload.status))
