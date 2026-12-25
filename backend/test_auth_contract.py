@@ -58,6 +58,16 @@ class AuthTokenContractTests(unittest.TestCase):
         self.assertIn("return None", source)
         self.assertIn("row_to_dict(row)", source)
 
+    def test_login_rejects_inputs_longer_than_bcrypt_byte_limit(self):
+        tree = ast.parse(MAIN.read_text(encoding="utf-8"))
+        login = next(
+            node for node in tree.body
+            if isinstance(node, ast.AsyncFunctionDef) and node.name == "login"
+        )
+        source = ast.unparse(login)
+        self.assertIn("len(form_data.password.encode('utf-8')) > 72", source)
+        self.assertLess(source.index("len(form_data.password.encode"), source.index("verify_password"))
+
 
 if __name__ == "__main__":
     unittest.main()
