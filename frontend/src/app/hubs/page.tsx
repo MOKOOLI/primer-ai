@@ -3,14 +3,14 @@ import Link from "next/link";
 import { HubText } from "./HubText";
 import { hubs } from "./hub-data";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
 const title = "Explore BioAIFlow Hubs | Life Science Research, Tools & Collaboration";
 const description = "Explore BioAIFlow's specialist hubs for bioinformatics, molecular biology, pharmaceutical intelligence, research development, validation, education and collaboration.";
 
 export const metadata: Metadata = {
   title,
   description,
-  alternates: { canonical: "/hubs" },
+  alternates: { canonical: "/hubs", languages: { en: "/hubs", fa: "/fa/hubs" } },
   openGraph: { type: "website", url: `${SITE_URL}/hubs`, title, description, siteName: "BioAIFlow" },
 };
 

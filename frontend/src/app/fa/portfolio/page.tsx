@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "سبد خروجی‌های پژوهشی | BioAIFlow",
   description: "نمونه ساختار گزارش‌های پژوهشی تکرارپذیر در qPCR، RNA-seq، CRISPR و زیست‌شناسی ساختاری.",
-  alternates: { canonical: "/fa/portfolio" },
+  alternates: { canonical: "/fa/portfolio", languages: { en: "/portfolio", fa: "/fa/portfolio" } },
 };
 
 const samples = [

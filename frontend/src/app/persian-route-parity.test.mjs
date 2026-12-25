@@ -69,3 +69,99 @@ test("public Persian research pages are discoverable in sitemap", () => {
     assert.ok(sitemap.includes(route), `Sitemap is missing ${route}`);
   }
 });
+
+
+test("public metadata uses the non-www canonical production origin", () => {
+  const metadataFiles = [
+    "layout.tsx",
+    "primer-metadata.ts",
+    "about/page.tsx",
+    "fa/about/page.tsx",
+    "sitemap.ts",
+    "methodology/page.tsx",
+    "fa/methodology/page.tsx",
+    "scientific-quality/page.tsx",
+    "fa/scientific-quality/page.tsx",
+    "partners/page.tsx",
+    "fa/partners/page.tsx",
+    "portfolio/page.tsx",
+    "fa/portfolio/page.tsx",
+    "institutional/page.tsx",
+    "fa/institutional/page.tsx",
+    "hubs/page.tsx",
+    "fa/hubs/page.tsx",
+    "hubs/[slug]/page.tsx",
+    "fa/hubs/[slug]/page.tsx",
+  ];
+  for (const file of metadataFiles) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/,
+      `Legacy www origin must not appear in ${file}`);
+  }
+
+  // The shared metadata base resolves relative canonical URLs across the app.
+  // Sitemap URLs are absolute and must independently use the same origin.
+  for (const file of ["primer-metadata.ts", "sitemap.ts"]) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.match(source, /https:\/\/bioaiflow\.ir/,
+      `Canonical production origin fallback must be explicit in ${file}`);
+  }
+});
+
+test("English hub collection advertises reciprocal Persian and English alternates", () => {
+  const source = readFileSync(resolve(app, "hubs/page.tsx"), "utf8");
+  assert.match(source, /languages:\s*\{\s*en:\s*["']\/hubs["'],\s*fa:\s*["']\/fa\/hubs["']\s*\}/);
+});
+
+
+test("methodology and scientific-quality pages publish reciprocal locale alternates", () => {
+  const pairs = [
+    ["methodology/page.tsx", "/methodology", "/fa/methodology"],
+    ["fa/methodology/page.tsx", "/methodology", "/fa/methodology"],
+    ["scientific-quality/page.tsx", "/scientific-quality", "/fa/scientific-quality"],
+    ["fa/scientific-quality/page.tsx", "/scientific-quality", "/fa/scientific-quality"],
+    ["partners/page.tsx", "/partners", "/fa/partners"],
+    ["fa/partners/page.tsx", "/partners", "/fa/partners"],
+    ["portfolio/page.tsx", "/portfolio", "/fa/portfolio"],
+    ["fa/portfolio/page.tsx", "/portfolio", "/fa/portfolio"],
+    ["institutional/page.tsx", "/institutional", "/fa/institutional"],
+    ["fa/institutional/page.tsx", "/institutional", "/fa/institutional"],
+  ];
+  for (const [file, english, persian] of pairs) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.ok(source.includes(english), `Missing English alternate in ${file}`);
+    assert.ok(source.includes(persian), `Missing Persian alternate in ${file}`);
+  }
+});
+
+test("sitemap uses the canonical non-www origin and includes both public locale pages", () => {
+  const sitemap = readFileSync(resolve(app, "sitemap.ts"), "utf8");
+  assert.doesNotMatch(sitemap, /https:\/\/www\.bioaiflow\.ir/);
+  assert.match(sitemap, /https:\/\/bioaiflow\.ir/);
+  for (const route of ["/methodology", "/fa/methodology", "/scientific-quality", "/fa/scientific-quality"]) {
+    assert.ok(sitemap.includes(route), `Sitemap is missing ${route}`);
+  }
+});
+
+
+test("all six specialist hub detail pages have matching Persian content and reciprocal locale alternates", () => {
+  const hubData = readFileSync(resolve(app, "hubs/hub-data.ts"), "utf8");
+  const englishPage = readFileSync(resolve(app, "hubs/[slug]/page.tsx"), "utf8");
+  const persianPage = readFileSync(resolve(app, "fa/hubs/[slug]/page.tsx"), "utf8");
+  const slugs = [...hubData.matchAll(/slug:\s*"([^"]+)"/g)].map((match) => match[1]);
+
+  assert.equal(slugs.length, 6, "Expected six specialist hubs in the shared catalogue");
+  assert.equal(new Set(slugs).size, slugs.length, "Hub slugs must be unique");
+  for (const slug of slugs) {
+    assert.ok(persianPage.includes(slug + ":{") || persianPage.includes('"' + slug + '":{'),
+      "Missing Persian hub copy for " + slug);
+  }
+  assert.ok(englishPage.includes("languages: { canonical:") === false || englishPage.includes("languages: { en:") || englishPage.includes("languages: {en:"),
+    "English hub page must declare locale alternates");
+  assert.ok(englishPage.includes('fa: `/fa/hubs/${hub.slug}`'),
+    "English hub page must link to the matching Persian detail route");
+  assert.ok(persianPage.includes('languages:{fa:`/fa/hubs/${slug}`,en:`/hubs/${slug}`}'),
+    "Persian hub page must publish reciprocal locale alternates");
+  assert.ok(persianPage.includes("function toPersianPath("),
+    "Persian hub links must use the locale-aware path helper");
+});

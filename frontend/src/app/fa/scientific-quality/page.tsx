@@ -3,11 +3,13 @@ import Link from "next/link";
 import { validationWorkflows, validationStatusLabels } from "../../scientific-quality/scientific-validation-register.mjs";
 import { scientificToolRoutes, routeValidationStateLabels } from "../../scientific-quality/scientific-tool-route-register.mjs";
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
+
 export const metadata: Metadata = {
   title: "مرکز کیفیت علمی | BioAIFlow",
   description: "وضعیت آزمون‌های نرم‌افزاری، منشأ داده، محدودیت‌های علمی و شواهد اعتبارسنجی گردش‌کارهای محاسباتی.",
-  alternates: { canonical: "/fa/scientific-quality" },
-  openGraph: { type: "website", url: "https://www.bioaiflow.ir/fa/scientific-quality", title: "مرکز کیفیت علمی | BioAIFlow", description: "شواهد اعتبارسنجی، محدودیت‌ها و تکرارپذیری ابزارهای پژوهشی." },
+  alternates: { canonical: "/fa/scientific-quality", languages: { en: "/scientific-quality", fa: "/fa/scientific-quality" } },
+  openGraph: { type: "website", url: `${SITE_URL}/fa/scientific-quality`, title: "مرکز کیفیت علمی | BioAIFlow", description: "شواهد اعتبارسنجی، محدودیت‌ها و تکرارپذیری ابزارهای پژوهشی." },
 };
 
 export default function PersianScientificQualityPage() {

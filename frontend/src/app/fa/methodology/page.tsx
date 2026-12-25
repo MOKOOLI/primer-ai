@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
+
 export const metadata: Metadata = {
   title: "روش‌شناسی علمی و اعتبارسنجی | BioAIFlow",
   description: "اصول شفافیت، منشأ داده، محدودیت روش‌های محاسباتی و اعتبارسنجی مستقل در گردش‌کارهای پژوهشی BioAIFlow.",
-  alternates: { canonical: "/fa/methodology" },
-  openGraph: { type: "article", url: "https://www.bioaiflow.ir/fa/methodology", title: "روش‌شناسی علمی و اعتبارسنجی | BioAIFlow", description: "روش‌ها، منشأ داده و اصول اعتبارسنجی پژوهش." },
+  alternates: { canonical: "/fa/methodology", languages: { en: "/methodology", fa: "/fa/methodology" } },
+  openGraph: { type: "article", url: `${SITE_URL}/fa/methodology`, title: "روش‌شناسی علمی و اعتبارسنجی | BioAIFlow", description: "روش‌ها، منشأ داده و اصول اعتبارسنجی پژوهش." },
 };
 
 const sources = [
@@ -18,7 +20,7 @@ const sources = [
 ];
 
 export default function PersianMethodologyPage() {
-  const jsonLd = { "@context": "https://schema.org", "@type": "WebPage", name: "روش‌شناسی علمی و اعتبارسنجی", url: "https://www.bioaiflow.ir/fa/methodology", inLanguage: "fa" };
+  const jsonLd = { "@context": "https://schema.org", "@type": "WebPage", name: "روش‌شناسی علمی و اعتبارسنجی", url: `${SITE_URL}/fa/methodology`, inLanguage: "fa" };
   return <main dir="rtl" lang="fa" className="min-h-screen bg-slate-50 px-4 py-12 text-slate-800 md:px-8">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
     <article className="mx-auto max-w-4xl space-y-8">

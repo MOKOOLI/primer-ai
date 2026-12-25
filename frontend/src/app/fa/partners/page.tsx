@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "مشارکت‌ها و همکاری علمی | BioAIFlow",
   description: "فرصت‌های همکاری مسئولانه با ناشران علمی، مؤسسات پژوهشی، شرکت‌های زیست‌فناوری و حامیان آموزش.",
-  alternates: { canonical: "/fa/partners" },
+  alternates: { canonical: "/fa/partners", languages: { en: "/partners", fa: "/fa/partners" } },
 };
 
 const principles = [
