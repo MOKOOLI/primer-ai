@@ -398,19 +398,20 @@ async def _issue_auth_token(user_id: int, purpose: str, expires: timedelta) -> s
 
 async def _consume_auth_token(raw: str, purpose: str):
     now = datetime.now(timezone.utc)
+    # Claim the one-time token in a single conditional UPDATE. A SELECT followed
+    # by UPDATE lets two concurrent requests both read the unused token and both
+    # proceed (notably, two refresh requests could each mint a new refresh token).
+    statement = auth_tokens.update().where(
+        (auth_tokens.c.token_hash == _token_digest(raw)) &
+        (auth_tokens.c.purpose == purpose) &
+        auth_tokens.c.used_at.is_(None) &
+        (auth_tokens.c.expires_at > now)
+    ).values(used_at=now).returning(*auth_tokens.c)
     async with database.transaction():
-        row = await database.fetch_one(auth_tokens.select().where(
-            (auth_tokens.c.token_hash == _token_digest(raw)) &
-            (auth_tokens.c.purpose == purpose) & auth_tokens.c.used_at.is_(None)))
-        if not row: return None
-        d = row_to_dict(row)
-        expires = d["expires_at"]
-        if expires.tzinfo is None: expires = expires.replace(tzinfo=timezone.utc)
-        if expires <= now: return None
-        await database.execute(auth_tokens.update().where(
-            (auth_tokens.c.token_hash == d["token_hash"]) & auth_tokens.c.used_at.is_(None)
-        ).values(used_at=now))
-        return d
+        row = await database.fetch_one(statement)
+        if not row:
+            return None
+        return row_to_dict(row)
 
 
 def _send_email_sync(to: str, subject: str, body: str):
