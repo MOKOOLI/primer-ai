@@ -645,11 +645,6 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             ).values(status="awaiting_payment"))
             return {"redirect_url": gateway_host + authority, "authority": authority}
 
-it database.execute(orders_table.update().where(
-            orders_table.c.order_code == quote["order_code"]
-        ).values(status="awaiting_payment"))
-        gateway_host = "https://sandbox.zarinpal.com/pg/StartPay/" if sandbox else "https://www.zarinpal.com/pg/StartPay/"
-        return {"redirect_url": gateway_host + authority, "authority": authority}
 
     @router.get("/zarinpal/callback")
     async def zarinpal_callback(request: Request, Authority: str, Status: str):
