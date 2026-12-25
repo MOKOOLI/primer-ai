@@ -52,10 +52,14 @@ function PaymentContent({fa}:{fa:boolean}) {
   </main>;
 }
 
-export default function PaymentPage() {
+function PaymentPageContent() {
   const pathname = usePathname();
   const fa = pathname.startsWith("/fa/");
-  return <Suspense fallback={<main lang={fa?"fa":"en"} dir={fa?"rtl":"ltr"} className="flex min-h-screen items-center justify-center bg-slate-950 text-white">{fa?"در حال دریافت پیش‌فاکتور...":"Loading quotation…"}</main>}>
-    <PaymentContent fa={fa}/>
+  return <PaymentContent fa={fa}/>;
+}
+
+export default function PaymentPage() {
+  return <Suspense fallback={<main lang="en" dir="ltr" className="flex min-h-screen items-center justify-center bg-slate-950 text-white">Loading quotation…</main>}>
+    <PaymentPageContent/>
   </Suspense>;
 }
