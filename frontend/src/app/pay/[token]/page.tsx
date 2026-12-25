@@ -44,7 +44,7 @@ function PaymentContent({fa}:{fa:boolean}) {
         ["www.zarinpal.com", "sandbox.zarinpal.com"].includes(redirect.hostname) &&
         redirect.pathname.startsWith("/pg/StartPay/") &&
         !redirect.username && !redirect.password;
-      if(!trustedGateway) throw new Error(fa?"نشانی امن درگاه پرداخت از سرور دریافت نشد. لطفاً بعداً دوباره تلاش کنید.":"The payment gateway did not return a valid secure redirect URL.");
+      if(!trustedGateway || !redirect) throw new Error(fa?"نشانی امن درگاه پرداخت از سرور دریافت نشد. لطفاً بعداً دوباره تلاش کنید.":"The payment gateway did not return a valid secure redirect URL.");
       window.location.assign(redirect.href);
     }catch(e){setError(e instanceof Error && /^(لینک پرداخت معتبر نیست|تعداد درخواست‌ها|در حال حاضر سرویس پرداخت|شروع پرداخت|نشانی امن درگاه)/.test(e.message) ? e.message : (fa?"ارتباط با سرور یا درگاه برقرار نشد. لطفاً دوباره تلاش کنید.":"Could not connect to the server or payment gateway. Please try again."));setBusy(false);}
   }
