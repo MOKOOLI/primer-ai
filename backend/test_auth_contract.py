@@ -31,7 +31,14 @@ class AuthTokenContractTests(unittest.TestCase):
         calls = [node for node in ast.walk(function) if isinstance(node, ast.Call)]
         fetch_calls = [node for node in calls if _call_name(node.func) == "database.fetch_one"]
         self.assertEqual(len(fetch_calls), 1, "Token consumption must use one atomic database claim.")
-        statement = fetch_calls[0].args[0]
+        statement_name = fetch_calls[0].args[0]
+        self.assertIsInstance(statement_name, ast.Name)
+        statement = next(
+            node.value for node in function.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == statement_name.id
+                    for target in node.targets)
+        )
         statement_calls = [node for node in ast.walk(statement) if isinstance(node, ast.Call)]
         call_names = {_call_name(node.func) for node in statement_calls}
         self.assertIn("auth_tokens.update", call_names)
