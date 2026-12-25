@@ -416,7 +416,7 @@ export default function ResearchOrdersPage() {
         }
         throw new Error(message);
       }
-      setResult({code:data.order_code||(isEnglish?"Submitted":"ثبت شد"),trackUrl:typeof data.tracking_token==="string"?`${isEnglish?"/orders/track":"/fa/orders/track"}?token=${encodeURIComponent(data.tracking_token)}`:undefined});
+      setResult({code:data.order_code||(isEnglish?"Submitted":"ثبت شد"),trackUrl:typeof data.tracking_token==="string"?`${isEnglish?"/orders/track":"/fa/orders/track"}#token=${encodeURIComponent(data.tracking_token)}`:undefined});
       setForm(initialForm);setPharmaDetails(initialPharmaDetails);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){const message=err instanceof Error?err.message:"";const untranslatedEnglishError=!isEnglish&&/[A-Za-z]/.test(message)&&!/[\u0600-\u06FF]/.test(message);setResult({error:!message||untranslatedEnglishError?t.networkError:message});}
