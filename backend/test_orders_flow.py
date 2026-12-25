@@ -140,6 +140,43 @@ class OrderSubmissionContractTests(unittest.TestCase):
 
 
 class OrderTrackingContractTests(unittest.TestCase):
+    def test_valid_tracking_response_exposes_only_public_order_fields(self):
+        now = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+        harness = OrderRouteHarness()
+        harness.database.fetch_one = AsyncMock(side_effect=[
+            {"expires_at": now + timedelta(days=1), "order_code": "BF-TEST12345"},
+            {
+                "order_code": "BF-TEST12345",
+                "project_title": "Public project title",
+                "status": "under_review",
+                "created_at": now,
+                "full_name": "Private Researcher",
+                "email": "private@example.test",
+                "project_summary": "Confidential research details",
+                "file_link": "https://private.example.test/data",
+            },
+            None,
+            None,
+        ])
+
+        with patch("orders_module._utcnow", return_value=now):
+            result = asyncio.run(harness.track_order("valid-test-token"))
+
+        self.assertEqual(
+            set(result),
+            {
+                "order_code", "project_title", "status", "created_at",
+                "quote", "paid", "tracking_expires_at",
+            },
+        )
+        self.assertEqual(result["project_title"], "Public project title")
+        self.assertNotIn("full_name", result)
+        self.assertNotIn("email", result)
+        self.assertNotIn("project_summary", result)
+        self.assertNotIn("file_link", result)
+        self.assertNotIn("services", result)
+        self.assertEqual(harness.database.fetch_one.await_count, 4)
+
     def test_expired_tracking_token_returns_gone(self):
         now = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
         harness = OrderRouteHarness({
