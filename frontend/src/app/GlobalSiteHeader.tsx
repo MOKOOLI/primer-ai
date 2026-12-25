@@ -25,7 +25,8 @@ export default function GlobalSiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const isHome = pathname === "/";
-  const [lang, setLang] = useState<Lang>("fa");
+  // Resolve non-home locales during SSR so the header does not flash Persian on English routes.
+  const [lang, setLang] = useState<Lang>(() => isHome || pathname === "/fa" || pathname.startsWith("/fa/") ? "fa" : "en");
   const localizedHref = (href: string, targetLang: Lang = lang) => {
     if (!href.startsWith("/") || href.startsWith("/fa/") || href === "/fa") return href;
     if (targetLang !== "fa" || href === "/") return href;
