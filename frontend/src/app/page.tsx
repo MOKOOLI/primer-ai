@@ -2068,7 +2068,7 @@ export default function Home() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
-  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = isRtl(lang) ? "rtl" : "ltr"; localStorage.setItem("lang", lang); }, [lang]);
+  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = isRtl(lang) ? "rtl" : "ltr"; localStorage.setItem("lang", lang); window.dispatchEvent(new CustomEvent("bioaiflow:language-change", { detail: lang })); }, [lang]);
   useEffect(() => { if (!notice) return; const x = setTimeout(() => setNotice(null), 7000); return () => clearTimeout(x); }, [notice]);
 
   const call = useCallback((path: string, init?: RequestInit) => apiFetch(path, token, init), [token]);
