@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 type Lang = "fa" | "en" | "de" | "fr" | "ru" | "ar" | "zh";
 
@@ -204,19 +204,11 @@ const fa: Record<string, string> = {
 };
 
 export function HubText({ value }: { value: string }) {
-  const [lang, setLang] = useState<Lang>("fa");
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("lang") as Lang | null;
-      if (saved && ["fa", "en", "de", "fr", "ru", "ar", "zh"].includes(saved)) setLang(saved);
-    } catch {}
-    const sync = (event: Event) => {
-      const next = (event as CustomEvent<Lang>).detail;
-      if (["fa", "en", "de", "fr", "ru", "ar", "zh"].includes(next)) setLang(next);
-    };
-    window.addEventListener("bioaiflow:language-change", sync);
-    return () => window.removeEventListener("bioaiflow:language-change", sync);
-  }, []);
+  // The URL is the source of truth for hub content. This keeps the initial
+  // server-rendered HTML aligned with the route and avoids localStorage
+  // overriding an English URL with Persian (or vice versa) after hydration.
+  const pathname = usePathname();
+  const lang: Lang = pathname.startsWith("/fa/") ? "fa" : "en";
 
   const localized: Partial<Record<Lang, Record<string, string>>> = {
     en: {
