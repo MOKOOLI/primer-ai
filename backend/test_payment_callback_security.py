@@ -26,34 +26,42 @@ def _call_name(node):
     return ""
 
 
+def _database_call_expressions(callback, method):
+    return [
+        ast.unparse(node.args[0])
+        for node in ast.walk(callback)
+        if isinstance(node, ast.Call)
+        and _call_name(node.func) == f"database.{method}"
+        and node.args
+    ]
+
+
 class PaymentCallbackSecurityTests(unittest.TestCase):
     def test_callback_short_circuits_already_paid_payment(self):
-        callback = _callback()
-        source = ast.unparse(callback)
-        self.assertIn('payment["status"] == "paid"', source)
-        self.assertIn('status=paid', source)
+        source = ast.unparse(_callback())
+        self.assertIn('payment["status"] == \'paid\'', source)
+        self.assertIn("status='paid'", source)
 
     def test_payment_state_changes_are_conditional_and_return_claim(self):
-        callback = _callback()
-        updates = [
-            node for node in ast.walk(callback)
-            if isinstance(node, ast.Call) and _call_name(node.func) == "payments_table.update"
+        expressions = _database_call_expressions(_callback(), "fetch_one")
+        payment_updates = [
+            source for source in expressions
+            if "payments_table.update()" in source
         ]
-        self.assertGreaterEqual(len(updates), 3)
-        for update in updates:
-            source = ast.unparse(update)
+        self.assertGreaterEqual(len(payment_updates), 3)
+        for source in payment_updates:
             self.assertIn("payments_table.c.status != 'paid'", source)
-            self.assertIn("returning", source)
+            self.assertIn(".returning(", source)
 
     def test_order_downgrades_cannot_overwrite_paid_status(self):
-        callback = _callback()
-        updates = [
-            node for node in ast.walk(callback)
-            if isinstance(node, ast.Call) and _call_name(node.func) == "orders_table.update"
+        expressions = _database_call_expressions(_callback(), "execute")
+        order_updates = [
+            source for source in expressions
+            if "orders_table.update()" in source
         ]
-        self.assertGreaterEqual(len(updates), 2)
-        for update in updates:
-            self.assertIn("orders_table.c.status != 'paid'", ast.unparse(update))
+        self.assertGreaterEqual(len(order_updates), 2)
+        for source in order_updates:
+            self.assertIn("orders_table.c.status != 'paid'", source)
 
     def test_public_payment_routes_have_rate_limits(self):
         tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
