@@ -4,13 +4,13 @@ const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir")
 
 export const metadata: Metadata = {
   title: "Privacy & Data Use | BioAIFlow",
-  description: "Understand how BioAIFlow processes molecular biology inputs, account data, external research requests and user privacy controls.",
+  description: "Understand how BioAIFlow processes research queries, account data, project records, external scientific sources and privacy choices.",
   alternates: { canonical: "/privacy" },
   openGraph: {
     type: "website",
     url: `${siteUrl}/privacy`,
     title: "Privacy and Data Use | BioAIFlow",
-    description: "How BioAIFlow handles research inputs, account information and external data providers.",
+    description: "How BioAIFlow handles pharmaceutical research inputs, account information and external data providers.",
     siteName: "BioAIFlow",
   },
 };

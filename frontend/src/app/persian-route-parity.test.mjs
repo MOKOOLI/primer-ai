@@ -27,6 +27,7 @@ const localizedRoutes = [
   "fa/pay/[token]/page.tsx", "fa/pay/[token]/layout.tsx",
   "fa/pay/result/page.tsx", "fa/pay/result/layout.tsx",
   "fa/pricing/page.tsx", "fa/pricing/layout.tsx",
+  "fa/research-copilot/page.tsx", "fa/research-copilot/layout.tsx",
   "fa/roadmap/page.tsx", "fa/roadmap/layout.tsx",
   "fa/orders/layout.tsx",
   "fa/about/page.tsx",
@@ -111,6 +112,7 @@ test("login and password-reset routes are excluded from search indexing", () => 
   for (const route of [
     "login/layout.tsx", "forgot-password/layout.tsx", "reset-password/layout.tsx",
     "fa/login/layout.tsx", "fa/forgot-password/layout.tsx", "fa/reset-password/layout.tsx",
+    "research-copilot/layout.tsx", "fa/research-copilot/layout.tsx",
     "fa/orders/track/layout.tsx", "fa/pay/[token]/layout.tsx", "fa/pay/result/layout.tsx",
     "admin/orders/layout.tsx", "orders/track/layout.tsx", "pay/[token]/layout.tsx", "pay/result/layout.tsx", "workspace/layout.tsx",
   ]) {
@@ -129,4 +131,14 @@ test("orders route renders a real English form outside the Persian namespace", (
   assert.match(english, /Submit research request/);
   assert.match(english, /fetch\(API \+ "\/orders"/);
   assert.match(english, /service_groups: selectedGroups/);
+});
+
+
+test("research copilot language and shell direction follow the route", () => {
+  const page = readFileSync(resolve(app, "research-copilot/page.tsx"), "utf8");
+  const shell = readFileSync(resolve(app, "components/ResearchPageShell.tsx"), "utf8");
+  assert.match(page, /usePathname/);
+  assert.match(page, /lang=\{fa \? "fa" : "en"\}/);
+  assert.match(shell, /lang = "en"/);
+  assert.match(shell, /dir=\{fa\?"rtl":"ltr"\}/);
 });
