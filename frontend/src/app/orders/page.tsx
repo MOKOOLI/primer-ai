@@ -2,10 +2,13 @@
 
 import { FormEvent, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import EnglishOrdersPage from "./EnglishOrdersPage";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
+const EnglishOrdersPage = dynamic(() => import("./EnglishOrdersPage"), {
+  loading: () => <main lang="en" dir="ltr" className="min-h-screen bg-slate-50 p-8 text-slate-700">Loading request form…</main>,
+});
 const subscribeToLocation = (onChange: () => void) => {
   window.addEventListener("popstate", onChange);
   return () => window.removeEventListener("popstate", onChange);
@@ -150,7 +153,7 @@ const initialForm = {full_name:"",email:"",phone:"",institution:"",project_title
 export default function ResearchOrdersPage() {
   const pathname = usePathname();
   const isPersianRoute = pathname.startsWith("/fa/");
-  const [form,setForm = useState(initialForm);
+  const [form,setForm] = useState(initialForm);
   const [pharmaDetails,setPharmaDetails] = useState(initialPharmaDetails);
   const [selectedGroups,setSelectedGroups] = useState<string[]>([]);
   const [services,setServices] = useState<string[]>([]);
