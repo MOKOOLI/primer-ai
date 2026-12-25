@@ -111,10 +111,10 @@ class ZarinpalCallbackTests(unittest.TestCase):
             self.assertIn("status != 'paid'", self.sql(statement))
 
     def test_success_without_provider_reference_does_not_mark_paid(self):
-        with patch.dict(os.environ, {"ZARINPAL_MERCHANT_ID": "test-merchant"}), \\
-             patch("orders_module.requests.post", return_value=FakeGatewayResponse({
+        with (patch.dict(os.environ, {"ZARINPAL_MERCHANT_ID": "test-merchant"}),
+              patch("orders_module.requests.post", return_value=FakeGatewayResponse({
                  "data": {"code": 100},
-             })):
+             }))):
             response = self.run_callback()
 
         self.assertIn("status=verify_error", response.headers["location"])
