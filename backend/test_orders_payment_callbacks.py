@@ -7,12 +7,15 @@ or modifying any persistent database.
 import asyncio
 import os
 import unittest
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import sqlalchemy
 from fastapi import Request
 
 import orders_module
+from orders_module import _payment_advisory_lock_key
 
 
 class IdentityLimiter:
@@ -155,3 +158,103 @@ class ZarinpalCallbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaymentFlowDatabase:
+    """Small async database fake for exercising concurrent payment requests."""
+    def __init__(self):
+        self.lock = asyncio.Lock()
+        self.quote = {
+            "order_code": "BF-CONCURRENT1",
+            "amount_toman": 125000,
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=2),
+        }
+        self.order = {"order_code": "BF-CONCURRENT1", "email": "buyer@example.test"}
+        self.payment = None
+        self.inserts = 0
+
+    @asynccontextmanager
+    async def transaction(self):
+        async with self.lock:
+            yield
+
+    async def fetch_one(self, query):
+        await asyncio.sleep(0)
+        table = query.get_final_froms()[0].name
+        if table == "research_order_quotes":
+            return self.quote
+        if table == "research_service_orders":
+            return self.order
+        if table == "research_order_payments":
+            sql = str(query.compile(compile_kwargs={"literal_binds": True})).lower()
+            if "status = 'paid'" in sql:
+                return self.payment if self.payment and self.payment["status"] == "paid" else None
+            if "status = 'initiated'" in sql:
+                return self.payment if self.payment and self.payment["status"] == "initiated" else None
+        return None
+
+    async def execute(self, statement, values=None):
+        await asyncio.sleep(0)
+        if getattr(statement, "is_insert", False) and statement.table.name == "research_order_payments":
+            params = statement.compile().params
+            self.payment = {
+                "order_code": params["order_code"],
+                "authority": params["authority"],
+                "amount_rial": params["amount_rial"],
+                "status": params["status"],
+                "created_at": params["created_at"],
+                "ref_id": params["ref_id"],
+                "gateway_code": params["gateway_code"],
+            }
+            self.inserts += 1
+        return 1
+
+
+class PaymentInitiationConcurrencyTests(unittest.TestCase):
+    def test_advisory_lock_key_is_stable_signed_64_bit(self):
+        first = _payment_advisory_lock_key("BF-ORDER1")
+        self.assertEqual(first, _payment_advisory_lock_key("BF-ORDER1"))
+        self.assertNotEqual(first, _payment_advisory_lock_key("BF-ORDER2"))
+        self.assertGreaterEqual(first, -(2**63))
+        self.assertLess(first, 2**63)
+
+    def test_concurrent_requests_reuse_one_gateway_authority(self):
+        database = PaymentFlowDatabase()
+        metadata = sqlalchemy.MetaData()
+        engine = sqlalchemy.create_engine("sqlite:///:memory:")
+        router = orders_module.create_orders_router(
+            database, metadata, engine, IdentityLimiter(),
+            get_optional_user=lambda: None,
+            get_admin_user=lambda: None,
+        )
+        route = next(item for item in router.routes
+                     if getattr(item, "path", None) == "/orders/payment/{token}/request")
+        handler = getattr(route.endpoint, "__wrapped__", route.endpoint)
+
+        def make_request():
+            return Request({
+                "type": "http", "http_version": "1.1", "method": "POST",
+                "scheme": "https", "path": "/orders/payment/test-token/request",
+                "raw_path": b"/orders/payment/test-token/request",
+                "query_string": b"", "headers": [],
+                "client": ("127.0.0.1", 12345), "server": ("testserver", 443),
+            })
+
+        gateway_payload = FakeGatewayResponse({
+            "data": {"code": 100, "authority": "A000000000000000000000000000000099"},
+        })
+        async def run_two():
+            return await asyncio.gather(
+                handler(request=make_request(), token="test-token"),
+                handler(request=make_request(), token="test-token"),
+            )
+
+        try:
+            with patch.dict(os.environ, {"ZARINPAL_MERCHANT_ID": "test-merchant"}):
+                with patch("orders_module.requests.post", return_value=gateway_payload) as gateway:
+                    first, second = asyncio.run(run_two())
+            self.assertEqual(first["authority"], second["authority"])
+            self.assertEqual(gateway.call_count, 1)
+            self.assertEqual(database.inserts, 1)
+        finally:
+            engine.dispose()
