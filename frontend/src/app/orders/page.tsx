@@ -2,6 +2,8 @@
 
 import { FormEvent, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import EnglishOrdersPage from "./EnglishOrdersPage";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 const subscribeToLocation = (onChange: () => void) => {
@@ -146,7 +148,9 @@ const initialPharmaDetails = { department:"", requester_role:"", nda_status:"not
 const initialForm = {full_name:"",email:"",phone:"",institution:"",project_title:"",discipline:"",project_summary:"",data_type:"",sample_size:"",methods_software:"",deadline:"flexible",budget_range:"to_be_discussed",target_journal:"",file_link:"",additional_notes:"",consent:false,website:""};
 
 export default function ResearchOrdersPage() {
-  const [form,setForm] = useState(initialForm);
+  const pathname = usePathname();
+  const isPersianRoute = pathname.startsWith("/fa/");
+  const [form,setForm = useState(initialForm);
   const [pharmaDetails,setPharmaDetails] = useState(initialPharmaDetails);
   const [selectedGroups,setSelectedGroups] = useState<string[]>([]);
   const [services,setServices] = useState<string[]>([]);
@@ -205,7 +209,9 @@ export default function ResearchOrdersPage() {
     finally{setLoading(false);}
   }
 
-  return <main dir="rtl" className="min-h-screen overflow-hidden bg-[#f5f8f8] text-slate-900">
+  if (!isPersianRoute) return <EnglishOrdersPage />;
+
+  return <main lang="fa" dir="rtl" className="min-h-screen overflow-hidden bg-[#f5f8f8] text-slate-900">
     <div className="pointer-events-none fixed inset-0 -z-0 opacity-60" style={{backgroundImage:"radial-gradient(#cbd5e1 0.7px, transparent 0.7px)",backgroundSize:"22px 22px"}}/>
     <div className="relative mx-auto max-w-[1320px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
       <nav className="flex items-center justify-between gap-4">

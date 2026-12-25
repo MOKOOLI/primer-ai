@@ -116,3 +116,15 @@ test("login and password-reset routes are excluded from search indexing", () => 
     assert.match(source, /index:\s*false/, `Auth route must be noindex: ${route}`);
   }
 });
+
+
+test("orders route renders a real English form outside the Persian namespace", () => {
+  const route = readFileSync(resolve(app, "orders/page.tsx"), "utf8");
+  const english = readFileSync(resolve(app, "orders/EnglishOrdersPage.tsx"), "utf8");
+  assert.match(route, /usePathname/);
+  assert.match(route, /if \(!isPersianRoute\) return <EnglishOrdersPage \/>/);
+  assert.match(english, /lang="en" dir="ltr"/);
+  assert.match(english, /Submit research request/);
+  assert.match(english, /fetch\(API \+ "\/orders"/);
+  assert.match(english, /service_groups: selectedGroups/);
+});
