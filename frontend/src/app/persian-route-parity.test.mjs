@@ -231,3 +231,11 @@ test("homepage language selector broadcasts changes to the global site header", 
   assert.match(homepage, /document\.documentElement\.lang = lang/);
   assert.match(homepage, /new CustomEvent\("bioaiflow:language-change", \{ detail: lang \}\)/);
 });
+
+
+test("homepage hero communicates pharmaceutical research intelligence in both languages", () => {
+  const homepage = readFileSync(resolve(app, "page.tsx"), "utf8");
+  assert.match(homepage, /Drug targets · evidence · omics · knowledge graphs/);
+  assert.match(homepage, /اهداف دارویی · شواهد · اُمیکس · گراف دانش/);
+  assert.doesNotMatch(homepage, /hero_lane: "Gene · primers · qPCR · structure"/);
+});
