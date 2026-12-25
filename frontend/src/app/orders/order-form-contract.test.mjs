@@ -128,3 +128,12 @@ test("privacy notice discloses restricted Telegram handling in both locales", ()
   assert.match(source, /تلگرام محیط امن تبادل داده‌های پژوهشی نیست/);
   assert.match(source, /ارسال جزئیات مرتبط سفارش برای مدیران مجاز در گفت‌وگوی محدود تلگرام/);
 });
+
+
+test("global header starts with the route locale before effects run", () => {
+  const header = readFileSync(resolve(directory, "../GlobalSiteHeader.tsx"), "utf8");
+  assert.ok(
+    header.includes('useState<Lang>(() => isHome || pathname === "/fa" || pathname.startsWith("/fa/") ? "fa" : "en")'),
+    "The initial header language must follow the current route on non-home pages.",
+  );
+});
