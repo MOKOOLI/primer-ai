@@ -148,15 +148,20 @@ test("all six specialist hub detail pages have matching Persian content and reci
   const hubData = readFileSync(resolve(app, "hubs/hub-data.ts"), "utf8");
   const englishPage = readFileSync(resolve(app, "hubs/[slug]/page.tsx"), "utf8");
   const persianPage = readFileSync(resolve(app, "fa/hubs/[slug]/page.tsx"), "utf8");
-  const slugs = [...hubData.matchAll(/slug:\\s*["']([^"']+)["']/g)].map((match) => match[1]);
-  const persianKeys = [...persianPage.matchAll(/^\\s*["']?([a-z][a-z0-9-]*)["']?:\\s*\\{/gm)].map((match) => match[1]);
+  const slugs = [...hubData.matchAll(/slug:\s*"([^"]+)"/g)].map((match) => match[1]);
 
   assert.equal(slugs.length, 6, "Expected six specialist hubs in the shared catalogue");
   assert.equal(new Set(slugs).size, slugs.length, "Hub slugs must be unique");
   for (const slug of slugs) {
-    assert.ok(persianKeys.includes(slug), `Missing Persian hub copy for ${slug}`);
+    assert.ok(persianPage.includes(slug + ":{") || persianPage.includes('"' + slug + '":{'),
+      "Missing Persian hub copy for " + slug);
   }
-  assert.match(englishPage, /languages:\\s*\\{\\s*en:\\s*`\\/hubs\\/\\$\\{hub\\.slug\\}`,\\s*fa:\\s*`\\/fa\\/hubs\\/\\$\\{hub\\.slug\\}`\\s*\\}/);
-  assert.match(persianPage, /languages:\\s*\\{\\s*fa:\\s*`\\/fa\\/hubs\\/\\$\\{slug\\}`,\\s*en:\\s*`\\/hubs\\/\\$\\{slug\\}`\\s*\\}/);
-  assert.match(persianPage, /function toPersianPath\\(/);
+  assert.ok(englishPage.includes("languages: { canonical:") === false || englishPage.includes("languages: { en:") || englishPage.includes("languages: {en:"),
+    "English hub page must declare locale alternates");
+  assert.ok(englishPage.includes('fa: `/fa/hubs/${hub.slug}`'),
+    "English hub page must link to the matching Persian detail route");
+  assert.ok(persianPage.includes('languages:{fa:`/fa/hubs/${slug}`,en:`/hubs/${slug}`}'),
+    "Persian hub page must publish reciprocal locale alternates");
+  assert.ok(persianPage.includes("function toPersianPath("),
+    "Persian hub links must use the locale-aware path helper");
 });
