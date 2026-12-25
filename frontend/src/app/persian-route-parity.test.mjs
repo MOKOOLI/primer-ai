@@ -192,3 +192,26 @@ test("order tracking progress includes awaiting payment and does not mark cancel
   assert.match(tracking, /const done = currentIndex >= index;/);
   assert.doesNotMatch(tracking, /currentIndex >= index \|\| data\.status === "cancelled"/);
 });
+
+
+test("global navigation search covers key pharma pages and tools", () => {
+  const header = readFileSync(resolve(app, "GlobalSiteHeader.tsx"), "utf8");
+  for (const item of ["Pharma Data Bank", "Evidence Review", "Intelligence Dossier", "Primer Design", "RT-qPCR Analysis", "Research Copilot"]) {
+    assert.ok(header.includes(item), `Search index should include ${item}`);
+  }
+  assert.match(header, /Find a page, hub or tool/);
+});
+
+test("research evidence pages expose their active document language", () => {
+  for (const route of ["research/evidence-review/page.tsx", "research/intelligence-dossier/page.tsx"]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /lang=\{lang\} dir=\{fa \? "rtl" : "ltr"\}/);
+  }
+});
+
+test("password reset token routes suppress referrer headers", () => {
+  for (const route of ["reset-password/layout.tsx", "fa/reset-password/layout.tsx"]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /referrer: "no-referrer"/);
+  }
+});

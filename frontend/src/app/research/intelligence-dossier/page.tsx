@@ -138,7 +138,7 @@ export default function PharmaIntelligenceDossierPage() {
     notProvided: fa ? "در داده منبع ارائه نشده" : "Not supplied by source",
   };
 
-  return <main dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#071522] px-4 py-10 text-slate-100 md:px-8">
+  return <main lang={lang} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#071522] px-4 py-10 text-slate-100 md:px-8">
     <div className="mx-auto max-w-6xl space-y-7">
       <nav className="text-xs text-slate-400"><Link href="/" className="hover:text-teal-300">BioAIFlow</Link><span className="mx-2">/</span><Link href="/research/pharma-data-bank" className="hover:text-teal-300">{fa ? "بانک داده دارویی" : "Pharma Data Bank"}</Link><span className="mx-2">/</span>{t.title}</nav>
       <header className="rounded-[2rem] border border-teal-300/15 bg-gradient-to-br from-[#10283a] to-[#0b1b2b] p-7 shadow-2xl md:p-10">
