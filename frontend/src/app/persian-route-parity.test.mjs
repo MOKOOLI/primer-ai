@@ -81,7 +81,7 @@ test("English specialist-hub directory reports the actual six-hub catalogue", ()
   const directory = readFileSync(resolve(app, "hubs/page.tsx"), "utf8");
   const registry = readFileSync(resolve(app, "hubs/hub-data.ts"), "utf8");
   assert.match(directory, /One platform · Six specialist hubs/);
-  assert.equal((registry.match(/slug:/g) || []).length, 6);
+  assert.equal((registry.match(/slug: "/g) || []).length, 6);
 });
 
 test("authentication pages derive their language from the route", () => {
