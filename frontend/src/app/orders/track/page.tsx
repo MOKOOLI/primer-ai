@@ -51,10 +51,15 @@ function TrackingContent({ fa }: { fa: boolean }) {
     fetch(`${API}/orders/track/${encodeURIComponent(token)}`,{cache:"no-store"})
       .then(async response => {
         const payload = await response.json().catch(()=>({}));
-        if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : (fa ? "دریافت وضعیت سفارش ناموفق بود." : "Could not retrieve the request status."));
+        if (!response.ok) {
+          if (fa && response.status === 404) throw new Error("لینک پیگیری معتبر نیست یا سفارش موردنظر پیدا نشد.");
+          if (fa && response.status === 410) throw new Error("اعتبار لینک پیگیری به پایان رسیده است. برای دریافت لینک تازه با پشتیبانی BioAIFlow تماس بگیرید.");
+          if (fa) throw new Error("دریافت وضعیت سفارش ناموفق بود. لطفاً کمی بعد دوباره تلاش کنید.");
+          throw new Error(typeof payload.detail === "string" ? payload.detail : "Could not retrieve the request status.");
+        }
         if (active) setData(payload as Tracking);
       })
-      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : (fa ? "خطای ارتباط با سرور." : "A server connection error occurred.")); })
+      .catch(reason => { if (active) setError(fa ? (reason instanceof Error && ["لینک پیگیری معتبر نیست یا سفارش موردنظر پیدا نشد.","اعتبار لینک پیگیری به پایان رسیده است. برای دریافت لینک تازه با پشتیبانی BioAIFlow تماس بگیرید.","دریافت وضعیت سفارش ناموفق بود. لطفاً کمی بعد دوباره تلاش کنید."].includes(reason.message) ? reason.message : "ارتباط با سرور برقرار نشد. لطفاً اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.") : (reason instanceof Error ? reason.message : "A server connection error occurred.")); })
       .finally(()=>{ if (active) setLoading(false); });
     return () => { active = false; };
   },[token,fa]);
