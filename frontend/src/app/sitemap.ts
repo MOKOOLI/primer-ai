@@ -66,6 +66,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/fa/portfolio",
     "/fa/partners",
     "/research/bioinformatics-suite",
+    "/fa/research/bioinformatics-suite",
+    "/fa/services/bioinformatics-analysis",
     "/scientific-quality",
     "/portfolio",
     "/institutional",

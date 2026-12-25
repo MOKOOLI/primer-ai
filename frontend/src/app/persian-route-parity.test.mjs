@@ -28,6 +28,9 @@ const localizedRoutes = [
   "fa/pay/result/page.tsx", "fa/pay/result/layout.tsx",
   "fa/pricing/page.tsx", "fa/pricing/layout.tsx",
   "fa/research-copilot/page.tsx", "fa/research-copilot/layout.tsx",
+  "fa/research/bioinformatics-suite/page.tsx", "fa/research/bioinformatics-suite/layout.tsx",
+  "fa/services/bioinformatics-analysis/page.tsx", "fa/services/bioinformatics-analysis/layout.tsx",
+  "fa/workspace/page.tsx", "fa/workspace/layout.tsx",
   "fa/roadmap/page.tsx", "fa/roadmap/layout.tsx",
   "fa/orders/layout.tsx",
   "fa/about/page.tsx",
@@ -112,7 +115,7 @@ test("login and password-reset routes are excluded from search indexing", () => 
   for (const route of [
     "login/layout.tsx", "forgot-password/layout.tsx", "reset-password/layout.tsx",
     "fa/login/layout.tsx", "fa/forgot-password/layout.tsx", "fa/reset-password/layout.tsx",
-    "research-copilot/layout.tsx", "fa/research-copilot/layout.tsx",
+    "research-copilot/layout.tsx", "fa/research-copilot/layout.tsx", "fa/workspace/layout.tsx",
     "fa/orders/track/layout.tsx", "fa/pay/[token]/layout.tsx", "fa/pay/result/layout.tsx",
     "admin/orders/layout.tsx", "orders/track/layout.tsx", "pay/[token]/layout.tsx", "pay/result/layout.tsx", "workspace/layout.tsx",
   ]) {
@@ -141,4 +144,24 @@ test("research copilot language and shell direction follow the route", () => {
   assert.match(page, /lang=\{fa \? "fa" : "en"\}/);
   assert.match(shell, /lang = "en"/);
   assert.match(shell, /dir=\{fa\?"rtl":"ltr"\}/);
+});
+
+
+test("Persian research, service and workspace destinations have dedicated RTL pages", () => {
+  for (const route of [
+    "fa/research/bioinformatics-suite/page.tsx",
+    "fa/services/bioinformatics-analysis/page.tsx",
+    "fa/workspace/page.tsx",
+  ]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /lang="fa" dir="rtl"/, `Persian route must declare RTL language: ${route}`);
+  }
+  const copilotRoute = readFileSync(resolve(app, "fa/research-copilot/page.tsx"), "utf8");
+  assert.match(copilotRoute, /research-copilot\/page/);
+});
+
+test("public Persian bioinformatics and service routes are included in the sitemap", () => {
+  const sitemap = readFileSync(resolve(app, "sitemap.ts"), "utf8");
+  assert.match(sitemap, /"\/fa\/research\/bioinformatics-suite"/);
+  assert.match(sitemap, /"\/fa\/services\/bioinformatics-analysis"/);
 });
