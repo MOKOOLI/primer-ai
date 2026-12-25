@@ -79,6 +79,12 @@ class PaymentCallbackSecurityTests(unittest.TestCase):
                 any("limiter.limit" in item and limit in item for item in decorators),
                 f"{name} must be rate limited to {limit}",
             )
+            request_parameters = [
+                argument for argument in functions[name].args.args
+                if argument.arg == "request"
+            ]
+            self.assertTrue(request_parameters, f"{name} must expose Request for SlowAPI.")
+            self.assertEqual(ast.unparse(request_parameters[0].annotation), "Request")
 
 
 if __name__ == "__main__":
