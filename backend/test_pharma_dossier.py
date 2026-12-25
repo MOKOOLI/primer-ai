@@ -1,6 +1,10 @@
+import asyncio
 import unittest
 
+from fastapi import APIRouter, HTTPException
+
 from pharma_dossier import build_intelligence_dossier
+from pharma_routes_research import register_research_routes
 
 
 class PharmaDossierTests(unittest.TestCase):
@@ -121,6 +125,43 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertIsNone(dossier["target_review"]["biological_priority_score"])
         self.assertEqual(dossier["target_review"]["status"], "source_context_available")
         self.assertEqual(dossier["follow_up_queue"][0]["source"], "chembl")
+
+
+class PharmaDossierPrivacyPropagationTests(unittest.TestCase):
+    def test_private_mode_and_privacy_setting_errors_are_not_swallowed(self):
+        class BlockedEgress:
+            def __init__(self, status_code):
+                self.status_code = status_code
+
+            async def run_external(self, fn, provider, operation, args):
+                raise HTTPException(
+                    status_code=self.status_code,
+                    detail="External research calls are blocked by privacy settings",
+                )
+
+        for status_code in (403, 503):
+            with self.subTest(status_code=status_code):
+                router = APIRouter()
+                register_research_routes(
+                    router,
+                    get_current_user=lambda: None,
+                    cached=None,
+                    load_drug=None,
+                    egress=BlockedEgress(status_code),
+                )
+                route = next(
+                    item.endpoint for item in router.routes
+                    if getattr(item, "path", None) == "/intelligence/dossier"
+                )
+                with self.assertRaises(HTTPException) as raised:
+                    asyncio.run(route(
+                        target_id="ENSG00000141510",
+                        compound_id="",
+                        trial_ids=[],
+                        research_question="",
+                        user={"id": 7},
+                    ))
+                self.assertEqual(raised.exception.status_code, status_code)
 
 
 if __name__ == "__main__":
