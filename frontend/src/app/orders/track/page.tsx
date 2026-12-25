@@ -98,7 +98,7 @@ export default function OrderTrackingPage() {
       queryParams.delete("token");
       const remainingQuery = queryParams.toString();
       // Remove the bearer token from the visible address bar and current history entry immediately.
-      window.history.replaceState(null, "", window.location.pathname + (remainingQuery ? `?${remainingQuery}` : ""));
+      window.history.replaceState(window.history.state, "", window.location.pathname + (remainingQuery ? `?${remainingQuery}` : ""));
     }
     if (!value) {
       queueMicrotask(() => {
