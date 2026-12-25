@@ -8,7 +8,7 @@ export default function AboutUs({ lang = "en" }: Props) {
   const fa = lang === "fa";
 
   return (
-    <main className="min-h-screen bg-[#f3f6f4] bg-[radial-gradient(1200px_500px_at_100%_-10%,#dcefe6_0%,transparent_60%)] px-4 py-12 text-slate-800 md:px-8">
+    <main lang={lang} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#f3f6f4} bg-[radial-gradient(1200px_500px_at_100%_-10%,#dcefe6_0%,transparent_60%)] px-4 py-12 text-slate-800 md:px-8">
       <div className="mx-auto max-w-3xl space-y-8">
         {/* Header */}
         <div className="text-center">
@@ -48,7 +48,7 @@ export default function AboutUs({ lang = "en" }: Props) {
                   توسعه هستیم و هر بازخوردی از جامعه علمی را با آغوش باز می‌پذیریم.
                 </p>
                 <p className="font-semibold text-[#101a30]">
-                  BioAIFlow — ابزارهای پژوهشی در دسترس برای جامعه علمی.
+                  BioAIFlow — هوشمندی پژوهش دارویی و ابزارهای علمی قابل ردیابی.
                 </p>
               </>
             ) : (
@@ -75,7 +75,7 @@ export default function AboutUs({ lang = "en" }: Props) {
                   building, and we welcome feedback from the scientific community.
                 </p>
                 <p className="font-semibold text-[#101a30]">
-                  BioAIFlow — accessible research tools for the scientific community.
+                  BioAIFlow — pharmaceutical research intelligence and traceable scientific tools.
                 </p>
               </>
             )}

@@ -115,6 +115,7 @@ test("login and password-reset routes are excluded from search indexing", () => 
   for (const route of [
     "login/layout.tsx", "forgot-password/layout.tsx", "reset-password/layout.tsx",
     "fa/login/layout.tsx", "fa/forgot-password/layout.tsx", "fa/reset-password/layout.tsx",
+    "pricing/layout.tsx", "fa/pricing/layout.tsx",
     "research-copilot/layout.tsx", "fa/research-copilot/layout.tsx", "fa/workspace/layout.tsx",
     "fa/orders/track/layout.tsx", "fa/pay/[token]/layout.tsx", "fa/pay/result/layout.tsx",
     "admin/orders/layout.tsx", "orders/track/layout.tsx", "pay/[token]/layout.tsx", "pay/result/layout.tsx", "workspace/layout.tsx",
@@ -164,4 +165,11 @@ test("public Persian bioinformatics and service routes are included in the sitem
   const sitemap = readFileSync(resolve(app, "sitemap.ts"), "utf8");
   assert.match(sitemap, /"\/fa\/research\/bioinformatics-suite"/);
   assert.match(sitemap, /"\/fa\/services\/bioinformatics-analysis"/);
+});
+
+
+test("About page declares the active language and text direction", () => {
+  const about = readFileSync(resolve(app, "AboutUs.tsx"), "utf8");
+  assert.match(about, /lang=\{lang\} dir=\{fa \? "rtl" : "ltr"\}/);
+  assert.match(about, /pharmaceutical research intelligence/);
 });
