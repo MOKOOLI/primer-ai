@@ -11,9 +11,13 @@ from unittest.mock import patch
 
 import sqlalchemy
 from fastapi import Request
-from slowapi import Limiter
 
 import orders_module
+
+
+class IdentityLimiter:
+    def limit(self, _limit):
+        return lambda function: function
 
 
 class FakeDatabase:
@@ -51,7 +55,7 @@ class ZarinpalCallbackTests(unittest.TestCase):
         self.database = FakeDatabase(dict(self.payment))
         self.metadata = sqlalchemy.MetaData()
         self.engine = sqlalchemy.create_engine("sqlite:///:memory:")
-        limiter = Limiter(key_func=lambda request: "test-client")
+        limiter = IdentityLimiter()
         router = orders_module.create_orders_router(
             self.database, self.metadata, self.engine, limiter,
             get_optional_user=lambda: None,
