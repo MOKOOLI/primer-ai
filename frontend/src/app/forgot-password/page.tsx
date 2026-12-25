@@ -1,24 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { usePathname } from "next/navigation";
 import type { FormEvent } from "react";
 import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 
 export default function ForgotPasswordPage() {
-  const [lang, setLang] = useState<"en" | "fa">("en");
+  const pathname = usePathname();
+  const fa = pathname.startsWith("/fa/");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const saved = localStorage.getItem("lang");
-    if (saved === "fa") setLang("fa");
-  }, []);
-
-  const fa = lang === "fa";
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true); setMessage(""); setError("");
@@ -39,7 +35,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <main dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900">
+    <main lang={fa ? "fa" : "en"} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900">
       <section className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-lg shadow-slate-900/5">
         <div className="mb-6">
           <p className="text-sm font-bold tracking-wide text-emerald-700">BioAIFlow · Primer AI</p>
@@ -62,7 +58,7 @@ export default function ForgotPasswordPage() {
         </form>
         {message && <p role="status" aria-live="polite" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm leading-6 text-emerald-800">{message}</p>}
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm leading-6 text-red-700">{error}</p>}
-        <Link href="/" className="mt-6 inline-block text-sm font-semibold text-emerald-700 underline underline-offset-4">
+        <Link href={fa ? "/fa/login" : "/login"} className="mt-6 inline-block text-sm font-semibold text-emerald-700 underline underline-offset-4">
           {fa ? "بازگشت به صفحه ورود" : "Back to sign in"}
         </Link>
       </section>

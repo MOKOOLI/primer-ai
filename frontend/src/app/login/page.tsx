@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 
 export default function Login() {
+  const pathname = usePathname();
+  const fa = pathname.startsWith("/fa/");
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,7 +21,10 @@ export default function Login() {
   const router = useRouter();
 
   const handleGoogleCredential = useCallback(async (response: any) => {
-    if (!response?.credential) { setError("پاسخ معتبر از Google دریافت نشد."); return; }
+    if (!response?.credential) {
+      setError(fa ? "پاسخ معتبر از Google دریافت نشد." : "Google did not return a valid credential.");
+      return;
+    }
     setBusy(true); setError(""); setNotice("");
     try {
       const res = await fetch(`${API}/auth/google`, {
@@ -28,14 +33,14 @@ export default function Login() {
         body: JSON.stringify({ credential: response.credential }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "ورود با Google انجام نشد.");
+      if (!res.ok) throw new Error(data.detail || (fa ? "ورود با Google انجام نشد." : "Google sign-in failed."));
       sessionStorage.setItem("token", data.access_token);
       if (data.refresh_token) sessionStorage.setItem("refresh_token", data.refresh_token);
       router.push("/");
     } catch (e: any) {
-      setError(e?.message || "خطا در اتصال به Google.");
+      setError(e?.message || (fa ? "خطا در اتصال به Google." : "Could not connect to Google."));
     } finally { setBusy(false); }
-  }, [router]);
+  }, [fa, router]);
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID || !googleButtonRef.current) return;
@@ -47,7 +52,7 @@ export default function Login() {
       google.accounts.id.renderButton(googleButtonRef.current, {
         theme: "outline", size: "large", shape: "rectangular",
         text: isLogin ? "signin_with" : "signup_with",
-        logo_alignment: "left", width: 320, locale: "fa",
+        logo_alignment: "left", width: 320, locale: fa ? "fa" : "en",
       });
     };
     const src = "https://accounts.google.com/gsi/client";
@@ -60,7 +65,7 @@ export default function Login() {
       document.head.appendChild(script);
     }
     return () => { active = false; };
-  }, [handleGoogleCredential, isLogin]);
+  }, [fa, handleGoogleCredential, isLogin]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -76,7 +81,7 @@ export default function Login() {
           body: formData.toString(),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || "ایمیل یا رمز عبور اشتباه است.");
+        if (!res.ok) throw new Error(data.detail || (fa ? "ایمیل یا رمز عبور اشتباه است." : "The email or password is incorrect."));
         sessionStorage.setItem("token", data.access_token);
         if (data.refresh_token) sessionStorage.setItem("refresh_token", data.refresh_token);
         router.push("/");
@@ -87,28 +92,32 @@ export default function Login() {
           body: JSON.stringify({ email, password }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || "ثبت‌نام انجام نشد.");
-        setNotice(data.message || "ثبت‌نام انجام شد. ایمیل خود را بررسی کنید.");
+        if (!res.ok) throw new Error(data.detail || (fa ? "ثبت‌نام انجام نشد." : "Registration failed."));
+        setNotice(data.message || (fa ? "ثبت‌نام انجام شد. ایمیل خود را بررسی کنید." : "Registration complete. Please check your email."));
         setIsLogin(true);
       }
     } catch (e: any) {
-      setError(e?.message || "خطا در ارتباط با سرور.");
+      setError(e?.message || (fa ? "خطا در ارتباط با سرور." : "Could not connect to the server."));
     } finally { setBusy(false); }
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans text-slate-800" dir="rtl">
+    <main lang={fa ? "fa" : "en"} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans text-slate-800">
       <div className="bg-white p-8 rounded-2xl shadow-xl shadow-slate-900/5 ring-1 ring-slate-200 w-full max-w-md">
-        <p className="text-center text-sm font-bold text-emerald-700">BioAIFlow · Primer AI</p>
+        <p className="text-center text-sm font-bold text-emerald-700">BioAIFlow</p>
         <h1 className="text-2xl font-bold text-[#16233f] text-center mt-2 mb-6">
-          {isLogin ? "ورود به پرایمر AI" : "ساخت حساب جدید"}
+          {isLogin ? (fa ? "ورود به BioAIFlow" : "Sign in to BioAIFlow") : (fa ? "ساخت حساب جدید" : "Create an account")}
         </h1>
 
         <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <p className="text-center text-xs text-slate-500 mb-3">ورود یا ثبت‌نام سریع با حساب Google</p>
+          <p className="text-center text-xs text-slate-500 mb-3">
+            {fa ? "ورود یا ثبت‌نام سریع با حساب Google" : "Sign in or register quickly with Google"}
+          </p>
           {GOOGLE_CLIENT_ID
             ? <div className="flex justify-center" ref={googleButtonRef} />
-            : <p className="text-center text-xs text-amber-700">ورود با Google پس از تنظیم شناسه OAuth فعال می‌شود.</p>}
+            : <p className="text-center text-xs text-amber-700">
+                {fa ? "ورود با Google پس از تنظیم شناسه OAuth فعال می‌شود." : "Google sign-in will be available after the OAuth client ID is configured."}
+              </p>}
         </div>
 
         {error && <div role="alert" className="bg-red-50 text-red-700 p-3 rounded-xl mb-4 text-sm">{error}</div>}
@@ -116,30 +125,36 @@ export default function Login() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold mb-1">ایمیل</label>
+            <label className="block text-sm font-semibold mb-1">{fa ? "ایمیل" : "Email"}</label>
             <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-slate-300 p-3 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none dir-ltr" required />
+              className="w-full border border-slate-300 p-3 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" dir="ltr" required />
           </div>
           <div>
-            <label className="block text-sm font-semibold mb-1">رمز عبور</label>
+            <label className="block text-sm font-semibold mb-1">{fa ? "رمز عبور" : "Password"}</label>
             <input type="password" autoComplete={isLogin ? "current-password" : "new-password"} minLength={8}
               value={password} onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-slate-300 p-3 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none dir-ltr" required />
+              className="w-full border border-slate-300 p-3 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" dir="ltr" required />
           </div>
-          {isLogin && <div className="text-left"><Link href="/forgot-password" className="text-sm font-semibold text-emerald-700 hover:underline">رمز عبور را فراموش کرده‌اید؟</Link></div>}
+          {isLogin && <div className={fa ? "text-left" : "text-right"}>
+            <Link href={fa ? "/fa/forgot-password" : "/forgot-password"} className="text-sm font-semibold text-emerald-700 hover:underline">
+              {fa ? "گذرواژه را فراموش کرده‌اید؟" : "Forgot your password?"}
+            </Link>
+          </div>}
           <button type="submit" disabled={busy} className="w-full bg-[#16233f] hover:bg-[#22345c] disabled:opacity-50 text-white font-bold py-3 rounded-lg transition">
-            {busy ? "لطفاً صبر کنید…" : isLogin ? "ورود" : "ثبت‌نام"}
+            {busy ? (fa ? "لطفاً صبر کنید…" : "Please wait…") : isLogin ? (fa ? "ورود" : "Sign in") : (fa ? "ثبت‌نام" : "Create account")}
           </button>
         </form>
 
         <p className="text-center mt-5 text-sm text-slate-600">
-          {isLogin ? "حساب ندارید؟" : "قبلاً ثبت‌نام کرده‌اید؟"}
+          {isLogin ? (fa ? "حساب ندارید؟" : "New to BioAIFlow?") : (fa ? "قبلاً ثبت‌نام کرده‌اید؟" : "Already have an account?")}
           <button type="button" onClick={() => { setIsLogin(!isLogin); setError(""); setNotice(""); }}
-            className="text-emerald-700 font-bold mr-1 hover:underline">
-            {isLogin ? "ثبت‌نام کنید" : "وارد شوید"}
+            className="text-emerald-700 font-bold ms-1 hover:underline">
+            {isLogin ? (fa ? "ثبت‌نام کنید" : "Create an account") : (fa ? "وارد شوید" : "Sign in")}
           </button>
         </p>
-        <Link href="/" className="block text-center mt-5 text-xs text-slate-500 hover:text-slate-800">بازگشت به سایت</Link>
+        <Link href="/" className="block text-center mt-5 text-xs text-slate-500 hover:text-slate-800">
+          {fa ? "بازگشت به سایت" : "Back to BioAIFlow"}
+        </Link>
       </div>
     </main>
   );

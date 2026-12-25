@@ -17,6 +17,12 @@ const localizedRoutes = [
   "fa/pharma/workspace/operations/page.tsx",
   "fa/pharma/workspace/reviews/page.tsx",
   "fa/orders/page.tsx",
+  "fa/login/page.tsx",
+  "fa/login/layout.tsx",
+  "fa/forgot-password/page.tsx",
+  "fa/forgot-password/layout.tsx",
+  "fa/reset-password/page.tsx",
+  "fa/reset-password/layout.tsx",
   "fa/orders/layout.tsx",
   "fa/about/page.tsx",
   "fa/methodology/page.tsx",
@@ -67,5 +73,37 @@ test("public Persian research pages are discoverable in sitemap", () => {
   const sitemap = readFileSync(resolve(app, "sitemap.ts"), "utf8");
   for (const route of ["/fa/research/pharma-data-bank", "/fa/orders", "/fa/methodology", "/fa/scientific-quality", "/fa/institutional", "/fa/about", "/fa/privacy", "/fa/portfolio", "/fa/partners"]) {
     assert.ok(sitemap.includes(route), `Sitemap is missing ${route}`);
+  }
+});
+
+
+test("English specialist-hub directory reports the actual six-hub catalogue", () => {
+  const directory = readFileSync(resolve(app, "hubs/page.tsx"), "utf8");
+  const registry = readFileSync(resolve(app, "hubs/hub-data.ts"), "utf8");
+  assert.match(directory, /One platform · Six specialist hubs/);
+  assert.equal((registry.match(/slug:/g) || []).length, 6);
+});
+
+test("authentication pages derive their language from the route", () => {
+  for (const route of ["login/page.tsx", "forgot-password/page.tsx", "reset-password/page.tsx"]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /usePathname/ , `Missing route-aware locale in ${route}`);
+    assert.match(source, /pathname\.startsWith\(["']\\/fa\\/["']\)/, `Locale must follow /fa/ in ${route}`);
+  }
+  const login = readFileSync(resolve(app, "login/page.tsx"), "utf8");
+  const forgot = readFileSync(resolve(app, "forgot-password/page.tsx"), "utf8");
+  const reset = readFileSync(resolve(app, "reset-password/page.tsx"), "utf8");
+  assert.match(login, /fa \? "\/fa\/forgot-password" : "\/forgot-password"/);
+  assert.match(forgot, /fa \? "\/fa\/login" : "\/login"/);
+  assert.match(reset, /fa \? "\/fa\/login" : "\/login"/);
+});
+
+test("login and password-reset routes are excluded from search indexing", () => {
+  for (const route of [
+    "login/layout.tsx", "forgot-password/layout.tsx", "reset-password/layout.tsx",
+    "fa/login/layout.tsx", "fa/forgot-password/layout.tsx", "fa/reset-password/layout.tsx",
+  ]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /index:\s*false/, `Auth route must be noindex: ${route}`);
   }
 });
