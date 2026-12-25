@@ -362,6 +362,10 @@ def register_research_routes(
                 record = await external_call(fn, provider, operation, *args)
                 source_status[key] = {"status": "available", "record": record}
                 return record
+            except HTTPException:
+                # Privacy-mode and privacy-setting failures are policy decisions,
+                # not ordinary upstream gaps. Preserve their HTTP status for the client.
+                raise
             except Exception as exc:
                 log.warning("Pharma dossier source %s failed: %s", key, exc.__class__.__name__)
                 source_status[key] = {"status": "failed", "error": exc.__class__.__name__}
@@ -372,6 +376,10 @@ def register_research_routes(
                 record = await fn()
                 source_status[key] = {"status": "available", "record": record}
                 return record
+            except HTTPException:
+                # Privacy-mode and privacy-setting failures are policy decisions,
+                # not ordinary upstream gaps. Preserve their HTTP status for the client.
+                raise
             except Exception as exc:
                 log.warning("Pharma dossier source %s failed: %s", key, exc.__class__.__name__)
                 source_status[key] = {"status": "failed", "error": exc.__class__.__name__}
