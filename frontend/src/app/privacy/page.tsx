@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       <p>در صورت فعال بودن ابزارهای تحلیل ورسل، داده‌های تجمیعی بازدید، منبع ورود و شاخص‌های عملکرد وب‌سایت مانند Core Web Vitals اندازه‌گیری می‌شوند. طبق توضیحات ورسل، Web Analytics از داده‌های ناشناس و بدون کوکی استفاده می‌کند. توالی‌های زیستی، ورودی پرایمر، مقادیر qPCR، رمز عبور و محتوای حساب کاربری عمداً به‌عنوان رویداد تحلیلی ارسال نمی‌شوند.</p>
       <h2 className="text-xl font-bold">External providers / سرویس‌های بیرونی</h2>
       <ul className="list-disc ps-6 space-y-1">
-        <li>Gene search sends a gene symbol and organism to NCBI; literature search sends a gene/topic query to Europe PMC. Protein accession lookups contact UniProt and AlphaFold DB.</li>
+        <li>Gene search sends a gene symbol and organism to NCBI; literature search sends a gene/topic query to Europe PMC and may use PubMed E-utilities as a fallback. The public research-intelligence feed retrieves source-linked literature from Europe PMC/PubMed and registered study records from ClinicalTrials.gov. Protein accession lookups contact UniProt and AlphaFold DB.</li>
         <li>Primer BLAST sends primer sequences and the selected organism to NCBI only after the consent checkbox is selected.</li>
         <li>Protein sequence prediction sends the entered sequence to ESMFold only after explicit consent.</li>
         <li>AI chat sends the question to Anthropic after consent. Sharing current gene/design/qPCR context is a separate, optional choice. Residue explanations also send retrieved source context after consent.</li>
