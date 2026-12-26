@@ -42,7 +42,7 @@ async function loadPapers(): Promise<Paper[]> {
       date: item.firstPublicationDate,
       doi: item.doi,
       pmid: item.pmid,
-      url: item.doi ? `https://doi.org/${encodeURIComponent(item.doi)}` : item.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${item.pmid}/` : `https://europepmc.org/article/MED/${encodeURIComponent(item.id || "")}`,
+      url: item.doi ? `https://doi.org/${encodeURIComponent(item.doi)}` : item.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${item.pmid}/` : `https://europepmc.org/article/${encodeURIComponent(item.source || "MED")}/${encodeURIComponent(item.id || "")}`,
       citedBy: Number.isFinite(Number(item.citedByCount)) ? Number(item.citedByCount) : undefined,
     })).filter((item: Paper) => item.title && item.url);
   } catch {
