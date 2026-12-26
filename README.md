@@ -40,7 +40,7 @@ Computational outputs are research aids, not clinical diagnoses or guarantees of
 - Backend: FastAPI, SQLAlchemy, databases, PostgreSQL (asyncpg / psycopg).
 - Production database: Neon PostgreSQL. Do not use SQLite for persistent production data.
 - Hosting: Vercel (frontend) and Render (backend).
-- External research sources include Open Targets, Reactome, ClinicalTrials.gov, Europe PMC, ChEMBL, UniProt/RCSB and NCBI.
+- External research sources include Open Targets, Reactome, ClinicalTrials.gov, Europe PMC, PubMed E-utilities, ChEMBL, UniProt/RCSB and NCBI.
 
 ## Repository layout
 - frontend/ — Next.js application.
