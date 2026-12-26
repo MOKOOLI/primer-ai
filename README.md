@@ -24,7 +24,7 @@ Primer design, qPCR, CRISPR exploration, and related molecular workflows are cap
 - [CRISPR guide exploration](https://www.bioaiflow.ir/tools/crispr-guide-design)
 - [Gene and protein explorer](https://www.bioaiflow.ir/tools/gene-protein-explorer)
 - [Pharmaceutical research data bank](https://www.bioaiflow.ir/research/pharma-data-bank)
-- [Latest pharmaceutical research findings](https://www.bioaiflow.ir/research/insights) — live, source-linked Europe PMC literature and ClinicalTrials.gov study records.
+- [Latest pharmaceutical research findings](https://www.bioaiflow.ir/research/insights) — live, source-linked Europe PMC/PubMed literature and ClinicalTrials.gov drug-intervention study records.
 - [Molecular biology learning hub](https://www.bioaiflow.ir/learn)
 - [qPCR primer design guide](https://www.bioaiflow.ir/learn/qpcr-primer-design-guide)
 - [Bioinformatics analysis services](https://www.bioaiflow.ir/services/bioinformatics-analysis)
