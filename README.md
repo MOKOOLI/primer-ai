@@ -24,7 +24,7 @@ Primer design, qPCR, CRISPR exploration, and related molecular workflows are cap
 - [CRISPR guide exploration](https://www.bioaiflow.ir/tools/crispr-guide-design)
 - [Gene and protein explorer](https://www.bioaiflow.ir/tools/gene-protein-explorer)
 - [Pharmaceutical research data bank](https://www.bioaiflow.ir/research/pharma-data-bank)
-- [Latest pharmaceutical research findings](https://www.bioaiflow.ir/research/insights) — live, source-linked Europe PMC literature and ClinicalTrials.gov study records.
+- [Latest pharmaceutical research findings](https://www.bioaiflow.ir/research/insights) — live, source-linked Europe PMC/PubMed literature and ClinicalTrials.gov drug-intervention study records.
 - [Molecular biology learning hub](https://www.bioaiflow.ir/learn)
 - [qPCR primer design guide](https://www.bioaiflow.ir/learn/qpcr-primer-design-guide)
 - [Bioinformatics analysis services](https://www.bioaiflow.ir/services/bioinformatics-analysis)
@@ -40,7 +40,7 @@ Computational outputs are research aids, not clinical diagnoses or guarantees of
 - Backend: FastAPI, SQLAlchemy, databases, PostgreSQL (asyncpg / psycopg).
 - Production database: Neon PostgreSQL. Do not use SQLite for persistent production data.
 - Hosting: Vercel (frontend) and Render (backend).
-- External research sources include Open Targets, Reactome, ClinicalTrials.gov, Europe PMC, ChEMBL, UniProt/RCSB and NCBI.
+- External research sources include Open Targets, Reactome, ClinicalTrials.gov, Europe PMC, PubMed E-utilities, ChEMBL, UniProt/RCSB and NCBI.
 
 ## Repository layout
 - frontend/ — Next.js application.

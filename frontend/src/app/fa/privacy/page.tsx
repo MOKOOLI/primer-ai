@@ -24,7 +24,7 @@ export default function PersianPrivacyPage() {
     <p className="leading-8">در صورت فعال بودن Vercel Web Analytics و Speed Insights، اطلاعات تجمیعی بازدید، منبع ورود و شاخص‌های عملکرد مانند Core Web Vitals اندازه‌گیری می‌شوند. طبق توضیحات Vercel، Web Analytics از داده ناشناس و بدون کوکی استفاده می‌کند. توالی DNA یا پروتئین، ورودی پرایمر، مقادیر qPCR، رمز عبور و محتوای حساب عمداً به‌عنوان رویداد تحلیلی ارسال نمی‌شوند.</p>
     <h2 className="text-xl font-bold">سرویس‌های بیرونی و رضایت کاربر</h2>
     <ul className="list-disc space-y-2 pe-6 leading-8">
-      <li>جست‌وجوی ژن، نماد ژن و گونه را به NCBI می‌فرستد؛ جست‌وجوی مقاله، عبارت ژن یا موضوع را به Europe PMC ارسال می‌کند.</li>
+      <li>جست‌وجوی ژن، نماد ژن و گونه را به NCBI می‌فرستد؛ جست‌وجوی مقاله، عبارت ژن یا موضوع را به Europe PMC و در صورت نیاز به‌عنوان مسیر جایگزین به PubMed E-utilities ارسال می‌کند. بخش عمومی هوشمندی پژوهش نیز مقالات را از Europe PMC/PubMed و مطالعات ثبت‌شده را از ClinicalTrials.gov دریافت می‌کند.</li>
       <li>جست‌وجوی توالی پروتئین به UniProt و AlphaFold DB متصل می‌شود.</li>
       <li>Primer BLAST فقط پس از انتخاب گزینه رضایت، توالی پرایمر و گونه انتخابی را به NCBI ارسال می‌کند.</li>
       <li>پیش‌بینی ساختار پروتئین فقط پس از رضایت صریح، توالی واردشده را به ESMFold می‌فرستد.</li>
