@@ -53,6 +53,7 @@ export default function EnglishOrdersPage() {
   const [requesterRole, setRequesterRole] = useState("");
   const [ndaStatus, setNdaStatus] = useState("not_discussed");
   const [dataClassification, setDataClassification] = useState("public_or_non_sensitive");
+  const [procurementMode, setProcurementMode] = useState("to_be_discussed");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ code?: string; trackUrl?: string; error?: string } | null>(null);
   const [search, setSearch] = useState("");
@@ -108,6 +109,7 @@ export default function EnglishOrdersPage() {
             "Requesting department: " + (department || "Not specified"),
             "Requester role: " + (requesterRole || "Not specified"),
             "NDA status: " + ndaStatus,
+            "Procurement method: " + procurementMode,
             "Data classification: " + dataClassification,
             form.additional_notes,
           ].filter(Boolean).join("\n")
@@ -233,7 +235,8 @@ export default function EnglishOrdersPage() {
                   <label className={labelClass}>Requesting department<select className={inputClass} value={department} onChange={event => setDepartment(event.target.value)}><option value="">Select department</option><option value="rnd">R&D</option><option value="medical">Medical affairs</option><option value="regulatory">Regulatory affairs</option><option value="quality">Quality assurance</option><option value="business">Business development</option><option value="other">Other</option></select></label>
                   <label className={labelClass}>Your role<input maxLength={120} className={inputClass} value={requesterRole} onChange={event => setRequesterRole(event.target.value)} placeholder="e.g. R&D manager" /></label>
                   <label className={labelClass}>NDA status<select className={inputClass} value={ndaStatus} onChange={event => setNdaStatus(event.target.value)}><option value="not_discussed">Not discussed</option><option value="required_before_data">Required before data exchange</option><option value="already_signed">Already signed</option><option value="not_required">Not required</option></select></label>
-                  <label className={labelClass}>Data classification<select className={inputClass} value={dataClassification} onChange={event => setDataClassification(event.target.value)}><option value="public_or_non_sensitive">Public or non-sensitive only</option><option value="confidential_not_shared">Confidential — not shared through this form</option></select></label>
+                  <label className={labelClass}>Procurement method<select className={inputClass} value={procurementMode} onChange={event => setProcurementMode(event.target.value)}><option value="to_be_discussed">To be discussed after review</option><option value="purchase_order">Purchase order (PO)</option><option value="contract">Organizational contract</option><option value="direct_invoice">Direct invoice</option></select></label>
+                  <label className={labelClass}>Data classification<select className={inputClass} value={dataClassification} onChange={event => setDataClassification(event.target.value)}><option value="public_or_non_sensitive">Public or non-sensitive</option><option value="internal_non_sensitive">Internal, non-confidential</option><option value="confidential_pending_nda">Confidential; only after NDA and secure-channel approval</option></select></label>
                 </>}
               </div>
               <label className={labelClass + " mt-5"}>Research question and project summary *<textarea required minLength={30} maxLength={6000} rows={5} className={inputClass + " resize-y"} value={form.project_summary} onChange={event => field("project_summary", event.target.value)} placeholder="Describe the scientific question, model or sample type, study groups, endpoints and current project status." /></label>
@@ -259,7 +262,7 @@ export default function EnglishOrdersPage() {
             <section id="review" className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
               <span className="text-[10px] font-black tracking-[.18em] text-teal-700">04 / REVIEW & SUBMIT</span><h2 className="mt-2 text-2xl font-black">Submit your request</h2>
               <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-6 text-amber-950"><b>Privacy and scientific integrity:</b> Do not submit patient-identifiable data, confidential company files or restricted information through this public form. Use public or non-sensitive materials until a secure workspace and appropriate legal agreement are in place. Computational analysis does not replace experimental or clinical validation.</div>
-              <label className="mt-5 flex cursor-pointer items-start gap-3 text-xs leading-6 text-slate-600"><input type="checkbox" checked={form.consent} onChange={event => field("consent", event.target.checked)} className="mt-1 h-4 w-4 accent-teal-700" /><span>I have read the <Link href="/privacy" className="font-bold text-teal-800 underline">privacy notice</Link> and consent to processing the contact and project information I provide for this request.</span></label>
+              <label className="mt-5 flex cursor-pointer items-start gap-3 text-xs leading-6 text-slate-600"><input type="checkbox" checked={form.consent} onChange={event => field("consent", event.target.checked)} className="mt-1 h-4 w-4 accent-teal-700" /><span>I have read the <Link href="/privacy" className="font-bold text-teal-800 underline">privacy notice</Link> and consent to processing all information I submit with this request, including contact details, project description, selected services and deliverables, budget, notes and any file link. If configured, relevant order details may be shared with authorized administrators through a restricted Telegram chat; a public channel receives only a limited non-identifying notice. Telegram is not a secure research-data workspace.</span></label>
               <input tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" value={form.website} onChange={event => field("website", event.target.value)} />
               <button type="submit" disabled={loading} className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-teal-800 px-6 py-4 text-sm font-black text-white shadow-xl shadow-teal-900/15 transition hover:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-50">{loading ? "Submitting…" : "Submit research request"}</button>
               <p className="mt-4 text-xs leading-6 text-slate-500">Submitting a request is free. A scope, timeline and quotation will be shared for your approval before paid work begins.</p>
