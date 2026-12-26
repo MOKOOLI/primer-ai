@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from "next/link";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 
 export const revalidate = 1800;
@@ -154,6 +155,9 @@ function Shell({ fa, children }: { fa: boolean; children: ReactNode }) {
 }
 
 export default async function ResearchInsightsPage({ fa = false }: { fa?: boolean }) {
+  // The rolling publication-date window depends on the current request time.
+  // Keep this route out of build-time prerendering while retaining cached API fetches.
+  await connection();
   const [papers, trials] = await Promise.all([loadPapers(), loadTrials()]);
   const copy = fa ? {
     eyebrow: "رصد علمی و هوشمندی صنعت دارو",
