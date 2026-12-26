@@ -1,11 +1,11 @@
 """Static contract tests for atomic one-time authentication token consumption."""
 import ast
 from pathlib import Path
+import hashlib
 import unittest
 from datetime import datetime, timedelta, timezone
 
 import sqlalchemy as sa
-from sqlalchemy.dialects import sqlite
 
 MAIN = Path(__file__).with_name("main.py")
 
@@ -45,12 +45,10 @@ class AuthTokenContractTests(unittest.TestCase):
         self.assertIn("database.fetch_one(statement)", consume)
 
     def test_claim_is_one_time_on_real_sqlite_database(self):
-        tree = ast.parse(MAIN.read_text(encoding="utf-8"))
         # Exercise the exact statement builder used by production without importing
         # the application or connecting to its production database.
-        source = MAIN.read_text(encoding="utf-8")
+        module = ast.parse(MAIN.read_text(encoding="utf-8"))
         namespace = {"datetime": datetime, "auth_tokens": None}
-        module = ast.parse(source)
         builder = next(
             node for node in module.body
             if isinstance(node, ast.FunctionDef) and node.name == "_auth_token_claim_statement"
@@ -67,7 +65,10 @@ class AuthTokenContractTests(unittest.TestCase):
             sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
             sa.Column("used_at", sa.DateTime(timezone=True)),
         )
-        namespace.update({"auth_tokens": tokens, "_token_digest": lambda raw: __import__("hashlib").sha256(raw.encode("utf-8")).hexdigest()})
+        namespace.update({
+            "auth_tokens": tokens,
+            "_token_digest": lambda raw: hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+        })
         exec(code, namespace)
         claim = namespace["_auth_token_claim_statement"]
         engine = sa.create_engine("sqlite:///:memory:")
@@ -81,6 +82,8 @@ class AuthTokenContractTests(unittest.TestCase):
                  "purpose": "reset_password", "expires_at": now - timedelta(seconds=1), "used_at": None},
                 {"token_hash": namespace["_token_digest"]("used"), "user_id": 9,
                  "purpose": "reset_password", "expires_at": now + timedelta(minutes=5), "used_at": now - timedelta(seconds=1)},
+                {"token_hash": namespace["_token_digest"]("wrong-purpose"), "user_id": 10,
+                 "purpose": "verify_email", "expires_at": now + timedelta(minutes=5), "used_at": None},
             ])
             statement = claim("valid", "reset_password", now, tokens)
             first = connection.execute(statement).mappings().first()
@@ -89,7 +92,7 @@ class AuthTokenContractTests(unittest.TestCase):
             self.assertEqual(first["user_id"], 7)
             self.assertIsNone(second)
             self.assertIsNone(connection.execute(
-                claim("valid", "verify_email", now, tokens)
+                claim("wrong-purpose", "reset_password", now, tokens)
             ).first())
             self.assertIsNone(connection.execute(
                 claim("expired", "reset_password", now, tokens)
