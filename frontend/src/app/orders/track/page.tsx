@@ -81,7 +81,7 @@ function TrackingContent({ fa }: { fa: boolean }) {
         <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><p className="text-xs text-slate-500">{fa ? "کد سفارش" : "Request reference"}</p><p dir="ltr" className="mt-1 text-xl font-black text-[#102b3b]">{data.order_code}</p></div>
-            <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-bold text-teal-900">{statusLabels[data.status]?.[fa?"fa":"en"] || data.status}</span>
+            <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-bold text-teal-900">{statusLabels[data.status]?.[fa?"fa":"en"] || (fa ? "وضعیت در حال بررسی" : "Status update pending")}</span>
           </div>
           <h2 className="mt-6 text-lg font-bold">{data.project_title}</h2>
           <p className="mt-2 text-xs text-slate-500">{fa ? "تاریخ ثبت:" : "Submitted:"} {formatDate(data.created_at,fa)}</p>
