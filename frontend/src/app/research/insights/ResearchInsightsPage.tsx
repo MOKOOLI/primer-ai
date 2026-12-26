@@ -24,6 +24,7 @@ type Trial = {
   sponsor?: string;
   conditions: string[];
   url: string;
+  isDrugStudy: boolean;
 };
 
 async function loadPubMedFallback(): Promise<Paper[]> {
@@ -117,6 +118,8 @@ async function loadTrials(): Promise<Trial[]> {
       const design = protocol.designModule ?? {};
       const sponsor = protocol.sponsorCollaboratorsModule?.leadSponsor?.name;
       const nctId = identification.nctId;
+      const interventions = protocol.armsInterventionsModule?.interventions ?? [];
+      const isDrugStudy = interventions.some((intervention: any) => String(intervention.type || "").toUpperCase() === "DRUG");
       return {
         nctId,
         title: identification.briefTitle || identification.officialTitle || "Untitled study",
@@ -125,8 +128,9 @@ async function loadTrials(): Promise<Trial[]> {
         sponsor,
         conditions: (protocol.conditionsModule?.conditions ?? []).slice(0, 3),
         url: `https://clinicaltrials.gov/study/${encodeURIComponent(nctId || "")}`,
+        isDrugStudy,
       };
-    }).filter((item: Trial) => item.nctId && item.title);
+    }).filter((item: Trial) => item.nctId && item.title && item.isDrugStudy);
   } catch {
     return [];
   }
