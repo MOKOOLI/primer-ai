@@ -55,6 +55,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/fa/tools/gibson-assembly",
     "/fa/tools/crispr-guide-design",
     "/fa/tools/gene-protein-explorer",
+    "/research/insights",
+    "/fa/research/insights",
     "/research/pharma-data-bank",
     "/fa/research/pharma-data-bank",
     "/fa/orders",
@@ -75,7 +77,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return routes.map((route) => ({
     url: `${SITE_URL}${route}`,
-    changeFrequency: route === "" || route === "/learn" || route === "/fa/learn" || route === "/hubs" ? "weekly" : "monthly",
+    changeFrequency: route === "" || route === "/learn" || route === "/fa/learn" || route === "/hubs" || route === "/research/insights" || route === "/fa/research/insights" ? "weekly" : "monthly",
     priority: route === "" ? 1 : route === "/hubs" ? 0.9 : route.startsWith("/tools/") || route.startsWith("/fa/tools/") || route.startsWith("/services/") ? 0.85 : (route.startsWith("/learn/") || route.startsWith("/fa/learn/")) ? 0.75 : route.startsWith("/hubs/") ? 0.8 : 0.65,
   }));
 }

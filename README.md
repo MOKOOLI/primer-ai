@@ -24,6 +24,7 @@ Primer design, qPCR, CRISPR exploration, and related molecular workflows are cap
 - [CRISPR guide exploration](https://www.bioaiflow.ir/tools/crispr-guide-design)
 - [Gene and protein explorer](https://www.bioaiflow.ir/tools/gene-protein-explorer)
 - [Pharmaceutical research data bank](https://www.bioaiflow.ir/research/pharma-data-bank)
+- [Latest pharmaceutical research findings](https://www.bioaiflow.ir/research/insights) — live, source-linked Europe PMC literature and ClinicalTrials.gov study records.
 - [Molecular biology learning hub](https://www.bioaiflow.ir/learn)
 - [qPCR primer design guide](https://www.bioaiflow.ir/learn/qpcr-primer-design-guide)
 - [Bioinformatics analysis services](https://www.bioaiflow.ir/services/bioinformatics-analysis)
@@ -147,6 +148,13 @@ Operational verification:
 5. The 15-minute cadence is an invocation cadence, not a guarantee of data-source freshness.
 
 ## Operational follow-ups
+- Configure Render production health-check path to `/health` (the endpoint is implemented and tested, but the service dashboard currently has no health-check path).
+- Enable transactional email only after a verified sender identity is available. The production service currently has `RESEND_API_KEY` but no `RESEND_FROM`; email workflows therefore remain disabled. Set `RESEND_FROM` to a sender verified by the provider, or configure a complete SMTP set (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`) and `APP_BASE_URL=https://bioaiflow.ir`; then test verification, password reset and delivery failures end to end.
+- Configure a backup schedule only after confirming the Neon plan, retention and storage costs. Take a named pre-change snapshot before risky schema work; restore into a separate branch and validate before any production replacement.
+- Keep partner documents private by default. Before enabling uploads, provision a private encrypted bucket, verify server-side ownership checks, short-lived download links, retention/deletion and restore procedures; do not ask partners to send confidential documents through public links.
+- Run an end-to-end order acceptance test from public form submission through administrator review, quote, payment-pending state, verified gateway callback and localized order tracking. Never mark an order paid from a browser redirect alone.
+- Audit every public Persian route for a complete Persian page (not a fallback placeholder) and keep private workspace, payment and order-token URLs out of indexing.
+- Review the live research feed for source availability, publication dates, DOI/NCT links and scientific caveats before using it in outreach.
 - Set the Render health-check path to `/health` in the service dashboard and verify readiness returns HTTP 200.
 - Measure API-to-database round-trip latency before considering a regional move; moving Neon requires a planned backup/restore or supported migration, not a code-only change.
 - Add PostgreSQL integration tests for authentication, organization authorization, account deletion and external-provider Private Mode behavior.
