@@ -48,12 +48,12 @@ async function loadPubMedFallback(): Promise<Paper[]> {
     const summaryResponse = await fetch(summaryUrl, { next: { revalidate: 1800 }, headers: { Accept: "application/json" } });
     if (!summaryResponse.ok) return [];
     const summaryPayload = await summaryResponse.json();
-    return ids.map((pmid) => {
+    return ids.flatMap((pmid) => {
       const item = summaryPayload?.result?.[pmid];
-      if (!item) return null;
+      if (!item) return [];
       const doi = (item.articleids ?? []).find((id: any) => id.idtype === "doi")?.value;
       const authors = (item.authors ?? []).map((author: any) => author.name).filter(Boolean).join(", ");
-      return {
+      const paper: Paper = {
         title: String(item.title || "Untitled PubMed record"),
         authors,
         journal: item.fulljournalname || item.source,
@@ -62,8 +62,9 @@ async function loadPubMedFallback(): Promise<Paper[]> {
         pmid,
         sourceName: "PubMed",
         url: doi ? `https://doi.org/${encodeURIComponent(doi)}` : `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`,
-      } satisfies Paper;
-    }).filter((item: Paper | null): item is Paper => Boolean(item));
+      };
+      return [paper];
+    });
   } catch {
     return [];
   }
