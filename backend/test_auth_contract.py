@@ -8,10 +8,7 @@ MAIN = Path(__file__).with_name("main.py")
 
 def _function(name):
     tree = ast.parse(MAIN.read_text(encoding="utf-8"))
-    return next(
-        node for node in tree.body
-        if isinstance(node, ast.AsyncFunctionDef) and node.name == name
-    )
+    return next(node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name == name)
 
 
 def _call_name(node):
@@ -36,10 +33,7 @@ class AuthTokenContractTests(unittest.TestCase):
         statement = next(
             node.value for node in function.body
             if isinstance(node, ast.Assign)
-            and any(
-                isinstance(target, ast.Name) and target.id == statement_name.id
-                for target in node.targets
-            )
+            and any(isinstance(target, ast.Name) and target.id == statement_name.id for target in node.targets)
         )
         names = {_call_name(node.func) for node in ast.walk(statement) if isinstance(node, ast.Call)}
         self.assertIn("auth_tokens.update", names)
@@ -61,8 +55,8 @@ class AuthTokenContractTests(unittest.TestCase):
     def test_password_creation_and_reset_enforce_bcrypt_byte_limit(self):
         register = ast.unparse(_function("register"))
         reset = ast.unparse(_function("reset_password"))
-        register_check = 'len(user.password.encode("utf-8")) > 72'
-        reset_check = 'len(req.new_password.encode("utf-8")) > 72'
+        register_check = "len(user.password.encode('utf-8')) > 72"
+        reset_check = "len(req.new_password.encode('utf-8')) > 72"
         self.assertIn(register_check, register)
         self.assertIn(reset_check, reset)
         self.assertLess(register.index(register_check), register.index("get_password_hash"))
@@ -70,7 +64,7 @@ class AuthTokenContractTests(unittest.TestCase):
 
     def test_login_rejects_inputs_longer_than_bcrypt_byte_limit(self):
         source = ast.unparse(_function("login"))
-        check = 'len(form_data.password.encode("utf-8")) > 72'
+        check = "len(form_data.password.encode('utf-8')) > 72"
         self.assertIn(check, source)
         self.assertLess(source.index(check), source.index("verify_password"))
 
