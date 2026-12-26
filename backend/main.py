@@ -396,16 +396,20 @@ async def _issue_auth_token(user_id: int, purpose: str, expires: timedelta) -> s
     return raw
 
 
+def _auth_token_claim_statement(raw: str, purpose: str, now: datetime, table=auth_tokens):
+    # Keep the claim as one conditional UPDATE so concurrent requests cannot
+    # both pass a separate read-before-write check.
+    return table.update().where(
+        (table.c.token_hash == _token_digest(raw)) &
+        (table.c.purpose == purpose) &
+        table.c.used_at.is_(None) &
+        (table.c.expires_at > now)
+    ).values(used_at=now).returning(*table.c)
+
+
 async def _consume_auth_token(raw: str, purpose: str):
     now = datetime.now(timezone.utc)
-    # Claim the one-time token in one conditional UPDATE. A SELECT followed by
-    # UPDATE can let concurrent requests both read the same unused token.
-    statement = auth_tokens.update().where(
-        (auth_tokens.c.token_hash == _token_digest(raw)) &
-        (auth_tokens.c.purpose == purpose) &
-        auth_tokens.c.used_at.is_(None) &
-        (auth_tokens.c.expires_at > now)
-    ).values(used_at=now).returning(*auth_tokens.c)
+    statement = _auth_token_claim_statement(raw, purpose, now)
     async with database.transaction():
         row = await database.fetch_one(statement)
         if not row:
