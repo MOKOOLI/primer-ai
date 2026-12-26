@@ -28,8 +28,9 @@ type Trial = {
 };
 
 async function loadPubMedFallback(): Promise<Paper[]> {
+  const year = new Date().getUTCFullYear();
   const today = new Date().toISOString().slice(0, 10).replaceAll("-", "/");
-  const term = `("drug discovery"[Title/Abstract] OR "drug development"[Title/Abstract] OR "drug repurposing"[Title/Abstract] OR "molecular docking"[Title/Abstract] OR "virtual screening"[Title/Abstract] OR "pharmacokinetic"[Title/Abstract] OR "pharmacodynamic"[Title/Abstract] OR ("artificial intelligence"[Title/Abstract] AND "drug"[Title/Abstract]) OR ("machine learning"[Title/Abstract] AND "drug"[Title/Abstract])) AND ("2026/01/01"[Date - Publication] : "${today}"[Date - Publication])`;
+  const term = `("drug discovery"[Title/Abstract] OR "drug development"[Title/Abstract] OR "drug repurposing"[Title/Abstract] OR "molecular docking"[Title/Abstract] OR "virtual screening"[Title/Abstract] OR "pharmacokinetic"[Title/Abstract] OR "pharmacodynamic"[Title/Abstract] OR ("artificial intelligence"[Title/Abstract] AND "drug"[Title/Abstract]) OR ("machine learning"[Title/Abstract] AND "drug"[Title/Abstract])) AND ("${year}/01/01"[Date - Publication] : "${today}"[Date - Publication])`;
   const searchUrl = new URL("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi");
   searchUrl.searchParams.set("db", "pubmed");
   searchUrl.searchParams.set("term", term);
@@ -72,8 +73,9 @@ async function loadPubMedFallback(): Promise<Paper[]> {
 }
 
 async function loadPapers(): Promise<Paper[]> {
+  const year = new Date().getUTCFullYear();
   const today = new Date().toISOString().slice(0, 10);
-  const query = `(TITLE_ABS:"drug discovery" OR TITLE_ABS:"drug development" OR TITLE_ABS:"drug repurposing" OR TITLE_ABS:"molecular docking" OR TITLE_ABS:"virtual screening" OR TITLE_ABS:"pharmacokinetic" OR TITLE_ABS:"pharmacodynamic" OR (TITLE_ABS:"artificial intelligence" AND TITLE_ABS:drug) OR (TITLE_ABS:"machine learning" AND TITLE_ABS:drug)) AND FIRST_PDATE:[2026-01-01 TO ${today}]`;
+  const query = `(TITLE_ABS:"drug discovery" OR TITLE_ABS:"drug development" OR TITLE_ABS:"drug repurposing" OR TITLE_ABS:"molecular docking" OR TITLE_ABS:"virtual screening" OR TITLE_ABS:"pharmacokinetic" OR TITLE_ABS:"pharmacodynamic" OR (TITLE_ABS:"artificial intelligence" AND TITLE_ABS:drug) OR (TITLE_ABS:"machine learning" AND TITLE_ABS:drug)) AND FIRST_PDATE:[${year}-01-01 TO ${today}]`;
   const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
   url.searchParams.set("query", query);
   url.searchParams.set("format", "json");
