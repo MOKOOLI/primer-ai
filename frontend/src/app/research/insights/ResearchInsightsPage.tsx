@@ -56,7 +56,7 @@ async function loadTrials(): Promise<Trial[]> {
   url.searchParams.set("format", "json");
   url.searchParams.set("pageSize", "6");
   url.searchParams.set("sort", "StudyFirstPostDate:desc");
-  url.searchParams.set("query.term", "drug discovery OR drug development OR pharmaceutical");
+  url.searchParams.set("query.intr", "drug");
   try {
     const response = await fetch(url, { next: { revalidate: 1800 }, headers: { Accept: "application/json" } });
     if (!response.ok) return [];
