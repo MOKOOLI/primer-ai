@@ -2004,6 +2004,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link href="/hubs" className="rounded-xl bg-[#14233f] px-6 py-3 font-bold text-white transition hover:bg-emerald-800">{fa ? "مشاهده همه مسیرها" : "Explore all hubs"}</Link>
           <Link href="/orders" className="rounded-xl border border-slate-300 bg-white px-6 py-3 font-semibold text-slate-700 transition hover:border-emerald-300 hover:text-emerald-800">{fa ? "درخواست همکاری پژوهشی" : "Request research collaboration"}</Link>
+          <Link href="/research/insights" className="rounded-xl border border-emerald-200 bg-emerald-50 px-6 py-3 font-semibold text-emerald-900 transition hover:bg-emerald-100">{fa ? "مشاهده تازه‌ترین یافته‌ها" : "Latest research findings"}</Link>
         </div>
       </section>
 
@@ -2140,6 +2141,7 @@ export default function Home() {
               <button type="button" onClick={goHome} className="rounded-lg px-2.5 py-1.5 font-semibold text-slate-200 hover:bg-white/10">{t.home}</button>
               <button type="button" onClick={goServices} className="rounded-lg px-2.5 py-1.5 font-semibold text-emerald-200 hover:bg-white/10">{t.nav_services}</button>
               <a href="/about" className="rounded-lg px-2.5 py-1.5 text-slate-300 hover:bg-white/10">{lang === "fa" ? "درباره ما" : "About us"}</a>
+              <a href="/research/insights" className="rounded-lg px-2.5 py-1.5 text-emerald-200 hover:bg-white/10">{lang === "fa" ? "تازه‌ترین یافته‌ها" : "Latest findings"}</a>
               <a href="/privacy" className="rounded-lg px-2.5 py-1.5 text-slate-300 hover:bg-white/10">{t.privacy}</a>
               <LangSelect lang={lang} setLang={setLang} label={t.language} />
               {token ? (<>
