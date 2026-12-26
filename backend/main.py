@@ -396,21 +396,25 @@ async def _issue_auth_token(user_id: int, purpose: str, expires: timedelta) -> s
     return raw
 
 
+def _auth_token_claim_statement(raw: str, purpose: str, now: datetime, table=auth_tokens):
+    # Keep the claim as one conditional UPDATE so concurrent requests cannot
+    # both pass a separate read-before-write check.
+    return table.update().where(
+        (table.c.token_hash == _token_digest(raw)) &
+        (table.c.purpose == purpose) &
+        table.c.used_at.is_(None) &
+        (table.c.expires_at > now)
+    ).values(used_at=now).returning(*table.c)
+
+
 async def _consume_auth_token(raw: str, purpose: str):
     now = datetime.now(timezone.utc)
+    statement = _auth_token_claim_statement(raw, purpose, now)
     async with database.transaction():
-        row = await database.fetch_one(auth_tokens.select().where(
-            (auth_tokens.c.token_hash == _token_digest(raw)) &
-            (auth_tokens.c.purpose == purpose) & auth_tokens.c.used_at.is_(None)))
-        if not row: return None
-        d = row_to_dict(row)
-        expires = d["expires_at"]
-        if expires.tzinfo is None: expires = expires.replace(tzinfo=timezone.utc)
-        if expires <= now: return None
-        await database.execute(auth_tokens.update().where(
-            (auth_tokens.c.token_hash == d["token_hash"]) & auth_tokens.c.used_at.is_(None)
-        ).values(used_at=now))
-        return d
+        row = await database.fetch_one(statement)
+        if not row:
+            return None
+        return row_to_dict(row)
 
 
 def _send_email_sync(to: str, subject: str, body: str):
@@ -2427,6 +2431,10 @@ async def register(request: Request, user: UserCreate):
 @app.post("/login")
 @limiter.limit("10/minute")
 async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
+    # Match the 72-byte limit enforced when passwords are created/reset; bcrypt
+    # otherwise ignores bytes beyond that boundary during verification.
+    if len(form_data.password.encode("utf-8")) > 72:
+        raise HTTPException(401, "Incorrect email or password")
     user = await _user_by_email(form_data.username.strip())
     if not user or not user.get("hashed_password") or not verify_password(form_data.password, user["hashed_password"]):
         raise HTTPException(401, "Incorrect email or password")
