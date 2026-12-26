@@ -28,8 +28,8 @@ type Trial = {
 };
 
 async function loadPubMedFallback(): Promise<Paper[]> {
-  const year = new Date().getUTCFullYear();
-  const term = `("drug discovery"[Title/Abstract] OR "drug development"[Title/Abstract] OR "pharmaceutical"[Title/Abstract] OR "artificial intelligence"[Title/Abstract]) AND ("${year}/01/01"[Date - Publication] : "${year}/12/31"[Date - Publication])`;
+  const today = new Date().toISOString().slice(0, 10).replaceAll("-", "/");
+  const term = `("drug discovery"[Title/Abstract] OR "drug development"[Title/Abstract] OR "drug repurposing"[Title/Abstract] OR "molecular docking"[Title/Abstract] OR "virtual screening"[Title/Abstract] OR "pharmacokinetic"[Title/Abstract] OR "pharmacodynamic"[Title/Abstract] OR ("artificial intelligence"[Title/Abstract] AND "drug"[Title/Abstract]) OR ("machine learning"[Title/Abstract] AND "drug"[Title/Abstract])) AND ("2026/01/01"[Date - Publication] : "${today}"[Date - Publication])`;
   const searchUrl = new URL("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi");
   searchUrl.searchParams.set("db", "pubmed");
   searchUrl.searchParams.set("term", term);
@@ -72,7 +72,8 @@ async function loadPubMedFallback(): Promise<Paper[]> {
 }
 
 async function loadPapers(): Promise<Paper[]> {
-  const query = 'TITLE_ABS:("drug discovery" OR "drug development" OR "artificial intelligence" OR "pharmaceutical")';
+  const today = new Date().toISOString().slice(0, 10);
+  const query = `(TITLE_ABS:"drug discovery" OR TITLE_ABS:"drug development" OR TITLE_ABS:"drug repurposing" OR TITLE_ABS:"molecular docking" OR TITLE_ABS:"virtual screening" OR TITLE_ABS:"pharmacokinetic" OR TITLE_ABS:"pharmacodynamic" OR (TITLE_ABS:"artificial intelligence" AND TITLE_ABS:drug) OR (TITLE_ABS:"machine learning" AND TITLE_ABS:drug)) AND FIRST_PDATE:[2026-01-01 TO ${today}]`;
   const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
   url.searchParams.set("query", query);
   url.searchParams.set("format", "json");
@@ -104,7 +105,7 @@ async function loadPapers(): Promise<Paper[]> {
 async function loadTrials(): Promise<Trial[]> {
   const url = new URL("https://clinicaltrials.gov/api/v2/studies");
   url.searchParams.set("format", "json");
-  url.searchParams.set("pageSize", "6");
+  url.searchParams.set("pageSize", "20");
   url.searchParams.set("sort", "StudyFirstPostDate:desc");
   url.searchParams.set("query.intr", "drug");
   try {
@@ -130,7 +131,7 @@ async function loadTrials(): Promise<Trial[]> {
         url: `https://clinicaltrials.gov/study/${encodeURIComponent(nctId || "")}`,
         isDrugStudy,
       };
-    }).filter((item: Trial) => item.nctId && item.title && item.isDrugStudy);
+    }).filter((item: Trial) => item.nctId && item.title && item.isDrugStudy).slice(0, 6);
   } catch {
     return [];
   }
@@ -168,7 +169,7 @@ export default async function ResearchInsightsPage({ fa = false }: { fa?: boolea
     phase: "فاز",
     status: "وضعیت",
     methodology: "روش‌شناسی و محدودیت‌ها",
-    methodText: "این صفحه داده‌ها را از Europe PMC و ClinicalTrials.gov دریافت می‌کند. ترتیب نمایش بر اساس تاریخ ثبت‌شده در منبع است؛ این فهرست رتبه‌بندی کیفیت، اثربخشی یا توصیه درمانی نیست. پیش از هر تصمیم پژوهشی یا تجاری، متن کامل، طراحی مطالعه، تعارض منافع و وضعیت شواهد را بررسی کنید.",
+    methodText: "مقالات از Europe PMC دریافت می‌شوند و در صورت اختلال یا نبود نتیجه، PubMed به‌عنوان منبع جایگزین استفاده می‌شود؛ مطالعات ثبت‌شده نیز از ClinicalTrials.gov می‌آیند و فقط رکوردهایی نمایش داده می‌شوند که دست‌کم یک مداخله با نوع رسمی DRUG داشته باشند. نتایج با تاریخ انتشار حداکثر تا امروز محدود شده‌اند. این فهرست رتبه‌بندی کیفیت، اثربخشی یا توصیه درمانی نیست؛ پیش از هر تصمیم پژوهشی یا تجاری، متن کامل، طراحی مطالعه، تعارض منافع و وضعیت شواهد را بررسی کنید.",
     updated: "به‌روزرسانی خودکار هر ۳۰ دقیقه",
     collaborate: "برای تحلیل شواهد یا همکاری پژوهشی با ما تماس بگیرید",
     request: "درخواست همکاری",
@@ -188,7 +189,7 @@ export default async function ResearchInsightsPage({ fa = false }: { fa?: boolea
     phase: "Phase",
     status: "Status",
     methodology: "Methodology & limitations",
-    methodText: "This page retrieves records from Europe PMC and ClinicalTrials.gov. Ordering follows dates supplied by each source. This feed is not a quality ranking, efficacy assessment or medical recommendation. Review the full text, study design, conflicts of interest and evidence status before research or commercial decisions.",
+    methodText: "Literature is retrieved from Europe PMC, with PubMed used as a fallback when Europe PMC is unavailable or returns no records. Registered studies come from ClinicalTrials.gov; only records declaring at least one intervention with the official type DRUG are shown. Publication dates are limited to today or earlier. This feed is not a quality ranking, efficacy assessment or medical recommendation. Review the full text, study design, conflicts of interest and evidence status before research or commercial decisions.",
     updated: "Automatically refreshed every 30 minutes",
     collaborate: "Discuss evidence analysis or research collaboration",
     request: "Request collaboration",
