@@ -9,6 +9,15 @@ const englishForm = readFileSync(resolve(app, "orders/EnglishOrdersPage.tsx"), "
 const persianForm = readFileSync(resolve(app, "orders/page.tsx"), "utf8");
 const englishPrivacy = readFileSync(resolve(app, "privacy/page.tsx"), "utf8");
 const persianPrivacy = readFileSync(resolve(app, "fa/privacy/page.tsx"), "utf8");
+
+function countItems(source, key) {
+  const arrays = [...source.matchAll(new RegExp(key + `\\s*:\\s*\\[([^\\]]*)\\]`, "g"))];
+  return arrays.reduce((total, match) => total + (match[1].match(/"(?:[^"\\\\]|\\\\.)*"/g) || []).length, 0);
+}
+function groupIds(source, key) {
+  return [...source.matchAll(new RegExp(key + `\\s*:\\s*"([^"]+)"`, "g"))].map(match => match[1]);
+}
+
 const backend = readFileSync(resolve(app, "../../../backend/orders_module.py"), "utf8");
 
 test("both order forms obtain consent for the full submitted request, not only contact details", () => {
@@ -47,4 +56,11 @@ test("order notification privacy language matches the backend's public/private s
   assert.match(backend, /if admin_chat_id and admin_chat_id != public_chat_id:/);
   assert.match(backend, /private_sections/);
   assert.match(backend, /public_sections/);
+});
+
+test("English and Persian order catalogues expose the same ten service groups and 101 choices", () => {
+  assert.deepEqual(groupIds(englishForm, "id"), groupIds(persianForm, "id"));
+  assert.equal(groupIds(englishForm, "id").length, 10);
+  assert.equal(countItems(englishForm, "services"), 101);
+  assert.equal(countItems(persianForm, "items"), 101);
 });
