@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 export const revalidate = 1800;
 
@@ -81,12 +82,12 @@ async function loadTrials(): Promise<Trial[]> {
   }
 }
 
-function Shell({ fa, children }: { fa: boolean; children: React.ReactNode }) {
+function Shell({ fa, children }: { fa: boolean; children: ReactNode }) {
   return (
     <main lang={fa ? "fa" : "en"} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#f5f8f7] px-4 py-12 text-slate-800 md:px-8">
       <div className="mx-auto max-w-6xl">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <Link href={fa ? "/fa" : "/"} className="text-sm font-bold text-emerald-800">{fa ? "← بازگشت به BioAIFlow" : "← Back to BioAIFlow"}</Link>
+          <Link href="/" className="text-sm font-bold text-emerald-800">{fa ? "← بازگشت به BioAIFlow" : "← Back to BioAIFlow"}</Link>
           <span className="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-semibold text-emerald-800">BIOAIFLOW INTELLIGENCE</span>
         </div>
         {children}
