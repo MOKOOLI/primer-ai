@@ -11,6 +11,7 @@ type Paper = {
   date?: string;
   doi?: string;
   pmid?: string;
+  sourceName?: string;
   url: string;
   citedBy?: number;
 };
@@ -25,6 +26,49 @@ type Trial = {
   url: string;
 };
 
+async function loadPubMedFallback(): Promise<Paper[]> {
+  const year = new Date().getUTCFullYear();
+  const term = `("drug discovery"[Title/Abstract] OR "drug development"[Title/Abstract] OR "pharmaceutical"[Title/Abstract] OR "artificial intelligence"[Title/Abstract]) AND ("${year}/01/01"[Date - Publication] : "${year}/12/31"[Date - Publication])`;
+  const searchUrl = new URL("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi");
+  searchUrl.searchParams.set("db", "pubmed");
+  searchUrl.searchParams.set("term", term);
+  searchUrl.searchParams.set("retmax", "8");
+  searchUrl.searchParams.set("retmode", "json");
+  searchUrl.searchParams.set("sort", "pub_date");
+  try {
+    const searchResponse = await fetch(searchUrl, { next: { revalidate: 1800 }, headers: { Accept: "application/json" } });
+    if (!searchResponse.ok) return [];
+    const searchPayload = await searchResponse.json();
+    const ids: string[] = searchPayload?.esearchresult?.idlist ?? [];
+    if (!ids.length) return [];
+    const summaryUrl = new URL("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi");
+    summaryUrl.searchParams.set("db", "pubmed");
+    summaryUrl.searchParams.set("id", ids.join(","));
+    summaryUrl.searchParams.set("retmode", "json");
+    const summaryResponse = await fetch(summaryUrl, { next: { revalidate: 1800 }, headers: { Accept: "application/json" } });
+    if (!summaryResponse.ok) return [];
+    const summaryPayload = await summaryResponse.json();
+    return ids.map((pmid) => {
+      const item = summaryPayload?.result?.[pmid];
+      if (!item) return null;
+      const doi = (item.articleids ?? []).find((id: any) => id.idtype === "doi")?.value;
+      const authors = (item.authors ?? []).map((author: any) => author.name).filter(Boolean).join(", ");
+      return {
+        title: String(item.title || "Untitled PubMed record"),
+        authors,
+        journal: item.fulljournalname || item.source,
+        date: item.pubdate,
+        doi,
+        pmid,
+        sourceName: "PubMed",
+        url: doi ? `https://doi.org/${encodeURIComponent(doi)}` : `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`,
+      } satisfies Paper;
+    }).filter((item: Paper | null): item is Paper => Boolean(item));
+  } catch {
+    return [];
+  }
+}
+
 async function loadPapers(): Promise<Paper[]> {
   const query = 'TITLE_ABS:("drug discovery" OR "drug development" OR "artificial intelligence" OR "pharmaceutical")';
   const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
@@ -34,21 +78,25 @@ async function loadPapers(): Promise<Paper[]> {
   url.searchParams.set("sort", "FIRST_PDATE_D");
   try {
     const response = await fetch(url, { next: { revalidate: 1800 }, headers: { Accept: "application/json" } });
-    if (!response.ok) return [];
-    const payload = await response.json();
-    return (payload?.resultList?.result ?? []).map((item: any) => ({
-      title: String(item.title || "Untitled research record"),
-      authors: item.authorString,
-      journal: item.journalTitle,
-      date: item.firstPublicationDate,
-      doi: item.doi,
-      pmid: item.pmid,
-      url: item.doi ? `https://doi.org/${encodeURIComponent(item.doi)}` : item.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${item.pmid}/` : `https://europepmc.org/article/${encodeURIComponent(item.source || "MED")}/${encodeURIComponent(item.id || "")}`,
-      citedBy: Number.isFinite(Number(item.citedByCount)) ? Number(item.citedByCount) : undefined,
-    })).filter((item: Paper) => item.title && item.url);
+    if (response.ok) {
+      const payload = await response.json();
+      const papers: Paper[] = (payload?.resultList?.result ?? []).map((item: any) => ({
+        title: String(item.title || "Untitled research record"),
+        authors: item.authorString,
+        journal: item.journalTitle,
+        date: item.firstPublicationDate,
+        doi: item.doi,
+        pmid: item.pmid,
+        sourceName: "Europe PMC",
+        url: item.doi ? `https://doi.org/${encodeURIComponent(item.doi)}` : item.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${item.pmid}/` : `https://europepmc.org/article/${encodeURIComponent(item.source || "MED")}/${encodeURIComponent(item.id || "")}`,
+        citedBy: Number.isFinite(Number(item.citedByCount)) ? Number(item.citedByCount) : undefined,
+      })).filter((item: Paper) => item.title && item.url);
+      if (papers.length) return papers;
+    }
   } catch {
-    return [];
+    // Fall through to PubMed if Europe PMC is unavailable or returns no records.
   }
+  return loadPubMedFallback();
 }
 
 async function loadTrials(): Promise<Trial[]> {
@@ -152,12 +200,13 @@ export default async function ResearchInsightsPage({ fa = false }: { fa?: boolea
       <section className="mt-10">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-2xl font-black text-[#10263b]">{copy.papers}</h2>
-          <a className="text-sm font-semibold text-emerald-800 underline" href="https://europepmc.org/" target="_blank" rel="noreferrer">Europe PMC</a>
+          <a className="text-sm font-semibold text-emerald-800 underline" href="https://pubmed.ncbi.nlm.nih.gov/" target="_blank" rel="noreferrer">Europe PMC · PubMed</a>
         </div>
         {papers.length ? <div className="grid gap-4 md:grid-cols-2">{papers.map((paper, index) => (
           <article key={paper.doi || paper.pmid || index} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="text-base font-bold leading-7 text-[#14233f]">{paper.title}</h3>
             <p className="mt-3 text-xs leading-6 text-slate-500">{paper.authors || copy.journal}</p>
+            {paper.sourceName && <p className="mt-1 text-[11px] font-semibold text-emerald-700">{paper.sourceName}</p>}
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
               {paper.journal && <span>{paper.journal}</span>}
               {paper.date && <span>{copy.date}: {paper.date}</span>}
