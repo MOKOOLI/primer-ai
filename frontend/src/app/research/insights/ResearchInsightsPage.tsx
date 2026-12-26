@@ -59,7 +59,7 @@ async function loadPubMedFallback(): Promise<Paper[]> {
         title: String(item.title || "Untitled PubMed record"),
         authors,
         journal: item.fulljournalname || item.source,
-        date: item.pubdate,
+        date: item.epubdate || item.pubdate,
         doi,
         pmid,
         sourceName: "PubMed",
