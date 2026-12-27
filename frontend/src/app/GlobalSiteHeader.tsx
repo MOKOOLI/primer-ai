@@ -10,6 +10,7 @@ const languages: { code: Lang; label: string }[] = [
   { code: "en", label: "English" },
 ];
 const entries = [
+  { title: "دایرکتوری شرکت‌های دارویی", en: "Pharma Company Directory", href: "/companies", terms: "شرکت دارویی شرکت داروسازی زیست فناوری دارو API واکسن زیست مشابه تولید قراردادی pharma company pharmaceutical biotech directory Iran global manufacturer CDMO" },
   { title: "هوشمندی صنعت دارو", en: "Pharma Intelligence Hub", href: "/hubs/pharma", terms: "داروسازی شرکت دارویی تحقیق توسعه کشف دارو رقبا pharma drug company research development drug discovery" },
   { title: "بانک داده پژوهش دارویی", en: "Pharma Data Bank", href: "/research/pharma-data-bank", terms: "هدف دارویی ترکیب مسیر پروتئین مقاله کارآزمایی بالینی pharma target compound pathway protein publication clinical trial" },
   { title: "بازبینی شواهد", en: "Evidence Review", href: "/research/evidence-review", terms: "شواهد بالینی کیفیت کامل بودن داده شناسه کارآزمایی chembl evidence review clinical trial quality completeness" },
