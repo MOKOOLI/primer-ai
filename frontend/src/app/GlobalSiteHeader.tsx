@@ -11,6 +11,7 @@ const languages: { code: Lang; label: string }[] = [
 ];
 const entries = [
   { title: "دایرکتوری شرکت‌های دارویی", en: "Pharma Company Directory", href: "/companies", terms: "شرکت دارویی شرکت داروسازی زیست فناوری دارو API واکسن زیست مشابه تولید قراردادی pharma company pharmaceutical biotech directory Iran global manufacturer CDMO" },
+  { title: "راهکارهای صنعتی دارو", en: "Pharma & Biotech Industry Solutions", href: "/industry", terms: "خدمات صنعتی شرکت دارویی قرارداد پروژه تحقیق توسعه درآمد هوش مصنوعی pharma industry solutions business services" },
   { title: "هوشمندی صنعت دارو", en: "Pharma Intelligence Hub", href: "/hubs/pharma", terms: "داروسازی شرکت دارویی تحقیق توسعه کشف دارو رقبا pharma drug company research development drug discovery" },
   { title: "بانک داده پژوهش دارویی", en: "Pharma Data Bank", href: "/research/pharma-data-bank", terms: "هدف دارویی ترکیب مسیر پروتئین مقاله کارآزمایی بالینی pharma target compound pathway protein publication clinical trial" },
   { title: "بازبینی شواهد", en: "Evidence Review", href: "/research/evidence-review", terms: "شواهد بالینی کیفیت کامل بودن داده شناسه کارآزمایی chembl evidence review clinical trial quality completeness" },
@@ -146,6 +147,7 @@ export default function GlobalSiteHeader() {
           </select>
         </div>
         <nav className="order-2 ms-auto flex shrink-0 items-center gap-2 text-xs font-semibold text-slate-600 md:order-3 md:gap-3">
+          <Link href={localizedHref("/industry")} aria-current={pathname.includes("/industry") ? "page" : undefined} className="rounded-lg bg-[#eaf5f3] px-3 py-2 font-bold text-emerald-800 transition hover:bg-emerald-100">{lang === "fa" ? "راهکارهای صنعتی" : "For Industry"}</Link>
           <Link href={localizedHref("/companies")} aria-current={pathname.includes("/companies") ? "page" : undefined} className="rounded-lg bg-[#eaf5f3] px-3 py-2 font-bold text-emerald-800 transition hover:bg-emerald-100">{lang === "fa" ? "شرکت‌های دارویی" : "Companies"}</Link>
           <Link href={localizedHref("/hubs")} className="hidden hover:text-emerald-700 sm:inline">{lang === "fa" ? "هاب‌ها" : "Hubs"}</Link>
           <a href="mailto:bioaiflow@gmail.com" className="hidden hover:text-emerald-700 sm:inline">{lang === "fa" ? "ارتباط با ادمین" : "Contact admin"}</a>
