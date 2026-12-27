@@ -26,26 +26,16 @@ export default function AboutUs({ lang = "en" }: Props) {
             {fa ? (
               <>
                 <p>
-                  ما، محسن و فاطمه، دو نفر با یک دغدغه مشترک بودیم: اینکه چرا ابزارهای علمی قدرتمند و
-                  کاربردی، همیشه پیچیده، پراکنده و دور از دسترس دانشجویان و پژوهشگران هستند؟ در
-                  اوقات فراغت خود تصمیم گرفتیم کاری کنیم که این فاصله را کم کنیم.
+                  BioAIFlow یک پلتفرم هوشمندی پژوهش دارویی است که با هدف کمک به تصمیم‌گیری در تحقیق‌وتوسعه دارو، ارزیابی شواهد علمی، تحلیل اهداف و ترکیبات دارویی و شناخت فضای رقابتی صنعت داروسازی توسعه می‌یابد.
                 </p>
                 <p>
-                  ایده اولیه ساده بود: یک میز کار دیجیتال که همه‌چیز را از یک جا شروع کند. از یک ژن
-                  تا طراحی پرایمر، از تحلیل qPCR تا بررسی ساختار سه‌بعدی پروتئین، و حتی کاوش در
-                  داده‌های دارویی و پژوهشی. جایی که یک دانشجو بتواند بدون نصب نرم‌افزارهای سنگین،
-                  بدون نیاز به دانش برنامه‌نویسی، و فقط با یک مرورگر، به ابزارهای حرفه‌ای دسترسی
-                  داشته باشد.
+                  مسیرهای تخصصی پلتفرم، پژوهش دارویی را از مرور ادبیات و داده‌های عمومی تا تحلیل محاسباتی، طراحی و ارزیابی شواهد، پایش مطالعات بالینی و بررسی فرصت‌های توسعه و همکاری به هم متصل می‌کنند.
                 </p>
                 <p>
-                  BioAIFlow (با نام پیشین Primer AI) یک میزکار پژوهشی تحت وب برای زیست‌شناسی مولکولی و تحلیل‌های محاسباتی است. ما معتقدیم علم باید در دسترس باشد. به همین دلیل، بخش بزرگی از ابزارهای BioAIFlow
-                  بدون نیاز به ثبت‌نام کار می‌کنند و برای دانشجویانی که در آزمایشگاه‌های دانشگاهی با
-                  منابع محدود کار می‌کنند، طراحی شده‌اند.
+                  برخی ابزارهای زیست‌شناسی مولکولی و تحلیل داده، از جمله طراحی پرایمر و تحلیل qPCR، به‌عنوان قابلیت‌های پشتیبان و میراث نسخه پیشین Primer AI در دسترس باقی مانده‌اند؛ اما جهت‌گیری محصول و توسعه‌های جدید بر هوشمندی دارویی متمرکز است. خروجی‌های محاسباتی و هوش مصنوعی جایگزین اعتبارسنجی آزمایشگاهی، ارزیابی بالینی یا تصمیم تخصصی رگولاتوری نیستند.
                 </p>
                 <p>
-                  این پروژه برای ما فقط یک وب‌سایت نیست؛ تلاشی است برای اینکه پژوهشگران جوان بتوانند
-                  روی ایده‌های خود تمرکز کنند، نه روی پیچیدگی‌های فنی. ما همچنان در حال یادگیری و
-                  توسعه هستیم و هر بازخوردی از جامعه علمی را با آغوش باز می‌پذیریم.
+                  هدف ما فراهم‌کردن محیطی یکپارچه، شفاف و قابل‌ردیابی برای پژوهشگران و تیم‌های تحقیق‌وتوسعه دارویی است؛ محیطی که شواهد، محدودیت‌ها و منابع هر تحلیل را تا حد امکان روشن نگه دارد.
                 </p>
                 <p className="font-semibold text-[#101a30]">
                   BioAIFlow — هوشمندی پژوهش دارویی و ابزارهای علمی قابل ردیابی.
@@ -54,25 +44,16 @@ export default function AboutUs({ lang = "en" }: Props) {
             ) : (
               <>
                 <p>
-                  BioAIFlow (formerly known as Primer AI) is a browser-based molecular biology and computational research workbench. We are Mohsen and Fatemeh, two people with a shared concern: why are powerful,
-                  practical scientific tools always complex, scattered, and out of reach for students
-                  and researchers? In our free time, we decided to close that gap.
+                  BioAIFlow is a pharmaceutical research-intelligence platform focused on supporting drug R&D decisions through scientific evidence review, drug-target and compound assessment, therapeutic-area research, clinical-trial intelligence and pharmaceutical landscape analysis.
                 </p>
                 <p>
-                  The idea was simple: a digital workbench that starts everything from one place. From
-                  a gene to primer design, from qPCR analysis to 3D protein structures, and even
-                  exploring drug and research data. A place where a student can access professional
-                  tools with just a browser, without installing heavy software or needing to know how
-                  to program.
+                  Its specialist workflows connect literature and public-data discovery with computational analysis, evidence assessment, regulatory monitoring and opportunities for pharmaceutical development and collaboration.
                 </p>
                 <p>
-                  We believe science should be accessible. That is why many BioAIFlow tools work without
-                  signing in, designed for students working in university labs with limited resources.
+                  Selected molecular-biology and data-analysis utilities, including primer design and qPCR analysis, remain available as supporting capabilities inherited from the earlier Primer AI product. The platform's product direction and new development are focused on pharmaceutical intelligence. Computational and AI outputs do not replace laboratory validation, clinical evaluation or professional regulatory decisions.
                 </p>
                 <p>
-                  This project is not just a website for us; it is an effort to let young researchers
-                  focus on their ideas instead of technical complexity. We are still learning and
-                  building, and we welcome feedback from the scientific community.
+                  Our goal is to provide researchers and pharmaceutical R&D teams with an integrated, transparent and traceable environment in which evidence, limitations and source material are made clear wherever possible.
                 </p>
                 <p className="font-semibold text-[#101a30]">
                   BioAIFlow — pharmaceutical research intelligence and traceable scientific tools.
