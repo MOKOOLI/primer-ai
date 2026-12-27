@@ -7,7 +7,7 @@ type Company = {
   last_verified_at?: string | null;
 };
 type ApiResult = { items: Company[]; page: number; page_size: number; total: number; pages: number };
-type Props = { lang?: "fa" | "en"; forcedCountry?: string; search?: { q?: string; country?: string; company_type?: string } };
+type Props = { lang?: "fa" | "en"; forcedCountry?: string; search?: { q?: string; country?: string; company_type?: string; therapeutic_area?: string; modality?: string; knowledge_based_only?: string } };
 
 const API = (process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com").replace(/\/$/, "");
 const countryNames: Record<string, string> = { IR: "ایران", US: "United States", GB: "United Kingdom", DE: "Germany", CH: "Switzerland", FR: "France", JP: "Japan", CN: "China", IN: "India" };
@@ -33,7 +33,7 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
     intro: "پایگاه شواهد‌محور شرکت‌های داروسازی، زیست‌فناوری دارویی، تولیدکنندگان مواد مؤثره، داروهای زیستی، واکسن، زیست‌مشابه و خدمات توسعه و تولید قراردادی.",
     search: "نام شرکت، نام جایگزین یا کلیدواژه", country: "کد کشور (مانند IR، US، DE)",
     category: "نوع شرکت (مانند pharmaceutical، biotech، api، cdmo)",
-    submit: "جست‌وجو", all: "همه کشورها", iran: "نمای ویژه ایران",
+    therapeutic: "حوزه درمانی (مانند oncology)", modality: "فناوری (مانند biologics، vaccine)", knowledge: "فقط دارای گواهی دانش‌بنیانِ رسمی و معتبر", submit: "جست‌وجو", all: "همه کشورها", iran: "نمای ویژه ایران",
     count: "تعداد پرونده‌های منتشرشده", emptyTitle: "هنوز پرونده عمومیِ اعتبارسنجی‌شده‌ای منتشر نشده است",
     empty: "برای جلوگیری از انتشار اطلاعات نادرست، فقط پس از ثبت منبع و بررسی شواهد، پرونده شرکت‌ها در این فهرست نمایش داده می‌شود. نبود نتیجه به معنی نبود شرکت فعال نیست.",
     unavailable: "در حال حاضر اتصال به سرویس دایرکتوری برقرار نشد. لطفاً بعداً دوباره تلاش کنید.",
@@ -46,7 +46,7 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
     intro: "An evidence-led directory for pharmaceutical and biotech companies, API manufacturers, biologics, vaccines, biosimilars, CDMOs, formulation and drug-development services.",
     search: "Company name, alias or keyword", country: "Country code (e.g. IR, US, DE)",
     category: "Company type (e.g. pharmaceutical, biotech, api, cdmo)",
-    submit: "Search", all: "All countries", iran: "Iran directory",
+    therapeutic: "Therapeutic area (e.g. oncology)", modality: "Modality (e.g. biologics, vaccine)", knowledge: "Only officially verified active knowledge-based certification", submit: "Search", all: "All countries", iran: "Iran directory",
     count: "Published company dossiers", emptyTitle: "No verified public dossiers have been published yet",
     empty: "To avoid misleading listings, a company appears here only after its source records and evidence have been reviewed. No result does not mean that no active companies exist.",
     unavailable: "The directory service could not be reached. Please try again later.",
@@ -61,6 +61,9 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
   if (forcedCountry || search.country) params.set("country", forcedCountry || search.country || "");
   if (search.q) params.set("q", search.q);
   if (search.company_type) params.set("company_type", search.company_type);
+  if (search.therapeutic_area) params.set("therapeutic_area", search.therapeutic_area);
+  if (search.modality) params.set("modality", search.modality);
+  if (search.knowledge_based_only === "true") params.set("knowledge_based_only", "true");
   const query = await loadCompanies(params);
   const listUrl = fa ? "/fa/companies" : "/companies";
   const iranUrl = fa ? "/fa/companies/iran" : "/companies/iran";
@@ -82,10 +85,13 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
           </div>
         </header>
 
-        <form action={listUrl} method="get" className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[2fr_1fr_1.3fr_auto] md:items-end md:p-5">
+        <form action={listUrl} method="get" className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-3 md:items-end md:p-5">
           <label className="block text-sm font-semibold">{labels.search}<input name="q" defaultValue={search.q || ""} minLength={2} maxLength={100} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
           <label className="block text-sm font-semibold">{labels.country}<input name="country" defaultValue={forcedCountry || search.country || ""} maxLength={2} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm uppercase outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
           <label className="block text-sm font-semibold">{labels.category}<input name="company_type" defaultValue={search.company_type || ""} maxLength={48} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
+          <label className="block text-sm font-semibold">{labels.therapeutic}<input name="therapeutic_area" defaultValue={search.therapeutic_area || ""} maxLength={120} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
+          <label className="block text-sm font-semibold">{labels.modality}<input name="modality" defaultValue={search.modality || ""} maxLength={120} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
+          <label className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-medium"><input type="checkbox" name="knowledge_based_only" value="true" defaultChecked={search.knowledge_based_only === "true"} className="h-4 w-4 accent-teal-700" />{labels.knowledge}</label>
           <button className="rounded-xl bg-[#087f78] px-5 py-3 text-sm font-bold text-white hover:bg-[#066a64]" type="submit">{labels.submit}</button>
         </form>
 
