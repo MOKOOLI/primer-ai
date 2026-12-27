@@ -7,7 +7,7 @@ type Company = {
   last_verified_at?: string | null;
 };
 type ApiResult = { items: Company[]; page: number; page_size: number; total: number; pages: number };
-type Props = { lang?: "fa" | "en"; forcedCountry?: string };
+type Props = { lang?: "fa" | "en"; forcedCountry?: string; search?: { q?: string; country?: string; company_type?: string } };
 
 const API = (process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com").replace(/\/$/, "");
 const countryNames: Record<string, string> = { IR: "ایران", US: "United States", GB: "United Kingdom", DE: "Germany", CH: "Switzerland", FR: "France", JP: "Japan", CN: "China", IN: "India" };
@@ -25,7 +25,7 @@ async function loadCompanies(params: URLSearchParams): Promise<ApiResult | null>
   }
 }
 
-export default async function CompanyDirectoryPage({ lang = "en", forcedCountry }: Props) {
+export default async function CompanyDirectoryPage({ lang = "en", forcedCountry, search = {} }: Props) {
   const fa = lang === "fa";
   const labels = fa ? {
     eyebrow: "هوشمندی صنعت دارو · پایگاه جهانی",
@@ -81,9 +81,9 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry 
         </header>
 
         <form action={listUrl} method="get" className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[2fr_1fr_1.3fr_auto] md:items-end md:p-5">
-          <label className="block text-sm font-semibold">{labels.search}<input name="q" minLength={2} maxLength={100} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
-          <label className="block text-sm font-semibold">{labels.country}<input name="country" defaultValue={forcedCountry || ""} maxLength={2} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm uppercase outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
-          <label className="block text-sm font-semibold">{labels.category}<input name="company_type" maxLength={48} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
+          <label className="block text-sm font-semibold">{labels.search}<input name="q" defaultValue={search.q || ""} minLength={2} maxLength={100} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
+          <label className="block text-sm font-semibold">{labels.country}<input name="country" defaultValue={forcedCountry || search.country || ""} maxLength={2} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm uppercase outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
+          <label className="block text-sm font-semibold">{labels.category}<input name="company_type" defaultValue={search.company_type || ""} maxLength={48} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
           <button className="rounded-xl bg-[#087f78] px-5 py-3 text-sm font-bold text-white hover:bg-[#066a64]" type="submit">{labels.submit}</button>
         </form>
 
