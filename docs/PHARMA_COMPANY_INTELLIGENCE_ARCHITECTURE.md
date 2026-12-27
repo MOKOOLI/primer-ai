@@ -1,6 +1,6 @@
 # BioAIFlow Pharma Company Intelligence — Architecture Proposal
 
-**Status:** Design only — no application code, database migration, seed data, or deployment is included in this proposal.  
+**Status:** Architecture approved; Phase 1 implementation is under review in PR #221. No production migration, seed data, connector execution, or deployment is authorized by this PR.  
 **Scope approved for planning:** Global pharmaceutical / biotech companies, with a dedicated Iran and Iranian knowledge-based pharmaceutical companies view.  
 **Default visibility:** Public, source-backed company identity and evidence; private account/organization features for saved lists, follows, alerts, and commissioned reports.
 
@@ -110,6 +110,20 @@ Use separate normalized tables and stable internal IDs. Do not use company names
 - `company_id`, `nct_id`, `relationship_type`, `source_id`, `match_method`, `confidence`
 - Keep sponsor/collaborator registry role separate from inferred company identity.
 
+### Extended intelligence domains (Phase 1 schema)
+
+The initial implementation also provides normalized, source-linked records for:
+- Therapeutic areas and technology modalities.
+- Manufacturing, R&D and service capabilities.
+- Publicly documented facilities and operating locations.
+- Regulatory records by authority and jurisdiction.
+- Patents and other intellectual-property records.
+- Scientific publications and affiliation-match review state.
+- Funding events, partnerships and country-level market presence.
+- Certifications, including Iranian knowledge-based certification, with issuing authority, validity dates, evidence source and explicit verification state.
+
+A knowledge-based certification is publicly filterable only when its status is active, its evidence source belongs to the same company, the source URL is HTTP(S), and the record is official-source or human-reviewed. Company self-declaration alone never satisfies this condition.
+
 ### `pharma_company_events`
 - `id`, `company_id`, `event_type`, `before_hash`, `after_hash`, `source_id`, `observed_at`
 - Used for auditable changes and future alerts.
@@ -172,6 +186,17 @@ Initial connector candidates:
 - EMA PMS public API and official medicine data downloads: medicine definitions and EU regulatory status; the public PMS API excludes manufacturer information.
 - EPO / patent sources: only after confirming official API terms, quotas, and permitted storage.
 - Iran: only official, permitted registers and source documents for legal identity, pharmaceutical licences, and knowledge-based certification. No unofficial scraping or invented endpoint.
+
+### Iran-specific official-source discovery
+
+The first public-source candidates are portals, not assumed APIs:
+
+- **Knowledge-based company status:** [https://pub.daneshbonyan.ir/dashboard](https://pub.daneshbonyan.ir/dashboard) is identified by the knowledge-based companies centre as its public company inquiry portal, with company names discoverable by province, licence type and technology domain and certificate retrieval. The portal's current automated-access method, export permissions, terms and certificate-verification response format still require direct technical/legal confirmation. Until then, use documented manual evidence capture and human review; do not scrape or invent an API.
+- **Medicine/product records:** [https://nfi.ttac.ir/](https://nfi.ttac.ir/) is the Food and Drug Administration's public medicine-information portal. Its product search fields can support product-level evidence (brand/generic name, ATC, price and IRC identifier) but do not, by themselves, prove a company's legal identity, ownership or current manufacturing licence.
+- **Legacy product identifier cross-check:** [https://irc.fda.gov.ir/Home/HomePage](https://irc.fda.gov.ir/Home/HomePage) is retained as a secondary/legacy IRC lookup candidate; do not assume it is the current canonical interface without checking the FDA's current notices.
+- **Manufacturer/distributor analytics:** references to credentialed industry dashboards are not sufficient authorization for automated use. No login bypass, shared credential, scraping, or redistribution of restricted sales data is permitted.
+
+The Iranian ingestion workflow must preserve the exact issuing authority, portal record identifier, certificate number (when public), retrieval date, validity interval, and a copy/link of the public evidence. A certificate is considered active only when the source itself supports that status and its validity dates have not expired.
 
 ## 7. API proposal
 

@@ -346,6 +346,10 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Primer AI API", version=VERSION, lifespan=lifespan)
+
+# Public read-only BioAIFlow pharmaceutical-company directory.
+from pharma_company_directory_routes import create_company_directory_router
+app.include_router(create_company_directory_router(database, engine))
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
