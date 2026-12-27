@@ -7,7 +7,7 @@ type Company = {
   last_verified_at?: string | null;
 };
 type ApiResult = { items: Company[]; page: number; page_size: number; total: number; pages: number };
-type Props = { lang?: "fa" | "en"; forcedCountry?: string; search?: { q?: string; country?: string; company_type?: string; therapeutic_area?: string; modality?: string; knowledge_based_only?: string } };
+type Props = { lang?: "fa" | "en"; forcedCountry?: string; forcedKnowledgeBasedOnly?: boolean; search?: { q?: string; country?: string; company_type?: string; therapeutic_area?: string; modality?: string; knowledge_based_only?: string } };
 
 const API = (process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com").replace(/\/$/, "");
 const countryNames: Record<string, string> = { IR: "ایران", US: "United States", GB: "United Kingdom", DE: "Germany", CH: "Switzerland", FR: "France", JP: "Japan", CN: "China", IN: "India" };
@@ -25,11 +25,11 @@ async function loadCompanies(params: URLSearchParams): Promise<ApiResult | null>
   }
 }
 
-export default async function CompanyDirectoryPage({ lang = "en", forcedCountry, search = {} }: Props) {
+export default async function CompanyDirectoryPage({ lang = "en", forcedCountry, forcedKnowledgeBasedOnly = false, search = {} }: Props) {
   const fa = lang === "fa";
   const labels = fa ? {
     eyebrow: "هوشمندی صنعت دارو · پایگاه جهانی",
-    title: forcedCountry ? "شرکت‌های دارویی و زیست‌فناوری ایران" : "دایرکتوری جهانی شرکت‌های دارویی",
+    title: forcedKnowledgeBasedOnly ? "شرکت‌های دارویی دانش‌بنیان ایران" : forcedCountry ? "شرکت‌های دارویی و زیست‌فناوری ایران" : "دایرکتوری جهانی شرکت‌های دارویی",
     intro: "پایگاه شواهد‌محور شرکت‌های داروسازی، زیست‌فناوری دارویی، تولیدکنندگان مواد مؤثره، داروهای زیستی، واکسن، زیست‌مشابه و خدمات توسعه و تولید قراردادی.",
     search: "نام شرکت، نام جایگزین یا کلیدواژه", country: "کد کشور (مانند IR، US، DE)",
     category: "نوع شرکت (مانند pharmaceutical، biotech، api، cdmo)",
@@ -42,7 +42,7 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
     noClaim: "داده گزارش نشده", back: "دایرکتوری جهانی",
   } : {
     eyebrow: "PHARMA INTELLIGENCE · GLOBAL DIRECTORY",
-    title: forcedCountry ? "Iran pharmaceutical & biotech companies" : "Global pharmaceutical company directory",
+    title: forcedKnowledgeBasedOnly ? "Iranian knowledge-based pharmaceutical companies" : forcedCountry ? "Iran pharmaceutical & biotech companies" : "Global pharmaceutical company directory",
     intro: "An evidence-led directory for pharmaceutical and biotech companies, API manufacturers, biologics, vaccines, biosimilars, CDMOs, formulation and drug-development services.",
     search: "Company name, alias or keyword", country: "Country code (e.g. IR, US, DE)",
     category: "Company type (e.g. pharmaceutical, biotech, api, cdmo)",
@@ -63,7 +63,7 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
   if (search.company_type) params.set("company_type", search.company_type);
   if (search.therapeutic_area) params.set("therapeutic_area", search.therapeutic_area);
   if (search.modality) params.set("modality", search.modality);
-  if (search.knowledge_based_only === "true") params.set("knowledge_based_only", "true");
+  if (forcedKnowledgeBasedOnly || search.knowledge_based_only === "true") params.set("knowledge_based_only", "true");
   const query = await loadCompanies(params);
   const listUrl = fa ? "/fa/companies" : "/companies";
   const iranUrl = fa ? "/fa/companies/iran" : "/companies/iran";
@@ -81,6 +81,7 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href={listUrl} className="rounded-xl border border-white/25 px-4 py-2 text-sm font-semibold hover:bg-white/10">{labels.back}</Link>
               <Link href={iranUrl} className="rounded-xl bg-teal-300 px-4 py-2 text-sm font-bold text-[#10212e] hover:bg-teal-200">{labels.iran}</Link>
+              {forcedCountry === "IR" && !forcedKnowledgeBasedOnly && <Link href={fa ? "/fa/companies/iran/knowledge-based" : "/companies/iran/knowledge-based"} className="rounded-xl border border-teal-300/40 px-4 py-2 text-sm font-semibold text-teal-100 hover:bg-white/10">{fa ? "شرکت‌های دانش‌بنیان" : "Knowledge-based companies"}</Link>}
             </div>
           </div>
         </header>
@@ -91,7 +92,7 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
           <label className="block text-sm font-semibold">{labels.category}<input name="company_type" defaultValue={search.company_type || ""} maxLength={48} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
           <label className="block text-sm font-semibold">{labels.therapeutic}<input name="therapeutic_area" defaultValue={search.therapeutic_area || ""} maxLength={120} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
           <label className="block text-sm font-semibold">{labels.modality}<input name="modality" defaultValue={search.modality || ""} maxLength={120} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" /></label>
-          <label className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-medium"><input type="checkbox" name="knowledge_based_only" value="true" defaultChecked={search.knowledge_based_only === "true"} className="h-4 w-4 accent-teal-700" />{labels.knowledge}</label>
+          <label className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-medium"><input type="checkbox" name="knowledge_based_only" value="true" defaultChecked={forcedKnowledgeBasedOnly || search.knowledge_based_only === "true"} className="h-4 w-4 accent-teal-700" />{labels.knowledge}</label>
           <button className="rounded-xl bg-[#087f78] px-5 py-3 text-sm font-bold text-white hover:bg-[#066a64]" type="submit">{labels.submit}</button>
         </form>
 
