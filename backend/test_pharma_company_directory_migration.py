@@ -42,6 +42,16 @@ def test_company_directory_migration_creates_all_foundation_tables():
         "pharma_company_funding_events",
         "pharma_company_partnerships",
         "pharma_company_market_presence",
+        "pharma_company_therapeutic_areas",
+        "pharma_company_modalities",
+        "pharma_company_capabilities",
+        "pharma_company_facilities",
+        "pharma_company_regulatory_records",
+        "pharma_company_ip_records",
+        "pharma_company_publications",
+        "pharma_company_funding_events",
+        "pharma_company_partnerships",
+        "pharma_company_market_presence",
     }
     assert expected.issubset(set(inspector.get_table_names()))
 
