@@ -277,6 +277,20 @@ PHARMA_COMPANY_INTELLIGENCE_DDL = (
         UNIQUE(company_id, country_code, presence_type, product_or_service),
         CHECK (verification_status IN ('official_source','human_verified','company_declared','unverified','stale','disputed'))
     )""",
+    """CREATE TABLE IF NOT EXISTS pharma_company_certifications (
+        id VARCHAR(36) PRIMARY KEY,
+        company_id VARCHAR(36) NOT NULL REFERENCES pharma_companies(id) ON DELETE CASCADE,
+        authority VARCHAR(160) NOT NULL,
+        certification_type VARCHAR(80) NOT NULL,
+        certification_number VARCHAR(240),
+        status VARCHAR(48) NOT NULL,
+        issued_at DATE,
+        expires_at DATE,
+        evidence_source_id VARCHAR(36) REFERENCES pharma_company_sources(id) ON DELETE SET NULL,
+        verification_status VARCHAR(24) NOT NULL DEFAULT 'unverified',
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CHECK (verification_status IN ('official_source','human_verified','company_declared','unverified','stale','disputed'))
+    )""",
     "CREATE INDEX IF NOT EXISTS ix_pharma_company_country_status ON pharma_companies(country_code, publication_status)",
     "CREATE INDEX IF NOT EXISTS ix_pharma_company_claims_company_type ON pharma_company_claims(company_id, claim_type)",
     "CREATE INDEX IF NOT EXISTS ix_pharma_company_products_company ON pharma_company_products(company_id)",
