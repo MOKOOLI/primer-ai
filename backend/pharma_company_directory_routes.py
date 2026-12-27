@@ -116,7 +116,10 @@ def create_company_directory_router(database, engine):
         ).where(where).order_by(companies.c.display_name.asc()).offset((page - 1) * page_size).limit(page_size)
         rows = await database.fetch_all(query)
         return {
-            "items": [{**dict(row._mapping), "website_url": _safe_http_url(row["website_url"])} for row in rows],
+            "items": [
+                {**dict(row._mapping), "website_url": _safe_http_url(dict(row._mapping).get("website_url"))}
+                for row in rows
+            ],
             "page": page, "page_size": page_size, "total": int(total or 0),
             "pages": (int(total or 0) + page_size - 1) // page_size,
             "notice": "Only published records are listed. Missing fields are not inferred.",
