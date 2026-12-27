@@ -35,7 +35,11 @@ class SchemaMigrationTests(unittest.TestCase):
                 versions = connection.execute(sqlalchemy.text(
                     "SELECT version FROM schema_migrations"
                 )).scalars().all()
-                self.assertEqual(versions, ["0001_users_email_verified"])
+                self.assertEqual(versions, [
+                    "0001_users_email_verified",
+                    "0002_pharma_company_directory_foundation",
+                    "0003_pharma_company_intelligence_domains",
+                ])
             engine.dispose()
 
 
