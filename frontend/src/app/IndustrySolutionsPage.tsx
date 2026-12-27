@@ -179,7 +179,7 @@ export default function IndustrySolutionsPage({ lang }: { lang: Lang }) {
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {t.cards.map((card) => <article key={card.title} className="overflow-hidden rounded-3xl border border-white/10 bg-[#101e2d] shadow-lg shadow-black/10">
               <ImageCard image={card.image} alt={card.title} label={t.imageLabel} />
-              <div className="p-5 sm:p-6"><p className="text-[9px] font-black tracking-[.2em] text-teal-300">{card.tag}</p><h3 className="mt-3 text-xl font-black leading-snug">{card.title}</h3><p className="mt-3 text-sm leading-7 text-slate-400">{card.desc}</p><ul className="mt-4 space-y-2 text-xs leading-6 text-slate-300">{card.items.map((item) => <li key={item} className="flex gap-2"><span className="text-teal-300">✓</span><span>{item}</span></li>)}</ul><Link href={card.link} className="mt-5 inline-flex text-sm font-bold text-teal-200 hover:text-white">{fa ? "مشاهده حوزه مرتبط" : "Explore related capability"} ↗</Link></div>
+              <div className="p-5 sm:p-6"><p className="text-[9px] font-black tracking-[.2em] text-teal-300">{card.tag}</p><h3 className="mt-3 text-xl font-black leading-snug">{card.title}</h3><p className="mt-3 text-sm leading-7 text-slate-400">{card.desc}</p><ul className="mt-4 space-y-2 text-xs leading-6 text-slate-300">{card.items.map((item) => <li key={item} className="flex gap-2"><span className="text-teal-300">✓</span><span>{item}</span></li>)}</ul><Link href={fa ? `/fa${card.link}` : card.link} className="mt-5 inline-flex text-sm font-bold text-teal-200 hover:text-white">{fa ? "مشاهده حوزه مرتبط" : "Explore related capability"} ↗</Link></div>
             </article>)}
           </div>
         </section>
