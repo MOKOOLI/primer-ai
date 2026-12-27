@@ -145,6 +145,15 @@ def create_company_directory_router(database, engine):
                 & sqlalchemy.or_(sources.c.source_url.like("https://%"), sources.c.source_url.like("http://%"))
             ).order_by(sources.c.retrieved_at.desc()).limit(100)
         )
+        source_items = []
+        for item in source_rows:
+            source_item = dict(item._mapping)
+            safe_url = _safe_http_url(source_item.get("source_url"))
+            if safe_url:
+                source_item["source_url"] = safe_url
+                source_items.append(source_item)
+        safe_source_ids = [item["id"] for item in source_items]
+
         claim_rows = await database.fetch_all(
             sqlalchemy.select(
                 claims.c.id, claims.c.claim_type, claims.c.claim_value,
@@ -153,7 +162,7 @@ def create_company_directory_router(database, engine):
             ).where(
                 (claims.c.company_id == company_id)
                 & claims.c.verification_status.in_(PUBLIC_CLAIM_STATES)
-                & claims.c.source_id.is_not(None)
+                & claims.c.source_id.in_(safe_source_ids)
                 & sqlalchemy.exists(
                     sqlalchemy.select(1).select_from(sources).where(
                         (sources.c.id == claims.c.source_id)
@@ -165,7 +174,7 @@ def create_company_directory_router(database, engine):
         )
         return {
             "company": company,
-            "sources": [dict(item._mapping) for item in source_rows],
+            "sources": source_items,
             "claims": [dict(item._mapping) for item in claim_rows],
             "notice": "Company-declared information is not equivalent to independent official verification.",
         }
