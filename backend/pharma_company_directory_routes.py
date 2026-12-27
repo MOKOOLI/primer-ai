@@ -1,0 +1,100 @@
+"""Public, read-only API for BioAIFlow's evidence-led pharma company catalogue.
+
+This router is deliberately limited to public, published pharmaceutical-company
+records. It does not expose private workspace data, raw upstream payloads, or any
+PCELL / cell-and-gene-therapy data.
+"""
+from __future__ import annotations
+
+import sqlalchemy
+from fastapi import APIRouter, HTTPException, Query
+
+
+PUBLIC_CLAIM_STATES = ("official_source", "human_verified", "company_declared")
+
+
+def create_company_directory_router(database, engine):
+    router = APIRouter(prefix="/api/companies", tags=["Pharma Company Directory"])
+    metadata = sqlalchemy.MetaData()
+    companies = sqlalchemy.Table("pharma_companies", metadata, autoload_with=engine)
+    sources = sqlalchemy.Table("pharma_company_sources", metadata, autoload_with=engine)
+    claims = sqlalchemy.Table("pharma_company_claims", metadata, autoload_with=engine)
+    aliases = sqlalchemy.Table("pharma_company_aliases", metadata, autoload_with=engine)
+
+    @router.get("")
+    async def list_companies(
+        q: str | None = Query(default=None, min_length=2, max_length=100),
+        country: str | None = Query(default=None, min_length=2, max_length=2, pattern="^[A-Za-z]{2}$"),
+        company_type: str | None = Query(default=None, max_length=48),
+        page: int = Query(default=1, ge=1, le=10000),
+        page_size: int = Query(default=20, ge=1, le=50),
+    ):
+        conditions = [companies.c.publication_status == "published"]
+        if country:
+            conditions.append(companies.c.country_code == country.upper())
+        if company_type:
+            conditions.append(companies.c.company_type == company_type.strip().lower())
+        if q:
+            term = f"%{q.strip().casefold()}%"
+            alias_match = sqlalchemy.exists(
+                sqlalchemy.select(1).select_from(aliases).where(
+                    (aliases.c.company_id == companies.c.id)
+                    & aliases.c.normalized_alias.like(term)
+                )
+            )
+            conditions.append(sqlalchemy.or_(
+                sqlalchemy.func.lower(companies.c.display_name).like(term),
+                sqlalchemy.func.lower(companies.c.legal_name).like(term),
+                alias_match,
+            ))
+        where = sqlalchemy.and_(*conditions)
+        total = await database.fetch_val(sqlalchemy.select(sqlalchemy.func.count()).select_from(companies).where(where))
+        query = sqlalchemy.select(
+            companies.c.id, companies.c.slug, companies.c.legal_name,
+            companies.c.display_name, companies.c.country_code, companies.c.region,
+            companies.c.city, companies.c.company_type, companies.c.description,
+            companies.c.website_url, companies.c.last_verified_at,
+        ).where(where).order_by(companies.c.display_name.asc()).offset((page - 1) * page_size).limit(page_size)
+        rows = await database.fetch_all(query)
+        return {
+            "items": [dict(row._mapping) for row in rows],
+            "page": page, "page_size": page_size, "total": int(total or 0),
+            "pages": (int(total or 0) + page_size - 1) // page_size,
+            "notice": "Only published records are listed. Missing fields are not inferred.",
+        }
+
+    @router.get("/{slug}")
+    async def get_company(slug: str):
+        row = await database.fetch_one(companies.select().where(
+            (companies.c.slug == slug) & (companies.c.publication_status == "published")
+        ))
+        if not row:
+            raise HTTPException(status_code=404, detail="Published company not found")
+        company = dict(row._mapping)
+        company_id = company["id"]
+        source_rows = await database.fetch_all(
+            sqlalchemy.select(
+                sources.c.id, sources.c.provider, sources.c.source_record_id,
+                sources.c.source_url, sources.c.source_title, sources.c.retrieved_at,
+                sources.c.published_at, sources.c.license_note,
+            ).where(sources.c.company_id == company_id)
+            .order_by(sources.c.retrieved_at.desc()).limit(100)
+        )
+        claim_rows = await database.fetch_all(
+            sqlalchemy.select(
+                claims.c.id, claims.c.claim_type, claims.c.claim_value,
+                claims.c.verification_status, claims.c.source_id,
+                claims.c.valid_from, claims.c.valid_to, claims.c.reviewed_at,
+            ).where(
+                (claims.c.company_id == company_id)
+                & claims.c.verification_status.in_(PUBLIC_CLAIM_STATES)
+            ).order_by(claims.c.created_at.desc()).limit(200)
+        )
+        return {
+            "company": company,
+            "sources": [dict(item._mapping) for item in source_rows],
+            "claims": [dict(item._mapping) for item in claim_rows],
+            "notice": "Company-declared information is not equivalent to independent official verification.",
+        }
+
+    return router
