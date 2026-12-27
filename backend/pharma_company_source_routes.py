@@ -11,9 +11,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pharma_company_connectors import CompanySourceError, PharmaCompanyConnectors
 
 
-def create_company_source_router(get_current_user, egress=None, limiter=None):
+def create_company_source_router(get_current_user, egress=None, limiter=None, connectors=None):
     router = APIRouter(prefix="/api/companies/sources", tags=["Pharma Company Evidence Discovery"])
-    connectors = PharmaCompanyConnectors(egress=egress, minimum_interval=1.0)
+    connectors = connectors or PharmaCompanyConnectors(egress=egress, minimum_interval=1.0)
 
     async def bind_egress_user(user=Depends(get_current_user)):
         if egress is not None:
