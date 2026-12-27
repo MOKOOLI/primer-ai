@@ -5,7 +5,7 @@ export default function PrivacyPage() {
     <main className="max-w-3xl mx-auto p-6 md:p-10 text-slate-800 space-y-6" dir="auto">
       <Link className="text-blue-700 underline" href="/">← BioAIFlow</Link>
       <h1 className="text-3xl font-bold">Privacy and data use / حریم خصوصی و استفاده از داده</h1>
-      <p>Primer AI processes molecular-biology inputs to return the requested result. Do not submit confidential, identifiable, or unpublished sequences unless you have approval to do so.</p>
+      <p>BioAIFlow focuses on pharmaceutical research intelligence and AI-enabled drug R&amp;D workflows, including scientific evidence review, drug-target and compound assessment, clinical-trial intelligence, and pharmaceutical landscape analysis. The platform also retains selected molecular-biology utilities inherited from the earlier Primer AI product, such as primer and qPCR analysis. Data entered into those utilities is processed as described below. Do not submit confidential, identifiable, patient-related, or unpublished material unless you have the required authorization and have reviewed the relevant provider terms.</p>
       <h2 className="text-xl font-bold">What the app receives / داده‌هایی که برنامه دریافت می‌کند</h2>
       <ul className="list-disc ps-6 space-y-1">
         <li>Sequence, primer, and qPCR values entered for a calculation are sent to the Primer AI server to perform that calculation.</li>
