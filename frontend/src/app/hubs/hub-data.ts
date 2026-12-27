@@ -17,30 +17,6 @@ export type Hub = {
 
 export const hubs: Hub[] = [
 {
-    imageUrl: "https://8689355.fs1.hubspotusercontent-na1.net/hubfs/8689355/AI-Generated%20Media/Images/A%20clean%20hightech%20pharmaceutical%20quality%20control%20laboratory%20bathed%20in%20cool%20blue%20and%20white%20light%20where%20a%20scientist%20in%20a%20lab%20coat%20reviews%20holographic%20dat-3.png",
-    imageAlt: "Advanced laboratory and research validation dashboard",
-    imageSource: "https://www.acodis.io/blog/10-key-attributes-for-impactful-and-safe-ai-and-ml-applications-in-pharma",
-    slug: "research-development-validation",
-    title: "Research Development & Validation Hub",
-    eyebrow: "RESEARCH DESIGN · VALIDATION",
-    summary: "Turn research questions into defensible, reproducible outputs through structured study design, protocol planning, assay validation, data-quality checks and publication readiness.",
-    audience: "Biomedical researchers, laboratory teams, graduate students and research organizations",
-    status: "growing",
-    highlights: [
-      "Research question and hypothesis development",
-      "Study design, controls and statistical planning",
-      "Protocol, SOP and assay-validation frameworks",
-      "Data quality, reproducibility and documentation",
-      "Manuscript structure and publication readiness"
-    ],
-    links: [
-      { label: "Scientific Methodology", href: "/methodology", description: "Review research design and evidence-planning principles." },
-      { label: "Scientific Quality", href: "/scientific-quality", description: "Explore quality, validation and reproducibility principles." },
-      { label: "Research Services & Orders", href: "/orders?sector=research-validation", description: "Submit a research-development or validation project request." },
-      { label: "Portfolio", href: "/portfolio", description: "Review the platform's research and development portfolio." }
-    ],
-  },
-{
     imageUrl: "https://images.squarespace-cdn.com/content/v1/62a723fe65db8739d014d3f8/8bebcf71-5888-4000-ade5-f74a3cdfd4f1/aidrugdiscovery.jpg",
     imageAlt: "AI-assisted drug discovery molecular structure display",
     imageSource: "https://www.ipox.com/ipo-calendar/insilico-medicine",
@@ -68,6 +44,30 @@ export const hubs: Hub[] = [
       { label: "Dossier Reviews", href: "/pharma/workspace/reviews", description: "Request and record review decisions for dossier versions." },
       { label: "Open Research Data Bank", href: "/?tool=pharma", description: "Open the research workspace at its pharmaceutical research area." },
       { label: "Institutional Research", href: "/institutional", description: "Explore research collaboration for organizations." },
+    ],
+  },
+{
+    imageUrl: "https://8689355.fs1.hubspotusercontent-na1.net/hubfs/8689355/AI-Generated%20Media/Images/A%20clean%20hightech%20pharmaceutical%20quality%20control%20laboratory%20bathed%20in%20cool%20blue%20and%20white%20light%20where%20a%20scientist%20in%20a%20lab%20coat%20reviews%20holographic%20dat-3.png",
+    imageAlt: "Advanced laboratory and research validation dashboard",
+    imageSource: "https://www.acodis.io/blog/10-key-attributes-for-impactful-and-safe-ai-and-ml-applications-in-pharma",
+    slug: "research-development-validation",
+    title: "Research Development & Validation Hub",
+    eyebrow: "RESEARCH DESIGN · VALIDATION",
+    summary: "Turn research questions into defensible, reproducible outputs through structured study design, protocol planning, assay validation, data-quality checks and publication readiness.",
+    audience: "Biomedical researchers, laboratory teams, graduate students and research organizations",
+    status: "growing",
+    highlights: [
+      "Research question and hypothesis development",
+      "Study design, controls and statistical planning",
+      "Protocol, SOP and assay-validation frameworks",
+      "Data quality, reproducibility and documentation",
+      "Manuscript structure and publication readiness"
+    ],
+    links: [
+      { label: "Scientific Methodology", href: "/methodology", description: "Review research design and evidence-planning principles." },
+      { label: "Scientific Quality", href: "/scientific-quality", description: "Explore quality, validation and reproducibility principles." },
+      { label: "Research Services & Orders", href: "/orders?sector=research-validation", description: "Submit a research-development or validation project request." },
+      { label: "Portfolio", href: "/portfolio", description: "Review the platform's research and development portfolio." }
     ],
   },
 {
