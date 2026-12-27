@@ -1,6 +1,6 @@
 # BioAIFlow Pharma Company Intelligence — Architecture Proposal
 
-**Status:** Design only — no application code, database migration, seed data, or deployment is included in this proposal.  
+**Status:** Architecture approved; Phase 1 implementation is under review in PR #221. No production migration, seed data, connector execution, or deployment is authorized by this PR.  
 **Scope approved for planning:** Global pharmaceutical / biotech companies, with a dedicated Iran and Iranian knowledge-based pharmaceutical companies view.  
 **Default visibility:** Public, source-backed company identity and evidence; private account/organization features for saved lists, follows, alerts, and commissioned reports.
 
@@ -109,6 +109,20 @@ Use separate normalized tables and stable internal IDs. Do not use company names
 ### `pharma_company_trials`
 - `company_id`, `nct_id`, `relationship_type`, `source_id`, `match_method`, `confidence`
 - Keep sponsor/collaborator registry role separate from inferred company identity.
+
+### Extended intelligence domains (Phase 1 schema)
+
+The initial implementation also provides normalized, source-linked records for:
+- Therapeutic areas and technology modalities.
+- Manufacturing, R&D and service capabilities.
+- Publicly documented facilities and operating locations.
+- Regulatory records by authority and jurisdiction.
+- Patents and other intellectual-property records.
+- Scientific publications and affiliation-match review state.
+- Funding events, partnerships and country-level market presence.
+- Certifications, including Iranian knowledge-based certification, with issuing authority, validity dates, evidence source and explicit verification state.
+
+A knowledge-based certification is publicly filterable only when its status is active, its evidence source belongs to the same company, the source URL is HTTP(S), and the record is official-source or human-reviewed. Company self-declaration alone never satisfies this condition.
 
 ### `pharma_company_events`
 - `id`, `company_id`, `event_type`, `before_hash`, `after_hash`, `source_id`, `observed_at`
