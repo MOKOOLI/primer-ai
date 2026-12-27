@@ -70,6 +70,14 @@ class PharmaCompanyDirectoryRouteTests(unittest.TestCase):
                 "VALUES ('claim-2', :company, 'unsupported', 'No source attached', 'official_source')"
             ), {"company": self.company_id})
             conn.execute(sqlalchemy.text(
+                "INSERT INTO pharma_company_sources (id, company_id, provider, source_url, source_title, retrieved_at) "
+                "VALUES ('unsafe-source', :company, 'Untrusted', 'https://user:secret@example.org/private', 'Unsafe source URL', :retrieved)"
+            ), {"company": self.company_id, "retrieved": datetime.now(timezone.utc)})
+            conn.execute(sqlalchemy.text(
+                "INSERT INTO pharma_company_claims (id, company_id, claim_type, claim_value, verification_status, source_id) "
+                "VALUES ('claim-unsafe', :company, 'unsafe_claim', 'Should not be public', 'official_source', 'unsafe-source')"
+            ), {"company": self.company_id})
+            conn.execute(sqlalchemy.text(
                 "INSERT INTO pharma_company_certifications (id, company_id, authority, certification_type, status, issued_at, expires_at, evidence_source_id, verification_status) "
                 "VALUES ('cert-1', :company, 'Official Authority', 'knowledge_based', 'active', '2026-01-01', '2027-01-01', :source, 'official_source')"
             ), {"company": self.company_id, "source": self.source_id})
