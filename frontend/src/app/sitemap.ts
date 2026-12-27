@@ -10,6 +10,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/hubs",
     "/companies",
     "/companies/iran",
+    "/companies/iran/knowledge-based",
+    "/fa/companies/iran/knowledge-based",
     "/fa/companies",
     "/fa/companies/iran",
     "/fa/hubs",
@@ -81,7 +83,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return routes.map((route) => ({
     url: `${SITE_URL}${route}`,
-    changeFrequency: route === "" || route === "/learn" || route === "/fa/learn" || route === "/hubs" || route === "/companies" || route === "/companies/iran" || route === "/fa/companies" || route === "/fa/companies/iran" || route === "/research/insights" || route === "/fa/research/insights" ? "weekly" : "monthly",
+    changeFrequency: route === "" || route === "/learn" || route === "/fa/learn" || route === "/hubs" || route === "/companies" || route === "/companies/iran" || route === "/companies/iran/knowledge-based" || route === "/fa/companies/iran/knowledge-based" || route === "/fa/companies" || route === "/fa/companies/iran" || route === "/research/insights" || route === "/fa/research/insights" ? "weekly" : "monthly",
     priority: route === "" ? 1 : route === "/hubs" ? 0.9 : route.startsWith("/tools/") || route.startsWith("/fa/tools/") || route.startsWith("/services/") ? 0.85 : (route.startsWith("/learn/") || route.startsWith("/fa/learn/")) ? 0.75 : route.startsWith("/hubs/") ? 0.8 : 0.65,
   }));
 }
