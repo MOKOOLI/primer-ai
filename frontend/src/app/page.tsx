@@ -1954,12 +1954,12 @@ function ServicesDemo({ lang }: { lang: Lang }) {
 function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<string, string>; lang: Lang; setLang: (l: Lang) => void; onEnter: (tab?: TabId) => void; onStart: () => void; token: string | null }) {
   const fa = lang === "fa";
   const hubs = [
-    { href: "/hubs/bioinformatics", number: "01", title: fa ? "بیوانفورماتیک" : "Bioinformatics", desc: fa ? "تحلیل داده‌های زیستی، ژنومیک و پروتئومیک" : "Biological data, genomics and proteomics" },
-    { href: "/hubs/molecular-biology", number: "02", title: fa ? "زیست‌شناسی مولکولی" : "Molecular Biology", desc: fa ? "ابزارهای آزمایشگاهی، طراحی و تحلیل مولکولی" : "Molecular tools, assay design and analysis" },
-    { href: "/hubs/pharma", number: "03", title: fa ? "هوشمندی صنعت دارو" : "Pharma Intelligence", desc: fa ? "بینش رقابتی، خطوط توسعه، شواهد و فرصت‌های صنعت دارو" : "Competitive insight, pipelines, evidence and pharma opportunities" },
-    { href: "/hubs/research-development-validation", number: "04", title: fa ? "توسعه و اعتبارسنجی پژوهش" : "Research Development & Validation", desc: fa ? "طراحی مطالعه، اعتبارسنجی آزمون، کیفیت داده و تکرارپذیری" : "Study design, assay validation, data quality and reproducibility" },
-    { href: "/hubs/research-education", number: "05", title: fa ? "پژوهش و آموزش" : "Research & Education", desc: fa ? "راهنماها، روش‌ها و یادگیری مبتنی بر شواهد" : "Guides, methods and evidence-led learning" },
-    { href: "/hubs/collaboration", number: "06", title: fa ? "همکاری علمی" : "Scientific Collaboration", desc: fa ? "خدمات پژوهشی و مشارکت‌های دانشگاهی و صنعتی" : "Research services and institutional partnerships" },
+    { href: "/hubs/research-development-validation", number: "01", image: "https://8689355.fs1.hubspotusercontent-na1.net/hubfs/8689355/AI-Generated%20Media/Images/A%20clean%20hightech%20pharmaceutical%20quality%20control%20laboratory%20bathed%20in%20cool%20blue%20and%20white%20light%20where%20a%20scientist%20in%20a%20lab%20coat%20reviews%20holographic%20dat-3.png", imageAlt: fa ? "آزمایشگاه پیشرفته و داشبورد اعتبارسنجی پژوهش" : "Advanced laboratory and research validation dashboard", title: fa ? "توسعه و اعتبارسنجی پژوهش" : "Research Development & Validation", desc: fa ? "طراحی مطالعه، اعتبارسنجی آزمون، کیفیت داده و تکرارپذیری" : "Study design, assay validation, data quality and reproducibility" },
+    { href: "/hubs/pharma", number: "02", image: "https://images.squarespace-cdn.com/content/v1/62a723fe65db8739d014d3f8/8bebcf71-5888-4000-ade5-f74a3cdfd4f1/aidrugdiscovery.jpg", imageAlt: fa ? "نمایشگر کشف دارو با هوش مصنوعی و ساختار مولکولی" : "AI-assisted drug discovery and molecular structure display", title: fa ? "هوشمندی صنعت دارو" : "Pharma Intelligence", desc: fa ? "بینش رقابتی، خطوط توسعه، شواهد و فرصت‌های صنعت دارو" : "Competitive insight, pipelines, evidence and pharma opportunities" },
+    { href: "/hubs/bioinformatics", number: "03", image: "https://www.seanbreeden.com/images/blog/content/anthropic-drug-discovery-claude-science-1.png", imageAlt: fa ? "داشبورد توالی ژنومی و ساختار پروتئین" : "Genomic sequence and protein structure dashboard", title: fa ? "بیوانفورماتیک" : "Bioinformatics", desc: fa ? "تحلیل داده‌های زیستی، ژنومیک و پروتئومیک" : "Biological data, genomics and proteomics" },
+    { href: "/hubs/molecular-biology", number: "04", image: "https://www.oist.jp/sites/default/files/2026-03/Gemini_Generated_Image_7apgsh7apgsh7apg.png", imageAlt: fa ? "پژوهشگران در آزمایشگاه زیست‌شناسی مولکولی" : "Researchers in a molecular biology laboratory", title: fa ? "زیست‌شناسی مولکولی" : "Molecular Biology", desc: fa ? "ابزارهای آزمایشگاهی، طراحی و تحلیل مولکولی" : "Molecular tools, assay design and analysis" },
+    { href: "/hubs/research-education", number: "05", image: "https://www.cityu.edu.hk/-/media/project/cityuhk/home-site/home/academics/colleges-schools-and-departments/tl01-038.jpg?hash=E8369911760C3BD57FEB4C8A41044648&rev=03812a5516904163b36b76a680f33724", imageAlt: fa ? "همکاری پژوهشگران در کتابخانه علمی" : "Researchers collaborating in an academic library", title: fa ? "پژوهش و آموزش" : "Research & Education", desc: fa ? "راهنماها، روش‌ها و یادگیری مبتنی بر شواهد" : "Guides, methods and evidence-led learning" },
+    { href: "/hubs/collaboration", number: "06", image: "https://media.springernature.com/lw685/springer-static/image/art%3A10.1038%2Fs41598-020-64351-3/MediaObjects/41598_2020_64351_Fig5_HTML.png", imageAlt: fa ? "نقشه شبکه همکاری علمی و ارتباط میان پژوهشگران" : "Scientific collaboration network map", title: fa ? "همکاری علمی" : "Scientific Collaboration", desc: fa ? "خدمات پژوهشی و مشارکت‌های دانشگاهی و صنعتی" : "Research services and institutional partnerships" },
   ];
   return (
     <main className="min-h-[calc(100vh-2rem)] overflow-hidden rounded-[2rem] border border-slate-200 bg-[#f7faf8] shadow-xl shadow-slate-900/5">
@@ -1993,11 +1993,17 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         </div>
         <div className="mx-auto grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {hubs.map((hub) => (
-            <Link key={hub.href} href={hub.href} className="group relative flex min-h-44 flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-900/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
-              <span className="font-mono text-xs font-bold tracking-widest text-emerald-700">{hub.number}</span>
-              <h3 className="mt-4 text-lg font-extrabold text-[#14233f] group-hover:text-emerald-800">{hub.title}</h3>
-              <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">{hub.desc}</p>
-              <span className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-emerald-700">{fa ? "ورود به مسیر" : "Explore this path"} <span aria-hidden="true">{fa ? "←" : "→"}</span></span>
+            <Link key={hub.href} href={hub.href} className="group relative flex min-h-72 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-900/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+              <div className="relative h-40 overflow-hidden bg-slate-100">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={hub.image} alt={hub.imageAlt} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                <span className="absolute start-4 top-4 rounded-full bg-[#102b3b]/85 px-3 py-1 font-mono text-[10px] font-bold tracking-widest text-white backdrop-blur">{hub.number}</span>
+              </div>
+              <div className="flex flex-1 flex-col p-5">
+                <h3 className="text-lg font-extrabold text-[#14233f] group-hover:text-emerald-800">{hub.title}</h3>
+                <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">{hub.desc}</p>
+                <span className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-emerald-700">{fa ? "ورود به مسیر" : "Explore this path"} <span aria-hidden="true">{fa ? "←" : "→"}</span></span>
+              </div>
             </Link>
           ))}
         </div>
