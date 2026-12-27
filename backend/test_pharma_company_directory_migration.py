@@ -63,6 +63,7 @@ class PharmaCompanyDirectoryMigrationTests(unittest.TestCase):
                 ))
 
     def test_existing_email_verified_column_is_preserved(self):
+        engine = sqlalchemy.create_engine("sqlite:///:memory:")
         metadata = sqlalchemy.MetaData()
         users = sqlalchemy.Table(
             "users", metadata,
@@ -70,15 +71,16 @@ class PharmaCompanyDirectoryMigrationTests(unittest.TestCase):
             sqlalchemy.Column("email", sqlalchemy.String, unique=True),
             sqlalchemy.Column("email_verified", sqlalchemy.Boolean, nullable=False, server_default=sqlalchemy.true()),
         )
-        metadata.create_all(self.engine)
-        with self.engine.begin() as conn:
+        metadata.create_all(engine)
+        with engine.begin() as conn:
             conn.execute(users.insert().values(id=7, email="preserve@example.org", email_verified=False))
-        run_schema_migrations(self.engine)
-        with self.engine.connect() as conn:
+        run_schema_migrations(engine)
+        with engine.connect() as conn:
             value = conn.execute(sqlalchemy.text(
                 "SELECT email_verified FROM users WHERE id = 7"
             )).scalar_one()
         self.assertFalse(value)
+        engine.dispose()
 
 
 if __name__ == "__main__":
