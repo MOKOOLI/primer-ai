@@ -12,7 +12,7 @@ import logging
 import threading
 import time
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import requests
 from starlette.concurrency import run_in_threadpool
@@ -190,7 +190,7 @@ class PharmaCompanyConnectors:
                 })
         return self._envelope(
             "ClinicalTrials.gov",
-            "https://clinicaltrials.gov/search?term=" + term.replace(" ", "%20"),
+            "https://clinicaltrials.gov/search?term=" + quote(term, safe=""),
             records,
             payload.get("totalCount"),
             payload.get("nextPageToken"),
@@ -227,7 +227,7 @@ class PharmaCompanyConnectors:
             })
         return self._envelope(
             "Europe PMC",
-            "https://europepmc.org/search?query=" + params["query"].replace(" ", "%20"),
+            "https://europepmc.org/search?query=" + quote(params["query"], safe=""),
             records,
             payload.get("hitCount"),
             result_list.get("nextCursorMark"),
@@ -236,7 +236,7 @@ class PharmaCompanyConnectors:
     async def openfda_manufacturer_search(self, company_name: str, page_size: int = 20, cursor: int = 0):
         term = _clean_term(company_name)
         size = max(1, min(int(page_size), MAX_PAGE_SIZE))
-        offset = max(0, min(int(cursor), 10000))
+        offset = max(0, min(int(cursor), 2500))
         escaped = term.replace("\\", "\\\\").replace('"', '\\"')
         params = {
             "search": f'openfda.manufacturer_name.exact:"{escaped}"',
