@@ -58,7 +58,9 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
   const params = new URLSearchParams();
   params.set("page", "1");
   params.set("page_size", "24");
-  if (forcedCountry) params.set("country", forcedCountry);
+  if (forcedCountry || search.country) params.set("country", forcedCountry || search.country || "");
+  if (search.q) params.set("q", search.q);
+  if (search.company_type) params.set("company_type", search.company_type);
   const query = await loadCompanies(params);
   const listUrl = fa ? "/fa/companies" : "/companies";
   const iranUrl = fa ? "/fa/companies/iran" : "/companies/iran";
