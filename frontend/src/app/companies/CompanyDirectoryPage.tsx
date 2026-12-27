@@ -7,7 +7,7 @@ type Company = {
   last_verified_at?: string | null;
 };
 type ApiResult = { items: Company[]; page: number; page_size: number; total: number; pages: number };
-type Props = { lang?: "fa" | "en"; forcedCountry?: string; forcedKnowledgeBasedOnly?: boolean; search?: { q?: string; country?: string; company_type?: string; therapeutic_area?: string; modality?: string; knowledge_based_only?: string } };
+type Props = { lang?: "fa" | "en"; forcedCountry?: string; forcedKnowledgeBasedOnly?: boolean; search?: { q?: string; country?: string; company_type?: string; therapeutic_area?: string; modality?: string; knowledge_based_only?: string; page?: string } };
 
 const API = (process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com").replace(/\/$/, "");
 const countryNames: Record<string, string> = { IR: "ایران", US: "United States", GB: "United Kingdom", DE: "Germany", CH: "Switzerland", FR: "France", JP: "Japan", CN: "China", IN: "India" };
@@ -56,7 +56,8 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
   };
 
   const params = new URLSearchParams();
-  params.set("page", "1");
+  const requestedPage = Math.max(1, Number.parseInt(search.page || "1", 10) || 1);
+  params.set("page", String(requestedPage));
   params.set("page_size", "24");
   if (forcedCountry || search.country) params.set("country", forcedCountry || search.country || "");
   if (search.q) params.set("q", search.q);
@@ -67,6 +68,7 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
   const query = await loadCompanies(params);
   const listUrl = fa ? "/fa/companies" : "/companies";
   const iranUrl = fa ? "/fa/companies/iran" : "/companies/iran";
+  const pageHref = (page: number) => { const next = new URLSearchParams(params); next.set("page", String(page)); return `${listUrl}?${next.toString()}`; };
 
   return (
     <main lang={lang} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#f4f7f6] px-4 py-9 text-slate-800 md:px-8 md:py-14">
@@ -108,6 +110,11 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
               <div className="mt-5 flex flex-wrap gap-3 text-sm font-semibold"><Link href={`${listUrl}/${company.slug}`} className="text-teal-800 underline underline-offset-4">{labels.evidence}</Link>{company.website_url && <a href={company.website_url} target="_blank" rel="noopener noreferrer" className="text-slate-600 underline underline-offset-4">{labels.website}</a>}</div>
             </article>)}
           </div> : <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center"><h2 className="text-lg font-bold text-[#102b3b]">{labels.emptyTitle}</h2><p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-slate-600">{labels.empty}</p></section>}
+          {query.pages > 1 && <nav aria-label={fa ? "صفحه‌بندی دایرکتوری" : "Directory pagination"} className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+            {query.page > 1 ? <Link rel="prev" href={pageHref(query.page - 1)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:border-teal-600 hover:text-teal-800">{fa ? "صفحه قبل" : "Previous"}</Link> : <span aria-disabled="true" className="rounded-xl border border-slate-200 px-4 py-2 text-sm text-slate-400">{fa ? "صفحه قبل" : "Previous"}</span>}
+            <span aria-current="page" className="text-sm font-bold text-slate-700">{fa ? `صفحه ${query.page} از ${query.pages}` : `Page ${query.page} of ${query.pages}`}</span>
+            {query.page < query.pages ? <Link rel="next" href={pageHref(query.page + 1)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:border-teal-600 hover:text-teal-800">{fa ? "صفحه بعد" : "Next"}</Link> : <span aria-disabled="true" className="rounded-xl border border-slate-200 px-4 py-2 text-sm text-slate-400">{fa ? "صفحه بعد" : "Next"}</span>}
+          </nav>}
         </> : <section role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm leading-7 text-amber-900">{labels.unavailable}</section>}
 
         <section className="rounded-2xl border border-slate-200 bg-white p-6 md:p-8"><h2 className="text-xl font-bold text-[#102b3b]">{labels.methodology}</h2><p className="mt-3 text-sm leading-8 text-slate-600">{labels.methodologyText}</p></section>
