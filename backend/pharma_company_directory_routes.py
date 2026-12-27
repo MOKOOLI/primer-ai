@@ -89,6 +89,13 @@ def create_company_directory_router(database, engine):
             ).where(
                 (claims.c.company_id == company_id)
                 & claims.c.verification_status.in_(PUBLIC_CLAIM_STATES)
+                & claims.c.source_id.is_not(None)
+                & sqlalchemy.exists(
+                    sqlalchemy.select(1).select_from(sources).where(
+                        (sources.c.id == claims.c.source_id)
+                        & (sources.c.company_id == company_id)
+                    )
+                )
             ).order_by(claims.c.created_at.desc()).limit(200)
         )
         return {
