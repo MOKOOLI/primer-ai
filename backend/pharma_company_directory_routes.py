@@ -78,6 +78,8 @@ def create_company_directory_router(database, engine):
                     (certifications.c.company_id == companies.c.id)
                     & (certifications.c.certification_type == "knowledge_based")
                     & (certifications.c.status == "active")
+                    & sqlalchemy.or_(certifications.c.expires_at.is_(None), certifications.c.expires_at >= sqlalchemy.func.current_date())
+                    & sqlalchemy.or_(certifications.c.issued_at.is_(None), certifications.c.issued_at <= sqlalchemy.func.current_date())
                     & certifications.c.verification_status.in_(("official_source", "human_verified"))
                     & certifications.c.evidence_source_id.is_not(None)
                     & sqlalchemy.exists(
@@ -128,6 +130,7 @@ def create_company_directory_router(database, engine):
         if not row:
             raise HTTPException(status_code=404, detail="Published company not found")
         company = dict(row._mapping)
+        company["website_url"] = _safe_http_url(company.get("website_url"))
         company_id = company["id"]
         source_rows = await database.fetch_all(
             sqlalchemy.select(
