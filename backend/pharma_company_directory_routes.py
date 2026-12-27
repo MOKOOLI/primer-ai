@@ -34,12 +34,18 @@ def create_company_directory_router(database, engine):
     sources = sqlalchemy.Table("pharma_company_sources", metadata, autoload_with=engine)
     claims = sqlalchemy.Table("pharma_company_claims", metadata, autoload_with=engine)
     aliases = sqlalchemy.Table("pharma_company_aliases", metadata, autoload_with=engine)
+    areas = sqlalchemy.Table("pharma_company_therapeutic_areas", metadata, autoload_with=engine)
+    modalities = sqlalchemy.Table("pharma_company_modalities", metadata, autoload_with=engine)
+    certifications = sqlalchemy.Table("pharma_company_certifications", metadata, autoload_with=engine)
 
     @router.get("")
     async def list_companies(
         q: str | None = Query(default=None, min_length=2, max_length=100),
         country: str | None = Query(default=None, min_length=2, max_length=2, pattern="^[A-Za-z]{2}$"),
         company_type: str | None = Query(default=None, max_length=48),
+        therapeutic_area: str | None = Query(default=None, max_length=120),
+        modality: str | None = Query(default=None, max_length=120),
+        knowledge_based_only: bool = False,
         page: int = Query(default=1, ge=1, le=10000),
         page_size: int = Query(default=20, ge=1, le=50),
     ):
@@ -48,6 +54,41 @@ def create_company_directory_router(database, engine):
             conditions.append(companies.c.country_code == country.upper())
         if company_type:
             conditions.append(companies.c.company_type == company_type.strip().lower())
+        if therapeutic_area:
+            area_term = therapeutic_area.strip().casefold()
+            conditions.append(sqlalchemy.exists(
+                sqlalchemy.select(1).select_from(areas).where(
+                    (areas.c.company_id == companies.c.id)
+                    & (sqlalchemy.func.lower(areas.c.therapeutic_area) == area_term)
+                    & areas.c.verification_status.in_(PUBLIC_CLAIM_STATES)
+                )
+            ))
+        if modality:
+            modality_term = modality.strip().casefold()
+            conditions.append(sqlalchemy.exists(
+                sqlalchemy.select(1).select_from(modalities).where(
+                    (modalities.c.company_id == companies.c.id)
+                    & (sqlalchemy.func.lower(modalities.c.modality) == modality_term)
+                    & modalities.c.verification_status.in_(PUBLIC_CLAIM_STATES)
+                )
+            ))
+        if knowledge_based_only:
+            conditions.append(sqlalchemy.exists(
+                sqlalchemy.select(1).select_from(certifications).where(
+                    (certifications.c.company_id == companies.c.id)
+                    & (certifications.c.certification_type == "knowledge_based")
+                    & (certifications.c.status == "active")
+                    & certifications.c.verification_status.in_(("official_source", "human_verified"))
+                    & certifications.c.evidence_source_id.is_not(None)
+                    & sqlalchemy.exists(
+                        sqlalchemy.select(1).select_from(sources).where(
+                            (sources.c.id == certifications.c.evidence_source_id)
+                            & (sources.c.company_id == companies.c.id)
+                            & sqlalchemy.or_(sources.c.source_url.like("https://%"), sources.c.source_url.like("http://%"))
+                        )
+                    )
+                )
+            ))
         if q:
             term = f"%{q.strip().casefold()}%"
             alias_match = sqlalchemy.exists(
