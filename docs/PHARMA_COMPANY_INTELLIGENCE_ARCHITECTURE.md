@@ -187,6 +187,17 @@ Initial connector candidates:
 - EPO / patent sources: only after confirming official API terms, quotas, and permitted storage.
 - Iran: only official, permitted registers and source documents for legal identity, pharmaceutical licences, and knowledge-based certification. No unofficial scraping or invented endpoint.
 
+### Iran-specific official-source discovery
+
+The first public-source candidates are portals, not assumed APIs:
+
+- **Knowledge-based company status:** [https://pub.daneshbonyan.ir/dashboard](https://pub.daneshbonyan.ir/dashboard) is identified by the knowledge-based companies centre as its public company inquiry portal, with company names discoverable by province, licence type and technology domain and certificate retrieval. The portal's current automated-access method, export permissions, terms and certificate-verification response format still require direct technical/legal confirmation. Until then, use documented manual evidence capture and human review; do not scrape or invent an API.
+- **Medicine/product records:** [https://nfi.ttac.ir/](https://nfi.ttac.ir/) is the Food and Drug Administration's public medicine-information portal. Its product search fields can support product-level evidence (brand/generic name, ATC, price and IRC identifier) but do not, by themselves, prove a company's legal identity, ownership or current manufacturing licence.
+- **Legacy product identifier cross-check:** [https://irc.fda.gov.ir/Home/HomePage](https://irc.fda.gov.ir/Home/HomePage) is retained as a secondary/legacy IRC lookup candidate; do not assume it is the current canonical interface without checking the FDA's current notices.
+- **Manufacturer/distributor analytics:** references to credentialed industry dashboards are not sufficient authorization for automated use. No login bypass, shared credential, scraping, or redistribution of restricted sales data is permitted.
+
+The Iranian ingestion workflow must preserve the exact issuing authority, portal record identifier, certificate number (when public), retrieval date, validity interval, and a copy/link of the public evidence. A certificate is considered active only when the source itself supports that status and its validity dates have not expired.
+
 ## 7. API proposal
 
 Public:
