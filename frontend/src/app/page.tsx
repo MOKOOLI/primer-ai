@@ -2009,6 +2009,7 @@ function Landing({ t, lang, setLang, onEnter, onStart, token }: { t: Record<stri
         </div>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link href="/hubs" className="rounded-xl bg-[#14233f] px-6 py-3 font-bold text-white transition hover:bg-emerald-800">{fa ? "مشاهده همه مسیرها" : "Explore all hubs"}</Link>
+          <Link href={fa ? "/fa/industry" : "/industry"} className="rounded-xl border border-cyan-300 bg-cyan-50 px-6 py-3 font-bold text-cyan-950 transition hover:bg-cyan-100">{fa ? "راهکارهای صنعتی دارو و زیست‌فناوری" : "Pharma & Biotech Industry Solutions"}</Link>
           <Link href="/orders" className="rounded-xl border border-slate-300 bg-white px-6 py-3 font-semibold text-slate-700 transition hover:border-emerald-300 hover:text-emerald-800">{fa ? "درخواست همکاری پژوهشی" : "Request research collaboration"}</Link>
           <Link href={fa ? "/fa/research/insights" : "/research/insights"} className="rounded-xl border border-emerald-200 bg-emerald-50 px-6 py-3 font-semibold text-emerald-900 transition hover:bg-emerald-100">{fa ? "مشاهده تازه‌ترین یافته‌ها" : "Latest research findings"}</Link>
         </div>

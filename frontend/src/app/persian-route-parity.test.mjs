@@ -40,7 +40,19 @@ const localizedRoutes = [
   "fa/privacy/page.tsx",
   "fa/portfolio/page.tsx",
   "fa/partners/page.tsx",
+  "fa/industry/page.tsx",
 ];
+
+test("industry solutions are available in both locales and expose commercial pathways", () => {
+  const english = readFileSync(resolve(app, "industry/page.tsx"), "utf8");
+  const persian = readFileSync(resolve(app, "fa/industry/page.tsx"), "utf8");
+  const content = readFileSync(resolve(app, "IndustrySolutionsPage.tsx"), "utf8");
+  assert.match(english, /IndustrySolutionsPage lang="en"/);
+  assert.match(persian, /IndustrySolutionsPage lang="fa"/);
+  for (const term of ["DrugTarget AI", "Patent Intelligence", "Molecule Intelligence", "Literature Copilot", "Pharma Opportunity Radar", "Technology Transfer", "scientific integrity"]) assert.ok(content.toLowerCase().includes(term.toLowerCase()), `Missing industry capability: ${term}`);
+  assert.ok(content.includes("orders?sector=pharma"));
+  assert.match(content, /imageCredits/);
+});
 
 test("primary Persian navigation destinations have explicit route implementations", () => {
   for (const route of localizedRoutes) {

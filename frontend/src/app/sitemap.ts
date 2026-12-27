@@ -8,6 +8,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const routes = [
     "",
     "/hubs",
+    "/industry",
+    "/fa/industry",
     "/companies",
     "/companies/iran",
     "/companies/iran/knowledge-based",
