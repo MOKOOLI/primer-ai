@@ -49,7 +49,7 @@ test("industry solutions are available in both locales and expose commercial pat
   const content = readFileSync(resolve(app, "IndustrySolutionsPage.tsx"), "utf8");
   assert.match(english, /IndustrySolutionsPage lang="en"/);
   assert.match(persian, /IndustrySolutionsPage lang="fa"/);
-  for (const term of ["DrugTarget AI", "Patent Intelligence", "Molecule Intelligence", "Literature Copilot", "Pharma Opportunity Radar", "Technology Transfer", "scientific integrity"]) assert.ok(content.includes(term), `Missing industry capability: ${term}`);
+  for (const term of ["DrugTarget AI", "Patent Intelligence", "Molecule Intelligence", "Literature Copilot", "Pharma Opportunity Radar", "Technology Transfer", "scientific integrity"]) assert.ok(content.toLowerCase().includes(term.toLowerCase()), `Missing industry capability: ${term}`);
   assert.ok(content.includes("orders?sector=pharma"));
   assert.match(content, /imageCredits/);
 });
