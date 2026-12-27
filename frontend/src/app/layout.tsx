@@ -133,8 +133,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <Link href={localizedHref("/orders")} className="underline underline-offset-4">{locale === "fa" ? "خدمات پژوهشی" : "Research Services"}</Link>
             <Link href={localizedHref("/about")} className="underline underline-offset-4">{locale === "fa" ? "درباره ما" : "About"}</Link>
             <Link href={localizedHref("/privacy")} className="underline underline-offset-4">{locale === "fa" ? "حریم خصوصی" : "Privacy"}</Link>
-            <a href="mailto:bioaiflow@gmail.com,Fatemengh79@gmail.com" className="underline underline-offset-4">{locale === "fa" ? "ارتباط با مدیر" : "Contact admin"}</a>
-            <a href="mailto:Fatemengh79@gmail.com" className="underline underline-offset-4">{locale === "fa" ? "ارتباط با فاطمه · Fatemengh79@gmail.com" : "Contact Fatemeh · Fatemengh79@gmail.com"}</a>
+            <a href="mailto:bioaiflow@gmail.com,Fatemengh79@gmail.com" className="underline underline-offset-4">{locale === "fa" ? "ارتباط با مدیران" : "Contact management"}</a>
             <a href="https://t.me/Bioaiflow_admin" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Telegram</a>
           </nav>
           <p className="mx-auto mt-3 max-w-6xl text-center text-xs text-slate-400">{locale === "fa" ? "پشتیبانی پژوهش محاسباتی؛ نتایج به بازبینی مستقل و اعتبارسنجی آزمایشی متناسب نیاز دارند." : "Computational research support; results require independent review and appropriate experimental validation."}</p>
