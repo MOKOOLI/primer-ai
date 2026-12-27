@@ -489,6 +489,12 @@ except Exception:  # pragma: no cover
     log.exception("Egress ledger could not be initialised; continuing without it")
     egress = None
 
+# Authenticated, read-only source discovery; candidate results are never auto-published.
+from pharma_company_source_routes import create_company_source_router
+app.include_router(create_company_source_router(
+    get_current_user=get_current_user, egress=egress, limiter=limiter,
+))
+
 app.include_router(
     create_pharma_router(database, metadata, engine, users_table, get_current_user, egress=egress, send_email=_send_email if EMAIL_ENABLED else None, app_base_url=APP_BASE_URL)
 )
