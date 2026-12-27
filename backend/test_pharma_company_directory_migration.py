@@ -4,6 +4,10 @@ import unittest
 import sqlalchemy
 
 from schema_migrations import run_schema_migrations
+from pharma_company_directory import (
+    claim_is_publishable, normalize_company_alias,
+    validate_publication_status, validate_verification_status,
+)
 
 
 class PharmaCompanyDirectoryMigrationTests(unittest.TestCase):
@@ -61,6 +65,27 @@ class PharmaCompanyDirectoryMigrationTests(unittest.TestCase):
                     "(id, company_id, claim_type, claim_value, verification_status) "
                     "VALUES ('claim-1', 'company-1', 'knowledge_based', 'yes', 'verified-ish')"
                 ))
+
+    def test_alias_normalization_handles_persian_and_unicode(self):
+        self.assertEqual(
+            normalize_company_alias("  شرکتِ داروییِ نمونه  "),
+            normalize_company_alias("شرکت دارویی نمونه"),
+        )
+        self.assertEqual(normalize_company_alias("  BIO  AI  FLOW "), "bio ai flow")
+
+    def test_only_source_backed_non_disputed_claims_are_publishable(self):
+        self.assertTrue(claim_is_publishable("official_source", "https://example.org/register/1"))
+        self.assertTrue(claim_is_publishable("human_verified", "https://example.org/evidence/1"))
+        self.assertFalse(claim_is_publishable("company_declared", None))
+        self.assertFalse(claim_is_publishable("unverified", "https://example.org/claim"))
+
+    def test_status_allowlists_reject_unknown_values(self):
+        self.assertEqual(validate_verification_status("company_declared"), "company_declared")
+        self.assertEqual(validate_publication_status("draft"), "draft")
+        with self.assertRaises(ValueError):
+            validate_verification_status("verified-ish")
+        with self.assertRaises(ValueError):
+            validate_publication_status("live")
 
     def test_existing_email_verified_column_is_preserved(self):
         engine = sqlalchemy.create_engine("sqlite:///:memory:")
