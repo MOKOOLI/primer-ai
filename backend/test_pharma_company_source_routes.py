@@ -5,6 +5,7 @@ import unittest
 from starlette.requests import Request
 from fastapi import HTTPException
 
+from pharma_company_connectors import CompanySourceError
 from pharma_company_source_routes import create_company_source_router
 
 
@@ -39,7 +40,7 @@ class FakeConnectors:
 
 class FailingConnectors:
     async def clinical_trials_sponsor_search(self, q, page_size, cursor):
-        raise RuntimeError("unexpected raw failure")
+        raise CompanySourceError("upstream temporarily unavailable")
 
 
 class PharmaCompanySourceRouteTests(unittest.TestCase):
@@ -79,9 +80,10 @@ class PharmaCompanySourceRouteTests(unittest.TestCase):
         )
         endpoint = next(route.endpoint for route in router.routes
                         if route.path == "/api/companies/sources/clinical-trials")
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(HTTPException) as raised:
             asyncio.run(endpoint(fake_request(), q="Example Pharma", page_size=10,
                                  cursor=None, user={"id": 7}))
+        self.assertEqual(raised.exception.status_code, 503)
 
 
 if __name__ == "__main__":
