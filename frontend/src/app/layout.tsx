@@ -126,6 +126,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {children}
         <footer className="border-t border-slate-200 bg-white px-4 py-6 text-sm text-slate-600">
           <nav aria-label={locale === "fa" ? "منابع BioAIFlow" : "BioAIFlow resources"} className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
+            <Link href={localizedHref("/companies")} className="font-bold text-emerald-800 underline underline-offset-4">{locale === "fa" ? "دایرکتوری شرکت‌های دارویی" : "Pharma Company Directory"}</Link>
             <Link href={localizedHref("/hubs")} className="font-bold text-emerald-800 underline underline-offset-4">{locale === "fa" ? "هاب‌های تخصصی BioAIFlow" : "Explore BioAIFlow Hubs"}</Link>
             <Link href={localizedHref("/methodology")} className="underline underline-offset-4">{locale === "fa" ? "روش‌شناسی علمی" : "Scientific Methodology"}</Link>
             <Link href={localizedHref("/scientific-quality")} className="underline underline-offset-4">{locale === "fa" ? "کیفیت علمی" : "Scientific Quality"}</Link>
