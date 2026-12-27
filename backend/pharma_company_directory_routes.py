@@ -6,10 +6,25 @@ raw upstream payloads, and PCELL cell/gene-therapy data are out of scope.
 from __future__ import annotations
 
 import sqlalchemy
+from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Query
 
 
 PUBLIC_CLAIM_STATES = ("official_source", "human_verified", "company_declared")
+
+
+def _safe_http_url(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = urlsplit(value.strip())
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return None
+        if parsed.username or parsed.password:
+            return None
+        return value.strip()
+    except ValueError:
+        return None
 
 
 def create_company_directory_router(database, engine):
@@ -58,7 +73,7 @@ def create_company_directory_router(database, engine):
         ).where(where).order_by(companies.c.display_name.asc()).offset((page - 1) * page_size).limit(page_size)
         rows = await database.fetch_all(query)
         return {
-            "items": [dict(row._mapping) for row in rows],
+            "items": [{**dict(row._mapping), "website_url": _safe_http_url(row["website_url"])} for row in rows],
             "page": page, "page_size": page_size, "total": int(total or 0),
             "pages": (int(total or 0) + page_size - 1) // page_size,
             "notice": "Only published records are listed. Missing fields are not inferred.",
@@ -78,8 +93,10 @@ def create_company_directory_router(database, engine):
                 sources.c.id, sources.c.provider, sources.c.source_record_id,
                 sources.c.source_url, sources.c.source_title, sources.c.retrieved_at,
                 sources.c.published_at, sources.c.license_note,
-            ).where(sources.c.company_id == company_id)
-            .order_by(sources.c.retrieved_at.desc()).limit(100)
+            ).where(
+                (sources.c.company_id == company_id)
+                & sqlalchemy.or_(sources.c.source_url.like("https://%"), sources.c.source_url.like("http://%"))
+            ).order_by(sources.c.retrieved_at.desc()).limit(100)
         )
         claim_rows = await database.fetch_all(
             sqlalchemy.select(
@@ -94,6 +111,7 @@ def create_company_directory_router(database, engine):
                     sqlalchemy.select(1).select_from(sources).where(
                         (sources.c.id == claims.c.source_id)
                         & (sources.c.company_id == company_id)
+                        & sqlalchemy.or_(sources.c.source_url.like("https://%"), sources.c.source_url.like("http://%"))
                     )
                 )
             ).order_by(claims.c.created_at.desc()).limit(200)
