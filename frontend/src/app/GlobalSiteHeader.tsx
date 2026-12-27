@@ -132,7 +132,7 @@ export default function GlobalSiteHeader() {
               {results.length ? results.map((item) => <Link key={item.href} href={localizedHref(item.href)} onClick={() => setSearchOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="block font-semibold">{lang === "fa" ? item.title : item.en}</span><span className="mt-0.5 block text-[11px] text-slate-400">{item.en}</span></Link>) : <p className="px-3 py-4 text-sm text-slate-500">{lang === "fa" ? "نتیجه‌ای پیدا نشد؛ عبارت دیگری را امتحان کنید." : "No results found. Try another term."}</p>}
             </div>}
           </div>
-          {<select aria-label={lang === "fa" ? "انتخاب زبان" : "Select language"} value={lang} onChange={(event) => {
+          <select aria-label={lang === "fa" ? "انتخاب زبان" : "Select language"} value={lang} onChange={(event) => {
             const nextLang = event.target.value as Lang;
             if (!isHome) {
               const englishPath = pathname === "/fa" ? "/" : pathname.startsWith("/fa/") ? pathname.slice(3) : pathname;
@@ -143,11 +143,12 @@ export default function GlobalSiteHeader() {
             }
           }} className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-400">
             {languages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
-          </select>}
+          </select>
         </div>
-        <nav className="order-2 ms-auto flex shrink-0 items-center gap-3 text-xs font-semibold text-slate-600 md:order-3">
+        <nav className="order-2 ms-auto flex shrink-0 items-center gap-2 text-xs font-semibold text-slate-600 md:order-3 md:gap-3">
+          <Link href={localizedHref("/companies")} aria-current={pathname.includes("/companies") ? "page" : undefined} className="rounded-lg bg-[#eaf5f3] px-3 py-2 font-bold text-emerald-800 transition hover:bg-emerald-100">{lang === "fa" ? "شرکت‌های دارویی" : "Companies"}</Link>
           <Link href={localizedHref("/hubs")} className="hidden hover:text-emerald-700 sm:inline">{lang === "fa" ? "هاب‌ها" : "Hubs"}</Link>
-          <a href="mailto:bioaiflow@gmail.com" className="hover:text-emerald-700">{lang === "fa" ? "ارتباط با ادمین" : "Contact admin"}</a>
+          <a href="mailto:bioaiflow@gmail.com" className="hidden hover:text-emerald-700 sm:inline">{lang === "fa" ? "ارتباط با ادمین" : "Contact admin"}</a>
           <a href="https://t.me/Bioaiflow_admin" target="_blank" rel="noopener noreferrer" aria-label="Telegram support" className="rounded-lg bg-[#eaf5f3] px-3 py-2 text-emerald-800 hover:bg-emerald-100">Telegram</a>
         </nav>
       </div>
