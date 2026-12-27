@@ -43,7 +43,18 @@ const localizedRoutes = [
   "fa/industry/page.tsx",
 ];
 
-test("industry solutions are available in both locales and expose commercial pathways", () => {\n  const english = readFileSync(resolve(app, "industry/page.tsx"), "utf8");\n  const persian = readFileSync(resolve(app, "fa/industry/page.tsx"), "utf8");\n  const content = readFileSync(resolve(app, "IndustrySolutionsPage.tsx"), "utf8");\n  assert.match(english, /IndustrySolutionsPage lang="en"/);\n  assert.match(persian, /IndustrySolutionsPage lang="fa"/);\n  for (const term of ["DrugTarget AI", "Patent Intelligence", "Molecule Intelligence", "Literature Copilot", "Pharma Opportunity Radar", "Technology Transfer", "scientific integrity"]) assert.ok(content.includes(term), `Missing industry capability: ${term}`);\n  assert.match(content, /orders\\?sector=pharma/);\n  assert.match(content, /imageCredits/);\n});\n\ntest("primary Persian navigation destinations have explicit route implementations", () => {
+test("industry solutions are available in both locales and expose commercial pathways", () => {
+  const english = readFileSync(resolve(app, "industry/page.tsx"), "utf8");
+  const persian = readFileSync(resolve(app, "fa/industry/page.tsx"), "utf8");
+  const content = readFileSync(resolve(app, "IndustrySolutionsPage.tsx"), "utf8");
+  assert.match(english, /IndustrySolutionsPage lang="en"/);
+  assert.match(persian, /IndustrySolutionsPage lang="fa"/);
+  for (const term of ["DrugTarget AI", "Patent Intelligence", "Molecule Intelligence", "Literature Copilot", "Pharma Opportunity Radar", "Technology Transfer", "scientific integrity"]) assert.ok(content.includes(term), `Missing industry capability: ${term}`);
+  assert.ok(content.includes("orders?sector=pharma"));
+  assert.match(content, /imageCredits/);
+});
+
+test("primary Persian navigation destinations have explicit route implementations", () => {
   for (const route of localizedRoutes) {
     assert.ok(existsSync(resolve(app, route)), `Missing localized route: /${route.replace(/\/page\.tsx$/, "")}`);
   }
