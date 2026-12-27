@@ -23,22 +23,12 @@ const art: Record<string, { label: string; accent: string; pale: string; motif: 
   collaboration: { label: "PEOPLE · PROJECTS · NETWORKS", accent: "#477d9a", pale: "#e0eff5", motif: "network" },
 };
 
-function HubArtwork({ slug }: { slug: string }) {
-  const item = art[slug] || art.bioinformatics;
+function HubArtwork({ imageUrl, imageAlt, imageSource }: { imageUrl: string; imageAlt: string; imageSource: string }) {
   return (
-    <div className="relative flex h-44 items-center justify-center overflow-hidden rounded-t-[1.35rem]" style={{ background: `radial-gradient(circle at 50% 48%, #ffffff 0%, ${item.pale} 58%, #edf3f4 100%)` }}>
-      <div className="absolute -left-8 -top-12 h-36 w-36 rounded-full border" style={{ borderColor: item.accent + "22" }} />
-      <div className="absolute -bottom-16 -right-7 h-44 w-44 rounded-full border" style={{ borderColor: item.accent + "25" }} />
-      <svg viewBox="0 0 280 150" role="img" aria-label={`${slug.replaceAll("-", " ")} scientific illustration`} className="relative z-10 h-36 w-64 max-w-[88%]">
-        {item.motif === "helix" && <g fill="none" stroke={item.accent} strokeWidth="4" strokeLinecap="round"><path d="M92 12 C210 42 70 108 188 138" /><path d="M188 12 C70 42 210 108 92 138" /><path d="M111 23 L169 23 M91 43 L189 43 M83 64 L197 64 M83 86 L197 86 M92 107 L188 107 M111 127 L169 127" strokeWidth="2.5" opacity=".58" /></g>}
-        {item.motif === "molecule" && <g stroke={item.accent} strokeWidth="3" fill="white"><path d="M78 83 L125 38 L178 70 L211 31 M125 38 L145 112 L205 118" fill="none" opacity=".65"/><circle cx="78" cy="83" r="15"/><circle cx="125" cy="38" r="18"/><circle cx="178" cy="70" r="14"/><circle cx="211" cy="31" r="11"/><circle cx="145" cy="112" r="12"/><circle cx="205" cy="118" r="16"/></g>}
-        {item.motif === "capsule" && <g transform="rotate(-32 140 75)"><rect x="83" y="48" width="114" height="54" rx="27" fill="white" stroke={item.accent} strokeWidth="3"/><path d="M140 49 V101" stroke={item.accent} strokeWidth="3"/><path d="M86 75a27 27 0 0 1 27-27h27v54h-27a27 27 0 0 1-27-27" fill={item.accent} opacity=".82"/><circle cx="217" cy="35" r="7" fill={item.accent} opacity=".4"/></g>}
-        {item.motif === "validation" && <g stroke={item.accent} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="M140 18 L205 42 V83 C205 111 178 130 140 141 C102 130 75 111 75 83 V42Z" fill="white"/><path d="M108 78 L130 99 L174 55" strokeWidth="7"/><path d="M140 18 V141" opacity=".12" strokeWidth="2"/></g>}
-        {item.motif === "book" && <g stroke={item.accent} strokeWidth="3" strokeLinejoin="round"><path d="M54 43 Q96 30 140 52 Q184 30 226 43 V112 Q183 99 140 121 Q97 99 54 112Z" fill="white"/><path d="M140 52 V121" fill="none"/><path d="M75 61 Q103 55 121 66 M75 79 Q103 73 121 84 M159 66 Q184 55 205 61 M159 84 Q184 73 205 79" fill="none" strokeLinecap="round"/></g>}
-        {item.motif === "network" && <g stroke={item.accent} strokeWidth="3" fill="white"><path d="M76 78 L130 39 L195 64 L174 115 L103 119Z" fill="none" opacity=".65"/><circle cx="76" cy="78" r="16"/><circle cx="130" cy="39" r="17"/><circle cx="195" cy="64" r="15"/><circle cx="174" cy="115" r="16"/><circle cx="103" cy="119" r="13"/><circle cx="130" cy="78" r="8" fill={item.accent}/></g>}
-      </svg>
-      <span className="absolute bottom-4 left-5 text-[9px] font-bold tracking-[.2em]" style={{ color: item.accent }}>{item.label}</span>
-      <span className="absolute right-5 top-4 h-2 w-2 rounded-full" style={{ background: item.accent }} />
+    <div className="group relative h-44 overflow-hidden rounded-t-[1.35rem] bg-slate-100">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={imageUrl} alt={imageAlt} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+      <a href={imageSource} target="_blank" rel="noreferrer" className="absolute bottom-3 left-4 rounded-full bg-slate-950/65 px-2.5 py-1 text-[9px] font-semibold text-white backdrop-blur">Image source</a>
     </div>
   );
 }
@@ -89,7 +79,7 @@ export default function HubsPage() {
             {hubs.map((hub) => {
               const theme = art[hub.slug] || art.bioinformatics;
               return <article key={hub.slug} className="group flex h-full flex-col overflow-hidden rounded-[1.45rem] border border-slate-200/90 bg-white shadow-[0_8px_28px_-22px_rgba(15,45,55,.35)] transition duration-300 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_48px_-28px_rgba(15,80,70,.3)]">
-                <HubArtwork slug={hub.slug} />
+                <HubArtwork imageUrl={hub.imageUrl} imageAlt={hub.imageAlt} imageSource={hub.imageSource} />
                 <div className="flex flex-1 flex-col p-5">
                   <div className="flex items-start justify-between gap-3"><p className="text-[9px] font-bold uppercase tracking-[.16em]" style={{ color: theme.accent }}><HubText value={hub.eyebrow} /></p><span className={hub.status === "available" ? "shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-800" : "shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-800"}><HubText value={hub.status === "available" ? "Available" : "Growing"} /></span></div>
                   <h3 className="mt-2 text-lg font-extrabold tracking-tight text-[#102b3b]"><HubText value={hub.title} /></h3>
