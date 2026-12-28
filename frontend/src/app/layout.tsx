@@ -6,6 +6,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Geist, Geist_Mono, Vazirmatn } from "next/font/google";
 import Link from "next/link";
 import GlobalSiteHeader from "./GlobalSiteHeader";
+import ReciprocalPromotion from "./ReciprocalPromotion";
 import { primerMetadata } from "./primer-metadata";
 import "./globals.css";
 
@@ -123,6 +124,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
         <Suspense fallback={<div className="h-[68px] border-b border-slate-200 bg-white" />}><GlobalSiteHeader /></Suspense>
+        <ReciprocalPromotion lang={locale} />
         {children}
         <footer className="border-t border-slate-200 bg-white px-4 py-6 text-sm text-slate-600">
           <nav aria-label={locale === "fa" ? "منابع BioAIFlow" : "BioAIFlow resources"} className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
