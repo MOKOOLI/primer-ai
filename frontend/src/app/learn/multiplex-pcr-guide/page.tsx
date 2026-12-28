@@ -8,6 +8,14 @@ export const metadata: Metadata = {
  alternates: { canonical: "/learn/multiplex-pcr-guide", languages: { en: "/learn/multiplex-pcr-guide", fa: "/fa/learn/multiplex-pcr-guide" } },
  openGraph: { type: "article", url: URL, title: "Multiplex PCR Primer Design and Optimization | BioAIFlow", description: "Learn to assess primer-panel compatibility, balance multiplex assays and validate the complete panel." }
 };
+const faqs = [
+ { question: "What is multiplex PCR primer design?", answer: "Multiplex PCR primer design selects several primer pairs that amplify different targets in one reaction. The complete panel must be screened for cross-dimers, compatible annealing behavior, target specificity and distinguishable products." },
+ { question: "How do I check primer compatibility in a multiplex panel?", answer: "Evaluate hairpins, self-dimers and every relevant forward/reverse interaction across the full oligonucleotide set, with special attention to 3-prime complementarity. Then assess predicted off-target binding and confirm performance experimentally." },
+ { question: "Do all multiplex PCR primers need the same melting temperature?", answer: "The primer pairs need sufficiently compatible annealing behavior for the shared cycling protocol, but identical calculated Tm values do not guarantee balanced amplification. Calculation settings and reaction chemistry matter, and empirical optimization is still required." },
+ { question: "Why are multiplex PCR products sometimes unbalanced?", answer: "Targets can differ in abundance, primer efficiency, product length and sequence context. Primer concentration, magnesium, polymerase and cycling conditions can also affect competition. Optimize systematically and validate each target in both singleplex and multiplex conditions." },
+ { question: "Can an in-silico multiplex primer screen guarantee a successful assay?", answer: "No. Computational screening helps identify candidate conflicts but cannot fully predict amplification balance, specificity or reproducibility. Use suitable positive, negative and no-template controls and validate the complete panel under the intended laboratory conditions." }
+];
+
 const jsonLd = { "@context": "https://schema.org", "@graph": [
  { "@type": "Article", headline: "Multiplex PCR Primer Design and Optimization", description: "A practical guide to primer-panel compatibility, assay balancing and validation.", mainEntityOfPage: { "@type": "WebPage", "@id": URL }, author: { "@type": "Organization", name: "BioAIFlow", url: SITE }, publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE }, inLanguage: "en" },
  { "@type": "FAQPage", mainEntity: faqs.map((faq) => ({ "@type": "Question", name: faq.question, acceptedAnswer: { "@type": "Answer", text: faq.answer } })) },
@@ -18,13 +26,7 @@ const jsonLd = { "@context": "https://schema.org", "@graph": [
  ]}
 ]};
 
-const faqs = [
- { question: "What is multiplex PCR primer design?", answer: "Multiplex PCR primer design selects several primer pairs that amplify different targets in one reaction. The complete panel must be screened for cross-dimers, compatible annealing behavior, target specificity and distinguishable products." },
- { question: "How do I check primer compatibility in a multiplex panel?", answer: "Evaluate hairpins, self-dimers and every relevant forward/reverse interaction across the full oligonucleotide set, with special attention to 3-prime complementarity. Then assess predicted off-target binding and confirm performance experimentally." },
- { question: "Do all multiplex PCR primers need the same melting temperature?", answer: "The primer pairs need sufficiently compatible annealing behavior for the shared cycling protocol, but identical calculated Tm values do not guarantee balanced amplification. Calculation settings and reaction chemistry matter, and empirical optimization is still required." },
- { question: "Why are multiplex PCR products sometimes unbalanced?", answer: "Targets can differ in abundance, primer efficiency, product length and sequence context. Primer concentration, magnesium, polymerase and cycling conditions can also affect competition. Optimize systematically and validate each target in both singleplex and multiplex conditions." },
- { question: "Can an in-silico multiplex primer screen guarantee a successful assay?", answer: "No. Computational screening helps identify candidate conflicts but cannot fully predict amplification balance, specificity or reproducibility. Use suitable positive, negative and no-template controls and validate the complete panel under the intended laboratory conditions." }
-];
+
 
 const sections = [
  ["1. Define the panel and detection method", "List every target, expected product, sample type and downstream detection platform before designing primers. Decide whether products will be distinguished by gel electrophoresis, capillary electrophoresis, probes or another readout. Amplicon-size spacing must match the resolution of the selected platform. Confirm that each target sequence comes from the correct organism and reference version."],
