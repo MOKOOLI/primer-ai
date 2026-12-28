@@ -9,6 +9,13 @@ import { HubText } from "../HubText";
 import { getHub, hubs } from "../hub-data";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
+const pharmaFaqs = [
+  { question: "What is the BioAIFlow Pharma Intelligence Hub?", answer: "It is a research workspace for exploring public pharmaceutical R&D evidence, including molecular targets, pathways, compounds, literature and clinical-study records. It connects those sources with research dossiers and organization workflows." },
+  { question: "What can researchers explore in the Pharma Intelligence Hub?", answer: "Researchers can explore linked public information about targets, diseases, pathways, proteins, compounds, bioactivity, publications and clinical studies through the Pharma Research Data Bank. Coverage depends on the source and record available." },
+  { question: "Does the hub provide live regulatory, GMP or market monitoring?", answer: "Not yet as a general live monitoring service. Regulatory affairs, GMP and quality workflows, manufacturing and supply-chain intelligence, and dedicated market monitoring are marked as in development. They can be discussed as scoped organization projects." },
+  { question: "Can BioAIFlow guarantee a drug-discovery result or clinical outcome?", answer: "No. Public-source research discovery and computational analysis support investigation; they do not establish clinical efficacy, safety, regulatory approval or experimental success. Findings require independent scientific review and appropriate validation." },
+];
+
 const palettes: Record<string, { accent: string; pale: string; mark: string }> = {
   bioinformatics: { accent: "#087f8c", pale: "#d8f3ef", mark: "⌘" },
   "molecular-biology": { accent: "#4772bd", pale: "#e1eafa", mark: "DNA" },
@@ -26,12 +33,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const hub = getHub(slug);
   if (!hub) return { title: "Research Hub | BioAIFlow", robots: { index: false, follow: false } };
-  const title = `${hub.title} | BioAIFlow`;
+  const isPharma = hub.slug === "pharma";
+  const title = isPharma ? "Pharma Intelligence & AI Drug Discovery | BioAIFlow" : `${hub.title} | BioAIFlow`;
+  const description = isPharma
+    ? "Explore pharmaceutical R&D intelligence through public evidence on drug targets, compounds, pathways, literature and clinical studies, with connected team research workflows."
+    : hub.summary;
   return {
     title,
-    description: hub.summary,
+    description,
     alternates: { canonical: `/hubs/${hub.slug}`, languages: { en: `/hubs/${hub.slug}`, fa: `/fa/hubs/${hub.slug}` } },
-    openGraph: { type: "website", url: `${SITE_URL}/hubs/${hub.slug}`, title, description: hub.summary, siteName: "BioAIFlow" },
+    openGraph: { type: "website", url: `${SITE_URL}/hubs/${hub.slug}`, title, description, siteName: "BioAIFlow" },
   };
 }
 
@@ -56,7 +67,7 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
 
   return (
     <main className="min-h-screen bg-[#f5f8f7] px-4 py-8 text-slate-800 md:px-8 md:py-12">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(hub.slug === "pharma" ? { "@context": "https://schema.org", "@graph": [jsonLd, { "@type": "FAQPage", mainEntity: pharmaFaqs.map((item) => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } })) }] } : jsonLd).replace(/</g, "\\u003c") }} />
       <div className="mx-auto max-w-6xl space-y-8">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-medium text-slate-500"><Link href="/" className="hover:text-emerald-800">BioAIFlow</Link><span>/</span><Link href="/hubs" className="hover:text-emerald-800">Specialist hubs</Link><span>/</span><span className="text-slate-700"><HubText value={hub.title} /></span></nav>
         <header className="relative overflow-hidden rounded-[2rem] border border-[#dce9e5] bg-white px-6 py-10 shadow-[0_18px_55px_-35px_rgba(15,55,60,.28)] md:px-12 md:py-14">
@@ -148,6 +159,23 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
               <p className="mt-3 flex-1 text-sm leading-6 text-slate-600"><HubText value={module.description} /></p>
               {module.href && module.action && <Link href={module.href} className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-teal-800 underline-offset-4 hover:underline"><HubText value={module.action} /><span aria-hidden="true">←</span></Link>}
             </article>)}
+          </div>
+        </section>}
+        {hub.slug === "pharma" && <section aria-labelledby="pharma-faq-title" className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+          <div className="max-w-3xl">
+            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-teal-700">PHARMACEUTICAL R&D · FAQ</p>
+            <h2 id="pharma-faq-title" className="mt-2 text-2xl font-black text-[#102b3b] md:text-3xl">Pharmaceutical research intelligence: common questions</h2>
+            <p className="mt-3 text-sm leading-7 text-slate-600">Clear scope and evidence boundaries for teams evaluating a pharmaceutical research intelligence platform.</p>
+          </div>
+          <div className="mt-6 divide-y divide-slate-200">
+            {pharmaFaqs.map((item) => <article key={item.question} className="py-5 first:pt-0 last:pb-0">
+              <h3 className="text-base font-bold text-[#102b3b]">{item.question}</h3>
+              <p className="mt-2 text-sm leading-7 text-slate-600">{item.answer}</p>
+            </article>)}
+          </div>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/research/pharma-data-bank" className="rounded-xl bg-teal-800 px-4 py-2.5 text-sm font-bold text-white">Explore Pharma Research Data Bank</Link>
+            <Link href="/orders?sector=pharma" className="rounded-xl border border-teal-800/20 px-4 py-2.5 text-sm font-bold text-teal-900">Discuss an organization project</Link>
           </div>
         </section>}
         <section className="grid gap-5 md:grid-cols-[.9fr_1.1fr]">
