@@ -1,11 +1,10 @@
-import { NextResponse } from "next/server";
-
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+import { connection, NextResponse } from "next/server";
 
 const CAMPAIGN_DURATION_MS = 48 * 60 * 60 * 1000;
 
 export async function GET() {
+  await connection();
+
   const startAt = Date.parse(process.env.CROSS_PROMO_START_AT ?? "");
   const now = Date.now();
   const valid = Number.isFinite(startAt);
