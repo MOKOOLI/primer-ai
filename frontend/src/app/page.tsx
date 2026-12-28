@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Script from "next/script";
 import Link from "next/link";
 import PharmaResearchTab from "./PharmaResearchTab";
+import ReciprocalPromotion from "./ReciprocalPromotion";
 import BioToolsPanel from "./BioToolsPanel";
 import type { Lang } from "./i18n";
 import { LANGUAGES, isRtl, EXTRA_T, EXTRA_TUT, EXTRA_LANDING } from "./i18n";
@@ -2164,6 +2165,8 @@ export default function Home() {
             <p className="mt-5 font-mono text-xs uppercase tracking-[0.2em] text-emerald-300/80">{t.hero_lane}</p>
           </div>
         </header>
+
+        <ReciprocalPromotion lang={lang} />
 
         {notice && <div role="alert" className={`pa-panel flex items-start gap-3 rounded-2xl border p-4 text-sm shadow-sm ${notice.kind === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}><b>{notice.kind === "error" ? "!" : "✓"}</b><span>{notice.msg}</span></div>}
 
