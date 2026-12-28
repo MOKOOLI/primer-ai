@@ -4,36 +4,47 @@ import { useEffect, useState } from "react";
 
 type Lang = "fa" | "en";
 
-const CAMPAIGN_DURATION_MS = 48 * 60 * 60 * 1000;
+type CampaignStatus = {
+  active?: boolean;
+  startsInMs?: number | null;
+  remainingMs?: number | null;
+};
 
 export default function ReciprocalPromotion({ lang }: { lang: Lang }) {
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    const configuredStart = process.env.NEXT_PUBLIC_CROSS_PROMO_START_AT;
-    const startAt = configuredStart ? Date.parse(configuredStart) : Number.NaN;
-    if (!Number.isFinite(startAt)) return;
-
-    const endAt = startAt + CAMPAIGN_DURATION_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let disposed = false;
 
-    const syncVisibility = () => {
+    const refresh = async () => {
       if (timer) clearTimeout(timer);
-      const now = Date.now();
-      setVisible(now >= startAt && now < endAt);
+      try {
+        const response = await fetch("/api/cross-promotion", { cache: "no-store" });
+        if (!response.ok) throw new Error("Campaign status unavailable");
+        const status = (await response.json()) as CampaignStatus;
+        if (disposed) return;
 
-      const nextBoundary = now < startAt ? startAt : endAt;
-      if (nextBoundary > now) {
-        timer = setTimeout(syncVisibility, nextBoundary - now + 50);
+        setVisible(status.active === true);
+        const nextBoundary = status.active ? status.remainingMs : status.startsInMs;
+        if (typeof nextBoundary === "number" && nextBoundary > 0) {
+          timer = setTimeout(refresh, nextBoundary + 250);
+        }
+      } catch {
+        if (!disposed) {
+          setVisible(false);
+          timer = setTimeout(refresh, 60_000);
+        }
       }
     };
 
-    syncVisibility();
-    document.addEventListener("visibilitychange", syncVisibility);
+    void refresh();
+    document.addEventListener("visibilitychange", refresh);
     return () => {
+      disposed = true;
       if (timer) clearTimeout(timer);
-      document.removeEventListener("visibilitychange", syncVisibility);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
 
