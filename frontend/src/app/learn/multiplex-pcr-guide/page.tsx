@@ -10,12 +10,22 @@ export const metadata: Metadata = {
 };
 const jsonLd = { "@context": "https://schema.org", "@graph": [
  { "@type": "Article", headline: "Multiplex PCR Primer Design and Optimization", description: "A practical guide to primer-panel compatibility, assay balancing and validation.", mainEntityOfPage: { "@type": "WebPage", "@id": URL }, author: { "@type": "Organization", name: "BioAIFlow", url: SITE }, publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE }, inLanguage: "en" },
+ { "@type": "FAQPage", mainEntity: faqs.map((faq) => ({ "@type": "Question", name: faq.question, acceptedAnswer: { "@type": "Answer", text: faq.answer } })) },
  { "@type": "BreadcrumbList", itemListElement: [
   { "@type": "ListItem", position: 1, name: "BioAIFlow", item: SITE },
   { "@type": "ListItem", position: 2, name: "Learning Hub", item: SITE + "/learn" },
   { "@type": "ListItem", position: 3, name: "Multiplex PCR Guide", item: URL }
  ]}
 ]};
+
+const faqs = [
+ { question: "What is multiplex PCR primer design?", answer: "Multiplex PCR primer design selects several primer pairs that amplify different targets in one reaction. The complete panel must be screened for cross-dimers, compatible annealing behavior, target specificity and distinguishable products." },
+ { question: "How do I check primer compatibility in a multiplex panel?", answer: "Evaluate hairpins, self-dimers and every relevant forward/reverse interaction across the full oligonucleotide set, with special attention to 3-prime complementarity. Then assess predicted off-target binding and confirm performance experimentally." },
+ { question: "Do all multiplex PCR primers need the same melting temperature?", answer: "The primer pairs need sufficiently compatible annealing behavior for the shared cycling protocol, but identical calculated Tm values do not guarantee balanced amplification. Calculation settings and reaction chemistry matter, and empirical optimization is still required." },
+ { question: "Why are multiplex PCR products sometimes unbalanced?", answer: "Targets can differ in abundance, primer efficiency, product length and sequence context. Primer concentration, magnesium, polymerase and cycling conditions can also affect competition. Optimize systematically and validate each target in both singleplex and multiplex conditions." },
+ { question: "Can an in-silico multiplex primer screen guarantee a successful assay?", answer: "No. Computational screening helps identify candidate conflicts but cannot fully predict amplification balance, specificity or reproducibility. Use suitable positive, negative and no-template controls and validate the complete panel under the intended laboratory conditions." }
+];
+
 const sections = [
  ["1. Define the panel and detection method", "List every target, expected product, sample type and downstream detection platform before designing primers. Decide whether products will be distinguished by gel electrophoresis, capillary electrophoresis, probes or another readout. Amplicon-size spacing must match the resolution of the selected platform. Confirm that each target sequence comes from the correct organism and reference version."],
  ["2. Design and assess each pair before combining them", "Start with candidate primer pairs that meet the requirements of their individual assays. Review primer length, melting temperature (Tm), GC content, product size, target specificity and secondary structures. A pair that is unsuitable in singleplex is unlikely to become reliable simply by adding it to a panel. Keep the target-specific requirements and acceptable product ranges documented."],
@@ -31,6 +41,8 @@ export default function Page() {
  <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6">Important: in-silico compatibility is a screening aid. It cannot fully predict amplification balance or guarantee successful multiplex performance.</div>
  {sections.map(([h,p])=><section key={h} className="space-y-3"><h2 className="text-2xl font-bold">{h}</h2><p className="leading-8">{p}</p></section>)}
  <section className="rounded-2xl border border-slate-200 bg-white p-6"><h2 className="text-xl font-bold">Review a candidate primer panel</h2><p className="mt-2 leading-7">Use the BioAIFlow workflow to compare candidate combinations and inspect potential compatibility conflicts, then optimize and validate the panel under the intended laboratory conditions.</p><Link href="/tools/multiplex-pcr" className="mt-4 inline-flex rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white">Open multiplex PCR tool →</Link></section>
+ <section className="rounded-2xl border border-slate-200 bg-white p-6"><h2 className="text-xl font-bold">Multiplex PCR primer design FAQs</h2><div className="mt-4 space-y-5">{faqs.map((faq) => <div key={faq.question}><h3 className="font-semibold">{faq.question}</h3><p className="mt-2 leading-7">{faq.answer}</p></div>)}</div></section>
+ <section className="rounded-2xl border border-slate-200 bg-white p-6"><h2 className="text-xl font-bold">Choose the right primer-design guide</h2><p className="mt-2 leading-7">For individual primer-pair fundamentals, see the <Link className="underline" href="/learn/pcr-primer-design-guide">general PCR primer design guide</Link>. For real-time expression assays, see the <Link className="underline" href="/learn/qpcr-primer-design-guide">qPCR primer design guide</Link>.</p></section>
  <section className="rounded-2xl border border-slate-200 bg-white p-6"><h2 className="text-xl font-bold">Related resources</h2><ul className="mt-3 list-disc space-y-2 ps-6 leading-7"><li><a className="underline" href="https://primer3.org/" target="_blank" rel="noopener noreferrer">Primer3 documentation</a> for primer-design parameters.</li><li><a className="underline" href="https://www.ncbi.nlm.nih.gov/tools/primer-blast/" target="_blank" rel="noopener noreferrer">NCBI Primer-BLAST</a> for independent target-specificity checks.</li><li><Link className="underline" href="/learn/pcr-primer-design-guide">PCR primer design guide</Link> for individual primer-pair criteria.</li></ul></section>
  </article></main>;
 }
