@@ -4,9 +4,9 @@ This repository contains one side of the reciprocal BioAIFlow ↔ GCellTherapy c
 
 ## Activation
 
-Set `NEXT_PUBLIC_CROSS_PROMO_START_AT` in the Vercel project to one shared ISO-8601 UTC timestamp, for example `2026-12-30T09:00:00Z`. Set the exact same value in both Vercel projects and redeploy both sites.
+Set `CROSS_PROMO_START_AT` in the Vercel project to one shared ISO-8601 UTC timestamp, for example `2026-12-30T09:00:00Z`. Set the exact same value in both Vercel projects and redeploy both sites.
 
-The banner is visible only when the current time is at or after that timestamp and before timestamp + 48 hours. It hides itself automatically at expiry; no cron job, database, paid service, or manual removal is needed. If the variable is missing or invalid, the campaign remains disabled.
+The no-cache campaign endpoint evaluates the start time and the 48-hour expiry on the server. The homepage banner polls that endpoint at the campaign start and expiry boundaries, and rechecks when a visitor returns to the tab. After 48 hours the server reports the campaign as inactive and the banner hides automatically. No cron job, database, paid service, or manual removal is needed. If the variable is missing or invalid, the campaign remains disabled.
 
 ## Important
 
