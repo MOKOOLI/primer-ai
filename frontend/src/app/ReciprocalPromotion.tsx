@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-type Lang = "fa" | "en";
+import type { Lang } from "./i18n";
 
 type CampaignStatus = {
   active?: boolean;
