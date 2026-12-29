@@ -378,3 +378,49 @@ test("public order forms expose reciprocal English and Persian hreflang metadata
     assert.match(source, /languages: \{ en: "\/orders", fa: "\/fa\/orders", "x-default": "\/orders" \}/);
   }
 });
+
+
+test("public SEO metadata uses the non-www canonical origin consistently", () => {
+  const files = [
+    "layout.tsx", "primer-metadata.ts", "sitemap.ts",
+    "hubs/page.tsx", "fa/hubs/page.tsx", "hubs/[slug]/page.tsx", "fa/hubs/[slug]/page.tsx",
+    "institutional/page.tsx", "fa/institutional/page.tsx",
+    "methodology/page.tsx", "fa/methodology/page.tsx",
+    "partners/page.tsx", "fa/partners/page.tsx",
+    "portfolio/page.tsx", "fa/portfolio/page.tsx",
+    "scientific-quality/page.tsx", "fa/scientific-quality/page.tsx",
+  ];
+  for (const file of files) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/,
+      "Legacy www origin remains in " + file);
+  }
+  for (const file of ["layout.tsx", "primer-metadata.ts", "sitemap.ts"]) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.match(source, /https:\/\/bioaiflow\.ir/,
+      "Canonical origin fallback is missing from " + file);
+  }
+});
+
+test("institutional, methodology, partnerships, portfolio and quality pages declare reciprocal language alternates", () => {
+  const pairs = [
+    ["institutional/page.tsx", "/institutional", "/fa/institutional"],
+    ["fa/institutional/page.tsx", "/institutional", "/fa/institutional"],
+    ["methodology/page.tsx", "/methodology", "/fa/methodology"],
+    ["fa/methodology/page.tsx", "/methodology", "/fa/methodology"],
+    ["partners/page.tsx", "/partners", "/fa/partners"],
+    ["fa/partners/page.tsx", "/partners", "/fa/partners"],
+    ["portfolio/page.tsx", "/portfolio", "/fa/portfolio"],
+    ["fa/portfolio/page.tsx", "/portfolio", "/fa/portfolio"],
+    ["scientific-quality/page.tsx", "/scientific-quality", "/fa/scientific-quality"],
+    ["fa/scientific-quality/page.tsx", "/scientific-quality", "/fa/scientific-quality"],
+    ["hubs/page.tsx", "/hubs", "/fa/hubs"],
+    ["fa/hubs/page.tsx", "/hubs", "/fa/hubs"],
+  ];
+  for (const [file, english, persian] of pairs) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.ok(source.includes(english), "Missing English alternate in " + file);
+    assert.ok(source.includes(persian), "Missing Persian alternate in " + file);
+    assert.ok(source.includes('"x-default"'), "Missing x-default alternate in " + file);
+  }
+});
