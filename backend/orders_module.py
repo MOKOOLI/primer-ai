@@ -592,7 +592,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             yield current_quote
 
     @router.post("/orders/payment/{token}/request")
-    @limiter.limit("5/minute")
+    @limiter.limit("5/hour")
     async def request_payment(request: Request, token: str):
         merchant = os.getenv("ZARINPAL_MERCHANT_ID", "").strip()
         if not merchant:
@@ -682,27 +682,37 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         if not payment:
             return RedirectResponse("https://www.bioaiflow.ir/pay/result?status=invalid")
         base = os.getenv("APP_BASE_URL", "https://www.bioaiflow.ir").rstrip("/")
+        order_code = payment["order_code"]
 
-        # A verified payment is terminal: late cancellation/failure callbacks must
-        # never downgrade it. Successful gateway verification remains authoritative
-        # and may promote a previously non-paid attempt to paid.
+        # A verified payment is terminal. Replayed or delayed callbacks must not
+        # downgrade it or overwrite the order's paid state.
         if payment["status"] == "paid":
-            return RedirectResponse(f"{base}/pay/result?status=paid&order={payment['order_code']}")
+            ref_id = payment.get("ref_id") or ""
+            return RedirectResponse(f"{base}/pay/result?status=paid&order={order_code}&ref={ref_id}")
 
         if Status != "OK":
-            await database.execute(payments_table.update().where(
-                (payments_table.c.authority == Authority) &
-                (payments_table.c.status != "paid")
-            ).values(status="cancelled"))
-            await database.execute(orders_table.update().where(
-                (orders_table.c.order_code == payment["order_code"]) &
-                (orders_table.c.status != "paid")
-            ).values(status="quoted"))
-            return RedirectResponse(f"{base}/pay/result?status=cancelled&order={payment['order_code']}")
+            cancelled = await database.fetch_one(
+                payments_table.update().where(
+                    (payments_table.c.authority == Authority) &
+                    (payments_table.c.status != "paid")
+                ).values(status="cancelled").returning(payments_table.c.order_code)
+            )
+            if cancelled:
+                await database.execute(orders_table.update().where(
+                    (orders_table.c.order_code == order_code) &
+                    (orders_table.c.status != "paid")
+                ).values(status="quoted"))
+            current = await database.fetch_one(payments_table.select().where(
+                payments_table.c.authority == Authority
+            ))
+            if current and current["status"] == "paid":
+                ref_id = current.get("ref_id") or ""
+                return RedirectResponse(f"{base}/pay/result?status=paid&order={order_code}&ref={ref_id}")
+            return RedirectResponse(f"{base}/pay/result?status=cancelled&order={order_code}")
 
         merchant = os.getenv("ZARINPAL_MERCHANT_ID", "").strip()
         if not merchant:
-            return RedirectResponse(f"{base}/pay/result?status=verify_error&order={payment['order_code']}")
+            return RedirectResponse(f"{base}/pay/result?status=verify_error&order={order_code}")
         sandbox = os.getenv("ZARINPAL_SANDBOX", "false").lower() == "true"
         api_base = ZARINPAL_SANDBOX_API if sandbox else ZARINPAL_API
         try:
@@ -712,28 +722,54 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             response.raise_for_status()
             data = (response.json().get("data") or {})
         except Exception:
-            return RedirectResponse(f"{base}/pay/result?status=verify_error&order={payment['order_code']}")
+            return RedirectResponse(f"{base}/pay/result?status=verify_error&order={order_code}")
+
         code = data.get("code")
         if code in (100, 101):
             ref_id = str(data.get("ref_id") or "")
             if not ref_id:
-                return RedirectResponse(f"{base}/pay/result?status=verify_error&order={payment['order_code']}")
-            await database.execute(payments_table.update().where(
-                payments_table.c.authority == Authority
-            ).values(status="paid", ref_id=ref_id, gateway_code=code, verified_at=_utcnow()))
-            await database.execute(orders_table.update().where(
-                orders_table.c.order_code == payment["order_code"]
-            ).values(status="paid"))
-            return RedirectResponse(f"{base}/pay/result?status=paid&order={payment['order_code']}&ref={ref_id}")
+                return RedirectResponse(f"{base}/pay/result?status=verify_error&order={order_code}")
+            paid = await database.fetch_one(
+                payments_table.update().where(
+                    (payments_table.c.authority == Authority) &
+                    (payments_table.c.status != "paid")
+                ).values(
+                    status="paid", ref_id=ref_id, gateway_code=code, verified_at=_utcnow()
+                ).returning(payments_table.c.order_code)
+            )
+            if paid:
+                await database.execute(orders_table.update().where(
+                    (orders_table.c.order_code == order_code) &
+                    (orders_table.c.status != "paid")
+                ).values(status="paid"))
+            else:
+                current = await database.fetch_one(payments_table.select().where(
+                    payments_table.c.authority == Authority
+                ))
+                if current and current["status"] == "paid":
+                    ref_id = current.get("ref_id") or ref_id
+                else:
+                    return RedirectResponse(f"{base}/pay/result?status=verify_error&order={order_code}")
+            return RedirectResponse(f"{base}/pay/result?status=paid&order={order_code}&ref={ref_id}")
 
-        await database.execute(payments_table.update().where(
-            (payments_table.c.authority == Authority) &
-            (payments_table.c.status != "paid")
-        ).values(status="failed", gateway_code=code))
-        await database.execute(orders_table.update().where(
-            (orders_table.c.order_code == payment["order_code"]) &
-            (orders_table.c.status != "paid")
-        ).values(status="quoted"))
-        return RedirectResponse(f"{base}/pay/result?status=failed&order={payment['order_code']}")
+        failed = await database.fetch_one(
+            payments_table.update().where(
+                (payments_table.c.authority == Authority) &
+                (payments_table.c.status != "paid")
+            ).values(status="failed", gateway_code=code).returning(payments_table.c.order_code)
+        )
+        if failed:
+            await database.execute(orders_table.update().where(
+                (orders_table.c.order_code == order_code) &
+                (orders_table.c.status != "paid")
+            ).values(status="quoted"))
+        else:
+            current = await database.fetch_one(payments_table.select().where(
+                payments_table.c.authority == Authority
+            ))
+            if current and current["status"] == "paid":
+                ref_id = current.get("ref_id") or ""
+                return RedirectResponse(f"{base}/pay/result?status=paid&order={order_code}&ref={ref_id}")
+        return RedirectResponse(f"{base}/pay/result?status=failed&order={order_code}")
 
     return router
