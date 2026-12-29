@@ -38,7 +38,7 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
     empty: "برای جلوگیری از انتشار اطلاعات نادرست، فقط پس از ثبت منبع و بررسی شواهد، پرونده شرکت‌ها در این فهرست نمایش داده می‌شود. نبود نتیجه به معنی نبود شرکت فعال نیست.",
     unavailable: "در حال حاضر اتصال به سرویس دایرکتوری برقرار نشد. لطفاً بعداً دوباره تلاش کنید.",
     evidence: "پرونده و شواهد", website: "وب‌سایت رسمی", verified: "آخرین بررسی",
-    methodology: "روش‌شناسی و سطح اعتبار شواهد", methodologyText: "اطلاعات رسمی، بررسی انسانی، خوداظهاری شرکت و موارد تأییدنشده از هم جدا نگه داشته می‌شوند. تطبیق نام یا حضور در یک کارآزمایی بالینی به‌تنهایی اثبات‌کننده مالکیت، تولیدکنندگی یا رابطه حقوقی نیست.",
+    requestDossier: "درخواست ایجاد پرونده شرکت", methodology: "روش‌شناسی و سطح اعتبار شواهد", methodologyText: "اطلاعات رسمی، بررسی انسانی، خوداظهاری شرکت و موارد تأییدنشده از هم جدا نگه داشته می‌شوند. تطبیق نام یا حضور در یک کارآزمایی بالینی به‌تنهایی اثبات‌کننده مالکیت، تولیدکنندگی یا رابطه حقوقی نیست.",
     noClaim: "داده گزارش نشده", back: "دایرکتوری جهانی",
   } : {
     eyebrow: "PHARMA INTELLIGENCE · GLOBAL DIRECTORY",
@@ -51,7 +51,7 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
     empty: "To avoid misleading listings, a company appears here only after its source records and evidence have been reviewed. No result does not mean that no active companies exist.",
     unavailable: "The directory service could not be reached. Please try again later.",
     evidence: "Dossier & evidence", website: "Official website", verified: "Last reviewed",
-    methodology: "Methodology & evidence status", methodologyText: "Official-source evidence, human review, company-declared information and unverified claims are kept distinct. A name match or clinical-trial appearance alone does not establish ownership, manufacturing status or a legal relationship.",
+    requestDossier: "Request a company dossier", methodology: "Methodology & evidence status", methodologyText: "Official-source evidence, human review, company-declared information and unverified claims are kept distinct. A name match or clinical-trial appearance alone does not establish ownership, manufacturing status or a legal relationship.",
     noClaim: "Not reported", back: "Global directory",
   };
 
@@ -109,7 +109,7 @@ export default async function CompanyDirectoryPage({ lang = "en", forcedCountry,
               <p className="mt-3 text-xs text-slate-500">{[company.city, company.region, countryNames[company.country_code || ""] || company.country_code].filter(Boolean).join(" · ") || labels.noClaim}</p>
               <div className="mt-5 flex flex-wrap gap-3 text-sm font-semibold"><Link href={`${listUrl}/${company.slug}`} className="text-teal-800 underline underline-offset-4">{labels.evidence}</Link>{company.website_url && <a href={company.website_url} target="_blank" rel="noopener noreferrer" className="text-slate-600 underline underline-offset-4">{labels.website}</a>}</div>
             </article>)}
-          </div> : <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center"><h2 className="text-lg font-bold text-[#102b3b]">{labels.emptyTitle}</h2><p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-slate-600">{labels.empty}</p></section>}
+          </div> : <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center"><h2 className="text-lg font-bold text-[#102b3b]">{labels.emptyTitle}</h2><p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-slate-600">{labels.empty}</p><Link href={fa ? "/fa/orders?sector=pharma" : "/orders?sector=pharma"} className="mt-6 inline-flex rounded-xl bg-[#087f78] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#066a64]">{labels.requestDossier}</Link></section>}
           {query.pages > 1 && <nav aria-label={fa ? "صفحه‌بندی دایرکتوری" : "Directory pagination"} className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
             {query.page > 1 ? <Link rel="prev" href={pageHref(query.page - 1)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:border-teal-600 hover:text-teal-800">{fa ? "صفحه قبل" : "Previous"}</Link> : <span aria-disabled="true" className="rounded-xl border border-slate-200 px-4 py-2 text-sm text-slate-400">{fa ? "صفحه قبل" : "Previous"}</span>}
             <span aria-current="page" className="text-sm font-bold text-slate-700">{fa ? `صفحه ${query.page} از ${query.pages}` : `Page ${query.page} of ${query.pages}`}</span>
