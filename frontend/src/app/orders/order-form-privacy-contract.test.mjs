@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { waitForApiReady } from "./api-readiness.mjs";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const englishForm = readFileSync(resolve(app, "orders/EnglishOrdersPage.tsx"), "utf8");
@@ -63,4 +64,53 @@ test("English and Persian order catalogues expose the same ten service groups an
   assert.equal(groupIds(englishForm, "id").length, 10);
   assert.equal(countItems(englishForm, "services"), 101);
   assert.equal(countItems(persianForm, "items"), 101);
+});
+
+
+test("order readiness probe retries a sleeping API and accepts only database-ready responses", async () => {
+  let calls = 0;
+  let sleeps = 0;
+  const ready = await waitForApiReady("https://api.example/", {
+    attempts: 3,
+    timeoutMs: 1000,
+    delayMs: 0,
+    sleep: async () => { sleeps += 1; },
+    fetchImpl: async (url, options) => {
+      calls += 1;
+      assert.equal(url, "https://api.example/health");
+      assert.equal(options.method, "GET");
+      if (calls === 1) return { ok: false, status: 503, json: async () => ({ status: "starting" }) };
+      return { ok: true, status: 200, json: async () => ({ ok: true, status: "ready", database: "connected" }) };
+    },
+  });
+  assert.equal(ready, true);
+  assert.equal(calls, 2);
+  assert.equal(sleeps, 1);
+});
+
+test("order readiness probe fails closed after bounded retries", async () => {
+  let calls = 0;
+  const ready = await waitForApiReady("https://api.example", {
+    attempts: 3,
+    timeoutMs: 1000,
+    delayMs: 0,
+    sleep: async () => {},
+    fetchImpl: async () => {
+      calls += 1;
+      return { ok: false, status: 503, json: async () => ({ detail: "not ready" }) };
+    },
+  });
+  assert.equal(ready, false);
+  assert.equal(calls, 3);
+});
+
+test("both order forms verify API readiness before their single non-idempotent order POST", () => {
+  const persian = readFileSync(resolve(app, "orders/page.tsx"), "utf8");
+  const english = readFileSync(resolve(app, "orders/EnglishOrdersPage.tsx"), "utf8");
+  for (const [locale, source] of [["Persian", persian], ["English", english]]) {
+    const readiness = source.indexOf("await waitForApiReady(API)");
+    const orderPost = source.search(/fetch\(API\s*\+\s*["']\/orders["']/);
+    assert.ok(readiness >= 0, locale + " form is missing the readiness probe");
+    assert.ok(orderPost > readiness, locale + " form must probe readiness before POST /orders");
+  }
 });

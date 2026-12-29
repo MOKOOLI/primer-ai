@@ -4,6 +4,7 @@ import { FormEvent, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import { waitForApiReady } from "./api-readiness.mjs";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 const EnglishOrdersPage = dynamic(() => import("./EnglishOrdersPage"), {
@@ -183,6 +184,8 @@ export default function ResearchOrdersPage() {
     if(!form.consent){setResult({error:"تأیید اطلاعیه محرمانگی برای ثبت درخواست الزامی است."});return;}
     setLoading(true);
     try{
+      const apiReady = await waitForApiReady(API);
+      if (!apiReady) throw new Error("در حال حاضر سرور ثبت سفارش آماده پاسخ‌گویی نیست. احتمالاً سرویس در حال بیدارشدن است؛ ۳۰ تا ۶۰ ثانیه صبر کنید و دوباره تلاش کنید. اطلاعات فرم حفظ شده است.");
       const response=await fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,additional_notes:(isPharmaRequest?[`اطلاعات تکمیلی درخواست سازمانی:`,`واحد درخواست‌کننده: ${pharmaDetails.department||"اعلام نشده"}`,`سمت متقاضی: ${pharmaDetails.requester_role||"اعلام نشده"}`,`وضعیت NDA: ${pharmaDetails.nda_status}`,`روش خرید/تأمین: ${pharmaDetails.procurement_mode}`,`طبقه‌بندی اطلاعات: ${pharmaDetails.data_classification}`,(form.additional_notes||"").slice(0,1800)].filter(Boolean).join("\n"):form.additional_notes).slice(0,3000),service_groups:selectedGroups,services,deliverables:selectedDeliverables})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok){
