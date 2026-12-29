@@ -10,7 +10,7 @@ const description = "Explore BioAIFlow's specialist hubs for bioinformatics, mol
 export const metadata: Metadata = {
   title,
   description,
-  alternates: { canonical: "/hubs" },
+  alternates: { canonical: "/hubs", languages: { en: "/hubs", fa: "/fa/hubs", "x-default": "/hubs" } },
   openGraph: { type: "website", url: `${SITE_URL}/hubs`, title, description, siteName: "BioAIFlow" },
 };
 
