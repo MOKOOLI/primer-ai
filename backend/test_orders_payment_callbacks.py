@@ -30,6 +30,11 @@ class FakeDatabase:
         self.statements = []
 
     async def fetch_one(self, query):
+        # The callback now claims payment state with UPDATE ... RETURNING.
+        # Record those writes here as well as the order updates sent to execute().
+        if getattr(query, "is_update", False):
+            self.statements.append(query)
+            return self.payment if self.payment.get("status") != "paid" else None
         return self.payment
 
     async def execute(self, statement):
