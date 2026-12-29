@@ -6,8 +6,8 @@ import { scientificToolRoutes, routeValidationStateLabels } from "../../scientif
 export const metadata: Metadata = {
   title: "مرکز کیفیت علمی | BioAIFlow",
   description: "وضعیت آزمون‌های نرم‌افزاری، منشأ داده، محدودیت‌های علمی و شواهد اعتبارسنجی گردش‌کارهای محاسباتی.",
-  alternates: { canonical: "/fa/scientific-quality" },
-  openGraph: { type: "website", url: "https://www.bioaiflow.ir/fa/scientific-quality", title: "مرکز کیفیت علمی | BioAIFlow", description: "شواهد اعتبارسنجی، محدودیت‌ها و تکرارپذیری ابزارهای پژوهشی." },
+  alternates: { canonical: "/scientific-quality", languages: { en: "/scientific-quality", fa: "/fa/scientific-quality", "x-default": "/scientific-quality" } },
+  openGraph: { type: "website", url: "https://bioaiflow.ir/fa/scientific-quality", title: "مرکز کیفیت علمی | BioAIFlow", description: "شواهد اعتبارسنجی، محدودیت‌ها و تکرارپذیری ابزارهای پژوهشی." },
 };
 
 export default function PersianScientificQualityPage() {
