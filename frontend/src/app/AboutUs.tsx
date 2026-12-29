@@ -16,7 +16,7 @@ export default function AboutUs({ lang = "en" }: Props) {
             {fa ? "درباره ما" : "About us"}
           </span>
           <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#101a30] md:text-4xl">
-            {fa ? "داستان BioAIFlow" : "The BioAIFlow story"}
+            {fa ? "هوشمندی پژوهش دارویی در BioAIFlow" : "Pharmaceutical research intelligence at BioAIFlow"}
           </h1>
         </div>
 
@@ -37,6 +37,9 @@ export default function AboutUs({ lang = "en" }: Props) {
                 <p>
                   هدف ما فراهم‌کردن محیطی یکپارچه، شفاف و قابل‌ردیابی برای پژوهشگران و تیم‌های تحقیق‌وتوسعه دارویی است؛ محیطی که شواهد، محدودیت‌ها و منابع هر تحلیل را تا حد امکان روشن نگه دارد.
                 </p>
+                <p>
+                  پژوهشگران می‌توانند از یک هدف مولکولی، ترکیب، مسیر زیستی، بیماری یا پرسش پژوهشی آغاز کنند؛ شواهد عمومی مرتبط را بررسی کنند و یافته‌ها را تا منابع اصلی دنبال کنند. پرونده‌های پژوهشی و گردش‌کارهای سازمانی نیز به تیم‌ها کمک می‌کنند پرسش‌ها، شواهد و بازبینی‌ها را در کنار هم نگه دارند.
+                </p>
                 <p className="font-semibold text-[#101a30]">
                   BioAIFlow — هوشمندی پژوهش دارویی و ابزارهای علمی قابل ردیابی.
                 </p>
@@ -55,6 +58,9 @@ export default function AboutUs({ lang = "en" }: Props) {
                 <p>
                   Our goal is to provide researchers and pharmaceutical R&D teams with an integrated, transparent and traceable environment in which evidence, limitations and source material are made clear wherever possible.
                 </p>
+                <p>
+                  Researchers can begin with a target, compound, pathway, disease or research question; explore linked public records; and trace findings to their original sources. Research dossiers and organization workflows help teams keep questions, evidence and reviews together.
+                </p>
                 <p className="font-semibold text-[#101a30]">
                   BioAIFlow — pharmaceutical research intelligence and traceable scientific tools.
                 </p>
@@ -62,6 +68,15 @@ export default function AboutUs({ lang = "en" }: Props) {
             )}
           </div>
         </article>
+
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link href={fa ? "/fa/hubs/pharma" : "/hubs/pharma"} className="inline-block rounded-xl bg-[#0f766e] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#115e59]">
+            {fa ? "ورود به هاب هوشمندی دارویی" : "Explore Pharma Intelligence"}
+          </Link>
+          <Link href={fa ? "/fa/orders" : "/orders"} className="inline-block rounded-xl border border-[#16233f] px-6 py-3 text-sm font-semibold text-[#16233f] transition hover:bg-slate-100">
+            {fa ? "ثبت درخواست پژوهشی" : "Submit a research brief"}
+          </Link>
+        </div>
 
         {/* Back link */}
         <div className="text-center">
