@@ -351,3 +351,12 @@ test("Pharma hub uses pharmaceutical research-intelligence positioning in both l
   assert.match(english, /Request a pharmaceutical research project/);
   assert.match(translations, /درخواست پروژه پژوهش دارویی/);
 });
+
+ 
+test("Persian Pharma hub imports the shared locale translator for its partnership CTA", () => {
+  const persian = readFileSync(resolve(app, "fa/hubs/[slug]/page.tsx"), "utf8");
+  const translations = readFileSync(resolve(app, "hubs/HubText.tsx"), "utf8");
+  assert.match(persian, /import \{ HubText \} from "\.\.\/\.\.\/\.\.\/hubs\/HubText"/);
+  assert.match(persian, /Request a pharmaceutical research project/);
+  assert.match(translations, /درخواست پروژه پژوهش دارویی/);
+});
