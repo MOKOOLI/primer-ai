@@ -152,9 +152,9 @@ test("orders route renders a real English form outside the Persian namespace", (
 
 test("order confirmation preserves the Persian tracking route", () => {
   const route = readFileSync(resolve(app, "orders/page.tsx"), "utf8");
-  assert.match(route, /\$\{isPersianRoute\?"\/fa":""\}\/orders\/track\?token=/);
+  assert.match(route, /\$\{isPersianRoute\?"\/fa":""\}\/orders\/track#token=/);
   const english = readFileSync(resolve(app, "orders/EnglishOrdersPage.tsx"), "utf8");
-  assert.match(english, /\/orders\/track\?token=/);
+  assert.match(english, /\/orders\/track#token=/);
   assert.doesNotMatch(english, /\/fa\/orders\/track/);
 });
 
