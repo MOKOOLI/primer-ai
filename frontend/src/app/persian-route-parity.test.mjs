@@ -369,3 +369,14 @@ test("hub content locale follows the route and does not override it from localSt
   assert.doesNotMatch(source, /localStorage\.getItem\("lang"\)/);
   assert.doesNotMatch(source, /bioaiflow:language-change/);
 });
+
+
+test("conventional PCR and qPCR guides have distinct search intent and reciprocal navigation", () => {
+  const pcr = readFileSync(resolve(app, "learn/pcr-primer-design-guide/page.tsx"), "utf8");
+  const qpcr = readFileSync(resolve(app, "learn/qpcr-primer-design-guide/page.tsx"), "utf8");
+  assert.match(pcr, /Conventional PCR Primer Design: Tm, GC%/);
+  assert.match(pcr, /Conventional PCR primer design: a practical guide/);
+  assert.match(pcr, /Keep endpoint PCR and qPCR assay design distinct/);
+  assert.match(pcr, /qPCR-specific primer design and validation guide/);
+  assert.match(qpcr, /Conventional PCR primer design fundamentals/);
+});
