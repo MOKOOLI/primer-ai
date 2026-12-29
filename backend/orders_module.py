@@ -302,6 +302,16 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
                 raise ValueError("Invalid budget range.")
             return value
 
+    class TrackingLookup(BaseModel):
+        token: str = Field(min_length=20, max_length=256)
+
+        @validator("token")
+        def valid_token(cls, value):
+            value = value.strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{20,256}", value):
+                raise ValueError("Invalid tracking token.")
+            return value
+
     class StatusUpdate(BaseModel):
         status: str
 
@@ -384,8 +394,7 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
                 "notification_status": notification_status,
                 "message": "Your request has been recorded. No payment has been taken."}
 
-    @router.get("/orders/track/{token}")
-    async def track_order(token: str):
+    async def _track_order_for_token(token: str):
         token_hash = _hash_token(token)
         access = await database.fetch_one(tracking_tokens_table.select().where(
             tracking_tokens_table.c.token_hash == token_hash
@@ -422,6 +431,18 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             "paid": bool(paid),
             "tracking_expires_at": expires.isoformat(),
         }
+
+    # Legacy links remain supported while newly issued links use POST bodies.
+    @router.get("/orders/track/{token}")
+    @limiter.limit("30/minute")
+    async def track_order(request: Request, token: str):
+        return await _track_order_for_token(token)
+
+    # Bearer tokens are sent in the body, never in a URL path or query string.
+    @router.post("/orders/track")
+    @limiter.limit("30/minute")
+    async def track_order_post(request: Request, payload: TrackingLookup):
+        return await _track_order_for_token(payload.token)
 
     @router.get("/admin/orders")
     async def admin_list_orders(status: Optional[str] = None, discipline: Optional[str] = None,
