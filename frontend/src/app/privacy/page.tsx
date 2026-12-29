@@ -32,7 +32,7 @@ export default function PrivacyPage() {
         <li>BLAST job records and results are scheduled for deletion after 7 days; if the service is stopped, cleanup runs when it next starts. qPCR inputs and results are returned for the active request and are not persisted in the app database by the analysis endpoint.</li>
         <li>Provider-consent audit records are kept for 12 months. Signed-in users can include their recorded consent events in the data export; records tied to an account are removed when that account is deleted.</li>
         <li>Use Account Security & Recovery to request a JSON export or delete the account. Do not opt in to an external service when you do not want the corresponding data sent.</li>
-        <li>Email verification/password recovery need SMTP configuration. Without it, new accounts are not required to verify email and email recovery cannot be delivered.</li>
+        <li>Email verification and password-recovery messages are sent only when a complete transactional sender is configured: Resend with a verified RESEND_FROM identity, or SMTP. Without a configured sender, email delivery is disabled, new accounts are not required to verify email, and email-based recovery cannot be delivered.</li>
       </ul>
       <p className="text-sm text-slate-500">This page describes the application behavior implemented in this code. Hosting, email-provider, and third-party provider policies may add separate data handling.</p>
     </main>
