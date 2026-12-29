@@ -215,7 +215,7 @@ export default function ResearchOrdersPage() {
         }
         throw new Error(message);
       }
-      setResult({code:data.order_code||"ثبت شد",trackUrl:typeof data.tracking_token==="string"?`${isPersianRoute?"/fa":""}/orders/track?token=${encodeURIComponent(data.tracking_token)}`:undefined});
+      setResult({code:data.order_code||"ثبت شد",trackUrl:typeof data.tracking_token==="string"?`${isPersianRoute?"/fa":""}/orders/track#token=${encodeURIComponent(data.tracking_token)}`:undefined});
       setForm(initialForm);setPharmaDetails(initialPharmaDetails);setSelectedGroups([]);setServices([]);setSelectedDeliverables([]);
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){setResult({error:isPersianRoute ? (err instanceof Error && /^(تعداد درخواست‌ها|در حال حاضر سرور|برخی اطلاعات درخواست|ثبت درخواست ناموفق)/.test(err.message) ? err.message : "ارتباط با سرور برقرار نشد. لطفاً اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.") : (err instanceof Error ? err.message : "Could not connect to the server.")});}
