@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const hub = getHub(slug);
   if (!hub) return { title: "Research Hub | BioAIFlow", robots: { index: false, follow: false } };
   const isPharma = hub.slug === "pharma";
-  const title = isPharma ? "Pharma Intelligence & AI Drug Discovery | BioAIFlow" : `${hub.title} | BioAIFlow`;
+  const title = isPharma ? "Pharmaceutical Research Intelligence & AI Drug Discovery | BioAIFlow" : `${hub.title} | BioAIFlow`;
   const description = isPharma
     ? "Explore pharmaceutical R&D intelligence through public evidence on drug targets, compounds, pathways, literature and clinical studies, with connected team research workflows."
     : hub.summary;
@@ -88,8 +88,8 @@ export default async function HubDetailPage({ params }: { params: Promise<{ slug
           </div>
         </header>
         {hub.slug === "pharma" && <section className="flex flex-col gap-4 rounded-3xl border border-teal-200 bg-[#eaf7f4] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <div><p className="text-xs font-black tracking-[.16em] text-teal-800">PHARMACEUTICAL PARTNERSHIPS</p><h2 className="mt-2 text-xl font-black text-[#102b3b]">نیاز تخصصی شرکت دارویی خود را به پروژه تبدیل کنید</h2><p className="mt-2 max-w-2xl text-sm leading-7 text-slate-600">شرح مسئله، واحد سازمانی، خدمات موردنیاز و خروجی مورد انتظار را ثبت کنید. پس از بررسی امکان اجرا، پیشنهاد فنی و برآورد زمان و هزینه ارائه می‌شود.</p></div>
-          <div className="flex shrink-0 flex-wrap gap-2"><Link href="/orders?sector=pharma" className="inline-flex items-center justify-center rounded-xl bg-teal-800 px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-900">ثبت درخواست سازمانی <span className="mr-2">←</span></Link><Link href="/pharma/workspace" className="inline-flex items-center justify-center rounded-xl border border-teal-800/20 bg-white px-5 py-3 text-sm font-bold text-teal-900 transition hover:bg-teal-50">فضای کاری شرکت</Link><Link href="/?tool=pharma" className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50">ابزارهای پژوهشی</Link></div>
+          <div><p className="text-xs font-black tracking-[.16em] text-teal-800">PHARMACEUTICAL PARTNERSHIPS</p><h2 className="mt-2 text-xl font-black text-[#102b3b]"><HubText value="Turn your pharmaceutical research need into a scoped project" /></h2><p className="mt-2 max-w-2xl text-sm leading-7 text-slate-600"><HubText value="Describe the research question, organizational unit, requested support and expected deliverables. After feasibility review, BioAIFlow will provide a scoped technical and cost proposal." /></p></div>
+          <div className="flex shrink-0 flex-wrap gap-2"><Link href="/orders?sector=pharma" className="inline-flex items-center justify-center rounded-xl bg-teal-800 px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-900"><HubText value="Request a pharmaceutical research project" /> <span className="mr-2">←</span></Link><Link href="/pharma/workspace" className="inline-flex items-center justify-center rounded-xl border border-teal-800/20 bg-white px-5 py-3 text-sm font-bold text-teal-900 transition hover:bg-teal-50"><HubText value="Open company workspace" /></Link><Link href="/?tool=pharma" className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"><HubText value="Explore research tools" /></Link></div>
         </section>}
         {hub.slug === "research-development-validation" && <section aria-labelledby="research-pathway-title" className="space-y-6">
           <div className="max-w-3xl">
