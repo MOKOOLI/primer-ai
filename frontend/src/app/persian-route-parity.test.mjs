@@ -389,3 +389,38 @@ test("conventional PCR and qPCR guides have distinct search intent and reciproca
   assert.match(pcr, /qPCR-specific primer design and validation guide/);
   assert.match(qpcr, /Conventional PCR primer design fundamentals/);
 });
+
+
+test("English and Persian research-order forms preserve the same API field contract and privacy safeguards", () => {
+  const persian = readFileSync(resolve(app, "orders/page.tsx"), "utf8");
+  const english = readFileSync(resolve(app, "orders/EnglishOrdersPage.tsx"), "utf8");
+  const sharedFields = [
+    "full_name", "email", "phone", "institution", "project_title", "discipline",
+    "project_summary", "data_type", "sample_size", "methods_software", "deadline",
+    "budget_range", "target_journal", "file_link", "additional_notes", "consent", "website",
+  ];
+  for (const field of sharedFields) {
+    assert.match(persian, new RegExp("\\b" + field + "\\s*:"),
+      "Persian form is missing shared field " + field);
+    assert.match(english, new RegExp("\\b" + field + "\\s*:"),
+      "English form is missing shared field " + field);
+  }
+  for (const source of [persian, english]) {
+    assert.match(source, /fetch\(API\s*\+\s*"\/orders"/);
+    assert.match(source, /service_groups:/);
+    assert.match(source, /services:/);
+    assert.match(source, /deliverables:/);
+    assert.match(source, /form\.consent/);
+    assert.match(source, /form\.website/);
+  }
+  assert.match(persian, /nda_status/);
+  assert.match(persian, /data_classification/);
+  assert.match(persian, /procurement_mode/);
+  assert.match(english, /ndaStatus/);
+  assert.match(english, /dataClassification/);
+  assert.match(english, /procurementMode/);
+  assert.match(persian, /\$\{isPersianRoute\?"\/fa":""\}\/orders\/track#token=/);
+  assert.match(english, /\/orders\/track#token=/);
+  assert.match(persian, /maxLength=\{3000\}|\.slice\(0,3000\)/);
+  assert.match(english, /additional_notes: organizationNotes\.slice\(0, 3000\)/);
+});
