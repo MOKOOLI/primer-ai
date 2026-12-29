@@ -8,7 +8,7 @@ import { HubText } from "../HubText";
 
 import { getHub, hubs } from "../hub-data";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const pharmaFaqs = [
   { question: "What is the BioAIFlow Pharma Intelligence Hub?", answer: "It is a research workspace for exploring public pharmaceutical R&D evidence, including molecular targets, pathways, compounds, literature and clinical-study records. It connects those sources with research dossiers and organization workflows." },
   { question: "What can researchers explore in the Pharma Intelligence Hub?", answer: "Researchers can explore linked public information about targets, diseases, pathways, proteins, compounds, bioactivity, publications and clinical studies through the Pharma Research Data Bank. Coverage depends on the source and record available." },
