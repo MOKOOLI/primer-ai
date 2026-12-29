@@ -21,7 +21,7 @@ export const hubs: Hub[] = [
     imageAlt: "AI-assisted drug discovery molecular structure display",
     imageSource: "https://www.ipox.com/ipo-calendar/insilico-medicine",
     slug: "pharma",
-    title: "Pharma Intelligence Hub",
+    title: "Pharmaceutical Research Intelligence Hub",
     eyebrow: "DRUG R&D & EVIDENCE",
     summary: "Connect public target, pathway, compound, protein, literature and clinical-study evidence for pharmaceutical research.",
     audience: "Pharmaceutical R&D, translational research and drug-discovery teams",

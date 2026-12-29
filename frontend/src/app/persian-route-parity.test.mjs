@@ -337,3 +337,17 @@ test("empty pharmaceutical company directory offers a localized dossier request 
   assert.match(directory, /\/fa\/orders\?sector=pharma/);
   assert.match(directory, /\/orders\?sector=pharma/);
 });
+
+ 
+test("Pharma hub uses pharmaceutical research-intelligence positioning in both locales", () => {
+  const data = readFileSync(resolve(app, "hubs/hub-data.ts"), "utf8");
+  const translations = readFileSync(resolve(app, "hubs/HubText.tsx"), "utf8");
+  const english = readFileSync(resolve(app, "hubs/[slug]/page.tsx"), "utf8");
+  const persian = readFileSync(resolve(app, "fa/hubs/[slug]/page.tsx"), "utf8");
+  assert.match(data, /Pharmaceutical Research Intelligence Hub/);
+  assert.match(translations, /هاب هوشمندی پژوهش دارویی/);
+  assert.match(english, /Pharmaceutical Research Intelligence & AI Drug Discovery/);
+  assert.match(persian, /هوشمندی پژوهش دارویی و کشف دارو با هوش مصنوعی/);
+  assert.match(english, /Request a pharmaceutical research project/);
+  assert.match(translations, /درخواست پروژه پژوهش دارویی/);
+});
