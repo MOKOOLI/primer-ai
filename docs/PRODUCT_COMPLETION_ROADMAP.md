@@ -4,7 +4,7 @@ This roadmap tracks the work required to move BioAIFlow from a published researc
 
 **Rule:** a repository implementation, passing unit tests, or a successful frontend deployment is not proof that a feature is operational. A capability is marked production-ready only after its deployed service, real data path, security controls, failure handling and user-facing behavior have been verified.
 
-## Current baseline (reviewed 2026-12-14)
+## Current baseline (reviewed 2026-12-29)
 
 - The Next.js frontend and FastAPI backend are deployed separately (Vercel and Render).
 - The vertical research workspace navigation is deployed on the production BioAIFlow domain.
@@ -13,6 +13,19 @@ This roadmap tracks the work required to move BioAIFlow from a published researc
 - RNA-seq repository code includes a paired-end Nextflow workflow, manifest validation, authenticated job metadata, upload verification, storage abstractions and a worker coordinator contract.
 - RNA-seq is **not** a production execution service: a concrete isolated sandbox runner, private output publisher, configured object-storage bucket, deployed worker/queue, quota/retention policy, PostgreSQL concurrency validation and real end-to-end execution are still required.
 - The current CI covers a broad backend unit-test suite and frontend build/type checks. PostgreSQL integration, real provider contract checks and deployed end-to-end tests remain release gates.
+
+
+## Operational snapshot (reviewed 2026-12-29)
+
+- **Production frontend:** latest verified READY deployment is commit `d2d4bad`. Mainline has advanced to `37a89e4`; the newer changes are not yet confirmed on the public domain. Vercel deployment checks have returned a daily build-rate limit, and direct page retrieval has returned a Vercel 429 security checkpoint. Do not equate a green GitHub CI run with a deployed release.
+- **Production backend:** Render's live service was last verified on commit `2dca25d`, including atomic authentication-token consumption, idempotent payment callbacks and POST-body order tracking tokens.
+- **Bilingual experience:** English LTR and Persian RTL research-order forms are implemented against the same `POST /orders` API contract. The catalogue currently contains 10 service groups and 101 service choices. Existing tests cover consent, pharma procurement/data classification, privacy notification boundaries and tracking-token URL fragments. Stable machine-readable service identifiers across translated labels and authenticated Preview review remain open.
+- **Locale SEO:** route-based document language/direction, hub locale selection and order-page hreflang are in main. Additional canonical-origin, privacy, institutional and research-page hreflang work is in PR review and must pass CI before merge.
+- **Scientific validation:** the quality center contains a tool workflow register and a 38-route evidence/access register, with tests for stable identities, classifications, fixture plans and external-source limitations. Independent numerical reference expansion and deployed tool-level verification remain incomplete.
+- **RNA-seq:** still not a production self-service execution service. No isolated worker, private output publisher, production queue or end-to-end paired-end acceptance run has been verified.
+- **Email and payment:** outbound email transport is not configured. Zarinpal merchant credentials are not present, and payment collection remains disabled. Do not activate real payments until provider approval, credentials and explicit owner authorization are available.
+- **Backups:** no automatic Neon snapshot schedule was observed; only a manual snapshot was visible in the reviewed project. Restore rehearsal and a verified recovery-point objective remain release gates. Do not enable a paid backup tier without approval.
+- **Analytics:** no GA4 property is currently connected to the reviewed SEO workflow. Do not create a property or add tracking without owner authorization and a privacy/consent review.
 
 ## Workstream 1 — Scientific quality and validation center
 
