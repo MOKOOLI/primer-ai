@@ -27,7 +27,7 @@ const vazirmatn = Vazirmatn({
 });
 
 // Canonical production origin. Override with NEXT_PUBLIC_SITE_URL if the domain changes.
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
 
 const base = primerMetadata;
 
@@ -63,7 +63,6 @@ const jsonLd = {
       description:
         "An AI-powered pharmaceutical platform connecting drug R&D, pharmaceutical intelligence, digital operations, research education and industry collaboration.",
       sameAs: [
-        "https://github.com/MOKOOLI/primer-ai",
         "https://t.me/Bioaiflow",
       ],
     },
@@ -95,13 +94,6 @@ const jsonLd = {
       description:
         "An AI-powered platform for pharmaceutical R&D intelligence, digital transformation, research workflows, operations and collaboration.",
       publisher: { "@id": `${SITE_URL}/#organization` },
-    },
-    {
-      "@type": "SoftwareSourceCode",
-      "@id": `${SITE_URL}/#source-code`,
-      name: "BioAIFlow public source repository",
-      codeRepository: "https://github.com/MOKOOLI/primer-ai",
-      isPartOf: { "@id": `${SITE_URL}/#software` },
     },
   ],
 };
