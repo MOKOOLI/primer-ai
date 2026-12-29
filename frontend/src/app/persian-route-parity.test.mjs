@@ -360,3 +360,12 @@ test("Persian Pharma hub imports the shared locale translator for its partnershi
   assert.match(persian, /Request a pharmaceutical research project/);
   assert.match(translations, /درخواست پروژه پژوهش دارویی/);
 });
+
+
+test("hub content locale follows the route and does not override it from localStorage", () => {
+  const source = readFileSync(resolve(app, "hubs/HubText.tsx"), "utf8");
+  assert.match(source, /import \{ usePathname \} from "next\/navigation"/);
+  assert.match(source, /pathname\.startsWith\("\/fa\/"\)/);
+  assert.doesNotMatch(source, /localStorage\.getItem\("lang"\)/);
+  assert.doesNotMatch(source, /bioaiflow:language-change/);
+});
