@@ -1,8 +1,10 @@
 """Validation for organization-backed pharmaceutical company watchlist entries."""
 import unittest
+import sqlalchemy
 from pydantic import ValidationError
 
 from pharma_schemas import LibraryItemCreate
+from pharma_routes_org import _build_library_list_query
 
 
 class CompanyWatchlistSchemaTests(unittest.TestCase):
@@ -29,6 +31,36 @@ class CompanyWatchlistSchemaTests(unittest.TestCase):
                 url="https://example.org",
                 provider="test",
             )
+
+    def test_library_kind_filter_is_scoped_and_ordered(self):
+        metadata = sqlalchemy.MetaData()
+        library = sqlalchemy.Table(
+            "library",
+            metadata,
+            sqlalchemy.Column("organization_id", sqlalchemy.String),
+            sqlalchemy.Column("kind", sqlalchemy.String),
+            sqlalchemy.Column("created_at", sqlalchemy.DateTime),
+        )
+        query = _build_library_list_query(library, "org-1", "company_watchlist_scan")
+        sql = str(query.compile(compile_kwargs={"literal_binds": True}))
+        self.assertIn("organization_id = 'org-1'", sql)
+        self.assertIn("kind = 'company_watchlist_scan'", sql)
+        self.assertIn("ORDER BY library.created_at DESC", sql)
+        self.assertIn("LIMIT 500", sql)
+
+    def test_library_kind_filter_is_optional(self):
+        metadata = sqlalchemy.MetaData()
+        library = sqlalchemy.Table(
+            "library",
+            metadata,
+            sqlalchemy.Column("organization_id", sqlalchemy.String),
+            sqlalchemy.Column("kind", sqlalchemy.String),
+            sqlalchemy.Column("created_at", sqlalchemy.DateTime),
+        )
+        query = _build_library_list_query(library, "org-1")
+        sql = str(query.compile(compile_kwargs={"literal_binds": True}))
+        self.assertIn("organization_id = 'org-1'", sql)
+        self.assertNotIn("kind =", sql)
 
     def test_company_watchlist_scan_snapshot_preserves_unknown_source_counts(self):
         item = LibraryItemCreate(
