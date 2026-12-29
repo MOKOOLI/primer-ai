@@ -328,3 +328,12 @@ test("About pages position BioAIFlow around pharmaceutical research and expose c
   assert.match(englishRoute, /Pharmaceutical Research Intelligence/);
   assert.match(persianRoute, /هوشمندی پژوهش دارویی/);
 });
+
+ 
+test("empty pharmaceutical company directory offers a localized dossier request path", () => {
+  const directory = readFileSync(resolve(app, "companies/CompanyDirectoryPage.tsx"), "utf8");
+  assert.match(directory, /Request a company dossier/);
+  assert.match(directory, /درخواست ایجاد پرونده شرکت/);
+  assert.match(directory, /\/fa\/orders\?sector=pharma/);
+  assert.match(directory, /\/orders\?sector=pharma/);
+});
