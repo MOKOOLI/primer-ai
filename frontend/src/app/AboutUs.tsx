@@ -70,7 +70,7 @@ export default function AboutUs({ lang = "en" }: Props) {
         </article>
 
         <div className="flex flex-wrap justify-center gap-3">
-          <Link href={fa ? "/fa/hubs/pharma" : "/hubs/pharma"} className="inline-block rounded-xl bg-[#0f766e] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#115e59]">
+          <Link href="/hubs/pharma" className="inline-block rounded-xl bg-[#0f766e] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#115e59]">
             {fa ? "ورود به هاب هوشمندی دارویی" : "Explore Pharma Intelligence"}
           </Link>
           <Link href={fa ? "/fa/orders" : "/orders"} className="inline-block rounded-xl border border-[#16233f] px-6 py-3 text-sm font-semibold text-[#16233f] transition hover:bg-slate-100">
