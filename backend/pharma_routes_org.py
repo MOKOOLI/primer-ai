@@ -20,6 +20,13 @@ from pharma_runtime import MANAGERS, WRITERS
 from pharma_schemas import LibraryItemCreate, MemberAdd, OrganizationCreate, ProjectCreate
 
 
+def _build_library_list_query(library, organization_id: str, kind: str | None = None):
+    query = sqlalchemy.select(library).where(library.c.organization_id == organization_id)
+    if kind:
+        query = query.where(library.c.kind == kind)
+    return query.order_by(library.c.created_at.desc()).limit(500)
+
+
 def register_org_routes(
     router: APIRouter,
     *,
@@ -171,10 +178,8 @@ def register_org_routes(
         organization_id: str, kind: str | None = None, user=Depends(get_current_user)
     ):
         role = await require(organization_id, user)
-        query = sqlalchemy.select(library).where(library.c.organization_id == organization_id)
-        if kind:
-            query = query.where(library.c.kind == kind)
-        rows = await database.fetch_all(query.order_by(library.c.created_at.desc()).limit(500))
+        query = _build_library_list_query(library, organization_id, kind)
+        rows = await database.fetch_all(query)
         return {"items": [library_item_out(row, user, role) for row in rows]}
 
     @router.post("/organizations/{organization_id}/library", status_code=201)
