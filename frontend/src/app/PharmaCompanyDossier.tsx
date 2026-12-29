@@ -30,6 +30,7 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
   const [watchlistError, setWatchlistError] = useState("");
   const [scanBusy, setScanBusy] = useState(false);
   const [scanResults, setScanResults] = useState<any[]>([]);
+  const [scanHistory, setScanHistory] = useState<any[]>([]);
   useEffect(() => {
     let active = true;
     setWatchlistReady(false);
@@ -37,17 +38,23 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
       if (orgId) {
         try {
           const response = await call(`/pharma/organizations/${encodeURIComponent(orgId)}/library`);
-          const entries = (response.items || []).filter((item: any) =>
+          const libraryItems = response.items || [];
+          const entries = libraryItems.filter((item: any) =>
             item.kind === "company_watchlist" && item.details?.entry_type === "company_watchlist"
           ).slice(0, 5);
+          const history = libraryItems.filter((item: any) =>
+            item.kind === "company_watchlist_scan" && item.details?.entry_type === "company_watchlist_scan"
+          ).slice(0, 50).map((item: any) => item.details?.scan_result).filter(Boolean);
           if (!active) return;
           setWatchlist(entries.map((item: any) => item.title));
           setWatchlistItemIds(Object.fromEntries(entries.map((item: any) => [String(item.title).toLowerCase(), item.id])));
+          setScanHistory(history);
           setWatchlistError("");
         } catch (error: any) {
           if (!active) return;
           setWatchlist([]);
           setWatchlistItemIds({});
+          setScanHistory([]);
           setWatchlistError(String(error?.message || (fa ? "فهرست سازمان بارگذاری نشد." : "Could not load the organization watchlist.")));
         }
       } else {
@@ -55,6 +62,9 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
           const saved = window.localStorage.getItem("bioaiflow-pharma-company-watchlist-v1");
           const parsed = saved ? JSON.parse(saved) : [];
           if (active && Array.isArray(parsed)) setWatchlist(parsed.filter((x): x is string => typeof x === "string").slice(0, 5));
+          const savedHistory = window.localStorage.getItem("bioaiflow-pharma-company-watchlist-history-v1");
+          const parsedHistory = savedHistory ? JSON.parse(savedHistory) : [];
+          if (active && Array.isArray(parsedHistory)) setScanHistory(parsedHistory.slice(0, 50));
         } catch { /* Optional browser storage. */ }
         if (active) setWatchlistItemIds({});
       }
@@ -120,6 +130,37 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
         results.push({ company: term, checked_at: new Date().toISOString(), clinical_trials: count(jobs[0], ["total_count", "items"]), fda_labels: count(jobs[1], ["total_matches", "items"]), ema_records: count(jobs[2], ["total_matches", "records"]), source_errors: jobs.filter(job => job.status === "rejected").length });
       }
       setScanResults(results);
+      if (orgId) {
+        const savedHistory: any[] = [];
+        for (const result of results) {
+          const retrievedAt = result.checked_at || new Date().toISOString();
+          try {
+            await call(`/pharma/organizations/${encodeURIComponent(orgId)}/library`, {
+              method: "POST",
+              body: JSON.stringify({
+                kind: "company_watchlist_scan",
+                source_id: `company-watchlist-scan:${String(result.company).toLowerCase()}:${retrievedAt}`,
+                title: `Company scan: ${result.company}`,
+                summary: "Manual cross-source pharmaceutical company scan snapshot.",
+                url: `https://clinicaltrials.gov/search?term=${encodeURIComponent(result.company)}`,
+                provider: "BioAIFlow company watchlist scan",
+                retrieved_at: retrievedAt,
+                details: { entry_type: "company_watchlist_scan", scan_result: result },
+              }),
+            });
+            savedHistory.push(result);
+          } catch (error: any) {
+            setWatchlistError(String(error?.message || (fa ? "ذخیره تاریخچه پایش ناموفق بود." : "Could not save scan history to the organization bank.")));
+          }
+        }
+        setScanHistory(current => [...savedHistory, ...current].slice(0, 50));
+      } else {
+        setScanHistory(current => {
+          const next = [...results, ...current].slice(0, 50);
+          try { window.localStorage.setItem("bioaiflow-pharma-company-watchlist-history-v1", JSON.stringify(next)); } catch { /* Optional browser storage. */ }
+          return next;
+        });
+      }
     } finally { setScanBusy(false); }
   };
 
@@ -210,7 +251,8 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
           setScanResults(current => current.filter(x => x.company !== term));
         })(); }} aria-label={fa ? "حذف " + term : "Remove " + term}>×</button></span>)}</div>
       {watchlistError && <p role="alert" className="text-xs text-amber-800">{watchlistError}</p>}
-      {scanResults.map(item => <article key={item.company} className="flex flex-wrap justify-between gap-2 rounded-lg border border-slate-100 p-2 text-xs"><div><b>{item.company}</b><p className="mt-1 text-slate-500">{fa ? "کارآزمایی" : "Trials"}: {item.clinical_trials ?? "—"} · FDA: {item.fda_labels ?? "—"} · EMA: {item.ema_records ?? "—"}</p>{item.source_errors > 0 && <p className="text-amber-700">{fa ? "منابع ناموفق: " : "Unavailable sources: "}{item.source_errors}/3</p>}</div><span className="text-slate-500">{new Date(item.checked_at).toLocaleString(fa ? "fa-IR" : "en-US")}</span></article>)}
+      {scanHistory.length > 0 && <h5 className="pt-2 text-xs font-semibold text-slate-700">{fa ? "تاریخچه پایش‌های اخیر" : "Recent scan history"}</h5>}
+      {(scanHistory.length ? scanHistory : scanResults).map((item, index) => <article key={`${item.company}-${item.checked_at || index}`} className="flex flex-wrap justify-between gap-2 rounded-lg border border-slate-100 p-2 text-xs"><div><b>{item.company}</b><p className="mt-1 text-slate-500">{fa ? "کارآزمایی" : "Trials"}: {item.clinical_trials ?? "—"} · FDA: {item.fda_labels ?? "—"} · EMA: {item.ema_records ?? "—"}</p>{item.source_errors > 0 && <p className="text-amber-700">{fa ? "منابع ناموفق: " : "Unavailable sources: "}{item.source_errors}/3</p>}</div><span className="text-slate-500">{new Date(item.checked_at).toLocaleString(fa ? "fa-IR" : "en-US")}</span></article>)}
       <p className="text-[11px] leading-5 text-slate-500">{fa ? "تعدادها فقط تطابق‌های منابع هستند، نه اثبات مالکیت، سبد کامل محصولات یا تغییر بازار. این فهرست پایش خودکار پس‌زمینه ندارد." : "Counts are source matches, not proof of ownership, a complete portfolio or market change. No background monitoring is performed."}</p>
     </section>
     {error && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
