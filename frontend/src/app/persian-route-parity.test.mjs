@@ -360,3 +360,14 @@ test("Persian Pharma hub imports the shared locale translator for its partnershi
   assert.match(persian, /Request a pharmaceutical research project/);
   assert.match(translations, /درخواست پروژه پژوهش دارویی/);
 });
+
+
+test("conventional PCR and qPCR guides have distinct search intent and reciprocal navigation", () => {
+  const pcr = readFileSync(resolve(app, "learn/pcr-primer-design-guide/page.tsx"), "utf8");
+  const qpcr = readFileSync(resolve(app, "learn/qpcr-primer-design-guide/page.tsx"), "utf8");
+  assert.match(pcr, /Conventional PCR Primer Design: Tm, GC%/);
+  assert.match(pcr, /Conventional PCR primer design: a practical guide/);
+  assert.match(pcr, /Keep endpoint PCR and qPCR assay design distinct/);
+  assert.match(pcr, /qPCR-specific primer design and validation guide/);
+  assert.match(qpcr, /Conventional PCR primer design fundamentals/);
+});
