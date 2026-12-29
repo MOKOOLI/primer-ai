@@ -1,7 +1,7 @@
 # BioAIFlow
 
 > Canonical name: BioAIFlow.
-> Canonical website: https://bioaiflow.ir/
+> Canonical website: https://www.bioaiflow.ir/
 > Public languages: Persian (Farsi) and English. Persian pages use the /fa/ URL namespace.
 > Official public updates: https://t.me/Bioaiflow
 
@@ -9,37 +9,37 @@ BioAIFlow focuses on artificial intelligence and digital transformation in the p
 
 ## Platform destinations
 
-- [Home](https://bioaiflow.ir/): platform overview and entry point.
-- [Pharma Intelligence Hub](https://bioaiflow.ir/hubs/pharma): source-linked exploration of pharmaceutical research and development evidence.
-- [Pharmaceutical Research Data Bank](https://bioaiflow.ir/research/pharma-data-bank): discovery of public biomedical and pharmaceutical records.
-- [Bioinformatics Hub](https://bioaiflow.ir/hubs/bioinformatics): computational biology and omics research resources.
-- [Molecular Biology Hub](https://bioaiflow.ir/hubs/molecular-biology): molecular assay design and analysis tools.
-- [Research Development & Validation Hub](https://bioaiflow.ir/hubs/research-development-validation): study planning, methods and research validation pathways.
-- [Research & Education Hub](https://bioaiflow.ir/hubs/research-education): scientific learning and research-quality resources.
-- [Collaboration Hub](https://bioaiflow.ir/hubs/collaboration): institutional and scientific collaboration pathways.
-- [All specialist hubs](https://bioaiflow.ir/hubs): directory of six specialist hubs.
+- [Home](https://www.bioaiflow.ir/): platform overview and entry point.
+- [Pharma Intelligence Hub](https://www.bioaiflow.ir/hubs/pharma): source-linked exploration of pharmaceutical research and development evidence.
+- [Pharmaceutical Research Data Bank](https://www.bioaiflow.ir/research/pharma-data-bank): discovery of public biomedical and pharmaceutical records.
+- [Bioinformatics Hub](https://www.bioaiflow.ir/hubs/bioinformatics): computational biology and omics research resources.
+- [Molecular Biology Hub](https://www.bioaiflow.ir/hubs/molecular-biology): molecular assay design and analysis tools.
+- [Research Development & Validation Hub](https://www.bioaiflow.ir/hubs/research-development-validation): study planning, methods and research validation pathways.
+- [Research & Education Hub](https://www.bioaiflow.ir/hubs/research-education): scientific learning and research-quality resources.
+- [Collaboration Hub](https://www.bioaiflow.ir/hubs/collaboration): institutional and scientific collaboration pathways.
+- [All specialist hubs](https://www.bioaiflow.ir/hubs): directory of six specialist hubs.
 
 ## Online research tools
 
-- [PCR Primer Design](https://bioaiflow.ir/tools/primer-design): candidate primer design and in-silico checks.
-- [RT-qPCR Analysis](https://bioaiflow.ir/tools/qpcr-analysis): quantitative PCR calculations and analysis.
-- [Multiplex PCR](https://bioaiflow.ir/tools/multiplex-pcr): multiplex primer design and interaction screening.
-- [Gibson Assembly](https://bioaiflow.ir/tools/gibson-assembly): computational assembly-primer design.
-- [CRISPR Guide Design](https://bioaiflow.ir/tools/crispr-guide-design): exploratory guide-RNA candidate assessment.
-- [Gene and Protein Explorer](https://bioaiflow.ir/tools/gene-protein-explorer): gene, protein and related evidence exploration.
+- [PCR Primer Design](https://www.bioaiflow.ir/tools/primer-design): candidate primer design and in-silico checks.
+- [RT-qPCR Analysis](https://www.bioaiflow.ir/tools/qpcr-analysis): quantitative PCR calculations and analysis.
+- [Multiplex PCR](https://www.bioaiflow.ir/tools/multiplex-pcr): multiplex primer design and interaction screening.
+- [Gibson Assembly](https://www.bioaiflow.ir/tools/gibson-assembly): computational assembly-primer design.
+- [CRISPR Guide Design](https://www.bioaiflow.ir/tools/crispr-guide-design): exploratory guide-RNA candidate assessment.
+- [Gene and Protein Explorer](https://www.bioaiflow.ir/tools/gene-protein-explorer): gene, protein and related evidence exploration.
 
 Tool outputs are computational research aids. Their limitations, supported inputs and validation requirements are described on the relevant tool pages.
 
 ## Research services and learning
 
-- [Bioinformatics Analysis Services](https://bioaiflow.ir/services/bioinformatics-analysis): project-based support covering areas such as RNA-seq, single-cell and spatial transcriptomics, genomics, variant interpretation, pathway analysis, multi-omics, molecular modelling and biostatistics. Each request is subject to feasibility review; listed services are not all automated self-service tools.
-- [Research Project Request](https://bioaiflow.ir/orders): submit a research brief for feasibility review. Submission does not guarantee acceptance, a particular result or a turnaround time.
-- [Learning Hub](https://bioaiflow.ir/learn): educational resources and practical guides.
-- [Scientific Methodology](https://bioaiflow.ir/methodology): methods, provenance and validation principles.
-- [Scientific Quality Center](https://bioaiflow.ir/scientific-quality): tool-level validation states and limitations.
-- [Research Portfolio](https://bioaiflow.ir/portfolio): illustrative deliverable formats, not claims of completed client projects.
-- [Institutional Research](https://bioaiflow.ir/institutional): collaboration and project-governance information.
-- [Privacy and Data Use](https://bioaiflow.ir/privacy): privacy and data-processing information.
+- [Bioinformatics Analysis Services](https://www.bioaiflow.ir/services/bioinformatics-analysis): project-based support covering areas such as RNA-seq, single-cell and spatial transcriptomics, genomics, variant interpretation, pathway analysis, multi-omics, molecular modelling and biostatistics. Each request is subject to feasibility review; listed services are not all automated self-service tools.
+- [Research Project Request](https://www.bioaiflow.ir/orders): submit a research brief for feasibility review. Submission does not guarantee acceptance, a particular result or a turnaround time.
+- [Learning Hub](https://www.bioaiflow.ir/learn): educational resources and practical guides.
+- [Scientific Methodology](https://www.bioaiflow.ir/methodology): methods, provenance and validation principles.
+- [Scientific Quality Center](https://www.bioaiflow.ir/scientific-quality): tool-level validation states and limitations.
+- [Research Portfolio](https://www.bioaiflow.ir/portfolio): illustrative deliverable formats, not claims of completed client projects.
+- [Institutional Research](https://www.bioaiflow.ir/institutional): collaboration and project-governance information.
+- [Privacy and Data Use](https://www.bioaiflow.ir/privacy): privacy and data-processing information.
 
 RNA-seq is not currently a production self-service execution service. Do not describe planned workers, private storage or roadmap items as deployed capabilities.
 

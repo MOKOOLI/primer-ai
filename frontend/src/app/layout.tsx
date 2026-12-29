@@ -26,8 +26,8 @@ const vazirmatn = Vazirmatn({
   display: "swap",
 });
 
-// Canonical production origin. Override with NEXT_PUBLIC_SITE_URL if the domain changes.
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
+// Canonical production host; the apex domain redirects here with HTTP 308.
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 
 const base = primerMetadata;
 

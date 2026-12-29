@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "پژوهش سازمانی و همکاری علمی | BioAIFlow",
   description: "همکاری پژوهشی ساختاریافته برای دانشگاه‌ها، آزمایشگاه‌ها و تیم‌های تحقیق‌وتوسعه زیست‌فناوری و دارویی.",
   alternates: { canonical: "/fa/institutional", languages: { en: "/institutional", fa: "/fa/institutional", "x-default": "/institutional" } },
-  openGraph: { type: "website", url: "https://bioaiflow.ir/fa/institutional", title: "پژوهش سازمانی و همکاری علمی | BioAIFlow", description: "تعریف دامنه، مسئولیت‌ها و تحویل‌دادنی‌های پژوهش سازمانی." },
+  openGraph: { type: "website", url: "https://www.bioaiflow.ir/fa/institutional", title: "پژوهش سازمانی و همکاری علمی | BioAIFlow", description: "تعریف دامنه، مسئولیت‌ها و تحویل‌دادنی‌های پژوهش سازمانی." },
 };
 
 const features = [

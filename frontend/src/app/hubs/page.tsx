@@ -3,7 +3,7 @@ import Link from "next/link";
 import { HubText } from "./HubText";
 import { hubs } from "./hub-data";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const title = "Explore BioAIFlow Hubs | Pharmaceutical AI, R&D & Research Tools";
 const description = "Explore six specialist hubs for pharmaceutical intelligence, bioinformatics, molecular biology, research development and validation, education and scientific collaboration.";
 

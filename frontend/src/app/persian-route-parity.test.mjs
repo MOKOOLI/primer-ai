@@ -391,9 +391,9 @@ test("conventional PCR and qPCR guides have distinct search intent and reciproca
 });
 
 
-test("public SEO metadata uses the non-www canonical origin consistently", () => {
+test("public SEO metadata uses the verified www canonical origin matching the Vercel 308 redirect", () => {
   const files = [
-    "layout.tsx", "primer-metadata.ts", "sitemap.ts",
+    "layout.tsx", "primer-metadata.ts", "sitemap.ts", "robots.ts",
     "hubs/page.tsx", "fa/hubs/page.tsx", "hubs/[slug]/page.tsx", "fa/hubs/[slug]/page.tsx",
     "institutional/page.tsx", "fa/institutional/page.tsx",
     "methodology/page.tsx", "fa/methodology/page.tsx",
@@ -403,13 +403,11 @@ test("public SEO metadata uses the non-www canonical origin consistently", () =>
   ];
   for (const file of files) {
     const source = readFileSync(resolve(app, file), "utf8");
-    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/,
-      "Legacy www origin remains in " + file);
+    assert.ok(!source.includes("https://bioaiflow.ir"), "Apex absolute URL remains in " + file);
   }
-  for (const file of ["layout.tsx", "primer-metadata.ts", "sitemap.ts"]) {
+  for (const file of ["layout.tsx", "primer-metadata.ts", "sitemap.ts", "robots.ts"]) {
     const source = readFileSync(resolve(app, file), "utf8");
-    assert.match(source, /https:\/\/bioaiflow\.ir/,
-      "Canonical origin fallback is missing from " + file);
+    assert.ok(source.includes("https://www.bioaiflow.ir"), "Canonical www fallback is missing from " + file);
   }
 });
 
@@ -436,27 +434,38 @@ test("institutional, methodology, partnerships, portfolio and quality pages decl
   }
 });
 
-
 test("privacy pages expose reciprocal locale metadata on the canonical production origin", () => {
   const english = readFileSync(resolve(app, "privacy/layout.tsx"), "utf8");
   const persian = readFileSync(resolve(app, "fa/privacy/page.tsx"), "utf8");
   for (const source of [english, persian]) {
-    assert.match(source, /languages: \{ en: "\/privacy", fa: "\/fa\/privacy", "x-default": "\/privacy" \}/);
-    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/);
+    assert.ok(source.includes('languages: { en: "/privacy", fa: "/fa/privacy", "x-default": "/privacy" }'));
+    assert.ok(!source.includes("https://bioaiflow.ir"));
   }
-  assert.match(english, /https:\/\/bioaiflow\.ir/);
+  assert.ok(english.includes("https://www.bioaiflow.ir"));
 });
 
- 
 test("AI discovery file describes current pharmaceutical platform scope and six public hubs accurately", () => {
   const llms = readFileSync(resolve(root, "public/llms.txt"), "utf8");
-  assert.match(llms, /Canonical website: https:\/\/bioaiflow\.ir\//);
+  assert.ok(llms.includes("Canonical website: https://www.bioaiflow.ir/"));
   assert.match(llms, /artificial intelligence and digital transformation in the pharmaceutical industry/i);
   assert.match(llms, /directory of six specialist hubs/i);
   assert.match(llms, /not currently a production self-service execution service/i);
-  assert.doesNotMatch(llms, /https:\/\/www\.bioaiflow\.ir/);
+  assert.ok(!llms.includes("https://bioaiflow.ir"));
   assert.doesNotMatch(llms, /github\.com\//);
   for (const route of ["/hubs/pharma", "/hubs/bioinformatics", "/hubs/molecular-biology", "/hubs/research-development-validation", "/hubs/research-education", "/hubs/collaboration"]) {
-    assert.ok(llms.includes("https://bioaiflow.ir" + route), "Missing canonical hub " + route);
+    assert.ok(llms.includes("https://www.bioaiflow.ir" + route), "Missing canonical hub " + route);
   }
+});
+
+test("robots policy permits search retrieval while keeping model-training crawlers disallowed", () => {
+  const robots = readFileSync(resolve(app, "robots.ts"), "utf8");
+  assert.ok(robots.includes('userAgent: "OAI-SearchBot", allow: "/"'));
+  assert.ok(robots.includes('userAgent: "ChatGPT-User", allow: "/"'));
+  assert.ok(robots.includes('userAgent: "PerplexityBot", allow: "/"'));
+  assert.ok(robots.includes('userAgent: "GPTBot", disallow: "/"'));
+  assert.ok(robots.includes('userAgent: "ClaudeBot", disallow: "/"'));
+  assert.ok(robots.includes('userAgent: "Google-Extended", disallow: "/"'));
+  assert.ok(robots.includes("sitemap.xml"));
+  assert.ok(robots.includes("SITE_URL"));
+  assert.ok(robots.includes("https://www.bioaiflow.ir"));
 });
