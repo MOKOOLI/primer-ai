@@ -4,7 +4,7 @@ export const metadata: Metadata = {
   title: "Research & Pharmaceutical R&D Services | BioAIFlow",
   description:
     "Request pharmaceutical R&D intelligence, clinical evidence review, omics analysis, molecular modelling, biostatistics and reproducible research support.",
-  alternates: { canonical: "/orders" },
+  alternates: { canonical: "/orders", languages: { en: "/orders", fa: "/fa/orders", "x-default": "/orders" } },
   robots: { index: true, follow: true },
   openGraph: {
     type: "website",
