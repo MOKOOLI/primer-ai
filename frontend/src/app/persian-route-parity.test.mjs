@@ -435,3 +435,17 @@ test("privacy pages expose reciprocal locale metadata on the canonical productio
   }
   assert.match(english, /https:\/\/bioaiflow\.ir/);
 });
+
+ 
+test("AI discovery file describes current pharmaceutical platform scope and six public hubs accurately", () => {
+  const llms = readFileSync(resolve(root, "public/llms.txt"), "utf8");
+  assert.match(llms, /Canonical website: https:\/\/bioaiflow\.ir\//);
+  assert.match(llms, /artificial intelligence and digital transformation in the pharmaceutical industry/i);
+  assert.match(llms, /directory of six specialist hubs/i);
+  assert.match(llms, /not currently a production self-service execution service/i);
+  assert.doesNotMatch(llms, /https:\/\/www\.bioaiflow\.ir/);
+  assert.doesNotMatch(llms, /github\.com\//);
+  for (const route of ["/hubs/pharma", "/hubs/bioinformatics", "/hubs/molecular-biology", "/hubs/research-development-validation", "/hubs/research-education", "/hubs/collaboration"]) {
+    assert.ok(llms.includes("https://bioaiflow.ir" + route), "Missing canonical hub " + route);
+  }
+});
