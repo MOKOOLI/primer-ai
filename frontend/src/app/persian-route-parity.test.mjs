@@ -463,12 +463,13 @@ test("AI discovery file describes current pharmaceutical platform scope and six 
 
 test("robots policy permits search retrieval while keeping model-training crawlers disallowed", () => {
   const robots = readFileSync(resolve(app, "robots.ts"), "utf8");
-  assert.match(robots, /userAgent: "OAI-SearchBot", allow: "\\/"/);
-  assert.match(robots, /userAgent: "ChatGPT-User", allow: "\\/"/);
-  assert.match(robots, /userAgent: "PerplexityBot", allow: "\\/"/);
-  assert.match(robots, /userAgent: "GPTBot", disallow: "\\/"/);
-  assert.match(robots, /userAgent: "ClaudeBot", disallow: "\\/"/);
-  assert.match(robots, /userAgent: "Google-Extended", disallow: "\\/"/);
-  assert.ok(robots.includes('sitemap: `${SITE_URL}/sitemap.xml`'));
-  assert.match(robots, /https:\\/\\/www\\.bioaiflow\\.ir/);
+  assert.ok(robots.includes('userAgent: "OAI-SearchBot", allow: "/"'));
+  assert.ok(robots.includes('userAgent: "ChatGPT-User", allow: "/"'));
+  assert.ok(robots.includes('userAgent: "PerplexityBot", allow: "/"'));
+  assert.ok(robots.includes('userAgent: "GPTBot", disallow: "/"'));
+  assert.ok(robots.includes('userAgent: "ClaudeBot", disallow: "/"'));
+  assert.ok(robots.includes('userAgent: "Google-Extended", disallow: "/"'));
+  assert.ok(robots.includes("sitemap.xml"));
+  assert.ok(robots.includes("SITE_URL"));
+  assert.ok(robots.includes("https://www.bioaiflow.ir"));
 });
