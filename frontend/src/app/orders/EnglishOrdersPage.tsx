@@ -3,6 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { FormEvent } from "react";
+import { waitForApiReady } from "./api-readiness.mjs";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 const subscribeToLocation = (onChange: () => void) => {
@@ -103,6 +104,8 @@ export default function EnglishOrdersPage() {
     }
     setLoading(true);
     try {
+      const apiReady = await waitForApiReady(API);
+      if (!apiReady) throw new Error("The order service is still waking up and is not ready yet. Please wait 30–60 seconds and try again. Your form has been preserved.");
       const organizationNotes = isPharma
         ? [
             "Additional pharmaceutical organization details:",
