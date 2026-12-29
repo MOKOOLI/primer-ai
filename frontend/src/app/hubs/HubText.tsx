@@ -159,7 +159,6 @@ const fa: Record<string, string> = {
   "Request an operations project":"درخواست پروژه عملیاتی",
   "Explore scientific evidence":"کاوش شواهد علمی",
   "Discuss an AI workflow":"تعریف گردش‌کار هوش مصنوعی",
-  "Open company workspace":"ورود به فضای کاری شرکت",
   "Company Workspace":"فضای کاری شرکت",
   "Manage organization access, projects and team members.":"مدیریت دسترسی سازمان، پروژه‌ها و اعضای تیم.",
   "Operations & Tasks":"عملیات و وظایف",
