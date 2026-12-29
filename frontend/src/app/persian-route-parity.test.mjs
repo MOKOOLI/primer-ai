@@ -424,3 +424,14 @@ test("institutional, methodology, partnerships, portfolio and quality pages decl
     assert.ok(source.includes('"x-default"'), "Missing x-default alternate in " + file);
   }
 });
+
+
+test("privacy pages expose reciprocal locale metadata on the canonical production origin", () => {
+  const english = readFileSync(resolve(app, "privacy/layout.tsx"), "utf8");
+  const persian = readFileSync(resolve(app, "fa/privacy/page.tsx"), "utf8");
+  for (const source of [english, persian]) {
+    assert.match(source, /languages: \{ en: "\/privacy", fa: "\/fa\/privacy", "x-default": "\/privacy" \}/);
+    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/);
+  }
+  assert.match(english, /https:\/\/bioaiflow\.ir/);
+});
