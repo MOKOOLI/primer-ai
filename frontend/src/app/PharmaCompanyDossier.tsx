@@ -143,7 +143,7 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
           ...(jobs[1].status === "rejected" ? ["FDA"] : []),
           ...(jobs[2].status === "rejected" ? ["EMA"] : []),
           ...(jobs[2].status === "fulfilled" && Array.isArray(jobs[2].value?.errors)
-            ? jobs[2].value.errors.map((item: any) => "EMA: " + String(typeof item === "string" ? item : item?.dataset || item?.message || "dataset"))
+            ? jobs[2].value.errors.map((item: any) => "EMA: " + String(typeof item === "string" ? item : item?.dataset || "dataset").slice(0, 120))
             : []),
         ];
         const incompleteCounts = [clinicalTrials, fdaLabels, emaRecords].filter(value => value === null).length;
