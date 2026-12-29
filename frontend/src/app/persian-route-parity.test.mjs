@@ -315,3 +315,16 @@ test("order tracking locale metadata is reciprocal and token pages stay private"
     assert.ok(source.includes('referrer: "no-referrer"'));
   }
 });
+
+ 
+test("About pages position BioAIFlow around pharmaceutical research and expose clear next steps", () => {
+  const about = readFileSync(resolve(app, "AboutUs.tsx"), "utf8");
+  const englishRoute = readFileSync(resolve(app, "about/page.tsx"), "utf8");
+  const persianRoute = readFileSync(resolve(app, "fa/about/page.tsx"), "utf8");
+  assert.match(about, /Pharmaceutical research intelligence at BioAIFlow/);
+  assert.match(about, /هوشمندی پژوهش دارویی در BioAIFlow/);
+  assert.match(about, /Explore Pharma Intelligence/);
+  assert.match(about, /Submit a research brief/);
+  assert.match(englishRoute, /Pharmaceutical Research Intelligence/);
+  assert.match(persianRoute, /هوشمندی پژوهش دارویی/);
+});
