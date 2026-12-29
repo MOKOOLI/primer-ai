@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "روش‌شناسی علمی و اعتبارسنجی | BioAIFlow",
   description: "اصول شفافیت، منشأ داده، محدودیت روش‌های محاسباتی و اعتبارسنجی مستقل در گردش‌کارهای پژوهشی BioAIFlow.",
-  alternates: { canonical: "/fa/methodology" },
+  alternates: { canonical: "/fa/methodology", languages: { en: "/methodology", fa: "/fa/methodology", "x-default": "/methodology" } },
   openGraph: { type: "article", url: "https://www.bioaiflow.ir/fa/methodology", title: "روش‌شناسی علمی و اعتبارسنجی | BioAIFlow", description: "روش‌ها، منشأ داده و اصول اعتبارسنجی پژوهش." },
 };
 
