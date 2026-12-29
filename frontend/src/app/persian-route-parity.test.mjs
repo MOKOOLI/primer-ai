@@ -303,17 +303,15 @@ test("Persian secure payment localizes API and network errors", () => {
 
 test("private order tracking uses a localized fallback for unknown backend statuses", () => {
   const tracking = readFileSync(resolve(app, "orders/track/page.tsx"), "utf8");
-  assert.match(tracking, /Status update pending/);
-  assert.match(tracking, /وضعیت در حال بررسی/);
-  assert.match(tracking, /statusLabels\\[data\\.status\\].*\\|\\| \\(fa \\?/);
+  assert.ok(tracking.includes('statusLabels[data.status]?.[fa?"fa":"en"] || (fa ? "وضعیت در حال بررسی" : "Status update pending")'));
 });
 
 test("order tracking locale metadata is reciprocal and token pages stay private", () => {
   for (const [route, canonical] of [["orders/track/layout.tsx", "/orders/track"], ["fa/orders/track/layout.tsx", "/fa/orders/track"]]) {
     const source = readFileSync(resolve(app, route), "utf8");
-    assert.ok(source.includes("canonical: \"" + canonical + "\""));
-    assert.match(source, /languages: \\{ en: "\\/orders\\/track", fa: "\\/fa\\/orders\\/track", "x-default": "\\/orders\\/track" \\}/);
-    assert.match(source, /index: false, follow: false/);
-    assert.match(source, /referrer: "no-referrer"/);
+    assert.ok(source.includes('canonical: "' + canonical + '"'));
+    assert.ok(source.includes('languages: { en: "/orders/track", fa: "/fa/orders/track", "x-default": "/orders/track" }'));
+    assert.ok(source.includes('index: false, follow: false'));
+    assert.ok(source.includes('referrer: "no-referrer"'));
   }
 });
