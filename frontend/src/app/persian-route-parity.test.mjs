@@ -299,3 +299,21 @@ test("Persian secure payment localizes API and network errors", () => {
   assert.match(payment, /redirect\.protocol === "https:"/);
   assert.match(payment, /Please check your connection/);
 });
+
+
+test("private order tracking uses a localized fallback for unknown backend statuses", () => {
+  const tracking = readFileSync(resolve(app, "orders/track/page.tsx"), "utf8");
+  assert.match(tracking, /Status update pending/);
+  assert.match(tracking, /وضعیت در حال بررسی/);
+  assert.match(tracking, /statusLabels\\[data\\.status\\].*\\|\\| \\(fa \\?/);
+});
+
+test("order tracking locale metadata is reciprocal and token pages stay private", () => {
+  for (const [route, canonical] of [["orders/track/layout.tsx", "/orders/track"], ["fa/orders/track/layout.tsx", "/fa/orders/track"]]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.ok(source.includes("canonical: \"" + canonical + "\""));
+    assert.match(source, /languages: \\{ en: "\\/orders\\/track", fa: "\\/fa\\/orders\\/track", "x-default": "\\/orders\\/track" \\}/);
+    assert.match(source, /index: false, follow: false/);
+    assert.match(source, /referrer: "no-referrer"/);
+  }
+});
