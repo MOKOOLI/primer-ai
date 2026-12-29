@@ -4,8 +4,8 @@ import { HubText } from "./HubText";
 import { hubs } from "./hub-data";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
-const title = "Explore BioAIFlow Hubs | Life Science Research, Tools & Collaboration";
-const description = "Explore BioAIFlow's specialist hubs for bioinformatics, molecular biology, pharmaceutical intelligence, research development, validation, education and collaboration.";
+const title = "Explore BioAIFlow Hubs | Pharmaceutical AI, R&D & Research Tools";
+const description = "Explore six specialist hubs for pharmaceutical intelligence, bioinformatics, molecular biology, research development and validation, education and scientific collaboration.";
 
 export const metadata: Metadata = {
   title,
