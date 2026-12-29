@@ -5,7 +5,6 @@ import test from "node:test";
 const page = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
 const englishForm = readFileSync(new URL("../EnglishOrdersPage.tsx", import.meta.url), "utf8");
 const persianForm = readFileSync(new URL("../page.tsx", import.meta.url), "utf8");
-const backend = readFileSync(new URL("../../../../../../../backend/orders_module.py", import.meta.url), "utf8");
 
 test("new tracking links keep bearer tokens in fragments, not query strings", () => {
   assert.match(englishForm, /\/orders\/track#token=/);
