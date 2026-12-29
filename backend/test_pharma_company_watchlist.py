@@ -29,3 +29,29 @@ def test_unknown_library_record_kind_remains_rejected():
             url="https://example.org",
             provider="test",
         )
+
+
+def test_company_watchlist_scan_snapshot_preserves_unknown_source_counts():
+    item = LibraryItemCreate(
+        kind="company_watchlist_scan",
+        source_id="company-watchlist-scan:example pharma:2026-12-29T10:00:00+00:00",
+        title="Example Pharma scan",
+        summary="Snapshot of independently returned public-source matches.",
+        url="https://clinicaltrials.gov/search?term=Example%20Pharma",
+        provider="BioAIFlow company watchlist scan",
+        retrieved_at="2026-12-29T10:00:00+00:00",
+        details={
+            "entry_type": "company_watchlist_scan",
+            "company": "Example Pharma",
+            "clinical_trials": None,
+            "fda_labels": 3,
+            "ema_records": None,
+            "source_errors": 1,
+            "incomplete_counts": 2,
+        },
+    )
+    assert item.kind == "company_watchlist_scan"
+    assert item.details["clinical_trials"] is None
+    assert item.details["fda_labels"] == 3
+    assert item.details["ema_records"] is None
+    assert item.details["incomplete_counts"] == 2
