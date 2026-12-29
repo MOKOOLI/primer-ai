@@ -124,6 +124,7 @@ export default function Page() {
           <div className="flex flex-wrap gap-4 text-sm font-semibold">
             <Link href="/methodology" className="text-emerald-800 underline">BioAIFlow methodology</Link>
             <Link href="/learn/qpcr-delta-delta-ct-guide" className="text-emerald-800 underline">RT-qPCR ΔΔCt analysis guide</Link>
+            <Link href="/learn/pcr-primer-design-guide" className="text-emerald-800 underline">Conventional PCR primer design fundamentals</Link>
           </div>
         </section>
         <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
