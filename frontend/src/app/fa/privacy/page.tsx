@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "حریم خصوصی و استفاده از داده | BioAIFlow",
   description: "اطلاعات درباره پردازش داده در پلتفرم هوشمندی پژوهش دارویی BioAIFlow، ابزارهای پشتیبان، سرویس‌های بیرونی و کنترل‌های حریم خصوصی.",
-  alternates: { canonical: "/fa/privacy" },
+  alternates: { canonical: "/fa/privacy", languages: { en: "/privacy", fa: "/fa/privacy", "x-default": "/privacy" } },
 };
 
 export default function PersianPrivacyPage() {

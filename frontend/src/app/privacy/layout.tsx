@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
 
 export const metadata: Metadata = {
   title: "Privacy & Data Use | BioAIFlow",
   description: "Understand how BioAIFlow processes research queries, account data, project records, external scientific sources and privacy choices.",
-  alternates: { canonical: "/privacy" },
+  alternates: { canonical: "/privacy", languages: { en: "/privacy", fa: "/fa/privacy", "x-default": "/privacy" } },
   openGraph: {
     type: "website",
     url: `${siteUrl}/privacy`,
