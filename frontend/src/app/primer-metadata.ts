@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 // Canonical production origin for metadata and social previews.
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://bioaiflow.ir").replace(/\/$/, "");
 const description =
   "BioAIFlow advances artificial intelligence and digital transformation in the pharmaceutical industry, with connected capabilities for pharmaceutical R&D, intelligence, operations, research and collaboration.";
 
