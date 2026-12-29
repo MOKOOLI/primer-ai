@@ -389,3 +389,74 @@ test("conventional PCR and qPCR guides have distinct search intent and reciproca
   assert.match(pcr, /qPCR-specific primer design and validation guide/);
   assert.match(qpcr, /Conventional PCR primer design fundamentals/);
 });
+
+
+test("public SEO metadata uses the non-www canonical origin consistently", () => {
+  const files = [
+    "layout.tsx", "primer-metadata.ts", "sitemap.ts",
+    "hubs/page.tsx", "fa/hubs/page.tsx", "hubs/[slug]/page.tsx", "fa/hubs/[slug]/page.tsx",
+    "institutional/page.tsx", "fa/institutional/page.tsx",
+    "methodology/page.tsx", "fa/methodology/page.tsx",
+    "partners/page.tsx", "fa/partners/page.tsx",
+    "portfolio/page.tsx", "fa/portfolio/page.tsx",
+    "scientific-quality/page.tsx", "fa/scientific-quality/page.tsx",
+  ];
+  for (const file of files) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/,
+      "Legacy www origin remains in " + file);
+  }
+  for (const file of ["layout.tsx", "primer-metadata.ts", "sitemap.ts"]) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.match(source, /https:\/\/bioaiflow\.ir/,
+      "Canonical origin fallback is missing from " + file);
+  }
+});
+
+test("institutional, methodology, partnerships, portfolio and quality pages declare reciprocal language alternates", () => {
+  const pairs = [
+    ["institutional/page.tsx", "/institutional", "/fa/institutional"],
+    ["fa/institutional/page.tsx", "/institutional", "/fa/institutional"],
+    ["methodology/page.tsx", "/methodology", "/fa/methodology"],
+    ["fa/methodology/page.tsx", "/methodology", "/fa/methodology"],
+    ["partners/page.tsx", "/partners", "/fa/partners"],
+    ["fa/partners/page.tsx", "/partners", "/fa/partners"],
+    ["portfolio/page.tsx", "/portfolio", "/fa/portfolio"],
+    ["fa/portfolio/page.tsx", "/portfolio", "/fa/portfolio"],
+    ["scientific-quality/page.tsx", "/scientific-quality", "/fa/scientific-quality"],
+    ["fa/scientific-quality/page.tsx", "/scientific-quality", "/fa/scientific-quality"],
+    ["hubs/page.tsx", "/hubs", "/fa/hubs"],
+    ["fa/hubs/page.tsx", "/hubs", "/fa/hubs"],
+  ];
+  for (const [file, english, persian] of pairs) {
+    const source = readFileSync(resolve(app, file), "utf8");
+    assert.ok(source.includes(english), "Missing English alternate in " + file);
+    assert.ok(source.includes(persian), "Missing Persian alternate in " + file);
+    assert.ok(source.includes('"x-default"'), "Missing x-default alternate in " + file);
+  }
+});
+
+
+test("privacy pages expose reciprocal locale metadata on the canonical production origin", () => {
+  const english = readFileSync(resolve(app, "privacy/layout.tsx"), "utf8");
+  const persian = readFileSync(resolve(app, "fa/privacy/page.tsx"), "utf8");
+  for (const source of [english, persian]) {
+    assert.match(source, /languages: \{ en: "\/privacy", fa: "\/fa\/privacy", "x-default": "\/privacy" \}/);
+    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/);
+  }
+  assert.match(english, /https:\/\/bioaiflow\.ir/);
+});
+
+ 
+test("AI discovery file describes current pharmaceutical platform scope and six public hubs accurately", () => {
+  const llms = readFileSync(resolve(root, "public/llms.txt"), "utf8");
+  assert.match(llms, /Canonical website: https:\/\/bioaiflow\.ir\//);
+  assert.match(llms, /artificial intelligence and digital transformation in the pharmaceutical industry/i);
+  assert.match(llms, /directory of six specialist hubs/i);
+  assert.match(llms, /not currently a production self-service execution service/i);
+  assert.doesNotMatch(llms, /https:\/\/www\.bioaiflow\.ir/);
+  assert.doesNotMatch(llms, /github\.com\//);
+  for (const route of ["/hubs/pharma", "/hubs/bioinformatics", "/hubs/molecular-biology", "/hubs/research-development-validation", "/hubs/research-education", "/hubs/collaboration"]) {
+    assert.ok(llms.includes("https://bioaiflow.ir" + route), "Missing canonical hub " + route);
+  }
+});
