@@ -293,7 +293,7 @@ test("private order tracking uses a localized fallback for unknown backend statu
   const tracking = readFileSync(resolve(app, "orders/track/page.tsx"), "utf8");
   assert.match(tracking, /Status update pending/);
   assert.match(tracking, /وضعیت در حال بررسی/);
-  assert.match(tracking, /statusLabels\\[data\\.status\\].*\\|\\| \\(fa \\?/);
+  assert.match(tracking, /statusLabels\[data\.status\].*\|\| \(fa \?/);
 });
 
 test("order tracking locale metadata is reciprocal and token pages stay private", () => {
