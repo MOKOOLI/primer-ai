@@ -469,3 +469,18 @@ test("robots policy permits search retrieval while keeping model-training crawle
   assert.ok(robots.includes("SITE_URL"));
   assert.ok(robots.includes("https://www.bioaiflow.ir"));
 });
+
+
+test("company watchlist history is organization-scoped and preserves incomplete source evidence", () => {
+  const dossier = readFileSync(resolve(app, "PharmaCompanyDossier.tsx"), "utf8");
+  const orgRoutes = readFileSync(resolve(root, "../backend/pharma_routes_org.py"), "utf8");
+  assert.match(dossier, /kind=company_watchlist_scan/);
+  assert.match(dossier, /kind: "company_watchlist_scan"/);
+  assert.match(dossier, /source_error_details/);
+  assert.match(dossier, /incomplete_counts/);
+  assert.match(dossier, /Select an organization to retain scan history/);
+  assert.match(dossier, /Saved scan history \(latest 20\)/);
+  assert.match(dossier, /No background monitoring is performed/);
+  assert.match(orgRoutes, /organization_id: str, kind: str \| None = None/);
+  assert.match(orgRoutes, /query = query\.where\(library\.c\.kind == kind\)/);
+});
