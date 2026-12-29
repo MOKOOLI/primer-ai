@@ -369,3 +369,12 @@ test("hub content locale follows the route and does not override it from localSt
   assert.doesNotMatch(source, /localStorage\.getItem\("lang"\)/);
   assert.doesNotMatch(source, /bioaiflow:language-change/);
 });
+
+
+test("public order forms expose reciprocal English and Persian hreflang metadata", () => {
+  for (const [route, canonical] of [["orders/layout.tsx", "/orders"], ["fa/orders/layout.tsx", "/fa/orders"]]) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, new RegExp('canonical: "' + canonical.replaceAll("/", "\\/") + '"'));
+    assert.match(source, /languages: \{ en: "\/orders", fa: "\/fa\/orders", "x-default": "\/orders" \}/);
+  }
+});
