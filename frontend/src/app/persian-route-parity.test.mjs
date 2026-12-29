@@ -391,7 +391,7 @@ test("conventional PCR and qPCR guides have distinct search intent and reciproca
 });
 
 
-test("public SEO metadata uses the non-www canonical origin consistently", () => {
+test("public SEO metadata uses the verified www canonical origin matching the Vercel 308 redirect", () => {
   const files = [
     "layout.tsx", "primer-metadata.ts", "sitemap.ts",
     "hubs/page.tsx", "fa/hubs/page.tsx", "hubs/[slug]/page.tsx", "fa/hubs/[slug]/page.tsx",
@@ -442,21 +442,21 @@ test("privacy pages expose reciprocal locale metadata on the canonical productio
   const persian = readFileSync(resolve(app, "fa/privacy/page.tsx"), "utf8");
   for (const source of [english, persian]) {
     assert.match(source, /languages: \{ en: "\/privacy", fa: "\/fa\/privacy", "x-default": "\/privacy" \}/);
-    assert.doesNotMatch(source, /https:\/\/www\.bioaiflow\.ir/);
+    assert.doesNotMatch(source, /https:\/\/bioaiflow\.ir/);
   }
-  assert.match(english, /https:\/\/bioaiflow\.ir/);
+  assert.match(english, /https:\/\/www\.bioaiflow\.ir/);
 });
 
  
 test("AI discovery file describes current pharmaceutical platform scope and six public hubs accurately", () => {
   const llms = readFileSync(resolve(root, "public/llms.txt"), "utf8");
-  assert.match(llms, /Canonical website: https:\/\/bioaiflow\.ir\//);
+  assert.match(llms, /Canonical website: https:\/\/www\.bioaiflow\.ir\//);
   assert.match(llms, /artificial intelligence and digital transformation in the pharmaceutical industry/i);
   assert.match(llms, /directory of six specialist hubs/i);
   assert.match(llms, /not currently a production self-service execution service/i);
-  assert.doesNotMatch(llms, /https:\/\/www\.bioaiflow\.ir/);
+  assert.doesNotMatch(llms, /https:\/\/bioaiflow\.ir/);
   assert.doesNotMatch(llms, /github\.com\//);
   for (const route of ["/hubs/pharma", "/hubs/bioinformatics", "/hubs/molecular-biology", "/hubs/research-development-validation", "/hubs/research-education", "/hubs/collaboration"]) {
-    assert.ok(llms.includes("https://bioaiflow.ir" + route), "Missing canonical hub " + route);
+    assert.ok(llms.includes("https://www.bioaiflow.ir" + route), "Missing canonical hub " + route);
   }
 });
