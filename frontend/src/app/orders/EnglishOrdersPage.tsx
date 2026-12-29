@@ -142,7 +142,7 @@ export default function EnglishOrdersPage() {
       }
       setResult({
         code: data.order_code || "Received",
-        trackUrl: typeof data.tracking_token === "string" ? `/orders/track?token=${encodeURIComponent(data.tracking_token)}` : undefined,
+        trackUrl: typeof data.tracking_token === "string" ? `/orders/track#token=${encodeURIComponent(data.tracking_token)}` : undefined,
       });
       setForm(initialForm);
       setSelectedServices([]);
