@@ -408,7 +408,7 @@ test("English and Persian research-order forms preserve the same API field contr
   for (const source of [persian, english]) {
     assert.match(source, /fetch\(API\s*\+\s*"\/orders"/);
     assert.match(source, /service_groups:/);
-    assert.match(source, /services:/);
+    assert.match(source, /services:|services,/);
     assert.match(source, /deliverables:/);
     assert.match(source, /form\.consent/);
     assert.match(source, /form\.website/);
