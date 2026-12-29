@@ -56,6 +56,8 @@ jobs:
         run: npm run test:evidence-export
       - name: Persian route parity unit tests
         run: npm run test:persian-routes
+      - name: Private order tracking token security tests
+        run: npm run test:tracking-security
       - name: Order form privacy contract tests
         run: npm run test:order-privacy
       # Keep CI deterministic: install exactly the committed lockfile; report advisories without mutating PR branches.
