@@ -5,7 +5,7 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir"
 export const metadata: Metadata = {
   title: "Scientific Quality Center | BioAIFlow",
   description: "Tool-level validation evidence, scientific limitations, provenance and reproducibility for computational biology.",
-  alternates: { canonical: "/scientific-quality" },
+  alternates: { canonical: "/scientific-quality", languages: { en: "/scientific-quality", fa: "/fa/scientific-quality", "x-default": "/scientific-quality" } },
   openGraph: {
     type: "website",
     url: `${SITE_URL}/scientific-quality`,
