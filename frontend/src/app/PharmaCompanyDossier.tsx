@@ -34,6 +34,7 @@ export default function PharmaCompanyDossier({ call, lang, orgId }: Props) {
   useEffect(() => {
     let active = true;
     setWatchlistReady(false);
+    setScanHistory([]);
     const load = async () => {
       if (orgId) {
         try {
