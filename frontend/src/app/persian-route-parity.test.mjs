@@ -369,3 +369,21 @@ test("hub content locale follows the route and does not override it from localSt
   assert.doesNotMatch(source, /localStorage\.getItem\("lang"\)/);
   assert.doesNotMatch(source, /bioaiflow:language-change/);
 });
+
+
+test("public specialist and institutional page metadata has reciprocal hreflang and x-default", () => {
+  const routes = [
+    "hubs/page.tsx", "fa/hubs/page.tsx",
+    "hubs/[slug]/page.tsx", "fa/hubs/[slug]/page.tsx",
+    "methodology/page.tsx", "fa/methodology/page.tsx",
+    "scientific-quality/page.tsx", "fa/scientific-quality/page.tsx",
+    "partners/page.tsx", "fa/partners/page.tsx",
+    "portfolio/page.tsx", "fa/portfolio/page.tsx",
+    "institutional/page.tsx", "fa/institutional/page.tsx",
+  ];
+  for (const route of routes) {
+    const source = readFileSync(resolve(app, route), "utf8");
+    assert.match(source, /languages\\s*:/, "Missing hreflang metadata: " + route);
+    assert.match(source, /x-default/, "Missing x-default locale: " + route);
+  }
+});
