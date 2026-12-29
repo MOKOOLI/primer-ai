@@ -96,7 +96,7 @@ Backend health endpoints:
 - GET /health — readiness; returns HTTP 503 when the database is unavailable.
 - GET /admin/schema-audit — allowlisted-admin-only, read-only schema drift report; does not read application rows or modify the database.
 
-Configure the Render web service health-check path as `/health` in the Render Dashboard. The connected service configuration currently has an empty health-check path, so this dashboard setting is still required. Keep the service to one worker unless in-memory job state and caches are moved to shared infrastructure.
+The connected Render web service is configured with `/health` as its readiness check. Re-verify this dashboard setting after recreating the service or changing its runtime configuration. Keep the service to one worker unless in-memory job state and caches are moved to shared infrastructure.
 
 ## Database migrations
 The application retains legacy SQLAlchemy metadata bootstrap for existing installations. The migration ledger in backend/schema_migrations.py records ordered, idempotent additive compatibility changes. Existing columns are detected before alteration, and migrations must preserve existing user data. The admin-only `/admin/schema-audit` endpoint compares the live schema with current metadata without applying changes; extra legacy tables are reported separately and are not treated as blocking drift.
@@ -110,6 +110,13 @@ For future schema work:
 
 A full Alembic baseline and migration-only deployment phase remain planned follow-up work; metadata.create_all is not a substitute for versioned schema evolution.
 
+## Order privacy and payment safety
+- Newly issued order-tracking links keep bearer tokens in the URL fragment and submit them to the backend in a POST body; fragments are not sent in HTTP requests or referrer headers.
+- The legacy GET tracking route remains temporarily for compatibility and is rate-limited. Remove it only after the issued-link transition window has elapsed.
+- One-time authentication tokens are claimed with a conditional database update so concurrent requests cannot consume the same token twice.
+- Zarinpal callbacks use conditional state transitions; a verified payment is terminal and cannot be downgraded by a later cancellation or failure callback.
+- Live payment remains disabled until the approved merchant identity is configured and the owner explicitly authorizes live transactions. Never infer payment readiness from a successful build or callback test.
+
 ## Privacy and external requests
 - Federated Pharma requests must pass through the egress guard.
 - Private Mode blocks outbound requests made on behalf of an authenticated user.
@@ -119,12 +126,66 @@ A full Alembic baseline and migration-only deployment phase remain planned follo
 ## Tests and CI
 Run backend tests from backend/:
 ```bash
-python -m unittest test_bio_tools test_bio_project_store test_rnaseq_manifest test_rnaseq_jobs test_vaccine_logic test_workspace_tools test_schema_migrations -v
+python -m unittest test_auth_contract test_payment_callback_security test_orders_flow test_orders_payment_callbacks test_bio_tools test_bio_project_store test_rnaseq_manifest test_rnaseq_jobs test_vaccine_logic test_workspace_tools test_schema_migrations -v
 python -m compileall -q .
 ```
 Run the frontend production build from frontend/:
 ```bash
 npm ci
+npm run test:persian-routes
+npm run test:tracking-security
+npm run build
+```
+The GitHub Actions workflow runs backend unit tests, schema migration tests, backend byte-compilation and the frontend build for pull requests and pushes to main.
+
+## Pharmaceutical scheduler operations
+
+The canonical production scheduler is the GitHub Actions workflow at `.github/workflows/pharma-scheduler.yml`, not a separately provisioned Render Cron service. It runs every 15 minutes (UTC) and can also be started manually from the Actions tab. It records start/completion heartbeat events and calls the authenticated backend scheduler endpoint.
+
+Required configuration:
+- Render web service: `PHARMA_SCHEDULER_SECRET`.
+- GitHub repository Actions secret: `PHARMA_SCHEDULER_SECRET`, exactly matching the backend value.
+- GitHub workflow endpoint: `BIOAIFLOW_API_URL=https://primer-ai.onrender.com` is pinned in the workflow.
+
+The scheduler only processes accounts that explicitly opted in and whose next-run time is due. A successful workflow run means the worker completed its API call; it does not mean every medicine source returned complete data or that every account received an alert. Check the in-app scheduler audit and source-level errors for completeness. These are research signals, not clinical advice or real-time pharmacovigilance.
+
+Operational verification:
+1. Check the latest `Pharma scheduled safety monitoring` workflow run and its `Run the canonical Pharma safety worker` job.
+2. Check the backend workflow heartbeat and scheduler-cycle audit records.
+3. Check per-account refresh audit records for partial/failed source retrieval.
+4. Keep GitHub Actions and backend secret values synchronized without exposing either value.
+5. The 15-minute cadence is an invocation cadence, not a guarantee of data-source freshness.
+
+## Operational follow-ups
+- Configure Render production health-check path to `/health` (the endpoint is implemented and tested, but the service dashboard currently has no health-check path).
+- Enable transactional email only after a verified sender identity is available. The production service currently has `RESEND_API_KEY` but no `RESEND_FROM`; email workflows therefore remain disabled. Set `RESEND_FROM` to a sender verified by the provider, or configure a complete SMTP set (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`) and `APP_BASE_URL=https://bioaiflow.ir`; then test verification, password reset and delivery failures end to end.
+- Configure a backup schedule only after confirming the Neon plan, retention and storage costs. Take a named pre-change snapshot before risky schema work; restore into a separate branch and validate before any production replacement.
+- Keep partner documents private by default. Before enabling uploads, provision a private encrypted bucket, verify server-side ownership checks, short-lived download links, retention/deletion and restore procedures; do not ask partners to send confidential documents through public links.
+- Run an end-to-end order acceptance test from public form submission through administrator review, quote, payment-pending state, verified gateway callback and localized order tracking. Never mark an order paid from a browser redirect alone.
+- Audit every public Persian route for a complete Persian page (not a fallback placeholder) and keep private workspace, payment and order-token URLs out of indexing.
+- Review the live research feed for source availability, publication dates, DOI/NCT links and scientific caveats before using it in outreach.
+- Set the Render health-check path to `/health` in the service dashboard and verify readiness returns HTTP 200.
+- Measure API-to-database round-trip latency before considering a regional move; moving Neon requires a planned backup/restore or supported migration, not a code-only change.
+- Add PostgreSQL integration tests for authentication, organization authorization, account deletion and external-provider Private Mode behavior.
+- Establish an audited Alembic baseline before relying on multi-step production schema changes.
+- Review admin approval configuration and production environment variable names in the hosting dashboard without exposing their values.
+
+- Federated Pharma requests must pass through the egress guard.
+- Private Mode blocks outbound requests made on behalf of an authenticated user.
+- The egress ledger stores provider/operation metadata and a payload hash/size, not the raw submitted payload.
+- New external integrations must use the same guard and must not log secrets, full sequences or sensitive request bodies.
+
+## Tests and CI
+Run backend tests from backend/:
+```bash
+python -m unittest test_auth_contract test_payment_callback_security test_orders_flow test_orders_payment_callbacks test_bio_tools test_bio_project_store test_rnaseq_manifest test_rnaseq_jobs test_vaccine_logic test_workspace_tools test_schema_migrations -v
+python -m compileall -q .
+```
+Run the frontend production build from frontend/:
+```bash
+npm ci
+npm run test:persian-routes
+npm run test:tracking-security
 npm run build
 ```
 The GitHub Actions workflow runs backend unit tests, schema migration tests, backend byte-compilation and the frontend build for pull requests and pushes to main.
