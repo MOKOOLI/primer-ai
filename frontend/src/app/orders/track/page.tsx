@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 type Tracking = {
@@ -39,16 +39,36 @@ function formatMoney(value: number, fa: boolean) {
 }
 
 function TrackingContent({ fa }: { fa: boolean }) {
-  const params = useSearchParams();
-  const token = params.get("token") || "";
+  const [token,setToken] = useState("");
+  const [tokenReady,setTokenReady] = useState(false);
   const [data,setData] = useState<Tracking|null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
 
   useEffect(() => {
+    const fragmentParams = new URLSearchParams(window.location.hash.slice(1));
+    const queryParams = new URLSearchParams(window.location.search);
+    const value = fragmentParams.get("token") || queryParams.get("token") || "";
+    if (queryParams.has("token")) {
+      queryParams.delete("token");
+      const search = queryParams.toString();
+      const hash = value ? `#token=${encodeURIComponent(value)}` : "";
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${search ? `?${search}` : ""}${hash}`);
+    }
+    setToken(value);
+    setTokenReady(true);
+  }, []);
+
+  useEffect(() => {
     if (!token) return;
     let active = true;
-    fetch(`${API}/orders/track/${encodeURIComponent(token)}`,{cache:"no-store"})
+    fetch(`${API}/orders/track`,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({token}),
+      cache:"no-store",
+      referrerPolicy:"no-referrer"
+    })
       .then(async response => {
         const payload = await response.json().catch(()=>({}));
         if (!response.ok) {
@@ -65,8 +85,8 @@ function TrackingContent({ fa }: { fa: boolean }) {
   },[token,fa]);
 
   const currentIndex = data ? statusSteps.indexOf(data.status === "needs_information" ? "under_review" : data.status) : -1;
-  const visibleError = token ? error : (fa ? "لینک پیگیری معتبر نیست یا توکن آن وجود ندارد." : "This tracking link is invalid or its token is missing.");
-  const visibleLoading = Boolean(token) && loading;
+  const visibleError = !tokenReady ? "" : token ? error : (fa ? "لینک پیگیری معتبر نیست یا توکن آن وجود ندارد." : "This tracking link is invalid or its token is missing.");
+  const visibleLoading = !tokenReady || (Boolean(token) && loading);
   return <main lang={fa?"fa":"en"} dir={fa?"rtl":"ltr"} className="min-h-screen bg-[#f5f8f8] px-4 py-10 text-slate-800 sm:px-6">
     <div className="mx-auto max-w-3xl">
       <Link href="/" className="text-sm font-bold text-teal-800">{fa ? "BioAIFlow ← بازگشت به سایت" : "← Back to BioAIFlow"}</Link>
@@ -116,7 +136,5 @@ function TrackingContent({ fa }: { fa: boolean }) {
 export default function OrderTrackingPage() {
   const pathname = usePathname();
   const fa = pathname.startsWith("/fa/");
-  return <Suspense fallback={<main lang={fa?"fa":"en"} dir={fa?"rtl":"ltr"} className="flex min-h-screen items-center justify-center bg-slate-950 text-white">{fa ? "در حال دریافت وضعیت سفارش…" : "Loading request status…"}</main>}>
-    <TrackingContent fa={fa}/>
-  </Suspense>;
+  return <TrackingContent fa={fa}/>;
 }
