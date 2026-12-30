@@ -9,7 +9,7 @@ import { buildPharmaDossierMarkdown, pharmaDossierMarkdownFilename } from "./pha
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 type Node = { id: string; type: string; identifier: string; label: string; provider: string; source_url?: string; metadata?: Record<string, unknown>; provenance?: { provider?: string; source_record_id?: string; source_url?: string; retrieved_at?: string | null; license?: string } };
-type Edge = { source: string; target: string; relationship: string; provider: string; source_url?: string; basis: string };
+type Edge = { source: string; target: string; relationship: string; provider: string; source_url?: string; basis: string; evidence?: Record<string, unknown> };
 type EvidenceRecord = {
   schema_version: string; evidence_id: string; provider: string; source_record_id: string;
   source_url: string; license: string; retrieved_at: string; publication_date?: string | null;
