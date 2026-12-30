@@ -26,9 +26,10 @@ class RegulatoryLandscapeRouteTests(unittest.TestCase):
     @patch.object(routes, "search_clinical_trials")
     @patch.object(routes, "search_ema_records")
     @patch.object(routes, "fetch_ema_dataset")
+    @patch.object(routes, "lookup_fda_approvals", return_value={"total": 1, "items": [{"application_number": "NDA123"}]})
     @patch.object(routes, "lookup_fda_labels")
-    def test_federates_three_sources_without_claiming_identity(
-        self, fda, ema_fetch, ema_search, trials
+    def test_federates_four_sources_without_claiming_identity(
+        self, fda, fda_apps, ema_fetch, ema_search, trials
     ):
         fda.return_value = {"total": 1, "items": [{"set_id": "abc", "source_url": "https://example.org/fda"}]}
         ema_fetch.side_effect = lambda kind: {
@@ -57,8 +58,9 @@ class RegulatoryLandscapeRouteTests(unittest.TestCase):
     @patch.object(routes, "search_clinical_trials", side_effect=RuntimeError("offline"))
     @patch.object(routes, "search_ema_records", return_value=[])
     @patch.object(routes, "fetch_ema_dataset")
+    @patch.object(routes, "lookup_fda_approvals", return_value={"total": 0, "items": []})
     @patch.object(routes, "lookup_fda_labels", return_value={"total": 0, "items": []})
-    def test_returns_partial_result_when_one_source_fails(self, fda, ema_fetch, ema_search, trials):
+    def test_returns_partial_result_when_one_source_fails(self, fda, fda_apps, ema_fetch, ema_search, trials):
         ema_fetch.side_effect = lambda kind: {
             "kind": kind, "label": kind, "timestamp": "",
             "total_records": 0, "records": [], "source_url": "https://example.org/ema",
@@ -70,8 +72,9 @@ class RegulatoryLandscapeRouteTests(unittest.TestCase):
     @patch.object(routes, "search_clinical_trials")
     @patch.object(routes, "search_ema_records")
     @patch.object(routes, "fetch_ema_dataset", side_effect=RuntimeError("offline"))
+    @patch.object(routes, "lookup_fda_approvals", side_effect=RuntimeError("offline"))
     @patch.object(routes, "lookup_fda_labels", side_effect=RuntimeError("offline"))
-    def test_fails_closed_when_all_sources_are_unavailable(self, fda, ema_fetch, ema_search, trials):
+    def test_fails_closed_when_all_sources_are_unavailable(self, fda, fda_apps, ema_fetch, ema_search, trials):
         trials.return_value = {"total_matches": 0, "returned": 0, "items": [],
                                "retrieved_at": "2026-12-30T00:00:00Z", "source_url": "https://example.org"}
         with self.assertRaises(HTTPException) as raised:
