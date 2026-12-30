@@ -2,7 +2,8 @@ import unittest
 from unittest.mock import patch
 
 from pharma_evidence import load_clinical_study
-from pharma_evidence_quality import (assess_chembl_activity, assess_clinical_study,\n                                     characterize_clinical_study)
+from pharma_evidence_quality import (assess_chembl_activity, assess_clinical_study,
+                                     characterize_clinical_study)
 
 
 class ClinicalRegistryAssessmentTests(unittest.TestCase):
