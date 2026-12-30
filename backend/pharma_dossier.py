@@ -8,6 +8,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
+from pharma_hypotheses import build_hypothesis_candidates
+
 SCHEMA = "bioaiflow-pharma-dossier/v1"
 SOURCE_LICENSES = {
     "Open Targets Platform": "Open Targets Platform data: CC0 1.0; upstream records retain their own terms",
@@ -252,6 +254,10 @@ def build_intelligence_dossier(
                 "reason": "Requested source coverage is incomplete; verify or retrieve the primary record.",
             })
 
+    hypothesis_candidates = build_hypothesis_candidates(
+        {"nodes": nodes, "edges": edges}, research_question, limit=20
+    )
+
     return {
         "schema": SCHEMA,
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -266,6 +272,7 @@ def build_intelligence_dossier(
             "activity_records": sum(1 for node in nodes if node["type"] == "assay_activity"),
         },
         "research_gaps": gaps,
+        "hypothesis_candidates": hypothesis_candidates,
         "follow_up_queue": follow_up_queue,
         "target_review": {
             "target_id": target_id or None,
