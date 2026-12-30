@@ -78,6 +78,29 @@ export default function PharmaRegulatoryLandscapePanel({ token, lang = "fa" }: {
       "bioaiflow-regulatory-landscape.csv", "text/csv;charset=utf-8");
   }
   const title = (item: RegulatoryRecord) => value(item, "name", "title", "brand_names", "generic_names", "application_number", "set_id", "id") || (fa ? "رکورد بدون عنوان" : "Untitled source record");
+  const statusLabel = (status: string) => fa
+    ? ({ available: "در دسترس", partial: "پوشش ناقص", failed: "ناموفق" }[status] || status)
+    : status;
+  const providerLabel = (provider: string) => fa
+    ? ({
+        "US FDA openFDA Drug Labels": "برچسب‌های دارویی FDA آمریکا",
+        "FDA Drugs@FDA Applications": "پرونده‌های دارویی و درخواست‌های FDA",
+        "European Medicines Agency (EMA)": "آژانس دارویی اروپا (EMA)",
+        "ClinicalTrials.gov": "سامانه ثبت کارآزمایی‌های بالینی",
+      }[provider] || provider)
+    : provider;
+  const recordLabel = (record: RegulatoryRecord) => {
+    const kind = value(record, "record_type", "dataset");
+    if (!fa) return kind;
+    const labels: Record<string, string> = {
+      drug_label: "برچسب دارویی", fda_application: "پرونده درخواست دارویی FDA",
+      clinical_trial_registration: "ثبت کارآزمایی بالینی",
+      ema_medicines: "رکورد داروهای EMA", ema_post_authorisation: "پیگیری پس از مجوز",
+      ema_dhpc: "اطلاعیه ایمنی برای متخصصان سلامت", ema_psusa: "ارزیابی دوره‌ای ایمنی",
+      ema_shortages: "کمبود دارو", ema_referrals: "ارجاع مقرراتی",
+    };
+    return labels[kind] || kind;
+  };
   return <section className="space-y-4 rounded-3xl border border-cyan-300/20 bg-[#0b1d2b] p-5 text-white sm:p-6">
     <div>
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-200">FDA Drug Labels · Drugs@FDA · EMA · ClinicalTrials.gov</p>
@@ -99,16 +122,16 @@ export default function PharmaRegulatoryLandscapePanel({ token, lang = "fa" }: {
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         {data.sources.map(source => <article key={source.provider} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-          <div className="flex items-center justify-between gap-2"><strong className="text-sm">{source.provider}</strong><span className={source.status === "available" ? "text-xs text-emerald-300" : source.status === "partial" ? "text-xs text-amber-200" : "text-xs text-rose-300"}>{source.status}</span></div>
+          <div className="flex items-center justify-between gap-2"><strong className="text-sm">{providerLabel(source.provider)}</strong><span className={source.status === "available" ? "text-xs text-emerald-300" : source.status === "partial" ? "text-xs text-amber-200" : "text-xs text-rose-300"}>{statusLabel(source.status)}</span></div>
           <p className="mt-2 text-xs text-slate-400">{fa ? "تطابق‌ها" : "Matches"}: {source.total_matches ?? 0} · {fa ? "نمایش" : "Shown"}: {source.returned ?? 0}</p>
           {source.datasets?.filter(item => item.status !== "available").map(item => <p key={item.dataset} className="mt-1 text-[11px] text-amber-200">{item.dataset}: {fa ? "در دسترس نبود" : "unavailable"}</p>)}
         </article>)}
       </div>
       <div className="space-y-3">
         {data.sources.map(source => <div key={source.provider} className="space-y-2">
-          <h3 className="text-sm font-bold text-cyan-100">{source.provider}</h3>
+          <h3 className="text-sm font-bold text-cyan-100">{providerLabel(source.provider)}</h3>
           {source.items?.length ? source.items.map((item, index) => <article key={source.provider + ":" + value(item, "set_id", "id", "procedure_number") + ":" + index} className="rounded-xl border border-white/10 p-3">
-            <div className="flex flex-wrap items-start justify-between gap-2"><strong className="text-sm text-white">{title(item)}</strong><span className="rounded-md bg-white/10 px-2 py-1 text-[10px] text-slate-300">{value(item, "record_type", "dataset")}</span></div>
+            <div className="flex flex-wrap items-start justify-between gap-2"><strong className="text-sm text-white">{title(item)}</strong><span className="rounded-md bg-white/10 px-2 py-1 text-[10px] text-slate-300">{recordLabel(item)}</span></div>
             <p className="mt-1 text-xs leading-5 text-slate-300">{[value(item, "active_substance", "active_ingredients", "sponsor", "sponsor_name", "manufacturer"), value(item, "status", "latest_submission_status", "marketing_statuses"), value(item, "event_date", "effective_time", "latest_submission_date", "last_update_posted")].filter(Boolean).join(" · ")}</p>
             <p className="mt-1 text-[11px] text-slate-500">{value(item, "jurisdiction")}</p>
             {value(item, "source_url") && <a href={value(item, "source_url")} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-cyan-200 underline">{fa ? "مشاهده رکورد اصلی" : "Open source record"} ↗</a>}
