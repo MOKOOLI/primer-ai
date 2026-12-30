@@ -60,6 +60,7 @@ from pharma_module import create_pharma_router
 from orders_module import create_orders_router
 from bio_project_store import serialize_dossier, decode_dossier
 from research_core import define_research_core_tables, create_research_core_router
+from orcid_auth import define_orcid_tables, create_orcid_router
 from schema_audit import audit_schema
 try:  # optional modules: a failure here must never take the existing API down
     from bio_tools import create_bio_router
@@ -240,6 +241,8 @@ google_identities = sqlalchemy.Table(
     sqlalchemy.Column("email", sqlalchemy.String(254), index=True, nullable=False),
     sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
 )
+
+orcid_identities, orcid_oauth_states = define_orcid_tables(metadata)
 
 classrooms_table = sqlalchemy.Table(
     "classrooms", metadata,
@@ -2406,6 +2409,10 @@ def export_genbank(request: Request, req: GenbankRequest):
     SeqIO.write(rec, buf, "genbank")
     return {"filename": f"{name}.gb", "content": buf.getvalue()}
 
+
+app.include_router(create_orcid_router(
+    database, orcid_identities, orcid_oauth_states, get_current_user, APP_BASE_URL
+))
 
 # =====================================================================
 # Auth routes
