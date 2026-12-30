@@ -33,6 +33,7 @@ class PharmaDossierTests(unittest.TestCase):
             compound_id="CHEMBL25",
             target={"id": "ENSG00000141510", "symbol": "TP53",
                     "retrieved_at": "2026-12-22T09:00:00Z", "license": "CC0",
+                    "source_url": "https://platform.opentargets.org/target/ENSG00000141510",
                     "protein_accessions": [{"accession": "P04637", "source": "uniprot_swissprot"}],
                     "pathways": [
                 {"id": "R-HSA-12345", "name": "Example pathway", "url": "https://reactome.org/content/detail/R-HSA-12345"}
