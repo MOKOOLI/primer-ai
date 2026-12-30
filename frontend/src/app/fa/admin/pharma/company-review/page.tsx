@@ -1,1 +1,1 @@
-export { default } from "../../../../../admin/pharma/company-review/page";
+export { default } from "../../../../admin/pharma/company-review/page";
