@@ -346,13 +346,16 @@ def register_research_routes(
         if any(not ENSG_RE.fullmatch(value) for value in identifiers):
             raise HTTPException(422, "Every target_id must be a valid Ensembl gene identifier.")
 
+        semaphore = asyncio.Semaphore(4)
+
         async def retrieve_target(target_identifier: str):
             try:
-                raw, retrieved_ts = await cached(
+                async with semaphore:
+                    raw, retrieved_ts = await cached(
                     f"target-associations:{target_identifier}",
                     lambda: _ot_query(Q_TARGET_ASSOCIATIONS, {"id": target_identifier}),
-                    CATALOG_CACHE_TTL,
-                )
+                        CATALOG_CACHE_TTL,
+                    )
                 record = normalize_target_associations(raw)
                 if record:
                     retrieved_at = _iso(retrieved_ts)
