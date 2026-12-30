@@ -839,7 +839,7 @@ def register_research_routes(
             "schema": "bioaiflow-regulatory-landscape/v1",
             "query": term,
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "status": "available" if available == len(sources) else "partial",
+            "status": "available" if all(source["status"] == "available" for source in sources) else "partial",
             "identity_resolution": "query_match_only",
             "sources": sources,
             "interpretation": {
