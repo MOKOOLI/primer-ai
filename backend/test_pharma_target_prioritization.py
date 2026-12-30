@@ -1,6 +1,6 @@
 import unittest
 
-from pharma_target_prioritization import DIMENSIONS, prioritize_targets, score_target
+from pharma_target_prioritization import DIMENSIONS, prioritize_targets, rank_targets_for_disease, score_target
 
 
 WEIGHTS = {key: 1 / len(DIMENSIONS) for key in DIMENSIONS}
@@ -20,6 +20,33 @@ def target(identifier, values=None):
 
 
 class TargetPrioritizationTests(unittest.TestCase):
+    def test_live_association_ranking_sorts_exact_disease_scores_and_keeps_missing_unranked(self):
+        targets = [
+            {"target_id": "ENSG00000141510", "status": "available", "record": {
+                "symbol": "TP53", "associated_diseases": [{
+                    "disease_id": "EFO_0001", "association_score": 0.42,
+                    "source_url": "https://platform.opentargets.org/target/ENSG00000141510?tab=associations",
+                }]
+            }},
+            {"target_id": "ENSG00000141511", "status": "available", "record": {
+                "symbol": "BRCA1", "associated_diseases": [{
+                    "disease_id": "EFO_0001", "association_score": 0.88,
+                    "source_url": "https://platform.opentargets.org/target/ENSG00000141511?tab=associations",
+                }]
+            }},
+            {"target_id": "ENSG00000141512", "status": "available", "record": {
+                "symbol": "EGFR", "associated_diseases": []
+            }},
+            {"target_id": "ENSG00000141513", "status": "failed", "error": "timeout"},
+        ]
+        result = rank_targets_for_disease(targets, disease_id="EFO_0001")
+        self.assertEqual(result["ranking"][0]["target_id"], "ENSG00000141511")
+        self.assertEqual(result["ranking"][0]["association_score"], 0.88)
+        self.assertEqual(result["ranking"][1]["target_id"], "ENSG00000141510")
+        self.assertEqual(result["ranking"][2]["status"], "no_association_record_returned")
+        self.assertEqual(result["ranking"][3]["status"], "provider_failed")
+        self.assertIn("not a multidimensional", result["limitations"][0])
+
     def test_full_evidence_score_is_deterministic_and_explainable(self):
         values = {key: 0.8 for key in DIMENSIONS}
         result = score_target(target("ENSG00000141510", values),
