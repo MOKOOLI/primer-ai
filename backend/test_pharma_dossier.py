@@ -195,6 +195,7 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertEqual(dimensions["pathway_relevance"]["status"], "not_assessed")
         self.assertIsNone(dossier["target_review"]["priority_assessment"]["composite_score"])
         self.assertEqual(dossier["evidence_assessments"]["clinical_trials"][0]["assessment"]["score"], 100)
+        self.assertEqual(dossier["evidence_assessments"]["clinical_trials"][0]["study_characterization"]["design"]["classification"], "observational")
         self.assertEqual(dossier["contradiction_assessment"]["clusters"], [])
 
     def test_unrequested_sources_are_not_reported_as_success(self):
