@@ -55,5 +55,4 @@ jobs:
           PHARMA_SCHEDULER_SECRET: ${{ secrets.PHARMA_SCHEDULER_SECRET }}
           WORKFLOW_HEARTBEAT_EVENT: completed
           WORKFLOW_HEARTBEAT_CONCLUSION: ${{ job.status }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: python backend/pharma_workflow_heartbeat.py || echo "::warning::Workflow completion heartbeat could not be recorded."
