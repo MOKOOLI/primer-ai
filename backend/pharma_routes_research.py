@@ -376,7 +376,7 @@ def register_research_routes(
         result = rank_targets_for_disease(records, disease_id=disease)
         result["requested_target_count"] = len(identifiers)
         result["retrieved_target_count"] = sum(item.get("status") == "available" for item in records)
-        result["source"] = SOURCE_INFO.get("Open Targets Platform", {})
+        result["source"] = SOURCE_INFO
         return result
 
     @router.get("/intelligence/dossier")
