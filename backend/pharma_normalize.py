@@ -199,7 +199,7 @@ def normalize_publications(data: dict, query: str) -> list[dict]:
             "id": item_id, "type": "publication", "title": title[:500], "summary": summary[:1200],
             "url": url, "provider": "Europe PMC",
             "pmid": pmid or None, "pmcid": pmcid or None, "doi": doi or None,
-            "doi_url": f"https://doi.org/{quote(doi, safe='')}" if doi else None,
+            "doi_url": f"https://doi.org/{quote(doi, safe='/')}" if doi else None,
             "author_string": clean_text(row.get("authorString"), 1200),
             "journal_title": clean_text(row.get("journalTitle"), 300),
             "journal_issn": clean_text(row.get("journalIssn"), 80),
