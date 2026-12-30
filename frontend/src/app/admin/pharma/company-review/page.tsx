@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 const API = (process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com").replace(/\/$/, "");
-type Source = { id: string; provider: string; source_record_id: string; source_url: string; source_title: string; retrieved_at?: string | null; content_hash: string; license_note?: string };
+type EvidenceAssessment = { classification: "classified_official_source" | "unclassified"; authority?: string | null; jurisdiction?: string | null; source_class: string; claim_scopes: string[]; limitations: string; legal_entity_identity_support: string };
+type Source = { id: string; provider: string; source_record_id: string; source_url: string; source_title: string; retrieved_at?: string | null; content_hash: string; license_note?: string; evidence_assessment?: EvidenceAssessment };
 type Candidate = { id: string; slug: string; legal_name: string; display_name: string; country_code?: string | null; company_type: string; website_url?: string | null; created_at?: string; publication_status: "draft"; sources: Source[] };
 type Result = { items: Candidate[]; total: number; limit: number; offset: number; notice: string };
 
@@ -101,6 +102,13 @@ function CompanyReviewCard({ item, token, fa }: { item: Candidate; token: string
       {item.sources.map((source) => <div key={source.id} className="rounded-2xl border border-white/10 bg-[#071522] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-teal-100">{source.source_title}</strong><span className="text-[10px] text-slate-400">{source.provider}</span></div>
         <p className="mt-2 text-xs text-slate-300">{fa ? "شناسه منبع" : "Source record ID"}: {source.source_record_id}</p>
+        {source.evidence_assessment && <div className="mt-3 rounded-xl border border-white/10 bg-white/[.03] p-3">
+          <p className="text-[11px] font-bold text-teal-100">{fa ? "دامنه اعتبار منبع (ارزیابی خودکار، غیرتأییدی)" : "Source authority scope (automated, non-verifying assessment)"}: {source.evidence_assessment.classification === "classified_official_source" ? (fa ? "دامنه رسمی شناسایی شد" : "Recognised official-source domain") : (fa ? "طبقه‌بندی‌نشده" : "Unclassified")}</p>
+          <p className="mt-1 text-[10px] text-slate-300">{fa ? "مرجع" : "Authority"}: {source.evidence_assessment.authority || "—"} · {fa ? "حوزه قضایی" : "Jurisdiction"}: {source.evidence_assessment.jurisdiction || "—"} · {source.evidence_assessment.source_class}</p>
+          <p className="mt-1 text-[10px] leading-5 text-slate-400">{fa ? "دامنه ادعاهای قابل پشتیبانی" : "Supported claim scopes"}: {source.evidence_assessment.claim_scopes.length ? source.evidence_assessment.claim_scopes.join("، ") : (fa ? "هیچ دامنه‌ای استنباط نشده" : "No scope inferred")}</p>
+          <p className="mt-1 text-[10px] leading-5 text-amber-200/80">{source.evidence_assessment.limitations}</p>
+          <p className="mt-1 text-[10px] font-bold text-amber-200">{fa ? "این منبع به‌تنهایی هویت حقوقی شرکت را تأیید نمی‌کند." : "This source alone does not verify the company's legal identity."}</p>
+        </div>}
         <a href={source.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-xs text-teal-300 underline">{source.source_url}</a>
         <p className="mt-2 text-[10px] leading-5 text-slate-400">{fa ? "بازیابی" : "Retrieved"}: {source.retrieved_at || "—"} · {fa ? "مجوز" : "License"}: {source.license_note || (fa ? "ثبت نشده" : "Not supplied")}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2"><code className="max-w-full break-all rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-300">{source.content_hash}</code><button onClick={() => void copyHash(source.content_hash)} className="rounded-lg border border-white/15 px-2 py-1 text-[10px] font-bold text-slate-200">{copiedHash === source.content_hash ? (fa ? "کپی شد" : "Copied") : (fa ? "کپی SHA-256" : "Copy SHA-256")}</button></div>
