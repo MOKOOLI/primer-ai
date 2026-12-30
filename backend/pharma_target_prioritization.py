@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from biomedical_evidence import normalize_evidence_record
+
 METHODOLOGY_VERSION = "bioaiflow-target-prioritization/0.1.0"
 DIMENSIONS = (
     "disease_relevance",
@@ -85,10 +87,15 @@ def score_target(
             source_url = str(ref.get("source_url") or "").strip()
             if not provider or not record_id or not source_url.startswith("https://"):
                 raise ValueError(f"{dimension} evidence references require provider, record ID and HTTPS URL.")
+            normalized_ref = normalize_evidence_record(provider, {
+                "source_record_id": record_id[:160],
+                "source_url": source_url[:2048],
+            })
             clean_refs.append({
                 "provider": provider[:100],
                 "source_record_id": record_id[:160],
-                "source_url": source_url[:2048],
+                "source_url": normalized_ref["source_url"],
+                "evidence_id": normalized_ref["evidence_id"],
             })
         observed[dimension] = {
             "value": value,
