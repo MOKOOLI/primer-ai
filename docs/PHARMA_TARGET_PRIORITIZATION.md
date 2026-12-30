@@ -1,6 +1,6 @@
 # Explainable Pharmaceutical Target Prioritization
 
-**Status:** Initial deterministic scoring engine; not yet wired to live provider-derived target assessments.  
+**Status:** Deterministic multidimensional scoring primitive plus a live Open Targets disease-association ranking endpoint. The multidimensional score remains withheld in the dossier until enough independently assessed dimensions are available.  
 **Module:** `backend/pharma_target_prioritization.py`  
 **Methodology:** `bioaiflow-target-prioritization/0.1.0`
 
@@ -49,3 +49,11 @@ A score is withheld when observed weight coverage is below the caller's threshol
 ## Verification
 
 `backend/test_pharma_target_prioritization.py` tests deterministic scoring, missing-data handling, explicit weight requirements, provenance enforcement, coverage thresholds, and stable sorting.
+
+## Live source-specific association ranking
+
+The authenticated API endpoint `GET /intelligence/targets/association-ranking` accepts one disease identifier and between 2 and 20 Ensembl gene identifiers. It retrieves each target's disease-association rows from the official Open Targets GraphQL API and ranks exact disease-ID matches by the returned overall association score.
+
+Each ranked row retains the Open Targets target/disease reference and source record identifier. Provider failures and targets with no returned association remain unranked; neither is assigned a zero.
+
+This endpoint is deliberately named and labelled as a **disease-association ranking**, not a therapeutic target-priority score. Open Targets association scores are not probabilities, causal evidence, druggability, clinical efficacy, safety, or a treatment recommendation. The existing nine-dimension score remains separate and requires explicit, source-backed values and a versioned weight set.
