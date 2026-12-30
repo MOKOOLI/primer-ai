@@ -20,7 +20,9 @@ type EvidenceRecord = {
 type Dossier = {
   schema: string; generated_at: string; research_question: string;
   query: { target_id: string; compound_id: string; trial_ids: string[] };
-  graph: { nodes: Node[]; edges: Edge[] };\n  evidence_records?: EvidenceRecord[];\n  evidence_record_count?: number;
+  graph: { nodes: Node[]; edges: Edge[] };
+  evidence_records?: EvidenceRecord[];
+  evidence_record_count?: number;
   sources: { provider: string; status: string; retrieved_at?: string; source_url?: string; error?: string; license?: string }[];
   coverage: { node_count: number; edge_count: number; trial_records: number; publication_records: number; activity_records: number };
   research_gaps: { source: string; area: string; status: string; note: string }[];
