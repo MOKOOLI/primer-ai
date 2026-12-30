@@ -47,10 +47,11 @@ class RegulatoryLandscapeRouteTests(unittest.TestCase):
         result = asyncio.run(self.endpoint(q="Example medicine", limit=5, user={"id": 1}))
         self.assertEqual(result["status"], "available")
         self.assertEqual(result["identity_resolution"], "query_match_only")
-        self.assertEqual(len(result["sources"]), 3)
+        self.assertEqual(len(result["sources"]), 4)
         self.assertEqual(result["sources"][0]["items"][0]["regulatory_meaning"], "label_record_not_approval_proof")
-        self.assertEqual(result["sources"][1]["items"][0]["jurisdiction"], "European Union")
-        self.assertEqual(result["sources"][2]["items"][0]["record_type"], "clinical_trial_registration")
+        self.assertEqual(result["sources"][1]["provider"], "FDA Drugs@FDA Applications")
+        self.assertEqual(result["sources"][2]["items"][0]["jurisdiction"], "European Union")
+        self.assertEqual(result["sources"][3]["items"][0]["record_type"], "clinical_trial_registration")
         self.assertIn("not verified", result["interpretation"]["cross_source"])
 
     @patch.object(routes, "search_clinical_trials", side_effect=RuntimeError("offline"))
@@ -64,7 +65,7 @@ class RegulatoryLandscapeRouteTests(unittest.TestCase):
         }
         result = asyncio.run(self.endpoint(q="Example medicine", limit=5, user={"id": 1}))
         self.assertEqual(result["status"], "partial")
-        self.assertEqual(result["sources"][2]["status"], "failed")
+        self.assertEqual(result["sources"][3]["status"], "failed")
 
     @patch.object(routes, "search_clinical_trials")
     @patch.object(routes, "search_ema_records")
