@@ -43,6 +43,8 @@ def create_orcid_router(database, identities, states, get_current_user, frontend
     @router.get("/auth/orcid/start")
     async def start(request: Request, current_user: dict = Depends(get_current_user)):
         import os
+        if not current_user.get("email_verified", True):
+            raise HTTPException(403, "Verify your email before linking ORCID.")
         client_id = os.getenv("ORCID_CLIENT_ID", "").strip()
         redirect_uri = os.getenv("ORCID_REDIRECT_URI", "").strip()
         if not client_id or not redirect_uri:
