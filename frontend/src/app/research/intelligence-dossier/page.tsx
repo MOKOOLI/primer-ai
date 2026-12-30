@@ -34,7 +34,15 @@ type Dossier = {
   research_gaps: { source: string; area: string; status: string; note: string }[];
   follow_up_queue: { source: string; priority: string; area: string; reason: string }[];
   evidence_assessments?: {
-    clinical_trials: { record_id: string; assessment: { score: number; scale: string }; review_flags: { code: string; severity: string; message?: string }[] }[];
+    clinical_trials: {
+      record_id: string; assessment: { score: number; scale: string };
+      review_flags: { code: string; severity: string; message?: string }[];
+      study_characterization?: {
+        design: { classification: string; source_study_type: string | null; phases: string[]; allocation: string | null; intervention_model: string | null; primary_purpose: string | null; masking: string | null };
+        population: { conditions: string[]; sex: string | null; minimum_age: string | null; maximum_age: string | null; enrollment_count: number | null; enrollment_type: string | null };
+        outcomes: { primary_outcomes: { measure: string; time_frame: string; description?: string }[]; results_available: boolean; reported_outcome_measure_count: number };
+      };
+    }[];
     chembl_activities: { items: { activity_id?: number; assessment: { score: number; scale: string }; review_flags: { code: string; severity: string }[] }[] } | null;
     interpretation: string;
   };
@@ -47,7 +55,15 @@ type Dossier = {
     target_id: string | null; status: string; pathway_records: number; drug_mechanism_links: number;
     biological_priority_score: number | null; priority_note: string; disease_association_count?: number;
     top_disease_associations?: { disease_id: string; disease_name: string; association_score: number; datatype_scores?: { id: string; score: number }[]; source_url?: string }[];
-    priority_assessment?: { status: string; available_dimensions: string[]; missing_dimensions: string[]; composite_score: number | null; note: string };
+    priority_assessment?: {
+      status: string; available_dimensions: string[]; missing_dimensions: string[];
+      unscored_dimensions?: string[]; composite_score: number | null; note: string;
+      dimension_evidence?: Record<string, {
+        status: string;
+        scored_evidence: { value: number; source_datatype?: string; evidence_ref: { provider: string; source_record_id: string; source_url: string; scope?: { disease_id?: string } } }[];
+        unscored_evidence: { provider: string; source_record_id: string; source_url: string }[];
+      }>;
+    };
   };
   hypothesis_candidates: { id: string; rule: string; title: string; research_question: string; rationale: string; evidence_level: string; review_required: boolean; evidence: { node_id: string; label: string; provider: string; source_url: string; source_record_id: string }[]; validation_requirements: string[]; limitations: string[] }[];
   interpretation_boundary: string;
@@ -189,6 +205,10 @@ export default function PharmaIntelligenceDossierPage() {
       ...dossier.graph.nodes.map((node) => ["node", node.id, node.label, node.provider, node.source_url || "", node.provenance?.source_record_id || "", node.provenance?.retrieved_at || "", node.provenance?.license || "", JSON.stringify(node.metadata || {})]),
       ...dossier.graph.edges.map((edge) => ["edge", edge.source, edge.target, edge.provider, edge.source_url || "", "", "", "", JSON.stringify({ relationship: edge.relationship, basis: edge.basis, evidence: edge.evidence || null })]),
       ...(dossier.target_review.top_disease_associations || []).map((item) => ["target_disease_association", item.disease_id, item.disease_name, "Open Targets Platform", item.source_url || "", item.disease_id, "", "Open Targets association score", JSON.stringify({ association_score: item.association_score, datatype_scores: item.datatype_scores || [] })]),
+      ...Object.entries(dossier.target_review.priority_assessment?.dimension_evidence || {}).flatMap(([dimension, item]) => [
+        ...item.scored_evidence.map((entry) => ["target_priority_dimension", dimension, String(entry.value), entry.evidence_ref.provider, entry.evidence_ref.source_url, entry.evidence_ref.source_record_id, "", "provider-scored evidence", JSON.stringify({ scope: entry.evidence_ref.scope || null, source_datatype: entry.source_datatype || null })]),
+        ...item.unscored_evidence.map((entry) => ["target_priority_dimension", dimension, item.status, entry.provider, entry.source_url, entry.source_record_id, "", "source record; no score", ""])
+      ]),
       ...(dossier.evidence_assessments?.clinical_trials || []).map((item) => ["clinical_trial_metadata_assessment", item.record_id, item.record_id, "ClinicalTrials.gov", "", item.record_id, "", item.assessment.scale, JSON.stringify({ score: item.assessment.score, review_flags: item.review_flags })]),
       ...(dossier.evidence_assessments?.chembl_activities?.items || []).map((item) => ["chembl_activity_metadata_assessment", item.activity_id || "", item.activity_id || "", "ChEMBL", "", String(item.activity_id || ""), "", item.assessment.scale, JSON.stringify({ score: item.assessment.score, review_flags: item.review_flags })]),
       ...(dossier.evidence_records || []).map((item) => ["evidence_record", item.evidence_id, item.claim || item.source_record_id, item.provider, item.source_url, item.source_record_id, item.retrieved_at, item.license, JSON.stringify({ study_type: item.study_type, study_model: item.study_model, organism_or_population: item.organism_or_population, sample_size: item.sample_size, outcome: item.outcome, direction_of_effect: item.direction_of_effect, finding_polarity: item.finding_polarity, limitations: item.limitations })]),
@@ -231,6 +251,9 @@ export default function PharmaIntelligenceDossierPage() {
     contradictions: fa ? "بررسی شواهد متعارض" : "Contradiction assessment",
     unassessable: fa ? "رکوردهای نیازمند کدگذاری ادعا و زمینه" : "Records awaiting claim/context coding",
     missingDimensions: fa ? "ابعاد فاقد ارزیابی" : "Dimensions not yet assessed",
+    dimensionEvidence: fa ? "وضعیت شواهد هر بُعد" : "Evidence by prioritization dimension",
+    sourceScored: fa ? "دارای امتیاز منبع" : "Source-scored",
+    recordsOnly: fa ? "رکورد موجود، بدون امتیاز معتبر" : "Records present; no validated score",
     compositeWithheld: fa ? "امتیاز ترکیبی هدف به‌دلیل ناکافی بودن ابعاد ارزیابی‌شده محاسبه نشده است." : "Composite target-priority score is withheld because too few dimensions have independently assessed values.",
     boundary: fa ? "مرز تفسیر" : "Interpretation boundary",
     provenance: fa ? "منشأ و رهگیری رکورد" : "Record provenance",
@@ -311,7 +334,23 @@ export default function PharmaIntelligenceDossierPage() {
         <div className="rounded-3xl border border-amber-300/15 bg-amber-300/5 p-6"><h3 className="text-lg font-bold text-amber-100">{t.gaps}</h3>{dossier.research_gaps.length ? <ul className="mt-3 list-disc space-y-2 ps-5 text-sm text-slate-300">{dossier.research_gaps.map((gap) => <li key={gap.source}><strong>{gap.area}</strong> — {gap.status}. {gap.note}</li>)}</ul> : <p className="mt-3 text-sm text-slate-300">{fa ? "برای منابع درخواستی داده‌ای دریافت شد؛ پوشش کامل یا جامع بودن آن تضمین نمی‌شود." : "Records were returned for the requested sources; completeness is not guaranteed."}</p>}</div>
         <div className="grid gap-4 md:grid-cols-2">
           <article className="rounded-3xl border border-white/10 bg-[#0d2030] p-5"><h3 className="font-bold">{fa ? "اولویت پیگیری پژوهش" : "Research follow-up priority"}</h3>{dossier.follow_up_queue.length ? <ul className="mt-3 space-y-2 text-sm text-slate-300">{dossier.follow_up_queue.map((item) => <li key={item.source} className="rounded-xl bg-white/[0.04] p-3"><span className="font-bold text-amber-200">{item.priority}</span> · {item.area}<p className="mt-1 text-xs text-slate-400">{item.reason}</p></li>)}</ul> : <p className="mt-3 text-sm text-slate-400">{fa ? "در منابع درخواستی خلأ مشخصی ثبت نشده است." : "No requested-source gaps were recorded."}</p>}</article>
-          <article className="rounded-3xl border border-white/10 bg-[#0d2030] p-5"><h3 className="font-bold">{fa ? "وضعیت بررسی و اولویت هدف" : "Target review & prioritization"}</h3><p className="mt-2 text-sm text-teal-200">{dossier.target_review.status}</p><p className="mt-2 text-xs leading-6 text-slate-400">{dossier.target_review.priority_note}</p><p className="mt-2 text-xs text-slate-400">{fa ? "مسیرهای ثبت‌شده" : "Pathway records"}: {dossier.target_review.pathway_records} · {fa ? "پیوندهای مکانیسمی" : "Mechanism links"}: {dossier.target_review.drug_mechanism_links}</p><p className="mt-2 text-xs text-slate-400">{t.missingDimensions}: {dossier.target_review.priority_assessment?.missing_dimensions.join(", ") || "—"}</p><p className="mt-2 text-xs leading-6 text-amber-200">{t.compositeWithheld}</p></article>
+          <article className="rounded-3xl border border-white/10 bg-[#0d2030] p-5">
+            <h3 className="font-bold">{fa ? "وضعیت بررسی و اولویت هدف" : "Target review & prioritization"}</h3>
+            <p className="mt-2 text-sm text-teal-200">{dossier.target_review.status}</p>
+            <p className="mt-2 text-xs leading-6 text-slate-400">{dossier.target_review.priority_note}</p>
+            <p className="mt-2 text-xs text-slate-400">{fa ? "مسیرهای ثبت‌شده" : "Pathway records"}: {dossier.target_review.pathway_records} · {fa ? "پیوندهای مکانیسمی" : "Mechanism links"}: {dossier.target_review.drug_mechanism_links}</p>
+            <p className="mt-2 text-xs text-slate-400">{t.missingDimensions}: {dossier.target_review.priority_assessment?.missing_dimensions.join(", ") || "—"}</p>
+            {dossier.target_review.priority_assessment?.dimension_evidence && <div className="mt-4 space-y-2">
+              <p className="text-xs font-bold text-slate-300">{t.dimensionEvidence}</p>
+              {Object.entries(dossier.target_review.priority_assessment.dimension_evidence).map(([dimension, item]) => <div key={dimension} className="rounded-lg border border-white/5 bg-[#071522]/60 p-2">
+                <p className="text-xs font-semibold text-slate-200">{dimension}</p>
+                <p className="mt-1 text-[10px] text-slate-400">{item.status === "source_scored_by_provider" ? t.sourceScored : item.status === "source_records_available_score_unavailable" ? t.recordsOnly : (fa ? "هنوز ارزیابی نشده" : "Not assessed")}</p>
+                {item.scored_evidence.map((entry, index) => <p key={index} className="mt-1 text-[10px] text-teal-200">{entry.value.toFixed(3)} · {entry.evidence_ref.scope?.disease_id || entry.evidence_ref.source_record_id} · <a href={entry.evidence_ref.source_url} target="_blank" rel="noreferrer" className="underline">{entry.evidence_ref.provider}</a></p>)}
+                {item.unscored_evidence.map((entry, index) => <p key={index} className="mt-1 text-[10px] text-slate-500">{entry.source_record_id} · <a href={entry.source_url} target="_blank" rel="noreferrer" className="underline">{entry.provider}</a></p>)}
+              </div>)}
+            </div>}
+            <p className="mt-3 text-xs leading-6 text-amber-200">{t.compositeWithheld}</p>
+          </article>
         </div>
         <p className="rounded-2xl border border-sky-300/15 bg-sky-300/5 p-4 text-xs leading-7 text-sky-100"><strong>{t.boundary}:</strong> {dossier.interpretation_boundary}</p>
       </section>}
