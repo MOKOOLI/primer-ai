@@ -22,6 +22,10 @@ class IdentityBrokerContractTests(unittest.TestCase):
     def test_client_secret_is_compared_in_constant_time(self):
         self.assertIn('hmac.compare_digest(str(payload.get("client_secret", "")), client_secret)', SOURCE)
 
+    def test_authorization_and_token_endpoints_are_rate_limited(self):
+        self.assertIn('@rate_limit("10/minute")', SOURCE)
+        self.assertIn('@rate_limit("20/minute")', SOURCE)
+
     def test_id_token_is_audience_bound_and_short_lived(self):
         self.assertIn('"aud": client_id', SOURCE)
         self.assertIn('"iss": issuer', SOURCE)
