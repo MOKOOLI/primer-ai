@@ -78,3 +78,14 @@ A future publication workflow must separately require: (a) an unambiguous legal 
 ## Relationship to other documentation
 
 See [Pharma Company Source Registry](PHARMA_COMPANY_SOURCE_REGISTRY.md) for the provider inventory, source classes and provider-specific caveats. See [Pharma Intelligence Dossier](PHARMA_INTELLIGENCE_DOSSIER.md) and [Regulatory Landscape](PHARMA_REGULATORY_LANDSCAPE.md) for the wider regulatory evidence context.
+
+
+## Automated source-authority classification (advisory only)
+
+The admin candidate queue now includes a deterministic, fail-closed source assessment based on exact HTTPS host allowlists. It identifies a limited set of official authority domains and exposes the authority, jurisdiction, source class, claim scopes and limitations beside each source. Unknown hosts, HTTP URLs, credential-bearing URLs and lookalike hostnames remain unclassified and receive no claim scope.
+
+The allowlist is intentionally narrow. The UK Companies House host is scoped to the exact company-registry fields shown in its record. FDA and EMA domains are scoped to product or regulatory records; ClinicalTrials.gov is scoped to trial registration and the listed sponsor/collaborator role; PubMed and Europe PMC are scoped to bibliographic metadata and published affiliation text. None of those regulator, trial or bibliographic sources establishes a candidate's legal identity. Even a recognized company-registry domain is only a lead for human inspection of the exact record and does not automatically verify a candidate.
+
+No Iranian company-registry domain is currently allowlisted by this classifier. Iranian candidates therefore remain unclassified until a competent official registry endpoint and its precise authority are independently established and reviewed. This is deliberate: a .ir domain, pharmaceutical product listing, establishment licence, TTAC record or knowledge-based designation must not be conflated with company-level legal registration.
+
+This classification is advisory metadata, not a verification decision, source authenticity guarantee, legal opinion or publication gate. A recognized domain may host a page that is irrelevant to the candidate; reviewers must still inspect the exact record, entity identifier, jurisdiction, dates and claim scope. The classifier does not fetch or validate page contents.
