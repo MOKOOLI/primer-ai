@@ -341,7 +341,8 @@ export default async function ToolLandingPage({ params }: { params: Promise<{ sl
             <p className="mt-3 leading-7 text-slate-700">Review comparative-Ct assumptions, reference-gene validation, assay efficiency and experimental controls before interpreting relative expression.</p>
             <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
               <Link href="/learn/qpcr-primer-design-guide" className="text-emerald-800 underline">Read the qPCR primer design guide</Link>
-              <a href="https://doi.org/10.1373/clinchem.2008.112797" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">MIQE guidelines</a>
+              <Link href="/learn/rt-qpcr-data-analysis-guide" className="text-emerald-800 underline">Read the RT-qPCR data analysis guide (MIQE 2.0)</Link>
+              <a href="https://doi.org/10.1093/clinchem/hvaf043" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">MIQE 2.0 guidelines (2025)</a>
               <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2955025/" target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">Reference-gene validation guidance</a>
             </div>
           </section>
