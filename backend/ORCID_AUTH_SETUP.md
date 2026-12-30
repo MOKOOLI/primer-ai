@@ -17,6 +17,6 @@ ORCID_AUTH_BASE_URL=https://orcid.org
 
 Register the exact callback URI in the ORCID Public API application. Keep the client secret in Render's encrypted environment settings. Do not add it to Vercel's public variables or any `NEXT_PUBLIC_*` variable.
 
-The frontend starts the flow with the current BioAIFlow bearer token. After the user approves ORCID, the backend returns to `APP_BASE_URL/login?orcid=linked`. The existing BioAIFlow login session remains in the browser.
+The frontend starts the flow with the current BioAIFlow bearer token. After the user approves ORCID, the backend returns to `APP_BASE_URL/fa/login?orcid=linked`. The existing BioAIFlow login session remains in the browser.
 
 This is account linking, not a cross-domain SSO broker. True SSO between BioAIFlow and GCellTherapy requires a shared identity issuer and a reviewed token exchange; do not represent the two local accounts as automatically merged.
