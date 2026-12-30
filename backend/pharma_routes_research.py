@@ -352,8 +352,8 @@ def register_research_routes(
             try:
                 async with semaphore:
                     raw, retrieved_ts = await cached(
-                    f"target-associations:{target_identifier}",
-                    lambda: _ot_query(Q_TARGET_ASSOCIATIONS, {"id": target_identifier}),
+                        f"target-associations:{target_identifier}",
+                        lambda: _ot_query(Q_TARGET_ASSOCIATIONS, {"id": target_identifier}),
                         CATALOG_CACHE_TTL,
                     )
                 record = normalize_target_associations(raw)
