@@ -79,7 +79,7 @@ export default function PharmaRegulatoryLandscapePanel({ token, lang = "fa" }: {
   }
   const title = (item: RegulatoryRecord) => value(item, "name", "title", "brand_names", "generic_names", "application_number", "set_id", "id") || (fa ? "رکورد بدون عنوان" : "Untitled source record");
   const statusLabel = (status: string) => fa
-    ? ({ available: "در دسترس", partial: "پوشش ناقص", failed: "ناموفق" }[status] || status)
+    ? (({ available: "در دسترس", partial: "پوشش ناقص", failed: "ناموفق" } as Record<string, string>)[status] || status)
     : status;
   const providerLabel = (provider: string) => fa
     ? ({
@@ -87,7 +87,7 @@ export default function PharmaRegulatoryLandscapePanel({ token, lang = "fa" }: {
         "FDA Drugs@FDA Applications": "پرونده‌های دارویی و درخواست‌های FDA",
         "European Medicines Agency (EMA)": "آژانس دارویی اروپا (EMA)",
         "ClinicalTrials.gov": "سامانه ثبت کارآزمایی‌های بالینی",
-      }[provider] || provider)
+      } as Record<string, string>)[provider] || provider)
     : provider;
   const recordLabel = (record: RegulatoryRecord) => {
     const kind = value(record, "record_type", "dataset");
