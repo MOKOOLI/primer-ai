@@ -53,7 +53,7 @@ export default function Login() {
       google.accounts.id.renderButton(googleButtonRef.current, {
         theme: "outline", size: "large", shape: "rectangular",
         text: isLogin ? "signin_with" : "signup_with",
-        logo_alignment: "left", width: 320, locale: fa ? "fa" : "en",
+        logo_alignment: "left", width: 190, locale: fa ? "fa" : "en",
       });
     };
     const src = "https://accounts.google.com/gsi/client";
@@ -160,13 +160,28 @@ export default function Login() {
 
         <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <p className="text-center text-xs text-slate-500 mb-3">
-            {fa ? "ورود یا ثبت‌نام سریع با حساب Google" : "Sign in or register quickly with Google"}
+            {fa ? "روش ورود یا ثبت‌نام دلخواهتان را انتخاب کنید" : "Choose your preferred sign-in or sign-up method"}
           </p>
-          {GOOGLE_CLIENT_ID
-            ? <div className="flex justify-center" ref={googleButtonRef} />
-            : <p className="text-center text-xs text-amber-700">
-                {fa ? "ورود با Google پس از تنظیم شناسه OAuth فعال می‌شود." : "Google sign-in will be available after the OAuth client ID is configured."}
-              </p>}
+          <div className="grid grid-cols-2 gap-2 items-stretch">
+            <div className="min-w-0 flex items-center justify-center rounded-lg bg-white border border-slate-200 p-1">
+              {GOOGLE_CLIENT_ID
+                ? <div className="flex justify-center w-full" ref={googleButtonRef} />
+                : <p className="text-center text-xs text-amber-700 p-2">
+                    {fa ? "Google هنوز پیکربندی نشده" : "Google not configured"}
+                  </p>}
+            </div>
+            <button type="button" onClick={connectOrcid} disabled={orcidBusy}
+              className="min-w-0 flex flex-col items-center justify-center gap-1 rounded-lg border border-[#a6ce39] bg-white px-2 py-2 text-sm font-semibold text-slate-700 hover:bg-[#f6faed] disabled:opacity-60">
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="inline-grid place-items-center w-6 h-6 rounded-full bg-[#a6ce39] text-white text-[10px] font-black">iD</span>
+                <span>ORCID</span>
+              </span>
+              <span className="text-[10px] font-normal text-slate-500">{fa ? "اتصال شناسه پژوهشی" : "Link researcher iD"}</span>
+            </button>
+          </div>
+          <p className="text-center text-[11px] text-slate-500 mt-3">
+            {fa ? "برای اتصال ORCID ابتدا با ایمیل یا Google وارد شوید؛ ورود مستقل با ORCID هنوز فعال نشده است." : "Sign in with email or Google first to link ORCID. Standalone ORCID sign-in is not enabled yet."}
+          </p>
         </div>
 
         <button type="button" onClick={connectOrcid} disabled={orcidBusy}
