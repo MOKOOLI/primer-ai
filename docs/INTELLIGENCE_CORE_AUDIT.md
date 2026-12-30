@@ -52,7 +52,20 @@ Status meanings:
 | Bilingual UI and exports | Persian/English dossier routes and report export tests; Persian route parity test in frontend | Implemented in reviewed surfaces | Add parity tests for any new evidence and target-prioritization views. |
 | Security / privacy | Existing authentication gates, egress controls, partner access, owner-scoped research and RNA-seq contracts, privacy tests | Implemented foundations | Re-audit each new provider, upload path, export, and graph query for authorization, SSRF, leakage and bounded resource use. |
 
-## 3. Confirmed architecture and existing modules
+## 3. Initial Intelligence Core implementation on this feature branch
+
+The following first implementation slice has been added after the baseline audit:
+
+- `backend/biomedical_evidence.py`: versioned canonical evidence-record contract, strict HTTPS/provider-host validation, retrieval timestamp normalization, explicit finding/direction states, and conservative identifier canonicalization for DOI, PMID, PMCID, Ensembl, UniProt, ChEMBL, NCT, PubChem CID, Reactome, HGNC and NCBI Gene identifiers.
+- `backend/test_biomedical_evidence.py`: tests for identifier normalization, provider-host restrictions, timestamp requirements, missing metadata, and the distinction between an empty retrieval and a negative biological finding.
+- `backend/pharma_target_prioritization.py`: deterministic weighted scoring from caller-supplied, source-backed dimensions; no hidden default weights, explicit methodology version, missing-dimension reporting, evidence-reference requirements, and a minimum observed-weight coverage gate.
+- `backend/test_pharma_target_prioritization.py`: tests for deterministic scoring, provenance enforcement, missingness, explicit weights, coverage and stable ordering.
+- `docs/PHARMA_TARGET_PRIORITIZATION.md`: scientific interpretation and methodology boundaries.
+- CI now includes the new test modules and byte-compilation targets.
+
+**Important integration status:** these are reusable contract/scoring primitives. The evidence contract is not yet wired into every existing provider response, contradiction clustering is not implemented, and the target scoring helper is not yet populated from live target evidence or surfaced in the dossier UI. Do not describe those integration steps as complete.
+
+## 4. Confirmed architecture and existing modules
 
 ### Backend
 - `pharma_module.py`: Pharma module composition and route registration.
@@ -88,13 +101,13 @@ Status meanings:
 - `research-core-api.md`
 - `research-development-validation-capability-audit.md`
 
-## 4. CI and verification baseline
+## 5. CI and verification baseline
 
 The audited base has a CI workflow at `.github/workflows/ci.yml` that runs a broad backend unittest inventory, byte-compiles backend modules, and performs frontend checks/build. The latest push workflow run associated with the audited commit was reported as **completed / success** (run 52776567919).
 
 That status is a baseline signal only. It does not prove every production provider is currently reachable, that RNA-seq is deployed, or that all features in this mission are complete.
 
-## 5. Open PRs requiring coordination
+## 6. Open PRs requiring coordination
 
 The repository currently has relevant open work that should be reconciled before implementing overlapping systems:
 
@@ -108,7 +121,7 @@ The repository currently has relevant open work that should be reconciled before
 
 Do not silently reimplement the scope of these PRs. Inspect their changed files and merge status before touching adjacent areas.
 
-## 6. Recommended implementation order based on actual gaps
+## 7. Recommended implementation order based on actual gaps
 
 1. **Unified biomedical identity and evidence contracts:** normalized identifiers, provider record schema, provenance, retrieval timestamp, license, version, and explicit missing/failed/negative states.
 2. **Claim-level evidence and contradiction engine:** claim normalization, direction/context extraction, study/model separation, transparent conflict grouping and review workflow.
@@ -118,7 +131,7 @@ Do not silently reimplement the scope of these PRs. Inspect their changed files 
 6. **RNA-seq result integration:** build reproducible result ingestion and pathway linking; keep execution disabled until worker deployment gates pass.
 7. **Customer workflow coordination:** review PR #150/#133/#132 first; extend existing order/workspace systems rather than creating a second customer portal.
 
-## 7. Non-goals and safety boundaries
+## 8. Non-goals and safety boundaries
 
 - Do not create a second dossier, second customer order system, or second research artifact store.
 - Do not interpret metadata completeness as evidence certainty or risk of bias.
@@ -128,7 +141,7 @@ Do not silently reimplement the scope of these PRs. Inspect their changed files 
 - Do not introduce paid APIs, paid infrastructure, live payment processing, production schema mutations, or production deployment without owner approval.
 - Do not merge this feature branch into `main` without owner approval.
 
-## 8. Audit limitations and next inspection targets
+## 9. Audit limitations and next inspection targets
 
 This first pass used the complete Git tree inventory and targeted reads of core modules, tests, docs, frontend routes, and CI configuration. Before implementation of each provider or feature, inspect the exact route, normalizer, tests, license notes, and egress policy for that provider. In particular, verify Ensembl, Gene Ontology, full UniProt annotation, PubMed E-utilities, PubChem, and any existing target-assessment code through targeted repository searches rather than assuming absence from a filename list.
 
