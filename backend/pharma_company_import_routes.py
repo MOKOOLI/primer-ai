@@ -58,10 +58,12 @@ def create_company_import_router(*, engine, require_admin):
                     "c.country_code, c.company_type, c.website_url, c.created_at, "
                     "s.id AS source_id, s.provider, s.source_record_id, s.source_url, "
                     "s.source_title, s.retrieved_at, s.content_hash, s.license_note "
-                    "FROM pharma_companies c LEFT JOIN pharma_company_sources s ON s.company_id = c.id "
-                    "WHERE c.publication_status = 'draft' "
-                    "ORDER BY c.created_at DESC, s.retrieved_at DESC "
-                    "LIMIT :limit OFFSET :offset"
+                    "FROM (SELECT id, created_at FROM pharma_companies "
+                    "WHERE publication_status = 'draft' ORDER BY created_at DESC "
+                    "LIMIT :limit OFFSET :offset) page "
+                    "JOIN pharma_companies c ON c.id = page.id "
+                    "LEFT JOIN pharma_company_sources s ON s.company_id = c.id "
+                    "ORDER BY page.created_at DESC, s.retrieved_at DESC"
                 ), {"limit": limit, "offset": offset}).mappings().all()
 
             items = {}
