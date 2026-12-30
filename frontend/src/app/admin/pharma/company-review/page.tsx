@@ -21,6 +21,7 @@ function CompanyReviewCard({ item, token, fa }: { item: Candidate; token: string
   const [historyLoading, setHistoryLoading] = useState(false);
   const [reviewError, setReviewError] = useState("");
   const [notice, setNotice] = useState("");
+  const [copiedHash, setCopiedHash] = useState("");
 
   const loadHistory = useCallback(async () => {
     if (!token) return;
@@ -40,7 +41,7 @@ function CompanyReviewCard({ item, token, fa }: { item: Candidate; token: string
     }
   }, [item.id, token, fa]);
 
-  useEffect(() => { void loadHistory(); }, [loadHistory]);
+  useEffect(() => { const timer = window.setTimeout(() => { void loadHistory(); }, 0); return () => window.clearTimeout(timer); }, [loadHistory]);
 
   function toggleSource(id: string) {
     setSelectedSources((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
@@ -92,7 +93,7 @@ function CompanyReviewCard({ item, token, fa }: { item: Candidate; token: string
         <p className="mt-2 text-xs text-slate-300">{fa ? "شناسه منبع" : "Source record ID"}: {source.source_record_id}</p>
         <a href={source.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-xs text-teal-300 underline">{source.source_url}</a>
         <p className="mt-2 text-[10px] leading-5 text-slate-400">{fa ? "بازیابی" : "Retrieved"}: {source.retrieved_at || "—"} · {fa ? "مجوز" : "License"}: {source.license_note || (fa ? "ثبت نشده" : "Not supplied")}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-2"><code className="max-w-full break-all rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-300">{source.content_hash}</code></div>
+        <div className="mt-3 flex flex-wrap items-center gap-2"><code className="max-w-full break-all rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-300">{source.content_hash}</code><button onClick={() => void copyHash(source.content_hash)} className="rounded-lg border border-white/15 px-2 py-1 text-[10px] font-bold text-slate-200">{copiedHash === source.content_hash ? (fa ? "کپی شد" : "Copied") : (fa ? "کپی SHA-256" : "Copy SHA-256")}</button></div>
         <label className="mt-3 flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={selectedSources.includes(source.id)} onChange={() => toggleSource(source.id)} />{fa ? "استناد به این مدرک در تصمیم بررسی" : "Cite this source in the review decision"}</label>
       </div>)}
     </div>
@@ -125,7 +126,6 @@ export default function PharmaCompanyReviewQueuePage() {
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState("");
   const fa = lang === "fa";
 
   useEffect(() => {
@@ -161,17 +161,7 @@ export default function PharmaCompanyReviewQueuePage() {
     }
   }, [token, offset, fa]);
 
-  useEffect(() => { void load(); }, [load]);
-
-  async function copyHash(hash: string) {
-    try {
-      await navigator.clipboard.writeText(hash);
-      setCopied(hash);
-      window.setTimeout(() => setCopied(""), 1800);
-    } catch {
-      setError(fa ? "کپی هش انجام نشد؛ آن را دستی انتخاب کنید." : "Could not copy the hash; select it manually.");
-    }
-  }
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
 
   return (
     <main lang={lang} dir={fa ? "rtl" : "ltr"} className="min-h-screen bg-[#071522] px-4 py-10 text-slate-100 md:px-8">
