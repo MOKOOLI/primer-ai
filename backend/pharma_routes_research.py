@@ -70,6 +70,7 @@ from pharma_regulatory import (lookup_fda_labels, lookup_fda_approvals, Regulato
 from pharma_observability import docking_event, upstream_event
 from pharma_ema import DATASETS as EMA_DATASETS, EMA_CACHE_TTL, fetch_ema_dataset, search_ema_records
 from pharma_dossier import build_intelligence_dossier
+from pharma_target_prioritization import rank_targets_for_disease
 
 log = logging.getLogger("primerai.pharma")
 
@@ -328,6 +329,49 @@ def register_research_routes(
             "note": "Association scores are not probabilities, treatment recommendations, or drug efficacy.",
         }
 
+
+    @router.get("/intelligence/targets/association-ranking")
+    async def target_association_ranking(
+        disease_id: str = Query(..., min_length=2, max_length=80),
+        target_ids: list[str] = Query(...),
+        user=Depends(get_current_user),
+    ):
+        """Rank a bounded target set by exact Open Targets disease association scores."""
+        disease = disease_id.strip()
+        identifiers = list(dict.fromkeys(str(value).strip().upper() for value in target_ids))
+        if not re.fullmatch(r"[A-Z][A-Z0-9_:-]{1,79}", disease):
+            raise HTTPException(422, "disease_id must be a stable biomedical disease identifier.")
+        if len(identifiers) < 2 or len(identifiers) > 20:
+            raise HTTPException(422, "Provide between 2 and 20 unique Ensembl target identifiers.")
+        if any(not ENSG_RE.fullmatch(value) for value in identifiers):
+            raise HTTPException(422, "Every target_id must be a valid Ensembl gene identifier.")
+
+        async def retrieve_target(target_identifier: str):
+            try:
+                raw = await external_call(
+                    _ot_query, "Open Targets Platform", "target_association_ranking",
+                    Q_TARGET_ASSOCIATIONS, {"id": target_identifier},
+                )
+                return {
+                    "target_id": target_identifier,
+                    "status": "available",
+                    "record": normalize_target_associations(raw),
+                }
+            except HTTPException as exc:
+                if exc.status_code in (403, 503):
+                    raise
+                return {"target_id": target_identifier, "status": "failed", "error": "request_blocked"}
+            except Exception as exc:
+                log.warning("Target association ranking source failed: %s", exc.__class__.__name__)
+                return {"target_id": target_identifier, "status": "failed",
+                        "error": exc.__class__.__name__}
+
+        records = await asyncio.gather(*(retrieve_target(value) for value in identifiers))
+        result = rank_targets_for_disease(records, disease_id=disease)
+        result["requested_target_count"] = len(identifiers)
+        result["retrieved_target_count"] = sum(item.get("status") == "available" for item in records)
+        result["source"] = SOURCE_INFO.get("Open Targets Platform", {})
+        return result
 
     @router.get("/intelligence/dossier")
     async def pharma_intelligence_dossier(
