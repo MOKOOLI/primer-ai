@@ -173,6 +173,11 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertEqual(edge["basis"], "open_targets_association_score")
         self.assertEqual(edge["evidence"]["association_score"], 0.87)
         self.assertEqual(dossier["target_review"]["top_disease_associations"][0]["disease_id"], "EFO_0001")
+        association_evidence = next(
+            item for item in dossier["evidence_records"]
+            if item["source_record_id"] == "ENSG00000141510:EFO_0001"
+        )
+        self.assertIn("CC0", association_evidence["license"])
         self.assertEqual(dossier["target_review"]["priority_assessment"]["available_dimensions"],
                          ["disease_relevance"])
         self.assertIsNone(dossier["target_review"]["priority_assessment"]["composite_score"])
