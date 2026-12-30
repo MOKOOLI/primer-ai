@@ -50,7 +50,7 @@ from pharma_normalize import (
 )
 from pharma_schemas import DockingRequest
 from pharma_structures import load_experimental_structure
-from pharma_evidence import load_chembl_activities, load_clinical_study
+from pharma_evidence import load_chembl_activities, load_clinical_study, search_clinical_trials
 from pharma_evidence_quality import assess_chembl_activity, assess_clinical_study
 from pharma_discovery import load_compound_profile, search_uniprot_structures
 from pharma_molecule import load_pubchem_structure, PubChemNotFound, PubChemUnavailable
@@ -707,6 +707,136 @@ def register_research_routes(
                        changes=result.get("total_changes", 0))
         return {**result, "provider": "DailyMed", "retrieved_at": _iso(ts)}
 
+
+    @router.get("/regulatory/landscape")
+    async def regulatory_landscape(
+        q: str = Query(..., min_length=2, max_length=120),
+        limit: int = Query(10, ge=1, le=20),
+        user=Depends(get_current_user),
+    ):
+        """Federate FDA labels, EMA regulatory datasets and ClinicalTrials.gov without asserting cross-source identity."""
+        term = re.sub(r"\s+", " ", q).strip()
+        if len(term) < 2 or len(term) > 120:
+            raise HTTPException(422, "Search term must contain 2 to 120 characters")
+        digest = hashlib.sha256(term.casefold().encode()).hexdigest()
+
+        async def fda_source():
+            result, ts = await cached(
+                f"regulatory-landscape:fda:{digest}:{limit}",
+                lambda: lookup_fda_labels(term, min(limit, 20)),
+                CATALOG_CACHE_TTL,
+            )
+            items = []
+            for row in result.get("items") or []:
+                items.append({
+                    **row,
+                    "provider": "US FDA openFDA Drug Labels",
+                    "jurisdiction": "United States",
+                    "record_type": "drug_label",
+                    "regulatory_meaning": "label_record_not_approval_proof",
+                    "retrieved_at": _iso(ts),
+                })
+            return {"provider": "US FDA openFDA Drug Labels", "status": "available",
+                    "total_matches": result.get("total", 0), "returned": len(items),
+                    "retrieved_at": _iso(ts), "source_url": "https://api.fda.gov/drug/label.json",
+                    "items": items}
+
+        async def ema_source():
+            kinds = list(EMA_DATASETS)
+            async def one(kind):
+                payload, fetched_at = await cached(
+                    f"ema-regulatory:{kind}:v1",
+                    lambda kind=kind: fetch_ema_dataset(kind),
+                    EMA_CACHE_TTL,
+                )
+                rows = search_ema_records(payload, term, limit=limit)
+                normalized = [{
+                    **row,
+                    "provider": "European Medicines Agency (EMA)",
+                    "jurisdiction": "European Union",
+                    "record_type": "ema_" + kind,
+                    "regulatory_meaning": "dataset_record_requires_contextual_interpretation",
+                    "retrieved_at": _iso(fetched_at),
+                } for row in rows]
+                return {"dataset": kind, "label": payload.get("label"),
+                        "status": "available", "total_records": payload.get("total_records", 0),
+                        "matched": len(normalized), "dataset_timestamp": payload.get("timestamp"),
+                        "retrieved_at": _iso(fetched_at), "source_url": payload.get("source_url"),
+                        "items": normalized}
+            outcomes = await asyncio.gather(*(one(kind) for kind in kinds), return_exceptions=True)
+            datasets, items, errors = [], [], []
+            for kind, outcome in zip(kinds, outcomes):
+                if isinstance(outcome, BaseException):
+                    if isinstance(outcome, HTTPException) and outcome.status_code in (403, 503):
+                        raise outcome
+                    errors.append({"dataset": kind, "status": "failed"})
+                    datasets.append({"dataset": kind, "status": "failed", "matched": 0})
+                    continue
+                datasets.append({key: value for key, value in outcome.items() if key != "items"})
+                items.extend(outcome["items"])
+            if not any(row["status"] == "available" for row in datasets):
+                raise RuntimeError("EMA datasets unavailable")
+            items.sort(key=lambda row: str(row.get("event_date") or row.get("published_date") or ""), reverse=True)
+            return {"provider": "European Medicines Agency (EMA)",
+                    "status": "partial" if errors else "available",
+                    "datasets": datasets, "errors": errors,
+                    "total_matches": sum(row.get("matched", 0) for row in datasets),
+                    "returned": min(len(items), limit), "items": items[:limit],
+                    "source_url": "https://www.ema.europa.eu/en/medicines"}
+
+        async def trials_source():
+            result = await external_call(search_clinical_trials, "ClinicalTrials.gov",
+                                         "regulatory_landscape", term, limit)
+            return {"provider": "ClinicalTrials.gov", "status": "available",
+                    "total_matches": result["total_matches"], "returned": result["returned"],
+                    "retrieved_at": result["retrieved_at"], "source_url": result["source_url"],
+                    "items": result["items"]}
+
+        async def safe(name, task):
+            try:
+                return await task()
+            except HTTPException as exc:
+                if exc.status_code in (403, 503):
+                    raise
+                upstream_event(provider=name, operation="regulatory_landscape", ok=False,
+                               error="source_unavailable")
+                return {"provider": name, "status": "failed", "total_matches": 0,
+                        "returned": 0, "items": [], "error": "Source unavailable"}
+            except Exception as exc:
+                log.warning("Regulatory landscape source %s failed: %s", name, exc.__class__.__name__)
+                upstream_event(provider=name, operation="regulatory_landscape", ok=False,
+                               error="source_unavailable")
+                return {"provider": name, "status": "failed", "total_matches": 0,
+                        "returned": 0, "items": [], "error": "Source unavailable"}
+
+        fda, ema, trials = await asyncio.gather(
+            safe("US FDA", fda_source()),
+            safe("EMA", ema_source()),
+            safe("ClinicalTrials.gov", trials_source()),
+        )
+        sources = [fda, ema, trials]
+        available = sum(source["status"] in ("available", "partial") for source in sources)
+        if available == 0:
+            raise HTTPException(502, "All regulatory research sources are temporarily unavailable")
+        for source in sources:
+            if source["status"] in ("available", "partial"):
+                upstream_event(provider=source["provider"], operation="regulatory_landscape",
+                               ok=True, matched=source.get("total_matches", 0))
+        return {
+            "schema": "bioaiflow-regulatory-landscape/v1",
+            "query": term,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "status": "available" if available == 3 else "partial",
+            "identity_resolution": "query_match_only",
+            "sources": sources,
+            "interpretation": {
+                "fda": "A US openFDA label record is not, by itself, proof of FDA approval, current marketing status, manufacturer identity, or product availability.",
+                "ema": "EMA datasets cover the published dataset scope and selected centrally evaluated medicines/procedures; they are not a complete register of all nationally authorised EEA medicines.",
+                "clinical_trials": "ClinicalTrials.gov records are registry submissions. Registration or sponsor naming is not regulatory approval, proof of efficacy, or proof of corporate ownership.",
+                "cross_source": "Results are independent query matches. Similar names are not verified product, substance, manufacturer, sponsor, or legal-entity equivalence.",
+            },
+            "research_only": True,
+        }
 
     @router.get("/regulatory/ema/events")
     async def regulatory_ema_events(
