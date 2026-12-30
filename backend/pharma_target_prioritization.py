@@ -128,6 +128,90 @@ def score_target(
     }
 
 
+
+def rank_targets_for_disease(
+    target_records: list[dict[str, Any]],
+    *,
+    disease_id: str,
+) -> dict[str, Any]:
+    """Rank retrieved targets by the exact Open Targets disease-association score.
+
+    This is a source-specific association ranking, not a multidimensional
+    therapeutic target-priority score or a causal/clinical conclusion.
+    """
+    disease = str(disease_id or "").strip()
+    if not disease or len(disease) > 80:
+        raise ValueError("A bounded disease identifier is required.")
+    if not isinstance(target_records, list):
+        raise ValueError("target_records must be a list.")
+    ranked = []
+    for item in target_records:
+        if not isinstance(item, dict):
+            continue
+        target_id = str(item.get("target_id") or "").strip()
+        status = str(item.get("status") or "available")
+        if not target_id:
+            continue
+        if status != "available":
+            ranked.append({
+                "target_id": target_id, "symbol": item.get("symbol") or target_id,
+                "status": "provider_failed", "association_score": None,
+                "error": str(item.get("error") or "provider_unavailable")[:100],
+            })
+            continue
+        record = item.get("record") if isinstance(item.get("record"), dict) else {}
+        matches = [
+            row for row in record.get("associated_diseases", [])
+            if isinstance(row, dict) and str(row.get("disease_id") or "") == disease
+        ]
+        if not matches:
+            ranked.append({
+                "target_id": target_id, "symbol": record.get("symbol") or target_id,
+                "status": "no_association_record_returned", "association_score": None,
+            })
+            continue
+        association = matches[0]
+        score = _unit_interval(association.get("association_score"), "association_score")
+        source_url = str(association.get("source_url") or "").strip()
+        source_record_id = f"{target_id}:{disease}"
+        evidence = normalize_evidence_record("Open Targets Platform", {
+            "source_record_id": source_record_id,
+            "source_url": source_url,
+            "retrieved_at": association.get("retrieved_at"),
+        })
+        ranked.append({
+            "target_id": target_id,
+            "symbol": record.get("symbol") or target_id,
+            "status": "ranked_by_association_score",
+            "association_score": score,
+            "datatype_scores": association.get("datatype_scores") or [],
+            "evidence_ref": {
+                "provider": "Open Targets Platform",
+                "source_record_id": source_record_id,
+                "source_url": source_url,
+                "evidence_id": evidence["evidence_id"],
+            },
+        })
+    ranked.sort(key=lambda row: (
+        row["status"] != "ranked_by_association_score",
+        -(row["association_score"] if row["association_score"] is not None else 0),
+        str(row.get("symbol") or ""),
+        row["target_id"],
+    ))
+    return {
+        "schema_version": "bioaiflow-disease-target-association-ranking/v1",
+        "disease_id": disease,
+        "methodology": "Open Targets Platform overall target–disease association score",
+        "ranking": ranked,
+        "limitations": [
+            "This ranks database association scores only; it is not a multidimensional target-priority score.",
+            "Association scores do not prove causality, therapeutic efficacy, druggability, safety, or clinical benefit.",
+            "A missing association record is not evidence of no biological relationship.",
+            "Provider failures remain unranked and are not assigned a zero score.",
+        ],
+    }
+
+
 def prioritize_targets(
     targets: list[dict[str, Any]],
     *,
