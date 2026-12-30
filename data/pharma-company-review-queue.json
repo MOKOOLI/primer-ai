@@ -40,73 +40,103 @@
       "candidate_name": "Pfizer",
       "candidate_type": "pharmaceutical",
       "country_code": null,
-      "identity_status": "brand_name_candidate",
+      "identity_status": "SEC_filing_and_certificate_candidate",
       "import_eligible": false,
       "official_source_url": "https://www.pfizer.com/about",
       "source_title": "About Pfizer | Pfizer",
       "source_retrieved_on": "2026-12-30",
-      "evidence_note": "Official corporate overview describes the company's global healthcare and pharmaceutical activities. The exact contracting/legal entity depends on jurisdiction and must not be inferred from the brand.",
-      "next_verification": "Use the current annual report or official SEC filing to confirm parent legal entity and registered jurisdiction."
+      "evidence_note": "The 2025 Form 10-K identifies Pfizer Inc. as the registrant and describes its biopharmaceutical business; the SEC-filed restated certificate states that Pfizer Inc. is organised under Delaware law. Candidate group entity only; affiliates remain separate entities.",
+      "next_verification": "Use the current annual report or official SEC filing to confirm parent legal entity and registered jurisdiction.",
+      "legal_entity_candidate": "Pfizer Inc.",
+      "country_code_candidate": "US",
+      "incorporation_jurisdiction_candidate": "Delaware, United States",
+      "registry_evidence_url": "https://sec.gov/Archives/edgar/data/78003/000007800326000026/pfe-20251231.htm",
+      "secondary_primary_evidence_url": "https://sec.gov/Archives/edgar/data/78003/000007800304000132/ex-3_1.htm"
     },
     {
       "candidate_name": "AstraZeneca",
       "candidate_type": "pharmaceutical",
       "country_code": null,
-      "identity_status": "brand_name_candidate",
+      "identity_status": "annual_report_candidate",
       "import_eligible": false,
       "official_source_url": "https://www.astrazeneca.com/our-company.html",
       "source_title": "Our Company | AstraZeneca",
       "source_retrieved_on": "2026-12-30",
-      "evidence_note": "Official company page describes AstraZeneca as a global pharmaceutical business focused on research, development and commercialisation of prescription medicines.",
-      "next_verification": "Confirm legal entity and registered jurisdiction from the current annual report or company registry."
+      "evidence_note": "The 2025 Annual Report defines AstraZeneca/the Group as AstraZeneca PLC and its consolidated entities. Exact registered-office and company-number details still require confirmation against the current Companies House entry.",
+      "next_verification": "Confirm legal entity and registered jurisdiction from the current annual report or company registry.",
+      "legal_entity_candidate": "AstraZeneca PLC",
+      "country_code_candidate": "GB",
+      "incorporation_jurisdiction_candidate": "United Kingdom (England and Wales; confirm exact register entry)",
+      "registry_evidence_url": "https://astrazeneca.com/investor-relations/annual-reports/annual-report-2025.html",
+      "secondary_primary_evidence_url": "https://conosur.astrazeneca.com/content/dam/az-se/dokument/ekonomiska-rapporter-2025/AZ_AR25_final.pdf"
     },
     {
       "candidate_name": "Roche",
       "candidate_type": "pharmaceutical_and_diagnostics",
       "country_code": null,
-      "identity_status": "brand_name_candidate",
+      "identity_status": "annual_report_and_AGM_candidate",
       "import_eligible": false,
       "official_source_url": "https://www.roche.com/about",
       "source_title": "About Roche | Roche",
       "source_retrieved_on": "2026-12-30",
-      "evidence_note": "Official overview describes a healthcare company with diagnostics and pharmaceutical divisions. Group-level and affiliate legal entities must be kept distinct.",
-      "next_verification": "Confirm the exact group entity and registered jurisdiction; do not treat all affiliates as one legal company."
+      "evidence_note": "Roche's 2025 financial and AGM materials identify Roche Holding Ltd in Basel as the group parent context. Confirm the exact legal spelling and register details before import; Roche Holdings, Inc. is a separate US entity and must not be confused with the Swiss parent.",
+      "next_verification": "Confirm the exact group entity and registered jurisdiction; do not treat all affiliates as one legal company.",
+      "legal_entity_candidate": "Roche Holding Ltd",
+      "country_code_candidate": "CH",
+      "incorporation_jurisdiction_candidate": "Switzerland (confirm exact register record)",
+      "registry_evidence_url": "https://assets.roche.com/f/250698/x/840001eb3d/rocheannualreport2025.pdf",
+      "secondary_primary_evidence_url": "https://assets.roche.com/f/176343/x/78b1ea1e37/englisch_einladung_agm_roche_2026.pdf"
     },
     {
       "candidate_name": "Novartis",
       "candidate_type": "pharmaceutical",
       "country_code": null,
-      "identity_status": "brand_name_candidate",
+      "identity_status": "SEC_Form_20-F_candidate",
       "import_eligible": false,
       "official_source_url": "https://www.novartis.com/about",
       "source_title": "About | Novartis",
       "source_retrieved_on": "2026-12-30",
-      "evidence_note": "Official corporate page describes Novartis as an innovative medicines company. Country and legal form need confirmation from the current annual report or registry.",
-      "next_verification": "Confirm Novartis AG legal identity and current registered office using its latest annual report or Swiss company registry."
+      "evidence_note": "The 2025 Form 20-F identifies Novartis AG as the registrant and Switzerland as its jurisdiction of incorporation. It also names the Swiss registered-office address. Corporate affiliates remain separate entities.",
+      "next_verification": "Confirm Novartis AG legal identity and current registered office using its latest annual report or Swiss company registry.",
+      "legal_entity_candidate": "Novartis AG",
+      "country_code_candidate": "CH",
+      "incorporation_jurisdiction_candidate": "Switzerland",
+      "registry_evidence_url": "https://novartis.com/sites/novartis_com/files/novartis-20-f-2025.pdf",
+      "secondary_primary_evidence_url": "https://novartis.com/sites/novartis_com/files/novartis-annual-report-2025-corporate-governance.pdf"
     },
     {
       "candidate_name": "Eli Lilly and Company",
       "candidate_type": "pharmaceutical",
       "country_code": null,
-      "identity_status": "legal_name_candidate",
+      "identity_status": "SEC_filing_candidate",
       "import_eligible": false,
       "official_source_url": "https://www.lilly.com/who-we-are",
       "source_title": "About Us | Eli Lilly and Company",
       "source_retrieved_on": "2026-12-30",
-      "evidence_note": "The official page uses the Eli Lilly and Company name and describes the organisation as a medicine company. Corporate filing should confirm the precise legal entity and jurisdiction.",
-      "next_verification": "Confirm current legal entity details against the latest SEC Form 10-K."
+      "evidence_note": "The 2025 Form 10-K identifies Eli Lilly and Company, states Indiana as its jurisdiction of incorporation and describes a human-pharmaceutical-products business segment. Candidate parent entity; subsidiaries are distinct.",
+      "next_verification": "Confirm current legal entity details against the latest SEC Form 10-K.",
+      "legal_entity_candidate": "Eli Lilly and Company",
+      "country_code_candidate": "US",
+      "incorporation_jurisdiction_candidate": "Indiana, United States",
+      "registry_evidence_url": "https://sec.gov/Archives/edgar/data/59478/000005947826000013/lly-20251231.htm",
+      "secondary_primary_evidence_url": "https://sec.gov/Archives/edgar/data/59478/000005947826000013/0000059478-26-000013-index.htm"
     },
     {
       "candidate_name": "Sanofi",
       "candidate_type": "biopharmaceutical",
       "country_code": null,
-      "identity_status": "brand_name_candidate",
+      "identity_status": "annual_report_and_AGM_candidate",
       "import_eligible": false,
       "official_source_url": "https://www.sanofi.com/en/our-company",
       "source_title": "Our Company | Sanofi",
       "source_retrieved_on": "2026-12-30",
-      "evidence_note": "Official page describes Sanofi as an R&D-driven biopharma company involved in discovery, development and delivery of medicines and vaccines.",
-      "next_verification": "Confirm the parent legal entity, registered jurisdiction and relevant pharmaceutical affiliates from current corporate filings."
+      "evidence_note": "Sanofi's 2025 universal-registration-document amendment and 2026 AGM notice identify the French société anonyme and registered office in Paris. Confirm the exact current legal name and RCS record before import.",
+      "next_verification": "Confirm the parent legal entity, registered jurisdiction and relevant pharmaceutical affiliates from current corporate filings.",
+      "legal_entity_candidate": "Sanofi",
+      "country_code_candidate": "FR",
+      "incorporation_jurisdiction_candidate": "France",
+      "registry_evidence_url": "https://sanofi.com/assets/dotcom/content-app/publications/annual-report-on-form-20-f/SWI_Sanofi_Amendement_URD_2025_VMEL.pdf",
+      "secondary_primary_evidence_url": "https://sanofi.com/assets/dotcom/content-app/events/annual-general-meeting/2026/notice-of-meeting-2026.pdf"
     }
   ],
   "authoritative_source_catalog": [
@@ -141,5 +171,10 @@
       "limitation": "Affiliation text is a candidate signal only; it does not establish a legal entity, subsidiary relationship or current company activity."
     }
   ],
-  "iran_registry_status": "No authoritative Iranian pharmaceutical-company legal-entity registry source has been confirmed in this initial research pass. Official company pages may be used as candidate evidence, but Iran country code, legal name, registration status and ownership remain unresolved until independently checked against a primary registry/regulator record."
+  "iran_registry_status": "No authoritative Iranian pharmaceutical-company legal-entity registry source has been confirmed in this initial research pass. Official company pages may be used as candidate evidence, but Iran country code, legal name, registration status and ownership remain unresolved until independently checked against a primary registry/regulator record.",
+  "review_status_summary": {
+    "legal_entity_candidate_found": 6,
+    "import_eligible": 0,
+    "reason": "These are group-level candidate identities supported by official filings or annual-report materials. Exact current registry records, source-content hashes, identity reconciliation and human approval are still required before draft import."
+  }
 }
