@@ -58,12 +58,15 @@ The following first implementation slice has been added after the baseline audit
 
 - `backend/biomedical_evidence.py`: versioned canonical evidence-record contract, strict HTTPS/provider-host validation, retrieval timestamp normalization, explicit finding/direction states, and conservative identifier canonicalization for DOI, PMID, PMCID, Ensembl, UniProt, ChEMBL, NCT, PubChem CID, Reactome, HGNC and NCBI Gene identifiers.
 - `backend/test_biomedical_evidence.py`: tests for identifier normalization, provider-host restrictions, timestamp requirements, missing metadata, and the distinction between an empty retrieval and a negative biological finding.
+- `backend/biomedical_contradictions.py`: conservative contradiction grouping for explicitly curated claim/context keys and source-coded supporting/refuting findings; different contexts and unknown polarity are not conflated.
+- `backend/test_biomedical_contradictions.py`: tests for same-context conflict, context separation, unknown coding, consistent findings and duplicate IDs.
 - `backend/pharma_target_prioritization.py`: deterministic weighted scoring from caller-supplied, source-backed dimensions; no hidden default weights, explicit methodology version, missing-dimension reporting, evidence-reference requirements, and a minimum observed-weight coverage gate.
 - `backend/test_pharma_target_prioritization.py`: tests for deterministic scoring, provenance enforcement, missingness, explicit weights, coverage and stable ordering.
 - `docs/PHARMA_TARGET_PRIORITIZATION.md`: scientific interpretation and methodology boundaries.
+- `docs/BIOMEDICAL_EVIDENCE_CONTRADICTIONS.md`: contradiction grouping rule and limitations.
 - CI now includes the new test modules and byte-compilation targets.
 
-**Important integration status:** these are reusable contract/scoring primitives. The evidence contract is not yet wired into every existing provider response, contradiction clustering is not implemented, and the target scoring helper is not yet populated from live target evidence or surfaced in the dossier UI. Do not describe those integration steps as complete.
+**Important integration status:** these are reusable contract/scoring primitives. The evidence contract is not yet wired into every existing provider response; contradiction grouping is implemented only for explicitly curated claim/context keys (no automatic claim extraction); and the target scoring helper is not yet populated from live target evidence or surfaced in the dossier UI. Do not describe those integration steps as complete.
 
 ## 4. Confirmed architecture and existing modules
 
