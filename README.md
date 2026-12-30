@@ -1,10 +1,10 @@
-# BioAIFlow — The Intelligence Layer for Life Sciences
+# BioAIFlow — Pharmaceutical Research Intelligence & AI Drug Discovery
 
 **Public platform:** [https://www.bioaiflow.ir](https://www.bioaiflow.ir)
 
-**BioAIFlow** is an integrated life-sciences intelligence and research platform connecting scientific evidence, computational workflows, pharmaceutical intelligence, research development and validation, education, and collaboration. It helps researchers, scientists, educators, and life-science organizations move from fragmented information to clearer research and innovation decisions.
+**BioAIFlow** is a pharmaceutical research intelligence and AI-assisted drug-discovery platform. Its core workflows connect scientific literature, public biomedical datasets, omics analysis, molecular targets, pathways, compounds, clinical-study evidence, knowledge graphs, hypothesis generation, reproducible computational analysis, and research-service delivery.
 
-Primer design, qPCR, CRISPR exploration, and related molecular workflows are capabilities within the Molecular Biology hub—not the identity or scope of the whole platform.
+Bioinformatics, molecular biology and assay-analysis tools are supporting capabilities for pharmaceutical R&D—not the platform's identity. BioAIFlow is separate from the cell/gene-therapy project and does not claim to provide clinical decisions, regulatory approvals, or guaranteed drug-discovery outcomes.
 
 ## Explore the six specialist hubs
 
@@ -32,6 +32,9 @@ Primer design, qPCR, CRISPR exploration, and related molecular workflows are cap
 - [Reproducible paired-end RNA-seq pipeline (Nextflow + DESeq2)](docs/RNASEQ_NEXTFLOW_PIPELINE.md)
 - [RNA-seq isolated worker architecture and security gates](docs/RNASEQ_WORKER_ARCHITECTURE.md)
 - [Scientific methodology and limitations](https://www.bioaiflow.ir/methodology)
+- [AI drug-discovery evidence and validation policy](docs/PHARMA_AI_VALIDATION_POLICY.md)
+- [Pharma company evidence import and human-review policy](docs/PHARMA_COMPANY_IMPORT.md)
+- [Review-only pharmaceutical company candidate queue](data/pharma-company-review-queue.json)
 
 Computational outputs are research aids, not clinical diagnoses or guarantees of experimental success. Methods, data sources, assumptions and limitations should be independently reviewed; experimental validation is required where appropriate.
 
