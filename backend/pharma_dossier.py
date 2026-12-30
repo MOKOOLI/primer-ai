@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from pharma_hypotheses import build_hypothesis_candidates
+from biomedical_evidence import normalize_evidence_record
 
 SCHEMA = "bioaiflow-pharma-dossier/v1"
 SOURCE_LICENSES = {
@@ -258,12 +259,54 @@ def build_intelligence_dossier(
         {"nodes": nodes, "edges": edges}, research_question, limit=20
     )
 
+    # Preserve each source record in one canonical, versioned evidence envelope.
+    # This is record-level provenance only; it does not imply a curated claim.
+    evidence_records = []
+    seen_evidence_ids = set()
+
+    def append_evidence(provider: str, record: dict | None):
+        if not isinstance(record, dict):
+            return
+        try:
+            normalized = normalize_evidence_record(provider, record)
+        except ValueError:
+            return
+        if normalized["evidence_id"] not in seen_evidence_ids:
+            seen_evidence_ids.add(normalized["evidence_id"])
+            evidence_records.append(normalized)
+
+    if target:
+        append_evidence("Open Targets Platform", {
+            **target, "source_record_id": target.get("ensembl_id") or target.get("id") or target_id,
+            "source_url": target.get("source_url") or target.get("url"),
+        })
+        for pathway in (target.get("pathways") or [])[:40]:
+            append_evidence("Reactome", pathway)
+    if drug:
+        append_evidence("Open Targets Platform", {
+            **drug, "source_record_id": drug.get("id") or compound_id,
+            "source_url": drug.get("source_url") or drug.get("url"),
+        })
+    if compound:
+        append_evidence("ChEMBL", {
+            **compound, "source_record_id": compound.get("id") or compound_id,
+            "source_url": compound.get("source_url") or compound.get("molecule_url"),
+        })
+    for activity in (activities.get("items") or [])[:25]:
+        append_evidence("ChEMBL", activity)
+    for study in trials[:20]:
+        append_evidence("ClinicalTrials.gov", study)
+    for publication in publications[:25]:
+        append_evidence("Europe PMC", publication)
+
     return {
         "schema": SCHEMA,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "research_question": _text(research_question, 500),
         "query": {"target_id": target_id, "compound_id": compound_id, "trial_ids": trial_ids},
         "graph": {"nodes": nodes, "edges": edges},
+        "evidence_records": evidence_records,
+        "evidence_record_count": len(evidence_records),
         "sources": sources,
         "coverage": {
             "node_count": len(nodes), "edge_count": len(edges),
