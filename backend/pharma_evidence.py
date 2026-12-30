@@ -174,3 +174,69 @@ def load_clinical_study(nct_id: str) -> dict:
         "api_url": f"https://clinicaltrials.gov/api/v2/studies/{nid}",
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+def search_clinical_trials(query: str, limit: int = 10) -> dict:
+    """Search the official ClinicalTrials.gov registry by text without implying approval."""
+    term = re.sub(r"\s+", " ", str(query or "")).strip()
+    if len(term) < 2 or len(term) > 120:
+        raise ValueError("Clinical trial search must contain 2 to 120 characters")
+    if not isinstance(limit, int) or limit < 1 or limit > 20:
+        raise ValueError("Clinical trial result limit must be between 1 and 20")
+    api_url = "https://clinicaltrials.gov/api/v2/studies"
+    params = {
+        "query.term": term,
+        "pageSize": limit,
+        "format": "json",
+        "countTotal": "true",
+        "fields": "NCTId,BriefTitle,OfficialTitle,OverallStatus,StudyType,Phase,LeadSponsorName,Condition,InterventionName,StartDate,CompletionDate,LastUpdatePostDate",
+    }
+    body = _fetch_json(api_url, params)
+    studies = body.get("studies")
+    if not isinstance(studies, list):
+        raise RuntimeError("ClinicalTrials.gov returned an unexpected study list")
+    items = []
+    for study in studies[:limit]:
+        if not isinstance(study, dict):
+            continue
+        protocol = study.get("protocolSection") or {}
+        ident = protocol.get("identificationModule") or {}
+        nct_id = str(ident.get("nctId") or "").upper()
+        if not NCT_ID.fullmatch(nct_id):
+            continue
+        status = protocol.get("statusModule") or {}
+        design = protocol.get("designModule") or {}
+        sponsor = protocol.get("sponsorCollaboratorsModule") or {}
+        conditions = protocol.get("conditionsModule") or {}
+        interventions = protocol.get("armsInterventionsModule") or {}
+        items.append({
+            "id": nct_id,
+            "title": str(ident.get("briefTitle") or ident.get("officialTitle") or "")[:500],
+            "status": str(status.get("overallStatus") or "")[:80],
+            "study_type": str(design.get("studyType") or "")[:80],
+            "phases": [str(value)[:40] for value in (design.get("phases") or [])[:8]],
+            "sponsor": str((sponsor.get("leadSponsor") or {}).get("name") or "")[:300],
+            "conditions": [str(value)[:200] for value in (conditions.get("conditions") or [])[:20]],
+            "interventions": [
+                {"type": str(row.get("type") or "")[:80], "name": str(row.get("name") or "")[:200]}
+                for row in (interventions.get("interventions") or [])[:20] if isinstance(row, dict)
+            ],
+            "start_date": (status.get("startDateStruct") or {}).get("date") or "",
+            "completion_date": (status.get("completionDateStruct") or {}).get("date") or "",
+            "last_update_posted": (status.get("lastUpdatePostDateStruct") or {}).get("date") or "",
+            "provider": "ClinicalTrials.gov",
+            "jurisdiction": "registry",
+            "record_type": "clinical_trial_registration",
+            "source_url": f"https://clinicaltrials.gov/study/{nct_id}",
+        })
+    total = body.get("totalCount")
+    return {
+        "query": term,
+        "provider": "ClinicalTrials.gov",
+        "items": items,
+        "total_matches": total if isinstance(total, int) and total >= 0 else len(items),
+        "returned": len(items),
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "source_url": "https://clinicaltrials.gov/search?" + urlencode({"term": term}),
+        "api_url": api_url + "?" + urlencode(params),
+    }
