@@ -298,6 +298,23 @@ PHARMA_COMPANY_INTELLIGENCE_DDL = (
     "CREATE INDEX IF NOT EXISTS ix_pharma_company_sources_provider ON pharma_company_sources(provider, retrieved_at)",
 )
 
+PHARMA_COMPANY_REVIEW_DDL = (
+    """CREATE TABLE IF NOT EXISTS pharma_company_review_decisions (
+        id VARCHAR(36) PRIMARY KEY,
+        company_id VARCHAR(36) NOT NULL REFERENCES pharma_companies(id) ON DELETE CASCADE,
+        reviewer_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+        decision VARCHAR(40) NOT NULL,
+        rationale VARCHAR(1200) NOT NULL,
+        source_ids_json TEXT NOT NULL DEFAULT '[]',
+        created_at VARCHAR(40) NOT NULL,
+        previous_hash VARCHAR(64) NOT NULL DEFAULT '',
+        event_hash VARCHAR(64) NOT NULL,
+        CHECK (decision IN ('needs_more_evidence','identity_not_established','evidence_conflict','reviewed_unverified','out_of_scope'))
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_pharma_company_review_decisions_company_created ON pharma_company_review_decisions(company_id, created_at)",
+)
+
+
 MIGRATIONS = (
     ("0001_users_email_verified", """
         ALTER TABLE users
@@ -305,6 +322,7 @@ MIGRATIONS = (
     """),
     ("0002_pharma_company_directory_foundation", PHARMA_COMPANY_DIRECTORY_DDL),
     ("0003_pharma_company_intelligence_domains", PHARMA_COMPANY_INTELLIGENCE_DDL),
+    ("0004_pharma_company_review_decisions", PHARMA_COMPANY_REVIEW_DDL),
 )
 
 
