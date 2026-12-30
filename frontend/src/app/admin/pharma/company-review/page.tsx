@@ -8,6 +8,116 @@ type Source = { id: string; provider: string; source_record_id: string; source_u
 type Candidate = { id: string; slug: string; legal_name: string; display_name: string; country_code?: string | null; company_type: string; website_url?: string | null; created_at?: string; publication_status: "draft"; sources: Source[] };
 type Result = { items: Candidate[]; total: number; limit: number; offset: number; notice: string };
 
+
+type ReviewDecision = "needs_more_evidence" | "identity_not_established" | "evidence_conflict" | "reviewed_unverified" | "out_of_scope";
+type ReviewHistory = { items: Array<{ id: string; decision: ReviewDecision; rationale: string; reviewer_user_id: number; created_at: string; source_ids: string[] }>; total: number; integrity: "valid" | "check_required"; notice: string };
+
+function CompanyReviewCard({ item, token, fa }: { item: Candidate; token: string; fa: boolean }) {
+  const [decision, setDecision] = useState<ReviewDecision>("needs_more_evidence");
+  const [rationale, setRationale] = useState("");
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  const [history, setHistory] = useState<ReviewHistory | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [reviewError, setReviewError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadHistory = useCallback(async () => {
+    if (!token) return;
+    setHistoryLoading(true);
+    try {
+      const response = await fetch(API + "/pharma/companies/admin/" + encodeURIComponent(item.id) + "/review-history", {
+        headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : (fa ? "تاریخچه بررسی دریافت نشد." : "Could not load review history."));
+      setHistory(data as ReviewHistory);
+    } catch (cause) {
+      setReviewError(cause instanceof Error ? cause.message : (fa ? "خطای ارتباط با سرویس." : "Service connection error."));
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [item.id, token, fa]);
+
+  useEffect(() => { void loadHistory(); }, [loadHistory]);
+
+  function toggleSource(id: string) {
+    setSelectedSources((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
+  }
+
+  async function submitDecision() {
+    setSaving(true);
+    setReviewError("");
+    setNotice("");
+    try {
+      const response = await fetch(API + "/pharma/companies/admin/" + encodeURIComponent(item.id) + "/review-decisions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ decision, rationale, source_ids: selectedSources }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : (fa ? "ثبت تصمیم بررسی ناموفق بود." : "Could not record review decision."));
+      setRationale("");
+      setSelectedSources([]);
+      setNotice(fa ? "تصمیم به‌صورت رویداد جدید ثبت شد؛ وضعیت تأیید و انتشار تغییر نکرد." : "Decision appended; verification and publication states were not changed.");
+      await loadHistory();
+    } catch (cause) {
+      setReviewError(cause instanceof Error ? cause.message : (fa ? "خطای ارتباط با سرویس." : "Service connection error."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const decisionLabel = (value: ReviewDecision) => ({
+    needs_more_evidence: fa ? "مدرک بیشتر لازم است" : "Needs more evidence",
+    identity_not_established: fa ? "هویت حقوقی اثبات نشده" : "Legal identity not established",
+    evidence_conflict: fa ? "تعارض شواهد" : "Evidence conflict",
+    reviewed_unverified: fa ? "بررسی شد؛ همچنان تأییدنشده" : "Reviewed; remains unverified",
+    out_of_scope: fa ? "خارج از دامنه" : "Out of scope",
+  }[value]);
+
+  return <article className="rounded-3xl border border-white/10 bg-[#0d2030] p-5 md:p-7">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><h2 className="text-xl font-black text-white">{item.display_name}</h2><p className="mt-1 text-xs text-slate-400">{item.legal_name} · {item.slug}</p></div>
+      <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1 text-xs font-bold text-amber-200">{fa ? "پیش‌نویس · منتشرنشده" : "Draft · unpublished"}</span>
+    </div>
+    <div className="mt-4 grid gap-2 text-xs text-slate-300 sm:grid-cols-3">
+      <p>{fa ? "کشور" : "Country"}: {item.country_code || "—"}</p><p>{fa ? "نوع" : "Type"}: {item.company_type}</p><p>{fa ? "تعداد منابع" : "Source records"}: {item.sources.length}</p>
+    </div>
+    {item.website_url && <a href={item.website_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-teal-300 underline">{fa ? "وب‌سایت شرکت" : "Company website"}</a>}
+    <div className="mt-5 space-y-3">
+      {item.sources.map((source) => <div key={source.id} className="rounded-2xl border border-white/10 bg-[#071522] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-teal-100">{source.source_title}</strong><span className="text-[10px] text-slate-400">{source.provider}</span></div>
+        <p className="mt-2 text-xs text-slate-300">{fa ? "شناسه منبع" : "Source record ID"}: {source.source_record_id}</p>
+        <a href={source.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-xs text-teal-300 underline">{source.source_url}</a>
+        <p className="mt-2 text-[10px] leading-5 text-slate-400">{fa ? "بازیابی" : "Retrieved"}: {source.retrieved_at || "—"} · {fa ? "مجوز" : "License"}: {source.license_note || (fa ? "ثبت نشده" : "Not supplied")}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2"><code className="max-w-full break-all rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-300">{source.content_hash}</code></div>
+        <label className="mt-3 flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={selectedSources.includes(source.id)} onChange={() => toggleSource(source.id)} />{fa ? "استناد به این مدرک در تصمیم بررسی" : "Cite this source in the review decision"}</label>
+      </div>)}
+    </div>
+    <section className="mt-6 rounded-2xl border border-teal-300/15 bg-[#081a28] p-4">
+      <h3 className="text-sm font-black text-teal-100">{fa ? "ثبت تصمیم بازبین" : "Record reviewer decision"}</h3>
+      <p className="mt-1 text-xs leading-6 text-slate-400">{fa ? "این تصمیم فقط یادداشت ممیزی است و وضعیت حقوقی یا انتشار شرکت را تغییر نمی‌دهد." : "This is an audit annotation only; it does not change legal verification or publication status."}</p>
+      <label className="mt-4 block text-xs font-bold text-slate-300">{fa ? "نتیجه بررسی" : "Review outcome"}</label>
+      <select value={decision} onChange={(event) => setDecision(event.target.value as ReviewDecision)} className="mt-2 w-full rounded-xl border border-white/15 bg-[#10283a] px-3 py-3 text-sm text-white">
+        {(["needs_more_evidence", "identity_not_established", "evidence_conflict", "reviewed_unverified", "out_of_scope"] as ReviewDecision[]).map((value) => <option key={value} value={value}>{decisionLabel(value)}</option>)}
+      </select>
+      <label className="mt-4 block text-xs font-bold text-slate-300">{fa ? "توضیح مستند (حداقل ۱۰ نویسه)" : "Evidence-based rationale (at least 10 characters)"}</label>
+      <textarea value={rationale} onChange={(event) => setRationale(event.target.value)} rows={3} maxLength={1200} className="mt-2 w-full rounded-xl border border-white/15 bg-[#10283a] px-3 py-3 text-sm text-white placeholder:text-slate-500" placeholder={fa ? "چه چیزی بررسی شد و چه مدرکی کم است؟" : "What was reviewed and what evidence is missing?"} />
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><span className="text-[10px] text-slate-500">{rationale.length}/1200 · {selectedSources.length} {fa ? "مدرک پیوست" : "sources attached"}</span><button onClick={() => void submitDecision()} disabled={saving || rationale.trim().length < 10} className="rounded-xl bg-teal-300 px-4 py-2.5 text-xs font-black text-[#06202a] disabled:opacity-40">{saving ? (fa ? "در حال ثبت..." : "Saving...") : (fa ? "ثبت در تاریخچه ممیزی" : "Append to audit history")}</button></div>
+      {notice && <p role="status" className="mt-3 text-xs text-emerald-200">{notice}</p>}
+      {reviewError && <p role="alert" className="mt-3 text-xs text-rose-200">{reviewError}</p>}
+    </section>
+    <section className="mt-5 rounded-2xl border border-white/10 bg-[#081a28] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-black text-white">{fa ? "تاریخچه تصمیم‌ها" : "Decision history"}</h3><button onClick={() => void loadHistory()} disabled={historyLoading} className="text-xs text-teal-300 underline">{historyLoading ? (fa ? "در حال دریافت..." : "Loading...") : (fa ? "بازخوانی" : "Refresh")}</button></div>
+      {history && <p className={`mt-2 text-[10px] ${history.integrity === "valid" ? "text-emerald-200" : "text-amber-200"}`}>{fa ? "یکپارچگی زنجیره هش" : "Hash-chain integrity"}: {history.integrity === "valid" ? (fa ? "معتبر" : "Valid") : (fa ? "نیازمند بررسی" : "Check required")}</p>}
+      {history?.items.length ? <ol className="mt-3 space-y-3">{history.items.map((event) => <li key={event.id} className="border-s-2 border-teal-300/30 ps-3"><p className="text-xs font-bold text-teal-100">{decisionLabel(event.decision)}</p><p className="mt-1 text-xs leading-6 text-slate-300">{event.rationale}</p><p className="mt-1 text-[10px] text-slate-500">{event.created_at} · {fa ? "بازبین" : "Reviewer"} #{event.reviewer_user_id} · {event.source_ids.length} {fa ? "مدرک" : "sources"}</p></li>)}</ol> : <p className="mt-3 text-xs text-slate-500">{historyLoading ? (fa ? "در حال دریافت تاریخچه..." : "Loading history...") : (fa ? "هنوز تصمیمی ثبت نشده است." : "No review decisions recorded yet.")}</p>}
+    </section>
+  </article>;
+}
+
+
 export default function PharmaCompanyReviewQueuePage() {
   const [lang, setLang] = useState<"fa" | "en">("fa");
   const [token, setToken] = useState("");
@@ -85,25 +195,7 @@ export default function PharmaCompanyReviewQueuePage() {
             <div className="rounded-2xl border border-white/10 bg-[#0d2030] p-4"><p className="text-xs text-slate-400">{fa ? "وضعیت" : "Publication state"}</p><p className="mt-2 text-lg font-black text-amber-200">{fa ? "فقط پیش‌نویس" : "Draft only"}</p></div>
           </div>
           <p className="rounded-xl border border-amber-300/15 bg-amber-300/5 p-4 text-xs leading-6 text-amber-100">{result.notice}</p>
-          {result.items.length ? <div className="space-y-4">{result.items.map((item) => <article key={item.id} className="rounded-3xl border border-white/10 bg-[#0d2030] p-5 md:p-7">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h2 className="text-xl font-black text-white">{item.display_name}</h2><p className="mt-1 text-xs text-slate-400">{item.legal_name} · {item.slug}</p></div>
-              <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1 text-xs font-bold text-amber-200">{fa ? "پیش‌نویس · منتشرنشده" : "Draft · unpublished"}</span>
-            </div>
-            <div className="mt-4 grid gap-2 text-xs text-slate-300 sm:grid-cols-3">
-              <p>{fa ? "کشور" : "Country"}: {item.country_code || "—"}</p><p>{fa ? "نوع" : "Type"}: {item.company_type}</p><p>{fa ? "تعداد منابع" : "Source records"}: {item.sources.length}</p>
-            </div>
-            {item.website_url && <a href={item.website_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-teal-300 underline">{fa ? "وب‌سایت شرکت" : "Company website"}</a>}
-            <div className="mt-5 space-y-3">
-              {item.sources.map((source) => <div key={source.id} className="rounded-2xl border border-white/10 bg-[#071522] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-teal-100">{source.source_title}</strong><span className="text-[10px] text-slate-400">{source.provider}</span></div>
-                <p className="mt-2 text-xs text-slate-300">{fa ? "شناسه منبع" : "Source record ID"}: {source.source_record_id}</p>
-                <a href={source.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-xs text-teal-300 underline">{source.source_url}</a>
-                <p className="mt-2 text-[10px] leading-5 text-slate-400">{fa ? "بازیابی" : "Retrieved"}: {source.retrieved_at || "—"} · {fa ? "مجوز" : "License"}: {source.license_note || (fa ? "ثبت نشده" : "Not supplied")}</p>
-                <div className="mt-3 flex flex-wrap items-center gap-2"><code className="max-w-full break-all rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-300">{source.content_hash}</code><button onClick={() => void copyHash(source.content_hash)} className="rounded-lg border border-white/15 px-2 py-1 text-[10px] font-bold text-slate-200">{copied === source.content_hash ? (fa ? "کپی شد" : "Copied") : (fa ? "کپی SHA-256" : "Copy SHA-256")}</button></div>
-              </div>)}
-            </div>
-          </article>)}</div> : <p className="rounded-2xl border border-white/10 bg-[#0d2030] p-6 text-sm text-slate-400">{fa ? "در حال حاضر نامزد پیش‌نویسی در صف وجود ندارد." : "There are currently no draft candidates in the queue."}</p>}
+          {result.items.length ? <div className="space-y-4">{result.items.map((item) => <CompanyReviewCard key={item.id} item={item} token={token} fa={fa} />)}</div> </div> : <p className="rounded-2xl border border-white/10 bg-[#0d2030] p-6 text-sm text-slate-400">{fa ? "در حال حاضر نامزد پیش‌نویسی در صف وجود ندارد." : "There are currently no draft candidates in the queue."}</p>}
           <div className="flex items-center justify-between gap-3"><button disabled={offset <= 0 || loading} onClick={() => setOffset(Math.max(0, offset - 25))} className="rounded-xl border border-white/15 px-4 py-2 text-sm disabled:opacity-40">{fa ? "قبلی" : "Previous"}</button><span className="text-xs text-slate-400">{offset + 1}–{Math.min(offset + 25, result.total)} / {result.total}</span><button disabled={offset + 25 >= result.total || loading} onClick={() => setOffset(offset + 25)} className="rounded-xl border border-white/15 px-4 py-2 text-sm disabled:opacity-40">{fa ? "بعدی" : "Next"}</button></div>
         </>}
       </div>
