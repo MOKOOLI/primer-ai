@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 import requests
 import sqlalchemy
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 log = logging.getLogger("primerai.orcid")
 
@@ -59,7 +59,7 @@ def create_orcid_router(database, identities, states, get_current_user, frontend
             "scope": "/authenticate", "redirect_uri": redirect_uri,
             "state": raw_state,
         })
-        return RedirectResponse(f"{base}/oauth/authorize?{query}", status_code=302)
+        return JSONResponse({"authorization_url": f"{base}/oauth/authorize?{query}"}, headers={"Cache-Control": "no-store"})
 
     @router.get("/auth/orcid/callback")
     async def callback(request: Request):
