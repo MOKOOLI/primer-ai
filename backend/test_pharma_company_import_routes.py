@@ -6,6 +6,7 @@ import json
 import unittest
 
 import sqlalchemy
+from sqlalchemy.pool import StaticPool
 from fastapi import HTTPException
 
 from pharma_company_import_routes import CompanyImportBody, create_company_import_router
@@ -14,7 +15,7 @@ from schema_migrations import run_schema_migrations
 
 class PharmaCompanyImportRouteTests(unittest.TestCase):
     def setUp(self):
-        self.engine = sqlalchemy.create_engine("sqlite:///:memory:")
+        self.engine = sqlalchemy.create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
         metadata = sqlalchemy.MetaData()
         sqlalchemy.Table(
             "users", metadata,
