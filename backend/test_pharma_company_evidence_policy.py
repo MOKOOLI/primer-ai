@@ -37,10 +37,25 @@ class PharmaCompanyEvidencePolicyTests(unittest.TestCase):
                 self.assertEqual(result["claim_scopes"], [])
                 self.assertEqual(result["legal_entity_identity_support"], "not_established")
 
-    def test_iranian_company_candidate_is_not_auto_classified_from_generic_site(self):
+    def test_iran_legal_entity_database_has_company_registry_scope(self):
+        result = assess_evidence_source("https://ilenc.ssaa.ir/")
+        self.assertEqual(result["jurisdiction"], "IR")
+        self.assertEqual(result["source_class"], "company_registry")
+        self.assertIn("national_legal_entity_identifier", result["claim_scopes"])
+        self.assertEqual(result["legal_entity_identity_support"], "limited_registry_only")
+
+    def test_iran_official_gazette_is_scoped_to_published_notices(self):
+        result = assess_evidence_source("https://rrk.ir/")
+        self.assertEqual(result["jurisdiction"], "IR")
+        self.assertEqual(result["source_class"], "official_gazette")
+        self.assertIn("published_corporate_change", result["claim_scopes"])
+        self.assertEqual(result["legal_entity_identity_support"], "published_notice_only")
+        self.assertNotIn("recorded_legal_status", result["claim_scopes"])
+
+    def test_generic_iranian_domain_is_not_auto_classified(self):
         result = assess_evidence_source("https://example.ir/company/123")
         self.assertEqual(result["classification"], "unclassified")
-        self.assertEqual(result["jurisdiction"], None)
+        self.assertIsNone(result["jurisdiction"])
         self.assertEqual(result["legal_entity_identity_support"], "not_established")
 
     def test_invalid_and_oversized_urls_fail_closed(self):
