@@ -2,6 +2,10 @@
 
 BioAIFlow supports linking a verified ORCID identity to an existing authenticated account. The implementation uses the ORCID server-side OAuth authorization-code flow with only the `/authenticate` scope. OAuth state is generated with cryptographic randomness, stored as a SHA-256 digest with a ten-minute expiry, and consumed once. The callback exchanges the code server-side and stores only the authenticated ORCID iD and display name; ORCID access tokens are never persisted.
 
+## Operational safeguards
+
+Use HTTPS for every production redirect URI. Keep ORCID client credentials server-side, and never request record-write scopes unless a separate feature has a documented user-consented need.
+
 ## Required Render backend environment
 
 ```dotenv
