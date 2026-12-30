@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-30",
+  "purpose": "Review-only candidate cohort for the BioAIFlow pharmaceutical company directory. These entries are not database imports, verified dossiers, endorsements, regulatory findings, or ownership assertions.",
+  "publication_policy": {
+    "imported_records_default": "draft",
+    "publication_requires_human_review": true,
+    "legal_entity_name_required_before_import": true,
+    "country_and_company_type_require_source_evidence": true,
+    "no_automatic_entity_matching": true,
+    "no_clinical_trial_sponsor_to_company_identity_inference": true,
+    "content_hash_required_at_import": true
+  },
+  "candidates": [
+    {
+      "candidate_name": "CinnaGen",
+      "candidate_type": "biopharmaceutical",
+      "country_code": null,
+      "identity_status": "brand_name_candidate",
+      "import_eligible": false,
+      "official_source_url": "https://cinnagen.com/our-business",
+      "source_title": "What We Do | CinnaGen",
+      "source_retrieved_on": "2026-12-30",
+      "evidence_note": "The company's own page describes development and manufacture of biologic medicines and identifies several therapeutic areas. Legal entity name and registered address still require independent confirmation.",
+      "next_verification": "Confirm legal entity name and jurisdiction from an authoritative corporate registry or company filing; verify current corporate address."
+    },
+    {
+      "candidate_name": "Darou Pakhsh Pharmaceutical Manufacturing Company",
+      "candidate_type": "pharmaceutical_manufacturer",
+      "country_code": null,
+      "identity_status": "official_company_name_candidate",
+      "import_eligible": false,
+      "official_source_url": "https://en.dppharma.com/about-us",
+      "source_title": "About Us | Darou Pakhsh",
+      "source_retrieved_on": "2026-12-30",
+      "evidence_note": "The company's own profile page identifies the pharmaceutical manufacturing business and describes its history and activities. Legal form, current registration and ownership must be checked separately.",
+      "next_verification": "Confirm current registered legal name, company number, jurisdiction and active status using a primary registry record."
+    },
+    {
+      "candidate_name": "Pfizer",
+      "candidate_type": "pharmaceutical",
+      "country_code": null,
+      "identity_status": "brand_name_candidate",
+      "import_eligible": false,
+      "official_source_url": "https://www.pfizer.com/about",
+      "source_title": "About Pfizer | Pfizer",
+      "source_retrieved_on": "2026-12-30",
+      "evidence_note": "Official corporate overview describes the company's global healthcare and pharmaceutical activities. The exact contracting/legal entity depends on jurisdiction and must not be inferred from the brand.",
+      "next_verification": "Use the current annual report or official SEC filing to confirm parent legal entity and registered jurisdiction."
+    },
+    {
+      "candidate_name": "AstraZeneca",
+      "candidate_type": "pharmaceutical",
+      "country_code": null,
+      "identity_status": "brand_name_candidate",
+      "import_eligible": false,
+      "official_source_url": "https://www.astrazeneca.com/our-company.html",
+      "source_title": "Our Company | AstraZeneca",
+      "source_retrieved_on": "2026-12-30",
+      "evidence_note": "Official company page describes AstraZeneca as a global pharmaceutical business focused on research, development and commercialisation of prescription medicines.",
+      "next_verification": "Confirm legal entity and registered jurisdiction from the current annual report or company registry."
+    },
+    {
+      "candidate_name": "Roche",
+      "candidate_type": "pharmaceutical_and_diagnostics",
+      "country_code": null,
+      "identity_status": "brand_name_candidate",
+      "import_eligible": false,
+      "official_source_url": "https://www.roche.com/about",
+      "source_title": "About Roche | Roche",
+      "source_retrieved_on": "2026-12-30",
+      "evidence_note": "Official overview describes a healthcare company with diagnostics and pharmaceutical divisions. Group-level and affiliate legal entities must be kept distinct.",
+      "next_verification": "Confirm the exact group entity and registered jurisdiction; do not treat all affiliates as one legal company."
+    },
+    {
+      "candidate_name": "Novartis",
+      "candidate_type": "pharmaceutical",
+      "country_code": null,
+      "identity_status": "brand_name_candidate",
+      "import_eligible": false,
+      "official_source_url": "https://www.novartis.com/about",
+      "source_title": "About | Novartis",
+      "source_retrieved_on": "2026-12-30",
+      "evidence_note": "Official corporate page describes Novartis as an innovative medicines company. Country and legal form need confirmation from the current annual report or registry.",
+      "next_verification": "Confirm Novartis AG legal identity and current registered office using its latest annual report or Swiss company registry."
+    },
+    {
+      "candidate_name": "Eli Lilly and Company",
+      "candidate_type": "pharmaceutical",
+      "country_code": null,
+      "identity_status": "legal_name_candidate",
+      "import_eligible": false,
+      "official_source_url": "https://www.lilly.com/who-we-are",
+      "source_title": "About Us | Eli Lilly and Company",
+      "source_retrieved_on": "2026-12-30",
+      "evidence_note": "The official page uses the Eli Lilly and Company name and describes the organisation as a medicine company. Corporate filing should confirm the precise legal entity and jurisdiction.",
+      "next_verification": "Confirm current legal entity details against the latest SEC Form 10-K."
+    },
+    {
+      "candidate_name": "Sanofi",
+      "candidate_type": "biopharmaceutical",
+      "country_code": null,
+      "identity_status": "brand_name_candidate",
+      "import_eligible": false,
+      "official_source_url": "https://www.sanofi.com/en/our-company",
+      "source_title": "Our Company | Sanofi",
+      "source_retrieved_on": "2026-12-30",
+      "evidence_note": "Official page describes Sanofi as an R&D-driven biopharma company involved in discovery, development and delivery of medicines and vaccines.",
+      "next_verification": "Confirm the parent legal entity, registered jurisdiction and relevant pharmaceutical affiliates from current corporate filings."
+    }
+  ],
+  "authoritative_source_catalog": [
+    {
+      "provider": "US FDA DECRS",
+      "url": "https://www.fda.gov/drugs/drug-approvals-and-databases/drug-establishments-current-registration-site",
+      "role": "Current drug-establishment registration reference for US-market manufacturing establishments.",
+      "limitation": "An establishment registration is not an FDA endorsement, GMP certification, proof of active manufacturing, marketing authorisation or corporate-parent relationship."
+    },
+    {
+      "provider": "US FDA eDRLS",
+      "url": "https://www.fda.gov/drugs/guidance-compliance-regulatory-information/electronic-drug-registration-and-listing-system-edrls",
+      "role": "Official explanation of establishment registration and drug listing.",
+      "limitation": "FDA explicitly distinguishes registration/listing from FDA approval; do not infer approval from a registration or listing record."
+    },
+    {
+      "provider": "European Medicines Agency EPAR",
+      "url": "https://www.ema.europa.eu/en/medicines",
+      "role": "Medicine-level European public assessment and marketing-authorisation-holder records.",
+      "limitation": "The MAH is associated with a specific medicine and jurisdiction; it is not automatically the parent company, manufacturer or global corporate entity."
+    },
+    {
+      "provider": "ClinicalTrials.gov",
+      "url": "https://clinicaltrials.gov/",
+      "role": "Registered study sponsor and collaborator names, study identifiers and status.",
+      "limitation": "Sponsor/collaborator appearance is a role in a specific study and does not prove corporate identity, ownership or manufacturing."
+    },
+    {
+      "provider": "Europe PMC",
+      "url": "https://europepmc.org/",
+      "role": "Publication and author-affiliation records for research activity discovery.",
+      "limitation": "Affiliation text is a candidate signal only; it does not establish a legal entity, subsidiary relationship or current company activity."
+    }
+  ],
+  "iran_registry_status": "No authoritative Iranian pharmaceutical-company legal-entity registry source has been confirmed in this initial research pass. Official company pages may be used as candidate evidence, but Iran country code, legal name, registration status and ownership remain unresolved until independently checked against a primary registry/regulator record."
+}
