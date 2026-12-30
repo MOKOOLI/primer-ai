@@ -534,6 +534,10 @@ async def get_admin_user(user: dict = Depends(get_current_user)):
     return user
 
 
+from pharma_company_review import create_company_review_router
+app.include_router(create_company_review_router(engine=engine, require_admin=get_admin_user))
+
+
 @app.get("/admin/schema-audit")
 def admin_schema_audit(_: dict = Depends(get_admin_user)):
     """Read-only schema drift report; never changes database objects or reads row data."""
