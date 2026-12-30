@@ -83,6 +83,7 @@ const jsonLd = {
       author: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL },
       publisher: { "@type": "Organization", name: "BioAIFlow", url: SITE_URL },
       inLanguage: "en",
+      dateModified: "2026-12-15",
     },
     {
       "@type": "BreadcrumbList",
@@ -131,7 +132,25 @@ export default function Page() {
             <p className="leading-8 text-slate-700">{section.body}</p>
           </section>
         ))}
+        
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="text-2xl font-bold text-slate-950">Common starting ranges for PCR primer design</h2>
+          <p className="leading-7 text-slate-700">These values are screening ranges, not pass/fail rules. The 2025 MIQE 2.0 update describes commonly used primer lengths of 18–24 bases, GC content of 40–60%, and a melting-temperature difference below 3 °C, while emphasizing reaction-specific conditions and sequence context.</p>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead><tr className="border-b border-slate-200"><th className="p-3">Design check</th><th className="p-3">Common starting point</th><th className="p-3">What to verify</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                <tr><td className="p-3 font-semibold">Primer length</td><td className="p-3">18–24 nt</td><td className="p-3">Specificity, sequence complexity and binding context</td></tr>
+                <tr><td className="p-3 font-semibold">GC content</td><td className="p-3">40–60%</td><td className="p-3">Avoid extreme GC and problematic terminal runs</td></tr>
+                <tr><td className="p-3 font-semibold">Pair Tm difference</td><td className="p-3">Below 3 °C as a common guide</td><td className="p-3">Use a consistent nearest-neighbor model and reaction assumptions</td></tr>
+                <tr><td className="p-3 font-semibold">Amplicon length</td><td className="p-3">Assay-dependent</td><td className="p-3">Choose for endpoint PCR, qPCR, sequencing or degraded templates</td></tr>
+                <tr><td className="p-3 font-semibold">Specificity</td><td className="p-3">Independent database check</td><td className="p-3">Inspect unintended products, isoforms, paralogues and pseudogenes</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="text-sm leading-6 text-slate-600">Source: <a className="underline" href="https://academic.oup.com/clinchem/article/71/6/634/8119148" target="_blank" rel="noopener noreferrer">MIQE 2.0 assay-design recommendations</a>. Actual performance still requires experimental validation.</p>
+        </section>
+<section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-2xl font-bold text-slate-950">A concise primer-design review checklist</h2>
           <ul className="list-disc space-y-2 ps-6 leading-7 text-slate-700">
             <li>Confirm organism, target accession, transcript isoform and reference version.</li>
@@ -154,6 +173,12 @@ export default function Page() {
         </section>
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-bold text-slate-950">Primary tools and reporting resources</h2>
+          <ol className="list-decimal space-y-3 ps-6 leading-7">
+            <li><a className="underline" href="https://academic.oup.com/clinchem/article/71/6/634/8119148" target="_blank" rel="noopener noreferrer">MIQE 2.0: Revision of the Minimum Information for Publication of Quantitative Real-Time PCR Experiments Guidelines</a> (Clinical Chemistry, 2025). Updated assay-design and reporting recommendations.</li>
+            <li><a className="underline" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3412702/" target="_blank" rel="noopener noreferrer">Primer-BLAST: A tool to design target-specific primers for polymerase chain reaction</a>. NCBI/PMC primary methods paper.</li>
+            <li><a className="underline" href="https://pubmed.ncbi.nlm.nih.gov/29201647/" target="_blank" rel="noopener noreferrer">qPCR primer design revisited</a> (2017). Review of specificity, dimers, secondary structures and assay performance.</li>
+            <li><a className="underline" href="https://pubmed.ncbi.nlm.nih.gov/31578684/" target="_blank" rel="noopener noreferrer">Parameters for Successful PCR Primer Design</a> (2020). Practical primer-design considerations.</li>
+          </ol>
           <ul className="list-disc space-y-2 ps-6 leading-7">
             <li><a className="underline" href="https://www.ncbi.nlm.nih.gov/tools/primer-blast/" target="_blank" rel="noopener noreferrer">NCBI Primer-BLAST</a> for independent primer specificity checking.</li>
             <li><a className="underline" href="https://primer3.org/" target="_blank" rel="noopener noreferrer">Primer3</a> for primer design software and documentation.</li>
