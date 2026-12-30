@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from pharma_evidence import load_clinical_study
-from pharma_evidence_quality import assess_chembl_activity, assess_clinical_study
+from pharma_evidence_quality import (assess_chembl_activity, assess_clinical_study,\n                                     characterize_clinical_study)
 
 
 class ClinicalRegistryAssessmentTests(unittest.TestCase):
@@ -35,6 +35,47 @@ class ClinicalRegistryAssessmentTests(unittest.TestCase):
         self.assertEqual(results["other_adverse_event_categories"], 1)
         self.assertTrue(results["participant_flow_available"])
         self.assertEqual(study["results_first_posted"], "2025-03-01")
+
+    @patch("pharma_evidence._fetch_json")
+    def test_clinical_study_preserves_design_population_and_primary_outcome_context(self, mocked_fetch):
+        mocked_fetch.return_value = {
+            "protocolSection": {
+                "identificationModule": {"nctId": "NCT00000006", "briefTitle": "Design-rich trial"},
+                "designModule": {
+                    "studyType": "INTERVENTIONAL", "phases": ["PHASE3"],
+                    "designInfo": {
+                        "allocation": "RANDOMIZED", "interventionModel": "PARALLEL",
+                        "primaryPurpose": "TREATMENT",
+                        "maskingInfo": {"masking": "DOUBLE", "maskingDescription": "Participant and investigator"},
+                    },
+                    "enrollmentInfo": {"count": 240, "type": "ACTUAL"},
+                },
+                "eligibilityModule": {
+                    "sex": "FEMALE", "minimumAge": "18 Years", "maximumAge": "65 Years",
+                    "stdAges": ["ADULT"], "healthyVolunteers": False,
+                    "eligibilityCriteria": "Adults with confirmed condition",
+                },
+                "conditionsModule": {"conditions": ["Condition X"]},
+                "outcomesModule": {"primaryOutcomes": [
+                    {"measure": "Overall response", "timeFrame": "Week 24",
+                     "description": "Predefined response endpoint"}
+                ]},
+            },
+        }
+        study = load_clinical_study("NCT00000006")
+        profile = characterize_clinical_study(study)
+        self.assertEqual(profile["design"]["classification"], "interventional")
+        self.assertEqual(profile["design"]["allocation"], "RANDOMIZED")
+        self.assertEqual(profile["design"]["masking"], "DOUBLE")
+        self.assertEqual(profile["population"]["sex"], "FEMALE")
+        self.assertEqual(profile["population"]["enrollment_count"], 240)
+        self.assertEqual(profile["outcomes"]["primary_outcomes"][0]["measure"], "Overall response")
+
+    def test_unrecognized_study_type_is_not_inferred(self):
+        profile = characterize_clinical_study({"id": "NCT00000007", "study_type": "OTHER"})
+        self.assertEqual(profile["design"]["classification"], "unknown")
+        self.assertEqual(profile["design"]["source_study_type"], "OTHER")
+        self.assertIn("remain unknown", profile["interpretation"])
 
     def test_complete_registry_record_scores_full_metadata_completeness(self):
         study = {
