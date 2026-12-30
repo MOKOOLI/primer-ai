@@ -56,6 +56,16 @@ class TargetPrioritizationTests(unittest.TestCase):
             score_target(target("ENSG00000141510"), weights={key: 1 for key in DIMENSIONS},
                          minimum_weight_coverage=0.5)
 
+
+    def test_evidence_reference_provider_host_is_validated(self):
+        bad = target("ENSG00000141510", {"disease_relevance": 0.7})
+        bad["dimensions"]["disease_relevance"]["evidence_refs"] = [{
+            "provider": "Open Targets", "source_record_id": "fake",
+            "source_url": "https://attacker.example/fake",
+        }]
+        with self.assertRaises(ValueError):
+            score_target(bad, weights=WEIGHTS, minimum_weight_coverage=0.1)
+
     def test_ranking_is_stable_and_missing_scores_go_last(self):
         full_a = target("ENSG00000141510", {key: 0.9 for key in DIMENSIONS})
         full_b = target("ENSG00000141511", {key: 0.6 for key in DIMENSIONS})
