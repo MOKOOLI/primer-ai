@@ -198,7 +198,8 @@ export default function Login() {
       if (!active) return;
       sessionStorage.setItem("token", data.access_token);
       if (data.refresh_token) sessionStorage.setItem("refresh_token", data.refresh_token);
-      if (await completeSso(data.access_token)) return;
+      const pendingSso = Boolean(sessionStorage.getItem("bioaiflow_sso_request"));
+      if (await completeSso(data.access_token) || pendingSso) return;
       router.push("/");
     }).catch((error: any) => {
       if (active) setError(error?.message || (fa ? "ورود با ORCID انجام نشد." : "ORCID sign-in failed."));
@@ -223,7 +224,8 @@ export default function Login() {
         if (!res.ok) throw new Error(data.detail || (fa ? "ایمیل یا رمز عبور اشتباه است." : "The email or password is incorrect."));
         sessionStorage.setItem("token", data.access_token);
         if (data.refresh_token) sessionStorage.setItem("refresh_token", data.refresh_token);
-        if (await completeSso(data.access_token)) return;
+        const pendingSso = Boolean(sessionStorage.getItem("bioaiflow_sso_request"));
+        if (await completeSso(data.access_token) || pendingSso) return;
         router.push("/");
       } else {
         const res = await fetch(`${API}/register`, {
