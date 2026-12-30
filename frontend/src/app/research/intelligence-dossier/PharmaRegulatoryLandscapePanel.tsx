@@ -79,9 +79,9 @@ export default function PharmaRegulatoryLandscapePanel({ token, lang = "fa" }: {
   const title = (item: RegulatoryRecord) => value(item, "name", "title", "brand_names", "generic_names", "set_id", "id") || (fa ? "رکورد بدون عنوان" : "Untitled source record");
   return <section className="space-y-4 rounded-3xl border border-cyan-300/20 bg-[#0b1d2b] p-5 text-white sm:p-6">
     <div>
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-200">FDA · EMA · ClinicalTrials.gov</p>
+      <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-200">FDA Drug Labels · Drugs@FDA · EMA · ClinicalTrials.gov</p>
       <h2 className="mt-2 text-xl font-black">{fa ? "نقشه شواهد و وضعیت مقرراتی دارو" : "Regulatory evidence landscape"}</h2>
-      <p className="mt-2 text-sm leading-6 text-slate-300">{fa ? "جست‌وجوی موازی در برچسب‌های FDA، مجموعه‌داده‌های رسمی EMA و ثبت‌های کارآزمایی بالینی. نتایج مستقل‌اند و تطابق نام به معنی یکسان‌بودن محصول یا شرکت نیست." : "Search FDA labels, official EMA datasets and clinical-trial registrations in parallel. Results remain independent; a name match does not establish product or company equivalence."}</p>
+      <p className="mt-2 text-sm leading-6 text-slate-300">{fa ? "جست‌وجوی موازی در برچسب‌های FDA، پرونده‌های Drugs@FDA، مجموعه‌داده‌های رسمی EMA و ثبت‌های کارآزمایی بالینی. نتایج مستقل‌اند و تطابق نام به معنی یکسان‌بودن محصول یا شرکت نیست." : "Search FDA labels, Drugs@FDA application records, official EMA datasets and clinical-trial registrations in parallel. Results remain independent; a name match does not establish product or company equivalence."}</p>
     </div>
     <form onSubmit={search} className="flex flex-col gap-2 sm:flex-row">
       <input value={query} onChange={event => setQuery(event.target.value)} maxLength={120} minLength={2}
@@ -116,8 +116,11 @@ export default function PharmaRegulatoryLandscapePanel({ token, lang = "fa" }: {
       </div>
       <div className="space-y-2 rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs leading-6 text-amber-100">
         <strong>{fa ? "محدودیت تفسیر و وضعیت حقوقی" : "Regulatory and interpretation limits"}</strong>
-        <p>{data.interpretation.fda}</p><p>{data.interpretation.ema}</p>
-        <p>{data.interpretation.clinical_trials}</p><p>{data.interpretation.cross_source}</p>
+        <p>{fa ? "وجود یک برچسب FDA به‌تنهایی اثبات تأیید دارو، وضعیت بازاریابی فعلی، هویت سازنده یا موجودی بازار نیست." : data.interpretation.fda}</p>
+        <p>{fa ? "Drugs@FDA تاریخچه پرونده و درخواست‌ها را نشان می‌دهد؛ وضعیت یک درخواست را نباید با موجودبودن فعلی محصول یکی دانست." : data.interpretation.fda_applications}</p>
+        <p>{fa ? "داده‌های EMA فقط دامنه مجموعه‌های منتشرشده را پوشش می‌دهند و ثبت کامل همه مجوزهای ملی منطقه اقتصادی اروپا نیستند." : data.interpretation.ema}</p>
+        <p>{fa ? "ثبت در ClinicalTrials.gov به معنی تأیید مقرراتی یا اثبات اثربخشی بالینی نیست." : data.interpretation.clinical_trials}</p>
+        <p>{fa ? "تطابق عبارت جست‌وجو میان منابع، تطابق تأییدشده محصول، ماده، شرکت، مالکیت یا حامی مالی محسوب نمی‌شود." : data.interpretation.cross_source}</p>
       </div>
     </>}
   </section>;
