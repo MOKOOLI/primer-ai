@@ -806,7 +806,7 @@ def register_research_routes(
 
         async def safe(name, task):
             try:
-                return await task()
+                return await task
             except HTTPException as exc:
                 if exc.status_code in (403, 503):
                     raise
