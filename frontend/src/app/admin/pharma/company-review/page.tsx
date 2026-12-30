@@ -81,6 +81,33 @@ function CompanyReviewCard({ item, token, fa }: { item: Candidate; token: string
     }
   }
 
+  const evidenceScopeLabel = (scope: string) => fa ? ({
+    legal_entity_name: "نام حقوقی شرکت", company_registration_number: "شناسه ثبت شرکت",
+    registered_status: "وضعیت ثبتی", registered_office: "نشانی ثبتی",
+    product_regulatory_record: "رکورد مقرراتی محصول", drug_label_record: "برچسب دارویی",
+    establishment_regulatory_record: "رکورد مقرراتی مرکز/تأسیسات",
+    pharmacovigilance_record: "رکورد پایش ایمنی دارو", regulatory_referral: "ارجاع مقرراتی",
+    clinical_trial_registration: "ثبت کارآزمایی بالینی",
+    listed_sponsor_or_collaborator: "نقش حامی/همکار درج‌شده",
+    publication_metadata: "فراداده مقاله", published_affiliation_text: "متن وابستگی سازمانی مقاله",
+  } as Record<string, string>)[scope] || scope : scope;
+  const evidenceSourceClassLabel = (sourceClass: string) => fa ? ({
+    company_registry: "ثبت رسمی شرکت", medicines_regulator: "مرجع مقررات دارویی",
+    clinical_trial_registry: "ثبت کارآزمایی بالینی", bibliographic_record: "پایگاه کتاب‌شناختی",
+    unknown: "نامشخص",
+  } as Record<string, string>)[sourceClass] || sourceClass : sourceClass;
+  const evidenceLimitations = (sourceClass: string, original: string) => {
+    if (!fa) return original;
+    const messages: Record<string, string> = {
+      company_registry: "فقط همان شخصیت حقوقی و فیلدهایی که در رکورد رسمی نمایش داده شده‌اند؛ نه مجوز دارویی یا وضعیت محصول.",
+      medicines_regulator: "رکورد مقرراتی دارو یا تأسیسات، به‌تنهایی هویت حقوقی شرکت، مالکیت گروه یا نقش سازنده را اثبات نمی‌کند.",
+      clinical_trial_registry: "ثبت کارآزمایی و نقش حامی/همکار، اثبات‌کننده مالکیت، رابطه شرکت مادر، تأیید دارو، اثربخشی یا ایمنی نیست.",
+      bibliographic_record: "وابستگی سازمانی در مقاله، فقط فراداده انتشار است و اشتغال فعلی یا هویت حقوقی را ثابت نمی‌کند.",
+      unknown: "مرجع و دامنه ادعا استنباط نشده است؛ بررسی انسانی و مدرک اولیه از مرجع صلاحیت‌دار لازم است.",
+    };
+    return messages[sourceClass] || original;
+  };
+
   const decisionLabel = (value: ReviewDecision) => ({
     needs_more_evidence: fa ? "مدرک بیشتر لازم است" : "Needs more evidence",
     identity_not_established: fa ? "هویت حقوقی اثبات نشده" : "Legal identity not established",
@@ -104,9 +131,9 @@ function CompanyReviewCard({ item, token, fa }: { item: Candidate; token: string
         <p className="mt-2 text-xs text-slate-300">{fa ? "شناسه منبع" : "Source record ID"}: {source.source_record_id}</p>
         {source.evidence_assessment && <div className="mt-3 rounded-xl border border-white/10 bg-white/[.03] p-3">
           <p className="text-[11px] font-bold text-teal-100">{fa ? "دامنه اعتبار منبع (ارزیابی خودکار، غیرتأییدی)" : "Source authority scope (automated, non-verifying assessment)"}: {source.evidence_assessment.classification === "classified_official_source" ? (fa ? "دامنه رسمی شناسایی شد" : "Recognised official-source domain") : (fa ? "طبقه‌بندی‌نشده" : "Unclassified")}</p>
-          <p className="mt-1 text-[10px] text-slate-300">{fa ? "مرجع" : "Authority"}: {source.evidence_assessment.authority || "—"} · {fa ? "حوزه قضایی" : "Jurisdiction"}: {source.evidence_assessment.jurisdiction || "—"} · {source.evidence_assessment.source_class}</p>
-          <p className="mt-1 text-[10px] leading-5 text-slate-400">{fa ? "دامنه ادعاهای قابل پشتیبانی" : "Supported claim scopes"}: {source.evidence_assessment.claim_scopes.length ? source.evidence_assessment.claim_scopes.join("، ") : (fa ? "هیچ دامنه‌ای استنباط نشده" : "No scope inferred")}</p>
-          <p className="mt-1 text-[10px] leading-5 text-amber-200/80">{source.evidence_assessment.limitations}</p>
+          <p className="mt-1 text-[10px] text-slate-300">{fa ? "مرجع" : "Authority"}: {source.evidence_assessment.authority || "—"} · {fa ? "حوزه قضایی" : "Jurisdiction"}: {source.evidence_assessment.jurisdiction || "—"} · {evidenceSourceClassLabel(source.evidence_assessment.source_class)}</p>
+          <p className="mt-1 text-[10px] leading-5 text-slate-400">{fa ? "دامنه ادعاهای قابل پشتیبانی" : "Supported claim scopes"}: {source.evidence_assessment.claim_scopes.length ? source.evidence_assessment.claim_scopes.map(evidenceScopeLabel).join("، ") : (fa ? "هیچ دامنه‌ای استنباط نشده" : "No scope inferred")}</p>
+          <p className="mt-1 text-[10px] leading-5 text-amber-200/80">{evidenceLimitations(source.evidence_assessment.source_class, source.evidence_assessment.limitations)}</p>
           <p className="mt-1 text-[10px] font-bold text-amber-200">{fa ? "این منبع به‌تنهایی هویت حقوقی شرکت را تأیید نمی‌کند." : "This source alone does not verify the company's legal identity."}</p>
         </div>}
         <a href={source.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-xs text-teal-300 underline">{source.source_url}</a>
