@@ -53,3 +53,10 @@ This register distinguishes authoritative identity/certification sources from ev
 ## Discovery evidence
 
 The official Knowledge-Based Companies network has publicly described the inquiry portal as the place to check company names by province, certification type and technology domain, and separately identifies the knowledge-based product list as a monthly-updated product resource. The official Food and Drug Administration's public communications identify TTAC as a medicines traceability and product-authenticity service. These references guide source selection; current portal availability and legal retrieval terms still require direct validation.
+
+
+## Federated regulatory landscape endpoint
+
+BioAIFlow exposes an authenticated, query-only regulatory landscape that independently searches (1) US openFDA human drug-label records, (2) the currently catalogued EMA public datasets (medicines, post-authorisation, DHPC, PSUSA, shortages and referrals), and (3) ClinicalTrials.gov API v2 registrations. The response reports provider-level status, counts, retrieval time and record-level source links. EMA dataset timestamps are preserved separately from retrieval timestamps. ClinicalTrials.gov sponsor and intervention fields remain registry-submitted claims.
+
+The landscape deliberately uses `identity_resolution=query_match_only`. It does not merge similarly named FDA labels, EMA records and trial registrations. It does not equate an FDA label with approval, an EMA procedure record with a marketing authorisation, a trial sponsor with a legal parent, or a labeler with the manufacturer. It does not assert product availability, ownership, efficacy or safety. A failed provider is reported separately; a partial response is not presented as comprehensive coverage. No new database persistence or scheduled synchronization is introduced.
