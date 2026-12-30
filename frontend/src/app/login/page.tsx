@@ -205,7 +205,7 @@ export default function Login() {
       if (active) setError(error?.message || (fa ? "ورود با ORCID انجام نشد." : "ORCID sign-in failed."));
     }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
-  }, [fa, router]);
+  }, [completeSso, fa, router]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
