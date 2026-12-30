@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 import requests
 
 from pharma_evidence import (
-    MAX_RESPONSE_BYTES, _fetch_json, load_chembl_activities, load_clinical_study,
+    MAX_RESPONSE_BYTES, _fetch_json, load_chembl_activities, load_clinical_study, search_clinical_trials,
 )
 
 
