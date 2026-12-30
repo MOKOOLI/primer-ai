@@ -131,6 +131,7 @@ def import_company_candidate(engine, candidate: CompanyImportCandidate) -> dict:
         ).mappings().first()
 
         if company:
+            company_id = company["id"]
             if company["publication_status"] != "draft":
                 raise CompanyImportConflict("Published or archived companies require the reviewed dossier update workflow")
             if company["legal_name"].casefold() != candidate.legal_name.casefold():
