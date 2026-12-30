@@ -434,7 +434,8 @@ def build_intelligence_dossier(
     if priority_dimension_evidence["human_genetic_evidence"]["scored_evidence"]:
         priority_dimension_evidence["human_genetic_evidence"]["status"] = "source_scored_by_provider"
     for pathway in (target.get("pathways") or []) if target else []:
-        if isinstance(pathway, dict) and pathway.get("id") and pathway.get("url", "").startswith("https://"):
+        if (isinstance(pathway, dict) and pathway.get("id")
+                and isinstance(pathway.get("url"), str) and pathway["url"].startswith("https://")):
             priority_dimension_evidence["pathway_relevance"]["unscored_evidence"].append({
                 "provider": "Reactome", "source_record_id": str(pathway["id"]),
                 "source_url": str(pathway["url"]),
