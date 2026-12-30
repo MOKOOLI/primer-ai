@@ -108,5 +108,38 @@
       "evidence_note": "Official page describes Sanofi as an R&D-driven biopharma company involved in discovery, development and delivery of medicines and vaccines.",
       "next_verification": "Confirm the parent legal entity, registered jurisdiction and relevant pharmaceutical affiliates from current corporate filings."
     }
-  ]
+  ],
+  "authoritative_source_catalog": [
+    {
+      "provider": "US FDA DECRS",
+      "url": "https://www.fda.gov/drugs/drug-approvals-and-databases/drug-establishments-current-registration-site",
+      "role": "Current drug-establishment registration reference for US-market manufacturing establishments.",
+      "limitation": "An establishment registration is not an FDA endorsement, GMP certification, proof of active manufacturing, marketing authorisation or corporate-parent relationship."
+    },
+    {
+      "provider": "US FDA eDRLS",
+      "url": "https://www.fda.gov/drugs/guidance-compliance-regulatory-information/electronic-drug-registration-and-listing-system-edrls",
+      "role": "Official explanation of establishment registration and drug listing.",
+      "limitation": "FDA explicitly distinguishes registration/listing from FDA approval; do not infer approval from a registration or listing record."
+    },
+    {
+      "provider": "European Medicines Agency EPAR",
+      "url": "https://www.ema.europa.eu/en/medicines",
+      "role": "Medicine-level European public assessment and marketing-authorisation-holder records.",
+      "limitation": "The MAH is associated with a specific medicine and jurisdiction; it is not automatically the parent company, manufacturer or global corporate entity."
+    },
+    {
+      "provider": "ClinicalTrials.gov",
+      "url": "https://clinicaltrials.gov/",
+      "role": "Registered study sponsor and collaborator names, study identifiers and status.",
+      "limitation": "Sponsor/collaborator appearance is a role in a specific study and does not prove corporate identity, ownership or manufacturing."
+    },
+    {
+      "provider": "Europe PMC",
+      "url": "https://europepmc.org/",
+      "role": "Publication and author-affiliation records for research activity discovery.",
+      "limitation": "Affiliation text is a candidate signal only; it does not establish a legal entity, subsidiary relationship or current company activity."
+    }
+  ],
+  "iran_registry_status": "No authoritative Iranian pharmaceutical-company legal-entity registry source has been confirmed in this initial research pass. Official company pages may be used as candidate evidence, but Iran country code, legal name, registration status and ownership remain unresolved until independently checked against a primary registry/regulator record."
 }
