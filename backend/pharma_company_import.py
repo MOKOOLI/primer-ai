@@ -7,6 +7,7 @@ or set publication_status to published.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from datetime import datetime, timezone
 import re
 import uuid
@@ -106,7 +107,7 @@ def validate_candidate(candidate: CompanyImportCandidate) -> CompanyImportCandid
     return candidate
 
 
-def import_company_candidate(engine, candidate: CompanyImportCandidate) -> dict:
+def import_company_candidate(engine, candidate: CompanyImportCandidate, *, actor_id: int | None = None) -> dict:
     """Create/update a draft company + its source record in one transaction.
 
     Exact slug and exact legal-name matching are required. A published record or
@@ -231,6 +232,42 @@ def import_company_candidate(engine, candidate: CompanyImportCandidate) -> dict:
             )
             source_status = "created"
 
+        audit_event_recorded = False
+        if actor_id is not None and source_status != "unchanged":
+            if not isinstance(actor_id, int) or isinstance(actor_id, bool) or actor_id <= 0:
+                raise CompanyImportValidationError("actor_id must be a positive integer")
+            event_type = (
+                "draft_candidate_imported" if company_status == "created"
+                else "draft_source_evidence_updated" if source_status == "updated"
+                else "draft_source_evidence_added"
+            )
+            details = json.dumps({
+                "actor_user_id": actor_id,
+                "provider": candidate.provider,
+                "source_record_id": candidate.source_record_id,
+                "company_status": company_status,
+                "source_status": source_status,
+                "requires_human_review": True,
+            }, sort_keys=True, separators=(",", ":"))
+            connection.execute(
+                sqlalchemy.text(
+                    "INSERT INTO pharma_company_events "
+                    "(id, company_id, event_type, before_hash, after_hash, source_id, observed_at, details) "
+                    "VALUES (:id, :company_id, :event_type, :before_hash, :after_hash, :source_id, :observed_at, :details)"
+                ),
+                {
+                    "id": str(uuid.uuid4()),
+                    "company_id": company_id,
+                    "event_type": event_type,
+                    "before_hash": source["content_hash"] if source and source_status == "updated" else None,
+                    "after_hash": candidate.content_hash,
+                    "source_id": source_id,
+                    "observed_at": now,
+                    "details": details,
+                },
+            )
+            audit_event_recorded = True
+
     return {
         "company_id": company_id,
         "source_id": source_id,
@@ -239,4 +276,5 @@ def import_company_candidate(engine, candidate: CompanyImportCandidate) -> dict:
         "publication_status": "draft",
         "claims_created": 0,
         "requires_human_review": True,
+        "audit_event_recorded": audit_event_recorded,
     }
