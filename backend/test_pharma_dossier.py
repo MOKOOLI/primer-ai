@@ -33,6 +33,7 @@ class PharmaDossierTests(unittest.TestCase):
             compound_id="CHEMBL25",
             target={"id": "ENSG00000141510", "symbol": "TP53",
                     "retrieved_at": "2026-12-22T09:00:00Z", "license": "CC0",
+                    "protein_accessions": [{"accession": "P04637", "source": "uniprot_swissprot"}],
                     "pathways": [
                 {"id": "R-HSA-12345", "name": "Example pathway", "url": "https://reactome.org/content/detail/R-HSA-12345"}
             ]},
@@ -55,6 +56,11 @@ class PharmaDossierTests(unittest.TestCase):
         relationships = {edge["relationship"] for edge in edges}
         self.assertIn("drug_mechanism_target", relationships)
         self.assertIn("target_has_pathway", relationships)
+        self.assertIn("target_maps_to_uniprot_accession", relationships)
+        protein_node = next(node for node in dossier["graph"]["nodes"] if node["id"] == "protein:P04637")
+        self.assertEqual(protein_node["metadata"]["uniprot_url"], "https://www.uniprot.org/uniprotkb/P04637")
+        self.assertTrue(any(item["source_record_id"] == "ENSG00000141510:P04637"
+                            for item in dossier["evidence_records"]))
         target_node = next(node for node in dossier["graph"]["nodes"] if node["id"] == "target:ENSG00000141510")
         self.assertEqual(target_node["provenance"]["retrieved_at"], "2026-12-22T09:00:00Z")
         self.assertEqual(target_node["provenance"]["license"], "CC0")
@@ -116,7 +122,7 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertEqual(dossier["coverage"]["activity_records"], 1)
         self.assertEqual(sum(edge["relationship"] == "compound_has_recorded_activity"
                              for edge in dossier["graph"]["edges"]), 1)
-        self.assertEqual(len(dossier["research_gaps"]), 4)
+        self.assertEqual(len(dossier["research_gaps"]), 5)
 
     def test_partial_provider_records_never_create_dangling_edges(self):
         dossier = build_intelligence_dossier(
@@ -257,6 +263,27 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertTrue(all(item["source_url"].startswith("https://")
                             for item in dossier["evidence_records"]))
         self.assertTrue(all(item["retrieved_at"] for item in dossier["evidence_records"]))
+
+
+class PubChemCandidateDossierTests(unittest.TestCase):
+    def test_name_search_candidate_is_provenanced_but_not_linked_as_identity(self):
+        dossier = build_intelligence_dossier(
+            compound_id="CHEMBL25",
+            compound={"id": "CHEMBL25", "name": "Example molecule"},
+            pubchem={"item": {
+                "cid": 12345, "molecular_formula": "C10H12N2",
+                "molecular_weight": "160.22", "inchikey": "ABCDEFGHIJKLMN-ABCDEFGHIJ-A",
+                "source_record_id": "12345",
+                "source_url": "https://pubchem.ncbi.nlm.nih.gov/compound/12345",
+                "retrieved_at": "2026-12-30T18:00:00Z",
+            }},
+        )
+        candidate = next(node for node in dossier["graph"]["nodes"] if node["id"] == "pubchem_candidate:12345")
+        self.assertTrue(candidate["metadata"]["identity_review_required"])
+        self.assertFalse(any(edge["source"] == "compound:CHEMBL25" and edge["target"] == candidate["id"]
+                             for edge in dossier["graph"]["edges"]))
+        self.assertTrue(any(item["provider"] == "PubChem" and item["source_record_id"] == "12345"
+                            for item in dossier["evidence_records"]))
 
 
 class EuropePmcPublicationNormalizationTests(unittest.TestCase):
