@@ -834,7 +834,7 @@ def register_research_routes(
         for source in sources:
             if source["status"] in ("available", "partial"):
                 upstream_event(provider=source["provider"], operation="regulatory_landscape",
-                               ok=True, matched=source.get("total_matches", 0))
+                               ok=True, detail="returned=" + str(source.get("returned", 0)))
         return {
             "schema": "bioaiflow-regulatory-landscape/v1",
             "query": term,
