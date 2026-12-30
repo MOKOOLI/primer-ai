@@ -70,6 +70,16 @@ function CompanyReviewCard({ item, token, fa }: { item: Candidate; token: string
     }
   }
 
+  async function copyHash(hash: string) {
+    try {
+      await navigator.clipboard.writeText(hash);
+      setCopiedHash(hash);
+      window.setTimeout(() => setCopiedHash(""), 1800);
+    } catch {
+      setReviewError(fa ? "کپی هش انجام نشد؛ آن را دستی انتخاب کنید." : "Could not copy the hash; select it manually.");
+    }
+  }
+
   const decisionLabel = (value: ReviewDecision) => ({
     needs_more_evidence: fa ? "مدرک بیشتر لازم است" : "Needs more evidence",
     identity_not_established: fa ? "هویت حقوقی اثبات نشده" : "Legal identity not established",
@@ -130,8 +140,12 @@ export default function PharmaCompanyReviewQueuePage() {
 
   useEffect(() => {
     const sync = () => {
-      setLang(window.location.pathname === "/fa" || window.location.pathname.startsWith("/fa/") ? "fa" : "en");
-      setToken(window.sessionStorage.getItem("token") || "");
+      const nextLang = window.location.pathname === "/fa" || window.location.pathname.startsWith("/fa/") ? "fa" : "en";
+      const nextToken = window.sessionStorage.getItem("token") || "";
+      window.setTimeout(() => {
+        setLang(nextLang);
+        setToken(nextToken);
+      }, 0);
     };
     sync();
     window.addEventListener("bioaiflow:language-change", sync);
