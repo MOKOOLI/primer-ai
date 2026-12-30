@@ -21,7 +21,13 @@ The initial candidate queue is `data/pharma-company-review-queue.json`. It conta
 - refuses to mutate a published or archived company;
 - updates only the provenance metadata when the same source record changes.
 
-The importer is a controlled backend utility. It is not wired to a public endpoint or an unattended scheduler.
+The importer is exposed only through the authenticated Pharma administrator endpoint:
+
+`POST /pharma/companies/admin/import-candidate`
+
+The endpoint requires the immutable administrator ID allowlist (`PHARMA_ADMIN_USER_IDS`), rejects unknown request fields, runs the synchronous database transaction in a worker thread, and records the administrator ID plus source hash in `pharma_company_events`. It has no publish operation. Ordinary users and approved organization members cannot invoke it.
+
+The importer is not wired to a public endpoint or an unattended scheduler.
 
 ## Review workflow
 
