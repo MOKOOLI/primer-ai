@@ -17,6 +17,12 @@ type EvidenceRecord = {
   organism_or_population?: string | null; sample_size?: number | null; outcome?: string | null;
   direction_of_effect: string; finding_polarity: string; limitations?: string | null;
 };
+type AssociationRanking = {
+  disease_id: string; methodology: string; requested_target_count: number; retrieved_target_count: number;
+  ranking: { target_id: string; symbol: string; status: string; association_score: number | null; error?: string;
+    evidence_ref?: { provider: string; source_record_id: string; source_url: string; evidence_id: string } }[];
+  limitations: string[];
+};
 type Dossier = {
   schema: string; generated_at: string; research_question: string;
   query: { target_id: string; compound_id: string; trial_ids: string[] };
@@ -74,6 +80,11 @@ export default function PharmaIntelligenceDossierPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [dossier, setDossier] = useState<Dossier | null>(null);
+  const [rankingDiseaseId, setRankingDiseaseId] = useState("");
+  const [rankingTargetIds, setRankingTargetIds] = useState("");
+  const [rankingLoading, setRankingLoading] = useState(false);
+  const [rankingError, setRankingError] = useState("");
+  const [rankingResult, setRankingResult] = useState<AssociationRanking | null>(null);
   const fa = lang === "fa";
 
   useEffect(() => {
@@ -131,6 +142,41 @@ export default function PharmaIntelligenceDossierPage() {
     }
   }
 
+  async function runAssociationRanking(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setRankingError("");
+    setRankingResult(null);
+    if (!token) {
+      setRankingError(fa ? "برای رتبه‌بندی ابتدا وارد حساب شوید." : "Sign in before ranking targets.");
+      return;
+    }
+    const ids = Array.from(new Set(rankingTargetIds.split(/[\\s,;]+/)
+      .map((value) => value.trim().toUpperCase()).filter(Boolean)));
+    if (ids.length < 2 || ids.length > 20) {
+      setRankingError(fa ? "بین ۲ تا ۲۰ شناسه یکتای Ensembl وارد کنید." : "Enter between 2 and 20 unique Ensembl IDs.");
+      return;
+    }
+    if (!rankingDiseaseId.trim()) {
+      setRankingError(fa ? "شناسه بیماری را وارد کنید." : "Enter a disease identifier.");
+      return;
+    }
+    const params = new URLSearchParams({ disease_id: rankingDiseaseId.trim() });
+    ids.forEach((id) => params.append("target_ids", id));
+    setRankingLoading(true);
+    try {
+      const response = await fetch(`${API}/pharma/intelligence/targets/association-ranking?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` }, cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : (fa ? "رتبه‌بندی انجام نشد." : "Target ranking failed."));
+      setRankingResult(data as AssociationRanking);
+    } catch (cause) {
+      setRankingError(cause instanceof Error ? cause.message : (fa ? "خطای ارتباط با سرویس." : "Service connection error."));
+    } finally {
+      setRankingLoading(false);
+    }
+  }
+
   function exportJson() {
     if (!dossier) return;
     download(JSON.stringify(dossier, null, 2), "bioaiflow-pharma-dossier.json", "application/json;charset=utf-8");
@@ -165,6 +211,13 @@ export default function PharmaIntelligenceDossierPage() {
     trials: fa ? "شناسه‌های کارآزمایی (حداکثر ۱۰)" : "Trial IDs (up to 10)",
     question: fa ? "پرسش پژوهش برای جست‌وجوی مقاله" : "Research question for publication search",
     build: fa ? "ساخت پرونده" : "Build dossier",
+    rankingTitle: fa ? "مقایسه و رتبه‌بندی اهداف برای یک بیماری" : "Compare and rank targets for a disease",
+    rankingIntro: fa ? "۲ تا ۲۰ شناسه ژن Ensembl و یک شناسه بیماری وارد کنید. رتبه‌بندی بر اساس امتیاز ارتباط Open Targets است، نه اثربخشی درمانی." : "Enter 2–20 Ensembl gene IDs and one disease ID. Ranking uses Open Targets association scores, not therapeutic efficacy.",
+    diseaseIdentifier: fa ? "شناسه پایدار بیماری" : "Stable disease identifier",
+    targetCandidates: fa ? "شناسه‌های Ensembl (با ویرگول یا فاصله جدا کنید)" : "Ensembl target IDs (comma or space separated)",
+    rankTargets: fa ? "رتبه‌بندی اهداف" : "Rank targets",
+    rankedBy: fa ? "مبنای رتبه‌بندی" : "Ranking basis",
+    notRanked: fa ? "برای این هدف امتیاز قابل رتبه‌بندی دریافت نشد." : "No rankable association score was returned for this target.",
     nodes: fa ? "رکوردهای گراف" : "Graph records",
     edges: fa ? "روابط مستند" : "Documented relationships",
     gaps: fa ? "خلأهای پژوهشی و پوشش منبع" : "Research gaps & source coverage",
@@ -205,6 +258,24 @@ export default function PharmaIntelligenceDossierPage() {
         </form>
         {!token && <p className="mt-4 text-sm text-amber-200">{fa ? "برای فراخوانی منابع و ساخت پرونده نیاز به ورود دارید." : "Sign-in is required to query sources and build a dossier."} <Link href="/login" className="underline">{fa ? "ورود" : "Sign in"}</Link></p>}
         {error && <p role="alert" className="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">{error}</p>}
+      </section>
+      <section className="rounded-3xl border border-teal-300/15 bg-[#0d2030] p-6 md:p-8">
+        <h2 className="text-xl font-black">{t.rankingTitle}</h2>
+        <p className="mt-2 text-sm leading-7 text-slate-400">{t.rankingIntro}</p>
+        <form onSubmit={runAssociationRanking} className="mt-4 grid gap-4 md:grid-cols-2">
+          <label className="text-sm text-slate-300">{t.diseaseIdentifier}<input value={rankingDiseaseId} onChange={(e) => setRankingDiseaseId(e.target.value)} maxLength={80} placeholder="EFO_0000311" className="mt-2 w-full rounded-xl border border-white/15 bg-[#071522] px-3 py-3 text-white" /></label>
+          <label className="text-sm text-slate-300">{t.targetCandidates}<textarea value={rankingTargetIds} onChange={(e) => setRankingTargetIds(e.target.value)} rows={3} placeholder={"ENSG00000141510\nENSG00000139618"} className="mt-2 w-full rounded-xl border border-white/15 bg-[#071522] px-3 py-3 text-white" /></label>
+          <div className="md:col-span-2"><button disabled={rankingLoading} className="rounded-xl border border-teal-300/40 px-5 py-3 text-sm font-bold text-teal-200 disabled:opacity-50">{rankingLoading ? (fa ? "در حال دریافت داده‌ها..." : "Retrieving source data...") : t.rankTargets}</button></div>
+        </form>
+        {rankingError && <p role="alert" className="mt-3 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">{rankingError}</p>}
+        {rankingResult && <div className="mt-5 space-y-3" aria-live="polite">
+          <p className="text-xs text-slate-400">{t.rankedBy}: {rankingResult.methodology} · {rankingResult.retrieved_target_count}/{rankingResult.requested_target_count} {fa ? "هدف بازیابی شد" : "targets retrieved"}</p>
+          {rankingResult.ranking.map((item, index) => <article key={item.target_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 p-3">
+            <div><strong className="text-sm text-teal-100">{index + 1}. {item.symbol}</strong><p className="mt-1 text-xs text-slate-400">{item.target_id} · {item.status}</p>{item.evidence_ref?.source_url && <a href={item.evidence_ref.source_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs text-teal-300 underline">{fa ? "منبع و منشأ" : "Source provenance"}</a>}</div>
+            <strong className="text-lg tabular-nums text-teal-200">{item.association_score === null ? t.notRanked : item.association_score.toFixed(3)}</strong>
+          </article>)}
+          <p className="text-xs leading-6 text-slate-500">{rankingResult.limitations.join(" ")}</p>
+        </div>}
       </section>
       <PharmaRegulatoryLandscapePanel token={token} lang={lang} />
       {dossier && <section aria-live="polite" className="space-y-5">
