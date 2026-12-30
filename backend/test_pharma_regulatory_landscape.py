@@ -75,8 +75,7 @@ class RegulatoryLandscapeRouteTests(unittest.TestCase):
     @patch.object(routes, "lookup_fda_approvals", side_effect=RuntimeError("offline"))
     @patch.object(routes, "lookup_fda_labels", side_effect=RuntimeError("offline"))
     def test_fails_closed_when_all_sources_are_unavailable(self, fda, fda_apps, ema_fetch, ema_search, trials):
-        trials.return_value = {"total_matches": 0, "returned": 0, "items": [],
-                               "retrieved_at": "2026-12-30T00:00:00Z", "source_url": "https://example.org"}
+        trials.side_effect = RuntimeError("offline")
         with self.assertRaises(HTTPException) as raised:
             asyncio.run(self.endpoint(q="Example medicine", limit=5, user={"id": 1}))
         self.assertEqual(raised.exception.status_code, 502)
