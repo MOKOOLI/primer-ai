@@ -101,6 +101,20 @@ class PharmaCompanyImportRouteTests(unittest.TestCase):
         self.assertNotIn("raw_payload", source)
         self.assertIn("cannot publish", result["notice"])
 
+    def test_admin_queue_sanitizes_unsafe_legacy_source_links(self):
+        asyncio.run(self.endpoint(body=self.body, admin={"id": 73}))
+        with self.engine.begin() as connection:
+            connection.execute(sqlalchemy.text(
+                "UPDATE pharma_company_sources SET source_url='javascript:alert(1)'"
+            ))
+            connection.execute(sqlalchemy.text(
+                "UPDATE pharma_companies SET website_url='https://user:secret@example.org/'"
+            ))
+        result = asyncio.run(self.list_endpoint(limit=50, offset=0, admin={"id": 73}))
+        item = result["items"][0]
+        self.assertIsNone(item["website_url"])
+        self.assertIsNone(item["sources"][0]["source_url"])
+
     def test_admin_review_queue_rejects_unbounded_pagination(self):
         with self.assertRaises(HTTPException) as raised:
             asyncio.run(self.list_endpoint(limit=1000, offset=0, admin={"id": 73}))
