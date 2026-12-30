@@ -20,6 +20,7 @@ from pharma_company_import import (
     import_company_candidate,
 )
 from pharma_helpers import _uid
+from pharma_company_evidence_policy import assess_evidence_source
 
 
 def _safe_https_url(value):
@@ -96,6 +97,7 @@ def create_company_import_router(*, engine, require_admin):
                         "source_record_id": value["source_record_id"], "source_url": _safe_https_url(value["source_url"]),
                         "source_title": value["source_title"], "retrieved_at": value["retrieved_at"],
                         "content_hash": value["content_hash"], "license_note": value["license_note"],
+                        "evidence_assessment": assess_evidence_source(value["source_url"]),
                     })
             return {"items": list(items.values()), "total": int(total or 0),
                     "limit": limit, "offset": offset,
