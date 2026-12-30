@@ -32,11 +32,11 @@ const phases = [
     ],
   },
   {
-    status: "Next",
-    title: "Knowledge graph, AI hypotheses and research reports",
+    status: "In progress",
+    title: "Knowledge graph, evidence-grounded research leads and reports",
     items: [
       "Typed graph linking diseases, targets, genes, proteins, pathways, compounds, assays, publications and trials",
-      "Evidence-weighted hypothesis generation with supporting, conflicting and missing evidence shown separately",
+      "Rule-based exploratory research leads from explicit source-linked graph paths, with provenance, validation requirements and human review",
       "Human-in-the-loop review, reproducible rationale and experiment-planning handoff",
       "Structured PDF, citation-ready Markdown and JSON dossier exports",
       "Team activity history, version comparison, backups and restore drills",

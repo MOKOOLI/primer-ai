@@ -46,6 +46,28 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertFalse(any(edge["target"] == "clinical_trial:NCT00000001" for edge in edges))
         self.assertFalse(any(edge["target"] == "publication:12345" for edge in edges))
 
+    def test_dossier_includes_only_evidence_grounded_hypothesis_leads(self):
+        dossier = build_intelligence_dossier(
+            target_id="ENSG00000141510",
+            compound_id="CHEMBL25",
+            target={"id": "ENSG00000141510", "symbol": "TP53", "pathways": [
+                {"id": "R-HSA-1", "name": "Cell cycle", "url": "https://reactome.org/content/detail/R-HSA-1"}
+            ]},
+            drug={"id": "CHEMBL25", "name": "Example drug", "targets": [
+                {"ensembl_id": "ENSG00000141510", "symbol": "TP53",
+                 "url": "https://platform.opentargets.org/target/ENSG00000141510"}
+            ]},
+            compound={"id": "CHEMBL25", "name": "Example compound"},
+            activities={"items": [{"activity_id": 123, "standard_type": "IC50",
+                                   "standard_value": "10", "standard_units": "nM",
+                                   "target_chembl_id": "CHEMBL240", "target_pref_name": "Kinase",
+                                   "source_url": "https://www.ebi.ac.uk/chembl/api/data/activity/123"}]},
+        )
+        self.assertEqual(len(dossier["hypothesis_candidates"]), 2)
+        self.assertTrue(all(item["review_required"] for item in dossier["hypothesis_candidates"]))
+        self.assertTrue(all(item["evidence"] and item["validation_requirements"]
+                            for item in dossier["hypothesis_candidates"]))
+
     def test_partial_source_failures_are_visible_as_gaps(self):
         dossier = build_intelligence_dossier(
             target_id="ENSG00000141510",
