@@ -11,6 +11,22 @@ from urllib.parse import urlsplit
 # Exact hosts or subdomains of these hosts only. Avoid broad TLD allowlists.
 _AUTHORITIES = (
     {
+        "hosts": ("ilenc.ssaa.ir",),
+        "authority": "Iran Legal Entities National ID Database (State Organization for Registration of Deeds and Properties)",
+        "jurisdiction": "IR",
+        "source_class": "company_registry",
+        "claim_scopes": ("legal_entity_name_original_script", "national_legal_entity_identifier", "company_registration_number", "legal_form", "recorded_legal_status", "incorporation_date", "registered_office"),
+        "limitations": "Use the exact national legal-entity identifier to reconcile the Persian legal name and registration details. The record does not establish pharmaceutical establishment licensing, product authorisation, beneficial ownership, or current operations.",
+    },
+    {
+        "hosts": ("rrk.ir",),
+        "authority": "Official Gazette of the Islamic Republic of Iran",
+        "jurisdiction": "IR",
+        "source_class": "official_gazette",
+        "claim_scopes": ("published_incorporation_notice", "published_corporate_change", "published_signatory_notice", "published_name_change"),
+        "limitations": "A dated published notice establishes only the event and details in that notice. Reconcile it to the same national legal-entity identifier and review later notices; it is not a live company-status query.",
+    },
+    {
         "hosts": ("find-and-update.company-information.service.gov.uk",),
         "authority": "UK Companies House",
         "jurisdiction": "GB",
@@ -82,7 +98,7 @@ def assess_evidence_source(url: str) -> dict:
                 "classification": "classified_official_source",
                 "host": host,
                 **{key: value for key, value in authority.items() if key != "hosts"},
-                "legal_entity_identity_support": "limited_registry_only" if authority["source_class"] == "company_registry" else "not_established",
+                "legal_entity_identity_support": ("limited_registry_only" if authority["source_class"] == "company_registry" else "published_notice_only" if authority["source_class"] == "official_gazette" else "not_established"),
             }
     return _unclassified("host_not_in_authority_registry", host)
 
