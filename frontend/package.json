@@ -15,7 +15,8 @@
     "test:evidence-export": "node --test src/app/research/evidence-review/evidence-review-export.test.mjs",
     "test:persian-routes": "node --test src/app/persian-route-parity.test.mjs",
     "test:order-privacy": "node --test src/app/orders/order-form-privacy-contract.test.mjs",
-    "test:tracking-security": "node --test src/app/orders/track/order-tracking-security.test.mjs"
+    "test:tracking-security": "node --test src/app/orders/track/order-tracking-security.test.mjs",
+    "test:pharma-report": "node --test src/app/research/intelligence-dossier/pharma-dossier-report.test.mjs"
   },
   "dependencies": {
     "next": "16.5.3",

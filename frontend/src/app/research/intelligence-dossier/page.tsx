@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import PharmaHypothesisCandidates from "./PharmaHypothesisCandidates";
+import { buildPharmaDossierMarkdown, pharmaDossierMarkdownFilename } from "./pharma-dossier-report.mjs";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 type Node = { id: string; type: string; identifier: string; label: string; provider: string; source_url?: string; metadata?: Record<string, unknown>; provenance?: { provider?: string; source_record_id?: string; source_url?: string; retrieved_at?: string | null; license?: string } };
@@ -121,6 +122,12 @@ export default function PharmaIntelligenceDossierPage() {
     download("\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n"), "bioaiflow-pharma-dossier.csv", "text/csv;charset=utf-8");
   }
 
+  function exportMarkdown() {
+    if (!dossier) return;
+    const identifier = dossier.query.target_id || dossier.query.compound_id || dossier.generated_at?.slice(0, 10) || "research";
+    download(buildPharmaDossierMarkdown(dossier, lang), pharmaDossierMarkdownFilename(identifier), "text/markdown;charset=utf-8");
+  }
+
   const t = {
     title: fa ? "پرونده یکپارچه هوشمندی دارویی" : "Integrated Pharma Intelligence Dossier",
     intro: fa ? "رکوردهای عمومی هدف، ترکیب، آزمون، مقاله و کارآزمایی را در یک گراف قابل رهگیری گردآوری کنید. فقط روابطی نمایش داده می‌شوند که منبع اصلی صریحاً ثبت کرده باشد." : "Bring public target, compound, assay, publication and trial records into one traceable graph. Only relationships explicitly present in source records are shown.",
@@ -161,7 +168,7 @@ export default function PharmaIntelligenceDossierPage() {
         {error && <p role="alert" className="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">{error}</p>}
       </section>
       {dossier && <section aria-live="polite" className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-black">{fa ? "خلاصه پرونده" : "Dossier summary"}</h2><p className="mt-1 text-xs text-slate-400">{new Date(dossier.generated_at).toLocaleString(fa ? "fa-IR" : "en-US")}</p></div><div className="flex gap-2"><button onClick={exportJson} className="rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200">JSON</button><button onClick={exportCsv} className="rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200">CSV</button></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-black">{fa ? "خلاصه پرونده" : "Dossier summary"}</h2><p className="mt-1 text-xs text-slate-400">{new Date(dossier.generated_at).toLocaleString(fa ? "fa-IR" : "en-US")}</p></div><div className="flex gap-2"><button onClick={exportJson} className="rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200">JSON</button><button onClick={exportCsv} className="rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200">CSV</button><button onClick={exportMarkdown} className="rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200">Markdown</button></div></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[[t.nodes, dossier.coverage.node_count], [t.edges, dossier.coverage.edge_count], [fa ? "فعالیت‌ها" : "Assays", dossier.coverage.activity_records], [fa ? "مقالات" : "Publications", dossier.coverage.publication_records]].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-white/10 bg-[#0d2030] p-4"><p className="text-xs text-slate-400">{label}</p><p className="mt-2 text-3xl font-black tabular-nums text-teal-200">{value}</p></div>)}
         </div>
