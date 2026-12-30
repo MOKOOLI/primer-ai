@@ -16,6 +16,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [orcidBusy, setOrcidBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const googleButtonRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -66,6 +67,54 @@ export default function Login() {
     }
     return () => { active = false; };
   }, [fa, handleGoogleCredential, isLogin]);
+
+  const connectOrcid = async () => {
+    const token = sessionStorage.getItem("token");
+    if (!token) {
+      setError(fa ? "ابتدا با ایمیل یا Google وارد شوید؛ سپس ORCID را متصل کنید." : "Sign in with email or Google first, then link your ORCID iD.");
+      return;
+    }
+    setOrcidBusy(true); setError(""); setNotice("");
+    try {
+      const res = await fetch(`${API}/auth/orcid/start`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.authorization_url) throw new Error(data.detail || "ORCID linking is not configured.");
+      window.location.assign(data.authorization_url);
+    } catch (e: any) {
+      setError(e?.message || (fa ? "اتصال ORCID انجام نشد." : "Could not start ORCID linking."));
+      setOrcidBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get("orcid");
+    const messages: Record<string, string> = fa ? {
+      linked: "شناسه ORCID با موفقیت به حساب شما متصل شد.",
+      already_linked: "این شناسه ORCID به حساب دیگری متصل است.",
+      account_has_other_orcid: "حساب شما از قبل به یک شناسه ORCID دیگر متصل است.",
+      state_error: "درخواست ORCID منقضی یا نامعتبر است؛ دوباره تلاش کنید.",
+      cancelled: "اتصال ORCID لغو شد.",
+      not_configured: "اتصال ORCID هنوز پیکربندی نشده است.",
+      invalid_identity: "شناسه دریافتی از ORCID معتبر نیست.",
+      unavailable: "اتصال ORCID موقتاً در دسترس نیست."
+    } : {
+      linked: "Your ORCID iD was successfully linked.",
+      already_linked: "This ORCID iD is already linked to another account.",
+      account_has_other_orcid: "Your account is already linked to a different ORCID iD.",
+      state_error: "The ORCID request expired or could not be verified. Try again.",
+      cancelled: "ORCID linking was cancelled.",
+      not_configured: "ORCID linking is not configured yet.",
+      invalid_identity: "ORCID returned an invalid identifier.",
+      unavailable: "ORCID linking is temporarily unavailable."
+    };
+    if (status && messages[status]) {
+      setNotice(messages[status]);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [fa]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -119,6 +168,14 @@ export default function Login() {
                 {fa ? "ورود با Google پس از تنظیم شناسه OAuth فعال می‌شود." : "Google sign-in will be available after the OAuth client ID is configured."}
               </p>}
         </div>
+
+        <button type="button" onClick={connectOrcid} disabled={orcidBusy}
+          className="w-full border border-[#a6ce39] text-[#315b25] hover:bg-[#f4f9e9] disabled:opacity-50 font-semibold py-3 rounded-lg transition mt-3">
+          {orcidBusy ? (fa ? "در حال اتصال به ORCID…" : "Connecting to ORCID…") : (fa ? "اتصال شناسه پژوهشگری ORCID" : "Connect researcher iD with ORCID")}
+        </button>
+        <p className="text-center text-xs text-slate-500 mt-2">
+          {fa ? "برای اتصال ORCID ابتدا وارد حساب خود شوید." : "Sign in first to link ORCID to your account."}
+        </p>
 
         {error && <div role="alert" className="bg-red-50 text-red-700 p-3 rounded-xl mb-4 text-sm">{error}</div>}
         {notice && <div role="status" className="bg-emerald-50 text-emerald-800 p-3 rounded-xl mb-4 text-sm">{notice}</div>}
