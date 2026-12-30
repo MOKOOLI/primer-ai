@@ -71,16 +71,18 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_start_and_completion_are_recorded_separately(self):
         await self.record(
-            body=WorkflowHeartbeat(run_id="987654", run_attempt=1, event="started"),
+            body=WorkflowHeartbeat(run_id="987654", run_attempt=1, event="started", trigger_event="schedule"),
             scheduler_token="test-secret",
         )
         running = await self.status(admin={"id": 1})
         self.assertEqual(running["latest_workflow"]["status"], "running")
         self.assertEqual(running["latest_workflow"]["run_id"], "987654")
+        self.assertEqual(running["latest_workflow"]["trigger_event"], "schedule")
+        self.assertEqual(running["schedule_health"]["status"], "running")
         self.assertEqual(running["health"]["status"], "running")
 
         await self.record(
-            body=WorkflowHeartbeat(run_id="987654", run_attempt=1, event="completed", conclusion="success"),
+            body=WorkflowHeartbeat(run_id="987654", run_attempt=1, event="completed", conclusion="success", trigger_event="schedule"),
             scheduler_token="test-secret",
         )
         complete = await self.status(admin={"id": 1})
@@ -88,6 +90,7 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(complete["latest_workflow"]["conclusion"], "success")
         self.assertTrue(complete["latest_workflow"]["completed_at"])
         self.assertEqual(complete["health"]["status"], "healthy")
+        self.assertEqual(complete["schedule_health"]["status"], "healthy")
 
     async def test_invalid_token_is_rejected(self):
         with self.assertRaises(HTTPException) as raised:
@@ -108,6 +111,7 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["items"][0]["run_id"], "102")
         self.assertNotIn("user_id", result["items"][0])
         self.assertNotIn("secret", result["items"][0])
+        self.assertEqual(result["items"][0]["trigger_event"], "unknown")
 
     async def test_status_is_aggregate_only(self):
         await self.record(
@@ -120,9 +124,63 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["health"]["status"], "last_run_failed")
         self.assertNotIn("user_id", item)
         self.assertNotIn("secret", item)
+        self.assertEqual(result["schedule_health"]["status"], "no_heartbeat")
 
     def test_no_heartbeat_is_explicitly_unhealthy(self):
         self.assertEqual(_workflow_health(None)["status"], "no_heartbeat")
+
+    async def test_recent_manual_run_does_not_mask_stale_scheduled_run(self):
+        now = datetime.now(timezone.utc)
+        await self.database.execute(
+            self.metadata.tables["pharma_scheduler_workflow_heartbeats"].insert().values(
+                workflow_run_id="555", run_attempt=1, trigger_event="schedule",
+                status="completed", conclusion="success",
+                started_at=(now - timedelta(minutes=50)).isoformat(),
+                completed_at=(now - timedelta(minutes=46)).isoformat(),
+            )
+        )
+        await self.record(
+            body=WorkflowHeartbeat(
+                run_id="556", run_attempt=1, event="completed",
+                conclusion="success", trigger_event="workflow_dispatch",
+            ),
+            scheduler_token="test-secret",
+        )
+        result = await self.status(admin={"id": 1})
+        self.assertEqual(result["latest_workflow"]["trigger_event"], "workflow_dispatch")
+        self.assertEqual(result["health"]["status"], "healthy")
+        self.assertEqual(result["latest_scheduled_workflow"]["run_id"], "555")
+        self.assertEqual(result["schedule_health"]["status"], "stale")
+
+    async def test_legacy_heartbeat_table_gets_additive_trigger_column(self):
+        legacy_engine = sqlalchemy.create_engine(
+            "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+        )
+        with legacy_engine.begin() as connection:
+            connection.execute(sqlalchemy.text("""
+                CREATE TABLE pharma_scheduler_workflow_heartbeats (
+                    id INTEGER PRIMARY KEY,
+                    workflow_run_id VARCHAR(24) NOT NULL,
+                    run_attempt INTEGER NOT NULL,
+                    status VARCHAR(20) NOT NULL,
+                    conclusion VARCHAR(32),
+                    started_at VARCHAR(40) NOT NULL,
+                    completed_at VARCHAR(40),
+                    CONSTRAINT uq_pharma_workflow_run_attempt UNIQUE (workflow_run_id, run_attempt)
+                )
+            """))
+        legacy_metadata = sqlalchemy.MetaData()
+        legacy_database = SQLiteAdapter(legacy_engine)
+        register_pharma_workflow_heartbeat(
+            APIRouter(), database=legacy_database, metadata=legacy_metadata,
+            engine=legacy_engine, require_admin=lambda: {"id": 1},
+        )
+        columns = {column["name"] for column in sqlalchemy.inspect(legacy_engine).get_columns(
+            "pharma_scheduler_workflow_heartbeats"
+        )}
+        self.assertIn("trigger_event", columns)
+        legacy_engine.dispose()
+
 
     def test_stale_completed_heartbeat_is_detected(self):
         now = datetime.now(timezone.utc)
