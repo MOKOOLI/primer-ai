@@ -32,6 +32,8 @@ class PharmaCompanyImportRouteTests(unittest.TestCase):
         self.router = create_company_import_router(engine=self.engine, require_admin=require_admin)
         self.endpoint = next(route.endpoint for route in self.router.routes
                              if route.path == "/companies/admin/import-candidate")
+        self.list_endpoint = next(route.endpoint for route in self.router.routes
+                                  if route.path == "/companies/admin/candidates")
         self.body = CompanyImportBody(
             slug="verified-candidate",
             legal_name="Verified Candidate Pharma Ltd",
@@ -84,6 +86,25 @@ class PharmaCompanyImportRouteTests(unittest.TestCase):
         self.assertTrue(details["requires_human_review"])
         self.assertEqual(claims, 0)
 
+    def test_admin_review_queue_lists_only_draft_candidates_and_safe_source_metadata(self):
+        asyncio.run(self.endpoint(body=self.body, admin={"id": 73}))
+        result = asyncio.run(self.list_endpoint(limit=50, offset=0, admin={"id": 73}))
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(len(result["items"]), 1)
+        item = result["items"][0]
+        self.assertEqual(item["publication_status"], "draft")
+        self.assertEqual(item["legal_name"], self.body.legal_name)
+        self.assertEqual(len(item["sources"]), 1)
+        source = item["sources"][0]
+        self.assertEqual(source["content_hash"], self.body.content_hash)
+        self.assertEqual(source["source_url"], self.body.source_url)
+        self.assertNotIn("raw_payload", source)
+        self.assertIn("cannot publish", result["notice"])
+
+    def test_admin_review_queue_rejects_unbounded_pagination(self):
+        with self.assertRaises(HTTPException) as raised:
+            asyncio.run(self.list_endpoint(limit=1000, offset=0, admin={"id": 73}))
+        self.assertEqual(raised.exception.status_code, 422)
     def test_invalid_http_source_returns_422(self):
         body = self.body.model_copy(update={"source_url": "http://example.org/about"})
         with self.assertRaises(HTTPException) as raised:
