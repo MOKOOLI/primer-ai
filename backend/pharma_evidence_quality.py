@@ -74,6 +74,56 @@ def assess_clinical_study(study: dict) -> dict:
     }
 
 
+def characterize_clinical_study(study: dict) -> dict:
+    """Expose source-coded trial design, population and outcome context without grading validity."""
+    if not isinstance(study, dict) or not study.get("id"):
+        raise ValueError("A normalized ClinicalTrials.gov study record is required")
+    raw_type = str(study.get("study_type") or "").strip().upper()
+    design_classification = {
+        "INTERVENTIONAL": "interventional",
+        "OBSERVATIONAL": "observational",
+        "EXPANDED_ACCESS": "expanded_access",
+    }.get(raw_type, "unknown")
+    return {
+        "record_id": str(study["id"]),
+        "provider": "ClinicalTrials.gov",
+        "source_url": study.get("source_url") or f"https://clinicaltrials.gov/study/{study['id']}",
+        "design": {
+            "source_study_type": raw_type or None,
+            "classification": design_classification,
+            "phases": study.get("phases") or [],
+            "allocation": study.get("design_allocation") or None,
+            "intervention_model": study.get("intervention_model") or None,
+            "primary_purpose": study.get("primary_purpose") or None,
+            "masking": study.get("masking") or None,
+            "masking_description": study.get("masking_description") or None,
+        },
+        "population": {
+            "conditions": study.get("conditions") or [],
+            "sex": study.get("sex") or None,
+            "minimum_age": study.get("minimum_age") or None,
+            "maximum_age": study.get("maximum_age") or None,
+            "standard_ages": study.get("standard_ages") or [],
+            "healthy_volunteers": study.get("healthy_volunteers"),
+            "enrollment_count": study.get("enrollment_count"),
+            "enrollment_type": study.get("enrollment_type") or None,
+            "eligibility_criteria_available": _present(study.get("eligibility_criteria")),
+            "eligibility_truncated": bool(study.get("eligibility_truncated")),
+        },
+        "outcomes": {
+            "primary_outcomes": study.get("primary_outcomes") or [],
+            "outcomes_truncated": bool(study.get("outcomes_truncated")),
+            "results_available": bool((study.get("trial_results") or {}).get("available")),
+            "reported_outcome_measure_count": (study.get("trial_results") or {}).get("outcome_measure_count", 0),
+        },
+        "interpretation": (
+            "Fields are reproduced from the registry record. Unknown or absent fields remain unknown; "
+            "this characterization does not assess protocol quality, risk of bias, efficacy, safety, "
+            "or evidence certainty."
+        ),
+    }
+
+
 def assess_chembl_activity(payload: dict) -> dict:
     if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
         raise ValueError("A normalized ChEMBL activity page is required")
