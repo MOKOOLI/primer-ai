@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { FormEvent } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 type RegulatoryRecord = Record<string, unknown>;
@@ -41,7 +42,7 @@ export default function PharmaRegulatoryLandscapePanel({ token, lang = "fa" }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [data, setData] = useState<Landscape | null>(null);
-  async function search(event: React.FormEvent<HTMLFormElement>) {
+  async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setData(null);
     if (!token) { setError(fa ? "ابتدا وارد حساب شوید." : "Sign in before searching."); return; }
     if (query.trim().length < 2) { setError(fa ? "حداقل دو نویسه وارد کنید." : "Enter at least two characters."); return; }
