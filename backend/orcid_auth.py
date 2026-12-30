@@ -69,7 +69,7 @@ def create_orcid_router(database, identities, states, get_current_user, frontend
         state = request.query_params.get("state", "")
         code = request.query_params.get("code", "")
         def result(status):
-            target = f"{frontend_url}/login?orcid={status}"
+            target = f"{frontend_url}/fa/login?orcid={status}"
             return RedirectResponse(target, status_code=303, headers={
                 "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"
             })
