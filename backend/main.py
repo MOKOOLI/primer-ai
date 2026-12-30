@@ -60,6 +60,8 @@ from pharma_module import create_pharma_router
 from orders_module import create_orders_router
 from bio_project_store import serialize_dossier, decode_dossier
 from research_core import define_research_core_tables, create_research_core_router
+from orcid_auth import define_orcid_tables, create_orcid_router
+from identity_broker import define_identity_broker_tables, create_identity_broker_router
 from schema_audit import audit_schema
 try:  # optional modules: a failure here must never take the existing API down
     from bio_tools import create_bio_router
@@ -240,6 +242,9 @@ google_identities = sqlalchemy.Table(
     sqlalchemy.Column("email", sqlalchemy.String(254), index=True, nullable=False),
     sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
 )
+
+orcid_identities, orcid_oauth_states, orcid_login_states, orcid_login_grants = define_orcid_tables(metadata)
+sso_authorization_codes = define_identity_broker_tables(metadata)
 
 classrooms_table = sqlalchemy.Table(
     "classrooms", metadata,
@@ -484,6 +489,15 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
 app.include_router(create_research_core_router(
     database=database, tables=research_core_tables,
     projects_table=bio_projects_table, get_current_user=get_current_user,
+))
+
+app.include_router(create_orcid_router(
+    database, orcid_identities, orcid_oauth_states, get_current_user, APP_BASE_URL,
+    orcid_login_states, orcid_login_grants, users_table, _issue_auth_token, create_access_token,
+))
+
+app.include_router(create_identity_broker_router(
+    database, sso_authorization_codes, users_table, get_current_user, limiter,
 ))
 
 
@@ -2954,6 +2968,10 @@ async def delete_account(request: Request, current_user: dict = Depends(get_curr
         await database.execute(auth_tokens.delete().where(auth_tokens.c.user_id == uid))
         # Remove the provider-side identity link in the same transaction as the account.
         await database.execute(google_identities.delete().where(google_identities.c.user_id == uid))
+        await database.execute(orcid_identities.delete().where(orcid_identities.c.user_id == uid))
+        await database.execute(orcid_oauth_states.delete().where(orcid_oauth_states.c.user_id == uid))
+        await database.execute(orcid_login_grants.delete().where(orcid_login_grants.c.user_id == uid))
+        await database.execute(sso_authorization_codes.delete().where(sso_authorization_codes.c.user_id == uid))
         await database.execute(consent_events_table.delete().where(consent_events_table.c.user_id == uid))
         await database.execute(background_jobs_table.delete().where(background_jobs_table.c.user_id == uid))
         # Remove account-scoped Research Core records before deleting their parent projects.
