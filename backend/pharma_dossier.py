@@ -382,9 +382,11 @@ def build_intelligence_dossier(
     ][:100]
     priority_dimensions_available = ["disease_relevance"] if disease_associations else []
     priority_dimensions_missing = [
-        "human_genetic_evidence", "experimental_validation", "pathway_relevance",
-        "drug_target_interaction", "druggability", "safety_profile",
-        "clinical_evidence", "evidence_consistency",
+        dimension for dimension in (
+            "disease_relevance", "human_genetic_evidence", "experimental_validation",
+            "pathway_relevance", "drug_target_interaction", "druggability",
+            "safety_profile", "clinical_evidence", "evidence_consistency",
+        ) if dimension not in priority_dimensions_available
     ]
     return {
         "schema": SCHEMA,
