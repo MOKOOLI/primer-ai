@@ -34,6 +34,18 @@ The importer is a controlled backend utility. It is not wired to a public endpoi
 7. Keep clinical-trial sponsor, publication affiliation, manufacturer, marketing-authorisation holder and corporate parent as distinct roles. A string/name match does not establish legal identity or ownership.
 8. Recheck expiring or time-sensitive evidence; mark stale or disputed records rather than silently overwriting them.
 
+## Source-role distinctions
+
+| Source | Appropriate use | What it does not prove |
+|---|---|---|
+| [FDA DECRS](https://www.fda.gov/drugs/drug-approvals-and-databases/drug-establishments-current-registration-site) | Current US drug-establishment registration reference | FDA approval, GMP certification, active production or parent-company identity |
+| [FDA eDRLS](https://www.fda.gov/drugs/guidance-compliance-regulatory-information/electronic-drug-registration-and-listing-system-edrls) | Interpret establishment registration and drug-listing processes | FDA approval; registration/listing is not approval |
+| [EMA medicines / EPAR](https://www.ema.europa.eu/en/medicines) | Medicine-level public assessment and marketing-authorisation-holder evidence | Parent group identity, manufacturer identity or global ownership |
+| [ClinicalTrials.gov](https://clinicaltrials.gov/) | Study sponsor/collaborator role and study metadata | Legal entity identity, ownership or manufacturing |
+| [Europe PMC](https://europepmc.org/) | Publication and author-affiliation discovery | Legal identity, subsidiary relationship or current company activity |
+
+No authoritative Iranian pharmaceutical-company legal-entity registry was confirmed in this initial research pass. Iranian company websites may be used as candidate sources, but legal names, country codes, registration status and ownership remain unresolved until checked against a primary registry or regulator record.
+
 ## Initial source cohort
 
 The review queue currently references official pages for CinnaGen, Darou Pakhsh, Pfizer, AstraZeneca, Roche, Novartis, Eli Lilly and Sanofi. These are candidate starting points only. The cohort must not be displayed publicly as verified until each legal entity is resolved and reviewed.
