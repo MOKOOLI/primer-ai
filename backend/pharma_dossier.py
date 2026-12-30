@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
+import re
 
 from pharma_hypotheses import build_hypothesis_candidates
 from biomedical_evidence import normalize_evidence_record
