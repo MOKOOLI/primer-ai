@@ -82,18 +82,18 @@ function CompanyReviewCard({ item, token, fa }: { item: Candidate; token: string
   }
 
   const evidenceScopeLabel = (scope: string) => fa ? ({
-    legal_entity_name: "نام حقوقی شرکت", company_registration_number: "شناسه ثبت شرکت",
+    legal_entity_name: "نام حقوقی شرکت", legal_entity_name_original_script: "نام حقوقی به خط اصلی", national_legal_entity_identifier: "شناسه ملی شخص حقوقی", company_registration_number: "شماره ثبت شرکت", legal_form: "قالب حقوقی", recorded_legal_status: "وضعیت حقوقی ثبت‌شده", incorporation_date: "تاریخ تأسیس",
     registered_status: "وضعیت ثبتی", registered_office: "نشانی ثبتی",
     product_regulatory_record: "رکورد مقرراتی محصول", drug_label_record: "برچسب دارویی",
     establishment_regulatory_record: "رکورد مقرراتی مرکز/تأسیسات",
     pharmacovigilance_record: "رکورد پایش ایمنی دارو", regulatory_referral: "ارجاع مقرراتی",
     clinical_trial_registration: "ثبت کارآزمایی بالینی",
     listed_sponsor_or_collaborator: "نقش حامی/همکار درج‌شده",
-    publication_metadata: "فراداده مقاله", published_affiliation_text: "متن وابستگی سازمانی مقاله",
+    publication_metadata: "فراداده مقاله", published_affiliation_text: "متن وابستگی سازمانی مقاله", published_incorporation_notice: "آگهی تأسیس منتشرشده", published_corporate_change: "آگهی تغییرات منتشرشده", published_signatory_notice: "آگهی صاحبان امضای مجاز", published_name_change: "آگهی تغییر نام",
   } as Record<string, string>)[scope] || scope : scope;
   const evidenceSourceClassLabel = (sourceClass: string) => fa ? ({
     company_registry: "ثبت رسمی شرکت", medicines_regulator: "مرجع مقررات دارویی",
-    clinical_trial_registry: "ثبت کارآزمایی بالینی", bibliographic_record: "پایگاه کتاب‌شناختی",
+    clinical_trial_registry: "ثبت کارآزمایی بالینی", official_gazette: "روزنامه رسمی", bibliographic_record: "پایگاه کتاب‌شناختی",
     unknown: "نامشخص",
   } as Record<string, string>)[sourceClass] || sourceClass : sourceClass;
   const evidenceLimitations = (sourceClass: string, original: string) => {
@@ -103,6 +103,7 @@ function CompanyReviewCard({ item, token, fa }: { item: Candidate; token: string
       medicines_regulator: "رکورد مقرراتی دارو یا تأسیسات، به‌تنهایی هویت حقوقی شرکت، مالکیت گروه یا نقش سازنده را اثبات نمی‌کند.",
       clinical_trial_registry: "ثبت کارآزمایی و نقش حامی/همکار، اثبات‌کننده مالکیت، رابطه شرکت مادر، تأیید دارو، اثربخشی یا ایمنی نیست.",
       bibliographic_record: "وابستگی سازمانی در مقاله، فقط فراداده انتشار است و اشتغال فعلی یا هویت حقوقی را ثابت نمی‌کند.",
+      official_gazette: "آگهی منتشرشده فقط همان رویداد و جزئیات درج‌شده را اثبات می‌کند؛ آن را با شناسه ملی تطبیق دهید و آگهی‌های بعدی را بررسی کنید. این منبع استعلام زنده وضعیت شرکت نیست.",
       unknown: "مرجع و دامنه ادعا استنباط نشده است؛ بررسی انسانی و مدرک اولیه از مرجع صلاحیت‌دار لازم است.",
     };
     return messages[sourceClass] || original;
