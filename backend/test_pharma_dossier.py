@@ -149,6 +149,46 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertEqual(dossier["follow_up_queue"][0]["source"], "chembl")
 
 
+    def test_dossier_exposes_canonical_source_evidence_records(self):
+        retrieved = "2026-12-30T12:00:00Z"
+        dossier = build_intelligence_dossier(
+            target_id="ENSG00000141510",
+            compound_id="CHEMBL25",
+            target={
+                "id": "ENSG00000141510", "symbol": "TP53", "retrieved_at": retrieved,
+                "source_url": "https://platform.opentargets.org/target/ENSG00000141510",
+                "pathways": [{
+                    "id": "R-HSA-12345", "name": "Example pathway",
+                    "url": "https://reactome.org/content/detail/R-HSA-12345",
+                    "retrieved_at": retrieved,
+                }],
+            },
+            compound={
+                "id": "CHEMBL25", "name": "Example compound", "retrieved_at": retrieved,
+                "molecule_url": "https://www.ebi.ac.uk/chembl/explore/compound/CHEMBL25",
+            },
+            activities={"items": [{
+                "activity_id": 99, "retrieved_at": retrieved,
+                "source_url": "https://www.ebi.ac.uk/chembl/api/data/activity.json",
+            }]},
+            trials=[{
+                "id": "NCT00000001", "retrieved_at": retrieved,
+                "source_url": "https://clinicaltrials.gov/study/NCT00000001",
+            }],
+            publications=[{
+                "id": "12345", "retrieved_at": retrieved,
+                "url": "https://europepmc.org/article/MED/12345",
+            }],
+        )
+        self.assertEqual(dossier["evidence_record_count"], 6)
+        self.assertEqual(len(dossier["evidence_records"]), 6)
+        self.assertTrue(all(item["schema_version"] == "bioaiflow-biomedical-evidence/v1"
+                            for item in dossier["evidence_records"]))
+        self.assertTrue(all(item["source_url"].startswith("https://")
+                            for item in dossier["evidence_records"]))
+        self.assertTrue(all(item["retrieved_at"] for item in dossier["evidence_records"]))
+
+
 class PharmaDossierPrivacyPropagationTests(unittest.TestCase):
     def test_private_mode_and_privacy_setting_errors_are_not_swallowed(self):
         class BlockedEgress:
