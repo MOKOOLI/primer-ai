@@ -256,6 +256,58 @@ def normalize_pathways(data: dict) -> Optional[dict]:
             "name": t.get("approvedName") or "", "pathways": pathways[:MAX_PATHWAYS_PER_TARGET]}
 
 
+
+def normalize_target_associations(data: dict) -> Optional[dict]:
+    """Normalize Open Targets target–disease association scores without inferring causality."""
+    target = (data or {}).get("target")
+    if not isinstance(target, dict) or not target.get("id"):
+        return None
+    rows = ((target.get("associatedDiseases") or {}).get("rows") or [])
+    associations = []
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        disease = row.get("disease") if isinstance(row.get("disease"), dict) else {}
+        disease_id = str(disease.get("id") or "").strip()
+        disease_name = clean_text(disease.get("name") or "", 300)
+        raw_score = row.get("score")
+        if not disease_id or not disease_name or disease_id in seen:
+            continue
+        try:
+            score = float(raw_score)
+        except (TypeError, ValueError):
+            continue
+        if not 0 <= score <= 1:
+            continue
+        seen.add(disease_id)
+        datatype_scores = []
+        for item in row.get("datatypeScores") or []:
+            if not isinstance(item, dict) or not item.get("id"):
+                continue
+            try:
+                component_score = float(item.get("score"))
+            except (TypeError, ValueError):
+                continue
+            if 0 <= component_score <= 1:
+                datatype_scores.append({"id": str(item["id"])[:100], "score": component_score})
+        associations.append({
+            "disease_id": disease_id,
+            "disease_name": disease_name,
+            "association_score": score,
+            "datatype_scores": datatype_scores,
+            "source_url": f"{OT_TARGET_URL.format(id=target['id'])}?tab=associations",
+        })
+    associations.sort(key=lambda item: (-item["association_score"], item["disease_id"]))
+    return {
+        "ensembl_id": str(target.get("id") or ""),
+        "symbol": clean_text(target.get("approvedSymbol") or "", 80),
+        "associated_diseases": associations[:100],
+        "association_count": len(associations),
+        "provider": "Open Targets Platform",
+    }
+
+
 def clean_gene_list(items: list, allowed_origins=("open_targets", "user")) -> list[dict]:
     out, seen = [], set()
     for g in items:
