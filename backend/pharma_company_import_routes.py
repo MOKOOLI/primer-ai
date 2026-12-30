@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+import sqlalchemy
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
@@ -41,6 +42,51 @@ class CompanyImportBody(BaseModel):
 def create_company_import_router(*, engine, require_admin):
     router = APIRouter(prefix="/companies/admin", tags=["Pharma Company Import"])
 
+    @router.get("/candidates")
+    async def list_draft_candidates(limit: int = 50, offset: int = 0, admin=Depends(require_admin)):
+        """List draft-only company candidates and source metadata for admin review."""
+        if limit < 1 or limit > 100 or offset < 0 or offset > 10000:
+            raise HTTPException(status_code=422, detail="limit must be 1-100 and offset 0-10000")
+
+        def load_candidates():
+            with engine.connect() as connection:
+                total = connection.execute(sqlalchemy.text(
+                    "SELECT COUNT(*) FROM pharma_companies WHERE publication_status = 'draft'"
+                )).scalar_one()
+                rows = connection.execute(sqlalchemy.text(
+                    "SELECT c.id AS company_id, c.slug, c.legal_name, c.display_name, "
+                    "c.country_code, c.company_type, c.website_url, c.created_at, "
+                    "s.id AS source_id, s.provider, s.source_record_id, s.source_url, "
+                    "s.source_title, s.retrieved_at, s.content_hash, s.license_note "
+                    "FROM pharma_companies c LEFT JOIN pharma_company_sources s ON s.company_id = c.id "
+                    "WHERE c.publication_status = 'draft' "
+                    "ORDER BY c.created_at DESC, s.retrieved_at DESC "
+                    "LIMIT :limit OFFSET :offset"
+                ), {"limit": limit, "offset": offset}).mappings().all()
+
+            items = {}
+            for row in rows:
+                value = dict(row)
+                company_id = value["company_id"]
+                item = items.setdefault(company_id, {
+                    "id": company_id, "slug": value["slug"],
+                    "legal_name": value["legal_name"], "display_name": value["display_name"],
+                    "country_code": value["country_code"], "company_type": value["company_type"],
+                    "website_url": value["website_url"], "created_at": value["created_at"],
+                    "publication_status": "draft", "sources": [],
+                })
+                if value.get("source_id"):
+                    item["sources"].append({
+                        "id": value["source_id"], "provider": value["provider"],
+                        "source_record_id": value["source_record_id"], "source_url": value["source_url"],
+                        "source_title": value["source_title"], "retrieved_at": value["retrieved_at"],
+                        "content_hash": value["content_hash"], "license_note": value["license_note"],
+                    })
+            return {"items": list(items.values()), "total": int(total or 0),
+                    "limit": limit, "offset": offset,
+                    "notice": "Draft records only. This endpoint cannot publish or verify companies."}
+
+        return await run_in_threadpool(load_candidates)
     @router.post("/import-candidate")
     async def import_candidate(body: CompanyImportBody, admin=Depends(require_admin)):
         try:
