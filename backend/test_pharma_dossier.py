@@ -5,9 +5,27 @@ from fastapi import APIRouter, HTTPException
 
 from pharma_dossier import build_intelligence_dossier
 from pharma_routes_research import register_research_routes
+from pharma_normalize import normalize_target_associations
 
 
 class PharmaDossierTests(unittest.TestCase):
+    def test_open_targets_associations_are_normalized_and_sorted(self):
+        result = normalize_target_associations({"target": {
+            "id": "ENSG00000141510", "approvedSymbol": "TP53",
+            "associatedDiseases": {"rows": [
+                {"score": 0.4, "disease": {"id": "EFO_0001", "name": "Disease A"},
+                 "datatypeScores": [{"id": "genetic_association", "score": 0.3}]},
+                {"score": 0.9, "disease": {"id": "EFO_0002", "name": "Disease B"},
+                 "datatypeScores": [{"id": "somatic_mutation", "score": 0.8}]},
+                {"score": 1.4, "disease": {"id": "EFO_BAD", "name": "Invalid"}},
+            ]},
+        }})
+        self.assertEqual(result["association_count"], 2)
+        self.assertEqual(result["associated_diseases"][0]["disease_id"], "EFO_0002")
+        self.assertEqual(result["associated_diseases"][0]["association_score"], 0.9)
+        self.assertTrue(result["associated_diseases"][0]["source_url"].startswith(
+            "https://platform.opentargets.org/target/"))
+
     def test_only_explicit_provider_relationships_become_edges(self):
         dossier = build_intelligence_dossier(
             target_id="ENSG00000141510",
