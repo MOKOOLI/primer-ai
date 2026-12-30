@@ -497,7 +497,7 @@ app.include_router(create_orcid_router(
 ))
 
 app.include_router(create_identity_broker_router(
-    database, sso_authorization_codes, users_table, get_current_user,
+    database, sso_authorization_codes, users_table, get_current_user, limiter,
 ))
 
 
