@@ -169,7 +169,8 @@ def normalize_evidence_record(provider: str, record: dict[str, Any]) -> dict[str
     source_id = str(
         record.get("source_record_id") or record.get("record_id") or record.get("id")
         or record.get("pmid") or record.get("pmcid") or record.get("doi")
-        or record.get("chembl_id") or record.get("nct_id") or ""
+        or record.get("chembl_id") or record.get("nct_id") or record.get("ensembl_id")
+        or record.get("target_id") or record.get("pathway_id") or ""
     ).strip()
     if not source_id or len(source_id) > 160:
         raise ValueError("A stable source_record_id is required.")
