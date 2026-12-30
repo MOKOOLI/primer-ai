@@ -14,6 +14,7 @@ def main() -> int:
     run_id = os.getenv("GITHUB_RUN_ID", "")
     attempt = os.getenv("GITHUB_RUN_ATTEMPT", "1")
     event = os.getenv("WORKFLOW_HEARTBEAT_EVENT", "")
+    trigger_event = os.getenv("GITHUB_EVENT_NAME", "unknown")
     conclusion = os.getenv("WORKFLOW_HEARTBEAT_CONCLUSION", "")
     secret = os.getenv("PHARMA_SCHEDULER_SECRET", "")
     try:
@@ -26,7 +27,10 @@ def main() -> int:
             raise ValueError("invalid_workflow_identity")
         if event not in ("started", "completed") or not secret:
             raise ValueError("missing_heartbeat_configuration")
-        payload = {"run_id": run_id, "run_attempt": int(attempt), "event": event}
+        if trigger_event not in ("schedule", "workflow_dispatch"):
+            raise ValueError("invalid_workflow_trigger")
+        payload = {"run_id": run_id, "run_attempt": int(attempt), "event": event,
+                   "trigger_event": trigger_event}
         if event == "completed":
             if conclusion not in ("success", "failure", "cancelled", "skipped", "timed_out", "action_required", "stale"):
                 raise ValueError("invalid_workflow_conclusion")
