@@ -6,10 +6,8 @@ audit event, while publication remains a separate human-review decision.
 from __future__ import annotations
 
 from datetime import datetime
-import re
-
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
