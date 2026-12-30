@@ -189,9 +189,26 @@ def normalize_publications(data: dict, query: str) -> list[dict]:
         summary = " · ".join(str(value) for value in (
             row.get("authorString"), row.get("journalTitle"), row.get("pubYear")
         ) if value)
+        publication_types = ((row.get("pubTypeList") or {}).get("pubType") or [])
+        if not isinstance(publication_types, list):
+            publication_types = [publication_types] if publication_types else []
+        doi = str(row.get("doi") or "").strip()
+        pmid = str(pmid or "").strip()
+        pmcid = str(pmcid or "").strip()
         out.append({
             "id": item_id, "type": "publication", "title": title[:500], "summary": summary[:1200],
             "url": url, "provider": "Europe PMC",
+            "pmid": pmid or None, "pmcid": pmcid or None, "doi": doi or None,
+            "doi_url": f"https://doi.org/{quote(doi, safe='')}" if doi else None,
+            "author_string": clean_text(row.get("authorString"), 1200),
+            "journal_title": clean_text(row.get("journalTitle"), 300),
+            "journal_issn": clean_text(row.get("journalIssn"), 80),
+            "publication_year": str(row.get("pubYear") or "")[:4] or None,
+            "first_publication_date": str(row.get("firstPublicationDate") or "")[:40] or None,
+            "publication_types": [clean_text(value, 120) for value in publication_types[:20] if value],
+            "is_open_access": str(row.get("isOpenAccess") or "").upper() == "Y",
+            "open_access_status": clean_text(row.get("license"), 100) or None,
+            "abstract": clean_text(row.get("abstractText"), 4000) or None,
             "license": CATALOG_SOURCES["Europe PMC"]["license"],
         })
     return out
