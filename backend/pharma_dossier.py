@@ -22,6 +22,7 @@ SOURCE_LICENSES = {
     "ChEMBL": "ChEMBL data: CC BY-SA 3.0; verify record-level terms",
     "ClinicalTrials.gov": "Public registry; review record-level terms and attribution",
     "Europe PMC": "Varies by publication; follow the linked record's terms",
+    "PubChem": "PubChem public chemical data; verify record-level attribution and terms",
 }
 
 
@@ -53,6 +54,7 @@ def build_intelligence_dossier(
     activities: dict | None = None,
     trials: list[dict] | None = None,
     publications: list[dict] | None = None,
+    pubchem: dict | None = None,
     source_status: dict | None = None,
 ) -> dict:
     """Assemble a bounded graph from explicit provider records and user-selected IDs."""
@@ -115,6 +117,7 @@ def build_intelligence_dossier(
     activities = activities if isinstance(activities, dict) else {}
     trials = trials if isinstance(trials, list) else []
     publications = publications if isinstance(publications, list) else []
+    pubchem = pubchem if isinstance(pubchem, dict) else {}
 
     if target:
         tid = _text(target.get("ensembl_id") or target.get("id") or target_id, 32)
@@ -123,6 +126,39 @@ def build_intelligence_dossier(
                  {"name": _text(target.get("name") or target.get("approvedName"), 300)},
                  source_record=target)
         target_key = f"target:{tid}"
+        for protein in (target.get("protein_accessions") or [])[:30]:
+            if not isinstance(protein, dict):
+                continue
+            accession = _text(protein.get("accession"), 10).upper()
+            if not re.fullmatch(r"[A-Z0-9]{6,10}", accession):
+                continue
+            add_node(
+                "protein", accession, accession, "Open Targets Platform",
+                target.get("source_url") or target.get("url"),
+                {"uniprot_url": f"https://www.uniprot.org/uniprotkb/{accession}",
+                 "cross_reference_source": "Open Targets Platform",
+                 "protein_source": _text(protein.get("source"), 40)},
+                source_record=target,
+            )
+            add_edge(target_key, f"protein:{accession}", "target_maps_to_uniprot_accession",
+                     "Open Targets Platform", target.get("source_url") or target.get("url"),
+                     "open_targets_protein_identifier_cross_reference")
+        for protein in (target.get("protein_accessions") or [])[:30]:
+            if not isinstance(protein, dict):
+                continue
+            accession = _text(protein.get("accession"), 10).upper()
+            if not re.fullmatch(r"[A-Z0-9]{6,10}", accession):
+                continue
+            append_evidence(
+                "Open Targets Platform",
+                {"claim": f"Open Targets maps Ensembl target {target_id or target.get('id')} to UniProt accession {accession}.",
+                 "relationship": "target_maps_to_uniprot_accession",
+                 "study_type": "database_cross_reference", "study_model": "computational",
+                 "direction_of_effect": "unknown", "finding_polarity": "unknown",
+                 "retrieved_at": target.get("retrieved_at")},
+                source_record_id=f"{target_id or target.get('id')}:{accession}",
+                source_url=target.get("source_url") or target.get("url"),
+            )
         for association in (target.get("associated_diseases") or [])[:100]:
             if not isinstance(association, dict):
                 continue
@@ -179,6 +215,20 @@ def build_intelligence_dossier(
                   "molecular_weight": compound.get("molecular_weight"),
                   "standard_inchi_key": _text(compound.get("standard_inchi_key"), 64)},
                  source_record=compound)
+
+    pubchem_item = pubchem.get("item") if isinstance(pubchem.get("item"), dict) else None
+    if pubchem_item and isinstance(pubchem_item.get("cid"), int):
+        cid = str(pubchem_item["cid"])
+        pubchem_url = _text(pubchem_item.get("source_url") or pubchem_item.get("url"), 1000)
+        add_node(
+            "pubchem_candidate", cid, f"PubChem CID {cid}", "PubChem", pubchem_url,
+            {"molecular_formula": pubchem_item.get("molecular_formula"),
+             "molecular_weight": pubchem_item.get("molecular_weight"),
+             "inchikey": pubchem_item.get("inchikey"),
+             "match_basis": "compound_name_search_candidate",
+             "identity_review_required": True},
+            source_record=pubchem_item,
+        )
 
     for row in (activities.get("items") or [])[:25]:
         if not isinstance(row, dict):
@@ -262,6 +312,7 @@ def build_intelligence_dossier(
         "ChEMBL": "chembl",
         "ClinicalTrials.gov": "clinical_trials",
         "Europe PMC": "europe_pmc",
+        "PubChem": "pubchem",
     }
     sources = []
     for provider, key in source_names.items():
@@ -275,6 +326,7 @@ def build_intelligence_dossier(
         ("chembl", "Compound and assay activity coverage"),
         ("clinical_trials", "Clinical trial registry coverage"),
         ("europe_pmc", "Publication coverage"),
+        ("pubchem", "Name-search chemical identity candidate"),
     ):
         status = source_status.get(key, {}) if isinstance(source_status.get(key, {}), dict) else {}
         if status.get("status") != "available":
@@ -287,8 +339,9 @@ def build_intelligence_dossier(
         "chembl": bool(compound_id),
         "clinical_trials": bool(trial_ids),
         "europe_pmc": bool(research_question.strip()),
+        "pubchem": source_status.get("pubchem", {}).get("status", "not_requested") != "not_requested",
     }
-    priorities = {"open_targets": "high", "chembl": "high", "clinical_trials": "normal", "europe_pmc": "normal"}
+    priorities = {"open_targets": "high", "chembl": "high", "clinical_trials": "normal", "europe_pmc": "normal", "pubchem": "normal"}
     for gap in gaps:
         key = gap["source"]
         if requested.get(key):
@@ -372,6 +425,9 @@ def build_intelligence_dossier(
         )
     for study in trials[:20]:
         append_evidence("ClinicalTrials.gov", study)
+    if pubchem_item:
+        append_evidence("PubChem", pubchem_item, source_record_id=str(pubchem_item.get("cid")),
+                        source_url=pubchem_item.get("source_url") or pubchem_item.get("url"))
     for publication in publications[:25]:
         append_evidence("Europe PMC", publication)
 
