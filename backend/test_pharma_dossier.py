@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from unittest.mock import patch
 
 from fastapi import APIRouter, HTTPException
 
@@ -247,6 +248,39 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertTrue(all(item["source_url"].startswith("https://")
                             for item in dossier["evidence_records"]))
         self.assertTrue(all(item["retrieved_at"] for item in dossier["evidence_records"]))
+
+
+class PharmaTargetAssociationRankingRouteTests(unittest.TestCase):
+    def test_route_fetches_and_ranks_exact_target_association_scores(self):
+        router = APIRouter()
+        register_research_routes(
+            router, get_current_user=lambda: None, cached=None, load_drug=None
+        )
+        route = next(
+            item.endpoint for item in router.routes
+            if getattr(item, "path", None) == "/intelligence/targets/association-ranking"
+        )
+
+        def fake_query(query, variables):
+            target_id = variables["id"]
+            score = 0.9 if target_id.endswith("511") else 0.4
+            return {"target": {
+                "id": target_id, "approvedSymbol": "BRCA1" if score > 0.5 else "TP53",
+                "associatedDiseases": {"rows": [{
+                    "score": score, "disease": {"id": "EFO_0001", "name": "Disease"},
+                    "datatypeScores": [{"id": "genetic_association", "score": score}],
+                }]},
+            }}
+
+        with patch("pharma_routes_research._ot_query", side_effect=fake_query):
+            result = asyncio.run(route(
+                disease_id="EFO_0001",
+                target_ids=["ENSG00000141510", "ENSG00000141511"],
+                user={"id": 1},
+            ))
+        self.assertEqual(result["ranking"][0]["target_id"], "ENSG00000141511")
+        self.assertEqual(result["ranking"][0]["association_score"], 0.9)
+        self.assertEqual(result["retrieved_target_count"], 2)
 
 
 class PharmaDossierPrivacyPropagationTests(unittest.TestCase):
