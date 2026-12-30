@@ -17,9 +17,13 @@ export default function Login() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [orcidBusy, setOrcidBusy] = useState(false);
+  const [hasSession, setHasSession] = useState(false);
+  const orcidExchangeStarted = useRef(false);
   const [busy, setBusy] = useState(false);
   const googleButtonRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+
+  useEffect(() => { setHasSession(Boolean(sessionStorage.getItem("token"))); }, []);
 
   const handleGoogleCredential = useCallback(async (response: any) => {
     if (!response?.credential) {
@@ -75,13 +79,13 @@ export default function Login() {
         : "For a new account, register with email first, then link your ORCID iD. ORCID sign-in works for already linked accounts.");
       return;
     }
-    window.location.assign(`${API}/auth/orcid/login`);
+    window.location.assign(`${API}/auth/orcid/login?lang=${fa ? "fa" : "en"}`);
   };
 
   const connectOrcid = async () => {
     const token = sessionStorage.getItem("token");
     if (!token) {
-      setNotice(fa ? "برای اتصال ORCID ابتدا با ایمیل یا Google وارد شوید؛ ورود مستقل با ORCID هنوز فعال نشده است." : "Sign in with email or Google first to link ORCID. Standalone ORCID sign-in is not enabled yet.");
+      setNotice(fa ? "برای اتصال ORCID ابتدا با ایمیل یا Google وارد شوید." : "Sign in with email or Google first to link ORCID.");
       return;
     }
     setOrcidBusy(true); setError(""); setNotice("");
@@ -131,7 +135,8 @@ export default function Login() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("orcid_login");
-    if (!code) return;
+    if (!code || orcidExchangeStarted.current) return;
+    orcidExchangeStarted.current = true;
     params.delete("orcid_login");
     const cleanUrl = window.location.pathname + (params.toString() ? `?${params.toString()}` : "");
     window.history.replaceState({}, "", cleanUrl);
@@ -222,6 +227,11 @@ export default function Login() {
             {fa ? "ورود مستقل برای شناسه‌های ORCID متصل‌شده فعال است. برای حساب جدید، ابتدا با ایمیل ثبت‌نام کنید." : "Standalone sign-in is available for already linked ORCID iDs. New users should register with email first."}
           </p>
         </div>
+
+        {hasSession && <button type="button" onClick={connectOrcid} disabled={orcidBusy || busy}
+          className="w-full border border-[#a6ce39] text-[#315b25] hover:bg-[#f4f9e9] disabled:opacity-50 font-semibold py-2.5 rounded-lg transition mt-3">
+          {orcidBusy ? (fa ? "در حال اتصال به ORCID…" : "Connecting to ORCID…") : (fa ? "اتصال ORCID به حساب فعلی" : "Link ORCID to current account")}
+        </button>}
 
         {error && <div role="alert" className="bg-red-50 text-red-700 p-3 rounded-xl mb-4 text-sm">{error}</div>}
         {notice && <div role="status" className="bg-emerald-50 text-emerald-800 p-3 rounded-xl mb-4 text-sm">{notice}</div>}
