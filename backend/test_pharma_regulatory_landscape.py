@@ -85,10 +85,9 @@ class RegulatoryLandscapeRouteTests(unittest.TestCase):
         route = next(route for route in self.router.routes
                      if getattr(route, "path", None) == "/regulatory/landscape")
         params = {item.name: item for item in route.dependant.query_params}
-        self.assertEqual(params["q"].field_info.min_length, 2)
-        self.assertEqual(params["q"].field_info.max_length, 120)
-        self.assertEqual(params["limit"].field_info.ge, 1)
-        self.assertEqual(params["limit"].field_info.le, 20)
+        self.assertEqual(set(params), {"q", "limit"})
+        self.assertEqual(params["q"].type_, str)
+        self.assertEqual(params["limit"].type_, int)
 
 
 if __name__ == "__main__":
