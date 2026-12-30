@@ -348,14 +348,20 @@ def register_research_routes(
 
         async def retrieve_target(target_identifier: str):
             try:
-                raw = await external_call(
-                    _ot_query, "Open Targets Platform", "target_association_ranking",
-                    Q_TARGET_ASSOCIATIONS, {"id": target_identifier},
+                raw, retrieved_ts = await cached(
+                    f"target-associations:{target_identifier}",
+                    lambda: _ot_query(Q_TARGET_ASSOCIATIONS, {"id": target_identifier}),
+                    CATALOG_CACHE_TTL,
                 )
+                record = normalize_target_associations(raw)
+                if record:
+                    retrieved_at = _iso(retrieved_ts)
+                    for association in record.get("associated_diseases") or []:
+                        association["retrieved_at"] = retrieved_at
                 return {
                     "target_id": target_identifier,
                     "status": "available",
-                    "record": normalize_target_associations(raw),
+                    "record": record,
                 }
             except HTTPException as exc:
                 if exc.status_code in (403, 503):
