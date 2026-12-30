@@ -65,7 +65,7 @@ from pharma_docking import (
 )
 from pharma_intelligence import lookup_fda, lookup_ema, lookup_pubchem
 from pharma_patents import lookup_epo_publication, lookup_epo_simple_family
-from pharma_regulatory import (lookup_fda_labels, RegulatorySourceUnavailable, get_dailymed_history, compare_dailymed_versions, RegulatoryRecordNotFound, RegulatoryVersionUnavailable)
+from pharma_regulatory import (lookup_fda_labels, lookup_fda_approvals, RegulatorySourceUnavailable, get_dailymed_history, compare_dailymed_versions, RegulatoryRecordNotFound, RegulatoryVersionUnavailable)
 from pharma_observability import docking_event, upstream_event
 from pharma_ema import DATASETS as EMA_DATASETS, EMA_CACHE_TTL, fetch_ema_dataset, search_ema_records
 from pharma_dossier import build_intelligence_dossier
@@ -741,6 +741,18 @@ def register_research_routes(
                     "retrieved_at": _iso(ts), "source_url": "https://api.fda.gov/drug/label.json",
                     "items": items}
 
+        async def fda_approval_source():
+            result, ts = await cached(
+                f"regulatory-landscape:fda-applications:{digest}:{limit}",
+                lambda: lookup_fda_approvals(term, min(limit, 20)),
+                CATALOG_CACHE_TTL,
+            )
+            items = [{**row, "retrieved_at": _iso(ts)} for row in (result.get("items") or [])]
+            return {"provider": "FDA Drugs@FDA Applications", "status": "available",
+                    "total_matches": result.get("total", 0), "returned": len(items),
+                    "retrieved_at": _iso(ts), "source_url": "https://api.fda.gov/drug/drugsfda.json",
+                    "items": items}
+
         async def ema_source():
             kinds = list(EMA_DATASETS)
             async def one(kind):
@@ -809,12 +821,13 @@ def register_research_routes(
                 return {"provider": name, "status": "failed", "total_matches": 0,
                         "returned": 0, "items": [], "error": "Source unavailable"}
 
-        fda, ema, trials = await asyncio.gather(
-            safe("US FDA", fda_source()),
+        fda, fda_applications, ema, trials = await asyncio.gather(
+            safe("US FDA Drug Labels", fda_source()),
+            safe("FDA Drugs@FDA Applications", fda_approval_source()),
             safe("EMA", ema_source()),
             safe("ClinicalTrials.gov", trials_source()),
         )
-        sources = [fda, ema, trials]
+        sources = [fda, fda_applications, ema, trials]
         available = sum(source["status"] in ("available", "partial") for source in sources)
         if available == 0:
             raise HTTPException(502, "All regulatory research sources are temporarily unavailable")
@@ -831,6 +844,7 @@ def register_research_routes(
             "sources": sources,
             "interpretation": {
                 "fda": "A US openFDA label record is not, by itself, proof of FDA approval, current marketing status, manufacturer identity, or product availability.",
+                "fda_applications": "Drugs@FDA contains application and submission history. A submission status is not a guarantee of current marketing status or availability; inspect the specific product and latest submission.",
                 "ema": "EMA datasets cover the published dataset scope and selected centrally evaluated medicines/procedures; they are not a complete register of all nationally authorised EEA medicines.",
                 "clinical_trials": "ClinicalTrials.gov records are registry submissions. Registration or sponsor naming is not regulatory approval, proof of efficacy, or proof of corporate ownership.",
                 "cross_source": "Results are independent query matches. Similar names are not verified product, substance, manufacturer, sponsor, or legal-entity equivalence.",
