@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 // Canonical production origin for metadata and social previews.
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.bioaiflow.ir").replace(/\/$/, "");
 const description =
-  "BioAIFlow advances artificial intelligence and digital transformation in the pharmaceutical industry, with connected capabilities for pharmaceutical R&D, intelligence, operations, research and collaboration.";
+  "BioAIFlow is a pharmaceutical research intelligence platform for literature discovery, drug-target and compound evidence, clinical-study records, omics analysis and reproducible AI-assisted drug-discovery workflows.";
 
 export const primerMetadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -22,10 +22,10 @@ export const primerMetadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    title: "BioAIFlow | Pharmaceutical AI & Digital Transformation",
+    title: "BioAIFlow | Pharma Research Intelligence & AI Drug Discovery",
     description,
     siteName: "BioAIFlow",
-    images: [{ url: "/primer-og.png", width: 1200, height: 630, alt: "BioAIFlow pharmaceutical AI, intelligence and digital operations platform" }],
+    images: [{ url: "/primer-og.png", width: 1200, height: 630, alt: "BioAIFlow pharmaceutical research intelligence and AI drug discovery platform" }],
   },
   twitter: {
     card: "summary_large_image",
