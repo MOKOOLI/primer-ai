@@ -11,7 +11,9 @@ from typing import Any
 from pharma_hypotheses import build_hypothesis_candidates
 from biomedical_evidence import normalize_evidence_record
 from biomedical_contradictions import assess_contradictions
-from pharma_evidence_quality import assess_chembl_activity, assess_clinical_study
+from pharma_evidence_quality import (
+    assess_chembl_activity, assess_clinical_study, characterize_clinical_study,
+)
 
 SCHEMA = "bioaiflow-pharma-dossier/v1"
 SOURCE_LICENSES = {
@@ -362,7 +364,10 @@ def build_intelligence_dossier(
 
     evidence_assessments = {
         "clinical_trials": [
-            assess_clinical_study(study)
+            {
+                **assess_clinical_study(study),
+                "study_characterization": characterize_clinical_study(study),
+            }
             for study in trials[:20]
             if isinstance(study, dict) and study.get("id")
         ],
@@ -381,13 +386,67 @@ def build_intelligence_dossier(
         row for row in (target.get("associated_diseases") or [])
         if isinstance(row, dict) and isinstance(row.get("association_score"), (int, float))
     ][:100]
-    priority_dimensions_available = ["disease_relevance"] if disease_associations else []
-    priority_dimensions_missing = [
-        dimension for dimension in (
+    priority_dimension_evidence = {
+        dimension: {"status": "not_assessed", "scored_evidence": [], "unscored_evidence": []}
+        for dimension in (
             "disease_relevance", "human_genetic_evidence", "experimental_validation",
             "pathway_relevance", "drug_target_interaction", "druggability",
             "safety_profile", "clinical_evidence", "evidence_consistency",
-        ) if dimension not in priority_dimensions_available
+        )
+    }
+    for association in disease_associations:
+        disease_id = _text(association.get("disease_id"), 80)
+        source_url = _text(association.get("source_url") or target.get("source_url"), 1000)
+        source_record_id = f"{target_id or target.get('id')}:{disease_id}"
+        association_score = association.get("association_score")
+        if disease_id and source_url.startswith("https://") and isinstance(association_score, (int, float)):
+            reference = {
+                "provider": "Open Targets Platform", "source_record_id": source_record_id,
+                "source_url": source_url, "scope": {"disease_id": disease_id},
+            }
+            priority_dimension_evidence["disease_relevance"]["scored_evidence"].append({
+                "value": float(association_score), "evidence_ref": reference,
+            })
+            for datatype in association.get("datatype_scores") or []:
+                if not isinstance(datatype, dict) or datatype.get("id") != "genetic_association":
+                    continue
+                genetic_score = datatype.get("score")
+                if isinstance(genetic_score, (int, float)) and 0 <= genetic_score <= 1:
+                    priority_dimension_evidence["human_genetic_evidence"]["scored_evidence"].append({
+                        "value": float(genetic_score), "evidence_ref": reference,
+                        "source_datatype": "genetic_association",
+                    })
+    if priority_dimension_evidence["disease_relevance"]["scored_evidence"]:
+        priority_dimension_evidence["disease_relevance"]["status"] = "source_scored_by_provider"
+    if priority_dimension_evidence["human_genetic_evidence"]["scored_evidence"]:
+        priority_dimension_evidence["human_genetic_evidence"]["status"] = "source_scored_by_provider"
+    for pathway in (target.get("pathways") or []) if target else []:
+        if isinstance(pathway, dict) and pathway.get("id") and pathway.get("url", "").startswith("https://"):
+            priority_dimension_evidence["pathway_relevance"]["unscored_evidence"].append({
+                "provider": "Reactome", "source_record_id": str(pathway["id"]),
+                "source_url": str(pathway["url"]),
+            })
+    if priority_dimension_evidence["pathway_relevance"]["unscored_evidence"]:
+        priority_dimension_evidence["pathway_relevance"]["status"] = "source_records_available_score_unavailable"
+    for edge in edges:
+        if edge.get("relationship") == "drug_mechanism_target" and edge.get("target") == f"target:{target_id}":
+            priority_dimension_evidence["drug_target_interaction"]["unscored_evidence"].append({
+                "provider": edge.get("provider"), "source_record_id": edge.get("source"),
+                "source_url": edge.get("source_url"),
+            })
+    if priority_dimension_evidence["drug_target_interaction"]["unscored_evidence"]:
+        priority_dimension_evidence["drug_target_interaction"]["status"] = "source_records_available_score_unavailable"
+    priority_dimensions_available = [
+        dimension for dimension, item in priority_dimension_evidence.items()
+        if item["status"] == "source_scored_by_provider"
+    ]
+    priority_dimensions_missing = [
+        dimension for dimension, item in priority_dimension_evidence.items()
+        if item["status"] == "not_assessed"
+    ]
+    priority_dimensions_unscored = [
+        dimension for dimension, item in priority_dimension_evidence.items()
+        if item["status"] == "source_records_available_score_unavailable"
     ]
     return {
         "schema": SCHEMA,
@@ -424,6 +483,8 @@ def build_intelligence_dossier(
                 "status": "insufficient_evidence",
                 "available_dimensions": priority_dimensions_available,
                 "missing_dimensions": priority_dimensions_missing,
+                "unscored_dimensions": priority_dimensions_unscored,
+                "dimension_evidence": priority_dimension_evidence,
                 "composite_score": None,
                 "note": (
                     "Open Targets disease-association scores are exposed as one source-specific dimension. "
