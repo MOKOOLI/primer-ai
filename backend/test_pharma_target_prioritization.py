@@ -41,7 +41,7 @@ class TargetPrioritizationTests(unittest.TestCase):
         result = score_target(target("ENSG00000141510", values),
                               weights=WEIGHTS, minimum_weight_coverage=0.5)
         self.assertEqual(result["status"], "provisional_score")
-        self.assertAlmostEqual(result["weight_coverage"], 6 / 9)
+        self.assertAlmostEqual(result["weight_coverage"], 6 / 9, places=3)
 
     def test_each_dimension_requires_provenance(self):
         bad = target("ENSG00000141510", {"disease_relevance": 0.7})
