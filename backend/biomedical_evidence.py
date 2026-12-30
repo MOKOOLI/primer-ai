@@ -196,6 +196,8 @@ def normalize_evidence_record(provider: str, record: dict[str, Any]) -> dict[str
         "retrieved_at": retrieved_at,
         "publication_date": str(record.get("publication_date") or "").strip()[:40] or None,
         "claim": str(record.get("claim") or "").strip()[:1200] or None,
+        "claim_key": str(record.get("claim_key") or "").strip()[:300] or None,
+        "context_key": str(record.get("context_key") or "").strip()[:300] or None,
         "relationship": str(record.get("relationship") or "").strip()[:160] or None,
         "study_type": str(record.get("study_type") or "").strip()[:160] or None,
         "study_model": model,
