@@ -232,7 +232,20 @@ def build_intelligence_dossier(
         title = _text(publication.get("title"), 500)
         summary = _text(publication.get("summary"), 500)
         add_node("publication", pid, title or pid, "Europe PMC",
-                 publication.get("url"), {"summary": summary}, source_record=publication)
+                 publication.get("url"), {
+                     "summary": summary,
+                     "pmid": publication.get("pmid"),
+                     "pmcid": publication.get("pmcid"),
+                     "doi": publication.get("doi"),
+                     "journal_title": publication.get("journal_title"),
+                     "journal_issn": publication.get("journal_issn"),
+                     "publication_year": publication.get("publication_year"),
+                     "first_publication_date": publication.get("first_publication_date"),
+                     "publication_types": publication.get("publication_types") or [],
+                     "is_open_access": publication.get("is_open_access"),
+                     "open_access_status": publication.get("open_access_status"),
+                     "abstract_available": bool(publication.get("abstract")),
+                 }, source_record=publication)
         searchable = f"{title} {summary}".casefold()
         if compound_id and compound_name and f"compound:{compound_id}" in seen and compound_name in searchable:
             add_edge(f"compound:{compound_id}", f"publication:{pid}",
