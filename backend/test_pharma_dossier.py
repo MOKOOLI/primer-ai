@@ -253,8 +253,12 @@ class PharmaDossierTests(unittest.TestCase):
 class PharmaTargetAssociationRankingRouteTests(unittest.TestCase):
     def test_route_fetches_and_ranks_exact_target_association_scores(self):
         router = APIRouter()
+        async def fake_cached(_key, loader, _ttl=None):
+            from datetime import datetime, timezone
+            return loader(), datetime.now(timezone.utc)
+
         register_research_routes(
-            router, get_current_user=lambda: None, cached=None, load_drug=None
+            router, get_current_user=lambda: None, cached=fake_cached, load_drug=None
         )
         route = next(
             item.endpoint for item in router.routes
