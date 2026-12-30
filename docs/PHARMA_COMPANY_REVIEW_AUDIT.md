@@ -45,8 +45,8 @@ A knowledge-based company designation is a separate claim from legal existence a
 
 The admin-only review endpoints are:
 
-- `POST /companies/admin/{company_id}/review-decisions`
-- `GET /companies/admin/{company_id}/review-history`
+- `POST /pharma/companies/admin/{company_id}/review-decisions`
+- `GET /pharma/companies/admin/{company_id}/review-history`
 
 Allowed annotations:
 
