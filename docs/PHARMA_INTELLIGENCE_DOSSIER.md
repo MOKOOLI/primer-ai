@@ -43,3 +43,8 @@ The frontend provides JSON and CSV exports of the returned dossier. CSV cells ar
 ## Validation
 
 Backend tests cover explicit graph relationships, exact/literal matching labels, deduplication, source gaps, and no false success for unrequested sources. The route is included in the scientific endpoint inventory. Provider data should still be checked against the original record, release and licensing terms before downstream use.
+
+
+## Reproducible Markdown report
+
+The dossier page also exports a bilingual Markdown research report alongside JSON and CSV. The report captures the query scope, generation timestamp, provider status, source record identifiers, retrieval timestamps, license notes, graph relationships and their evidence basis, exploratory hypothesis leads with evidence and validation requirements, research gaps, follow-up queue, and interpretation boundary. Untrusted labels are normalized for line breaks and table delimiters; filenames are bounded and path-safe. The Markdown report is a point-in-time export of the current response and is not persisted server-side. It does not upgrade exploratory leads into validated biological claims.
