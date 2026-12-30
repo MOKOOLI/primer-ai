@@ -335,15 +335,22 @@ def lookup_fda_approvals(name: str, limit: int = 10):
         items.append({
             "application_number": app_number,
             "sponsor_name": _plain(row.get("sponsor_name"), 200),
+            "brand_names": list(dict.fromkeys(item["brand_name"] for item in products if item["brand_name"])),
+            "active_ingredients": list(dict.fromkeys(
+                ingredient["name"] for product in products
+                for ingredient in product["active_ingredients"] if ingredient["name"]
+            )),
+            "marketing_statuses": list(dict.fromkeys(item["marketing_status"] for item in products if item["marketing_status"])),
             "products": products,
             "submissions": submissions[:10],
             "latest_submission": latest,
             "latest_submission_status": latest.get("submission_status", ""),
+            "latest_submission_date": latest.get("submission_status_date", ""),
             "provider": "FDA Drugs@FDA",
             "jurisdiction": "United States",
             "record_type": "fda_application",
             "regulatory_meaning": "application_submission_history_not_current_marketing_status",
-            "source_url": "https://api.fda.gov/drug/drugsfda.json",
+            "source_url": FDA_DRUGS_AT_FDA + "?search=application_number%3A%22" + quote(app_number, safe="") + "%22",
         })
     return {
         "items": items,
