@@ -48,5 +48,5 @@ class PharmaCompanyEvidencePolicyTests(unittest.TestCase):
         self.assertEqual(assess_evidence_source("https://example.org/" + "x" * 2050)["reason"], "invalid_or_oversized_url")
 
 
-if __tests__name__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
