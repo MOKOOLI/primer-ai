@@ -100,7 +100,7 @@ def create_orcid_router(database, identities, states, get_current_user, frontend
         try:
             payload = await asyncio.to_thread(exchange)
             orcid = str(payload.get("orcid", "")).upper()
-            if not __import__("re").fullmatch(r"\\d{4}-\\d{4}-\\d{4}-[\\dX]{4}", orcid):
+            if not __import__("re").fullmatch(r"\d{4}-\\d{4}-\\d{4}-[\\dX]{4}", orcid):
                 return result("invalid_identity")
             owner = await database.fetch_one(sqlalchemy.select(identities).where(
                 identities.c.orcid_id == orcid
