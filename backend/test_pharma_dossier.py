@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from pharma_dossier import build_intelligence_dossier
 from pharma_routes_research import register_research_routes
-from pharma_normalize import normalize_target_associations
+from pharma_normalize import normalize_publications, normalize_target_associations
 
 
 class PharmaDossierTests(unittest.TestCase):
@@ -179,7 +179,11 @@ class PharmaDossierTests(unittest.TestCase):
         )
         self.assertIn("CC0", association_evidence["license"])
         self.assertEqual(dossier["target_review"]["priority_assessment"]["available_dimensions"],
-                         ["disease_relevance"])
+                         ["disease_relevance", "human_genetic_evidence"])
+        dimensions = dossier["target_review"]["priority_assessment"]["dimension_evidence"]
+        self.assertEqual(dimensions["disease_relevance"]["scored_evidence"][0]["value"], 0.87)
+        self.assertEqual(dimensions["human_genetic_evidence"]["scored_evidence"][0]["value"], 0.72)
+        self.assertEqual(dimensions["pathway_relevance"]["status"], "not_assessed")
         self.assertIsNone(dossier["target_review"]["priority_assessment"]["composite_score"])
         self.assertEqual(dossier["evidence_assessments"]["clinical_trials"][0]["assessment"]["score"], 100)
         self.assertEqual(dossier["contradiction_assessment"]["clusters"], [])
@@ -253,6 +257,31 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertTrue(all(item["source_url"].startswith("https://")
                             for item in dossier["evidence_records"]))
         self.assertTrue(all(item["retrieved_at"] for item in dossier["evidence_records"]))
+
+
+class EuropePmcPublicationNormalizationTests(unittest.TestCase):
+    def test_publication_identifiers_types_dates_and_access_metadata_are_preserved(self):
+        rows = normalize_publications({
+            "resultList": {"result": [{
+                "pmid": "12345678", "pmcid": "PMC7654321", "doi": "10.1000/example",
+                "title": "A clinical research article", "authorString": "A Author et al.",
+                "journalTitle": "Example Journal", "journalIssn": "1234-5678",
+                "pubYear": "2024", "firstPublicationDate": "2024-02-03",
+                "pubTypeList": {"pubType": ["Journal Article", "Clinical Trial"]},
+                "isOpenAccess": "Y", "license": "CC BY",
+                "abstractText": "A short abstract.",
+            }]},
+        }, "example query")
+        self.assertEqual(len(rows), 1)
+        item = rows[0]
+        self.assertEqual(item["pmid"], "12345678")
+        self.assertEqual(item["pmcid"], "PMC7654321")
+        self.assertEqual(item["doi"], "10.1000/example")
+        self.assertEqual(item["publication_types"], ["Journal Article", "Clinical Trial"])
+        self.assertTrue(item["is_open_access"])
+        self.assertEqual(item["open_access_status"], "CC BY")
+        self.assertEqual(item["abstract"], "A short abstract.")
+        self.assertTrue(item["doi_url"].startswith("https://doi.org/"))
 
 
 class PharmaTargetAssociationRankingRouteTests(unittest.TestCase):
