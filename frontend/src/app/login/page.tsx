@@ -20,10 +20,54 @@ export default function Login() {
   const [hasSession, setHasSession] = useState(false);
   const [busy, setBusy] = useState(false);
   const orcidExchangeStarted = useRef(false);
+  const ssoStarted = useRef(false);
   const googleButtonRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
   useEffect(() => { setHasSession(Boolean(sessionStorage.getItem("token"))); }, []);
+  const completeSso = useCallback(async (accessToken: string): Promise<boolean> => {
+    const encoded = sessionStorage.getItem("bioaiflow_sso_request");
+    if (!encoded) return false;
+    try {
+      const normalized = encoded.replace(/-/g, "+").replace(/_/g, "/");
+      const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+      const authorization = JSON.parse(atob(padded));
+      const response = await fetch(`${API}/identity/authorize`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(authorization),
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || typeof data.redirect_url !== "string" ||
+          !data.redirect_url.startsWith("https://gcelltherapy.ir/api/auth/sso/callback")) {
+        throw new Error(data.detail || (fa ? "ورود یکپارچه در دسترس نیست." : "Shared sign-in is not available."));
+      }
+      sessionStorage.removeItem("bioaiflow_sso_request");
+      window.location.assign(data.redirect_url);
+      return true;
+    } catch (error: any) {
+      setError(error?.message || (fa ? "ورود یکپارچه انجام نشد." : "Shared sign-in failed."));
+      return false;
+    }
+  }, [fa]);
+
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const request = params.get("sso_request");
+    if (request) {
+      sessionStorage.setItem("bioaiflow_sso_request", request);
+      params.delete("sso_request");
+      const cleanUrl = window.location.pathname + (params.toString() ? `?${params.toString()}` : "");
+      window.history.replaceState({}, "", cleanUrl);
+    }
+    const token = sessionStorage.getItem("token");
+    if ((!request && !sessionStorage.getItem("bioaiflow_sso_request")) || !token || ssoStarted.current) return;
+    ssoStarted.current = true;
+    setBusy(true);
+    completeSso(token).finally(() => setBusy(false));
+  }, [completeSso]);
 
   const handleGoogleCredential = useCallback(async (response: any) => {
     if (!response?.credential) {
@@ -41,11 +85,12 @@ export default function Login() {
       if (!res.ok) throw new Error(data.detail || (fa ? "ورود با Google انجام نشد." : "Google sign-in failed."));
       sessionStorage.setItem("token", data.access_token);
       if (data.refresh_token) sessionStorage.setItem("refresh_token", data.refresh_token);
+      if (await completeSso(data.access_token)) return;
       router.push("/");
     } catch (e: any) {
       setError(e?.message || (fa ? "خطا در اتصال به Google." : "Could not connect to Google."));
     } finally { setBusy(false); }
-  }, [fa, router]);
+  }, [completeSso, fa, router]);
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID || !googleButtonRef.current) return;
@@ -152,6 +197,7 @@ export default function Login() {
       if (!active) return;
       sessionStorage.setItem("token", data.access_token);
       if (data.refresh_token) sessionStorage.setItem("refresh_token", data.refresh_token);
+      if (await completeSso(data.access_token)) return;
       router.push("/");
     }).catch((error: any) => {
       if (active) setError(error?.message || (fa ? "ورود با ORCID انجام نشد." : "ORCID sign-in failed."));
@@ -176,6 +222,7 @@ export default function Login() {
         if (!res.ok) throw new Error(data.detail || (fa ? "ایمیل یا رمز عبور اشتباه است." : "The email or password is incorrect."));
         sessionStorage.setItem("token", data.access_token);
         if (data.refresh_token) sessionStorage.setItem("refresh_token", data.refresh_token);
+        if (await completeSso(data.access_token)) return;
         router.push("/");
       } else {
         const res = await fetch(`${API}/register`, {
