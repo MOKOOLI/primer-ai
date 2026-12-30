@@ -65,3 +65,8 @@ The landscape deliberately uses `identity_resolution=query_match_only`. It does 
 ## FDA Drugs@FDA application records
 
 The federated landscape additionally queries the official openFDA Drugs@FDA endpoint. This dataset contains FDA application, product and submission information, including sponsor, product and submission-status fields. BioAIFlow preserves the application number, sponsor, product details and recent submission metadata separately. A submission marked approved is not a statement that a product is currently marketed or available; product-specific and current status must be checked against the source. The API is public without a key within published rate limits; no paid key or service is configured. See [openFDA Drugs@FDA overview](https://open.fda.gov/apis/drug/drugsfda/) and [field reference](https://open.fda.gov/apis/drug/drugsfda/searchable-fields/).
+
+
+## Human legal-entity review and audit
+
+The admin-only annotation workflow and legal-identity evidence hierarchy are specified in [Pharma Company Legal-Identity Review and Audit Policy](PHARMA_COMPANY_REVIEW_AUDIT.md). A review annotation does not verify a claim or publish a candidate.
