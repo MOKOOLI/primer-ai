@@ -136,6 +136,48 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertFalse(any(edge["relationship"] == "target_has_pathway"
                              for edge in dossier["graph"]["edges"]))
 
+
+    def test_dossier_includes_open_targets_disease_associations_and_metadata_assessments(self):
+        retrieved = "2026-12-30T13:00:00Z"
+        dossier = build_intelligence_dossier(
+            target_id="ENSG00000141510",
+            target={
+                "id": "ENSG00000141510", "symbol": "TP53",
+                "source_url": "https://platform.opentargets.org/target/ENSG00000141510",
+                "retrieved_at": retrieved,
+                "pathways": [],
+                "associated_diseases": [{
+                    "disease_id": "EFO_0001", "disease_name": "Example disease",
+                    "association_score": 0.87,
+                    "datatype_scores": [{"id": "genetic_association", "score": 0.72}],
+                    "source_url": "https://platform.opentargets.org/target/ENSG00000141510?tab=associations",
+                    "retrieved_at": retrieved,
+                }],
+            },
+            trials=[{
+                "id": "NCT00000001", "title": "Registry record",
+                "study_type": "OBSERVATIONAL", "status": "COMPLETED",
+                "enrollment_count": 100, "conditions": ["Example disease"],
+                "primary_outcomes": [{"measure": "Outcome"}], "sponsor": "Sponsor",
+                "eligibility_criteria": "Adults",
+                "source_url": "https://clinicaltrials.gov/study/NCT00000001",
+                "retrieved_at": retrieved,
+            }],
+            source_status={"open_targets": {"status": "available"}},
+        )
+        disease = next(node for node in dossier["graph"]["nodes"] if node["id"] == "disease:EFO_0001")
+        self.assertEqual(disease["metadata"]["association_score"], 0.87)
+        edge = next(edge for edge in dossier["graph"]["edges"]
+                    if edge["relationship"] == "target_associated_with_disease")
+        self.assertEqual(edge["basis"], "open_targets_association_score")
+        self.assertEqual(edge["evidence"]["association_score"], 0.87)
+        self.assertEqual(dossier["target_review"]["top_disease_associations"][0]["disease_id"], "EFO_0001")
+        self.assertEqual(dossier["target_review"]["priority_assessment"]["available_dimensions"],
+                         ["disease_relevance"])
+        self.assertIsNone(dossier["target_review"]["priority_assessment"]["composite_score"])
+        self.assertEqual(dossier["evidence_assessments"]["clinical_trials"][0]["assessment"]["score"], 100)
+        self.assertEqual(dossier["contradiction_assessment"]["clusters"], [])
+
     def test_unrequested_sources_are_not_reported_as_success(self):
         dossier = build_intelligence_dossier()
         self.assertTrue(all(source["status"] == "not_requested" for source in dossier["sources"]))
