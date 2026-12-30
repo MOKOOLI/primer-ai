@@ -406,7 +406,7 @@ def register_research_routes(
             raise HTTPException(422, "Provide a target, compound, trial identifier or research question.")
         source_status = {
             key: {"status": "not_requested"}
-            for key in ("open_targets", "chembl", "clinical_trials", "europe_pmc")
+            for key in ("open_targets", "chembl", "clinical_trials", "europe_pmc", "pubchem")
         }
         target = drug = compound = activities = None
         trials, publications = [], []
@@ -576,6 +576,33 @@ def register_research_routes(
             elif key == "publications" and record:
                 publications = record.get("items") or []
 
+        pubchem_record = None
+        if compound and compound.get("name"):
+            pubchem_record = await safe_source(
+                "pubchem", "PubChem", "intelligence_dossier_name_candidate",
+                lookup_pubchem, compound["name"],
+            )
+            if pubchem_record is not None:
+                pubchem_item = pubchem_record.get("item") if isinstance(pubchem_record, dict) else None
+                retrieved_at = datetime.now(timezone.utc).isoformat()
+                if isinstance(pubchem_item, dict) and isinstance(pubchem_item.get("cid"), int):
+                    pubchem_item.update({
+                        "source_record_id": str(pubchem_item["cid"]),
+                        "source_url": pubchem_item.get("url") or f"https://pubchem.ncbi.nlm.nih.gov/compound/{pubchem_item['cid']}",
+                        "retrieved_at": retrieved_at,
+                    })
+                    pubchem_record.update({
+                        "source_url": pubchem_item["source_url"],
+                        "retrieved_at": retrieved_at,
+                        "match_basis": "compound_name_search_candidate",
+                        "review_required": True,
+                    })
+                    source_status["pubchem"] = {"status": "available", "record": pubchem_record}
+                else:
+                    source_status["pubchem"] = {
+                        "status": "no_match",
+                        "record": {"retrieved_at": retrieved_at, "source_url": "https://pubchem.ncbi.nlm.nih.gov/"},
+                    }
         for key in ("open_targets", "chembl", "clinical_trials", "europe_pmc"):
             if source_status[key]["status"] == "available":
                 continue
@@ -594,7 +621,7 @@ def register_research_routes(
             target_id=target_id, compound_id=compound_id, trial_ids=trial_ids,
             research_question=research_question, target=target, drug=drug,
             compound=compound, activities=activities, trials=trials,
-            publications=publications, source_status=source_status,
+            publications=publications, pubchem=pubchem_record, source_status=source_status,
         )
 
     @router.get("/patents/epo/family/{family_identifier}")
