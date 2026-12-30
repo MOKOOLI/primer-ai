@@ -445,7 +445,8 @@ def register_research_routes(
             def fetch_target_context():
                 pathway_record = None
                 association_record = None
-                pathway_error = association_error = None
+                protein_record = None
+                pathway_error = association_error = protein_error = None
                 try:
                     pathway_record = normalize_pathways(
                         _ot_query(Q_TARGET_PATHWAYS, {"id": target_id})
@@ -458,7 +459,11 @@ def register_research_routes(
                     )
                 except Exception as exc:
                     association_error = exc.__class__.__name__
-                if pathway_record is None and association_record is None:
+                try:
+                    protein_record = _ot_query(Q_TARGET_PROTEINS, {"id": target_id})
+                except Exception as exc:
+                    protein_error = exc.__class__.__name__
+                if pathway_record is None and association_record is None and protein_record is None:
                     raise UpstreamError("Open Targets target context unavailable")
                 merged = pathway_record or {
                     "ensembl_id": target_id,
@@ -472,11 +477,27 @@ def register_research_routes(
                 else:
                     merged["associated_diseases"] = []
                     merged["association_count"] = 0
+                protein_target = (protein_record or {}).get("target") or {}
+                protein_accessions = []
+                for row in protein_target.get("proteinIds") or []:
+                    if not isinstance(row, dict):
+                        continue
+                    accession = str(row.get("id") or "").upper()
+                    source = str(row.get("source") or "")
+                    if source in {"uniprot_swissprot", "uniprot_trembl"} and re.fullmatch(r"[A-Z0-9]{6,10}", accession):
+                        if accession not in {item["accession"] for item in protein_accessions}:
+                            protein_accessions.append({"accession": accession, "source": source})
+                    if len(protein_accessions) >= 30:
+                        break
+                merged["protein_accessions"] = protein_accessions
+                merged["protein_accessions_truncated"] = len(protein_target.get("proteinIds") or []) > 30
                 merged["target_context_status"] = {
                     "pathways": "available" if pathway_record is not None else "failed",
                     "disease_associations": "available" if association_record is not None else "failed",
+                    "protein_cross_references": "available" if protein_record is not None else "failed",
                     "pathway_error": pathway_error,
                     "association_error": association_error,
+                    "protein_error": protein_error,
                 }
                 return merged
 
