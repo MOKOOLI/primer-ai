@@ -86,6 +86,27 @@ class PharmaCompanyImportTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM pharma_company_sources"
             )).scalar_one(), 1)
 
+    def test_existing_draft_primary_key_is_reused(self):
+        legacy_id = "legacy-company-id"
+        with self.engine.begin() as connection:
+            connection.execute(sqlalchemy.text(
+                "INSERT INTO pharma_companies "
+                "(id, slug, legal_name, display_name, country_code, company_type, publication_status) "
+                "VALUES (:id, :slug, :legal, :display, 'GB', 'pharmaceutical', 'draft')"
+            ), {
+                "id": legacy_id,
+                "slug": self.candidate.slug,
+                "legal": self.candidate.legal_name,
+                "display": self.candidate.display_name,
+            })
+        result = import_company_candidate(self.engine, self.candidate)
+        self.assertEqual(result["company_id"], legacy_id)
+        with self.engine.connect() as connection:
+            source_company_id = connection.execute(sqlalchemy.text(
+                "SELECT company_id FROM pharma_company_sources"
+            )).scalar_one()
+        self.assertEqual(source_company_id, legacy_id)
+
     def test_changed_source_updates_provenance_without_creating_duplicate(self):
         import_company_candidate(self.engine, self.candidate)
         revised = CompanyImportCandidate(
