@@ -143,22 +143,6 @@ def build_intelligence_dossier(
             add_edge(target_key, f"protein:{accession}", "target_maps_to_uniprot_accession",
                      "Open Targets Platform", target.get("source_url") or target.get("url"),
                      "open_targets_protein_identifier_cross_reference")
-        for protein in (target.get("protein_accessions") or [])[:30]:
-            if not isinstance(protein, dict):
-                continue
-            accession = _text(protein.get("accession"), 10).upper()
-            if not re.fullmatch(r"[A-Z0-9]{6,10}", accession):
-                continue
-            append_evidence(
-                "Open Targets Platform",
-                {"claim": f"Open Targets maps Ensembl target {target_id or target.get('id')} to UniProt accession {accession}.",
-                 "relationship": "target_maps_to_uniprot_accession",
-                 "study_type": "database_cross_reference", "study_model": "computational",
-                 "direction_of_effect": "unknown", "finding_polarity": "unknown",
-                 "retrieved_at": target.get("retrieved_at")},
-                source_record_id=f"{target_id or target.get('id')}:{accession}",
-                source_url=target.get("source_url") or target.get("url"),
-            )
         for association in (target.get("associated_diseases") or [])[:100]:
             if not isinstance(association, dict):
                 continue
@@ -382,6 +366,22 @@ def build_intelligence_dossier(
             **target, "source_record_id": target.get("ensembl_id") or target.get("id") or target_id,
             "source_url": target.get("source_url") or target.get("url"),
         })
+        for protein in (target.get("protein_accessions") or [])[:30]:
+            if not isinstance(protein, dict):
+                continue
+            accession = _text(protein.get("accession"), 10).upper()
+            if not re.fullmatch(r"[A-Z0-9]{6,10}", accession):
+                continue
+            append_evidence(
+                "Open Targets Platform",
+                {"claim": f"Open Targets maps Ensembl target {target_id or target.get('id')} to UniProt accession {accession}.",
+                 "relationship": "target_maps_to_uniprot_accession",
+                 "study_type": "database_cross_reference", "study_model": "computational",
+                 "direction_of_effect": "unknown", "finding_polarity": "unknown",
+                 "retrieved_at": target.get("retrieved_at")},
+                source_record_id=f"{target_id or target.get('id')}:{accession}",
+                source_url=target.get("source_url") or target.get("url"),
+            )
         for association in (target.get("associated_diseases") or [])[:100]:
             if not isinstance(association, dict):
                 continue
