@@ -34,7 +34,6 @@ jobs:
           BIOAIFLOW_API_URL: https://primer-ai.onrender.com
           PHARMA_SCHEDULER_SECRET: ${{ secrets.PHARMA_SCHEDULER_SECRET }}
           WORKFLOW_HEARTBEAT_EVENT: started
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: python backend/pharma_workflow_heartbeat.py || echo "::warning::Workflow start heartbeat could not be recorded."
 
       - name: Run validated scheduler worker
