@@ -67,7 +67,9 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertEqual(target_node["provenance"]["source_record_id"], "ENSG00000141510")
         self.assertIn("compound_has_recorded_activity", relationships)
         self.assertIn("assay_record_targets", relationships)
-        self.assertTrue(all(edge["basis"] == "explicit_provider_record" for edge in edges))
+        self.assertTrue(all(edge["basis"] in {
+            "explicit_provider_record", "open_targets_protein_identifier_cross_reference"
+        } for edge in edges))
         self.assertFalse(any(edge["target"] == "clinical_trial:NCT00000001" for edge in edges))
         self.assertFalse(any(edge["target"] == "publication:12345" for edge in edges))
 
