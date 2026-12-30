@@ -53,7 +53,7 @@ export default function Login() {
       google.accounts.id.renderButton(googleButtonRef.current, {
         theme: "outline", size: "large", shape: "rectangular",
         text: isLogin ? "signin_with" : "signup_with",
-        logo_alignment: "left", width: 190, locale: fa ? "fa" : "en",
+        logo_alignment: "left", width: 140, locale: fa ? "fa" : "en",
       });
     };
     const src = "https://accounts.google.com/gsi/client";
@@ -71,7 +71,7 @@ export default function Login() {
   const connectOrcid = async () => {
     const token = sessionStorage.getItem("token");
     if (!token) {
-      setError(fa ? "ابتدا با ایمیل یا Google وارد شوید؛ سپس ORCID را متصل کنید." : "Sign in with email or Google first, then link your ORCID iD.");
+      setNotice(fa ? "برای اتصال ORCID ابتدا با ایمیل یا Google وارد شوید؛ ورود مستقل با ORCID هنوز فعال نشده است." : "Sign in with email or Google first to link ORCID. Standalone ORCID sign-in is not enabled yet.");
       return;
     }
     setOrcidBusy(true); setError(""); setNotice("");
