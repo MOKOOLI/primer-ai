@@ -47,8 +47,10 @@ def _append_query(url: str, values: dict) -> str:
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
-def create_identity_broker_router(database, codes, users_table, get_current_user):
+def create_identity_broker_router(database, codes, users_table, get_current_user, limiter=None):
     router = APIRouter()
+    def rate_limit(limit):
+        return limiter.limit(limit) if limiter is not None else (lambda fn: fn)
 
     def client_config():
         import os
@@ -62,6 +64,7 @@ def create_identity_broker_router(database, codes, users_table, get_current_user
         return client_id, client_secret, redirect_uri, token_secret, issuer
 
     @router.post("/identity/authorize")
+    @rate_limit("10/minute")
     async def authorize(request: Request, current_user: dict = Depends(get_current_user)):
         client_id, _, redirect_uri, _, _ = client_config()
         if not current_user.get("email") or not current_user.get("email_verified", False):
@@ -96,6 +99,7 @@ def create_identity_broker_router(database, codes, users_table, get_current_user
                             headers={"Cache-Control": "no-store"})
 
     @router.post("/identity/token")
+    @rate_limit("20/minute")
     async def token(request: Request):
         client_id, client_secret, redirect_uri, token_secret, issuer = client_config()
         payload = await request.json()
