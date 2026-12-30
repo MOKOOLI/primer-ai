@@ -77,13 +77,20 @@ def create_orcid_router(database, identities, states, get_current_user, frontend
             return result("cancelled")
         digest = hashlib.sha256(state.encode()).hexdigest()
         now = datetime.now(timezone.utc)
+        row = None
+        login_row = None
         async with database.transaction():
-            row = await database.fetch_one(sqlalchemy.select(states).where(
-                states.c.state_hash == digest, states.c.expires_at > now
-            ))
-            if not row:
-                return result("state_error")
-            await database.execute(states.delete().where(states.c.state_hash == digest))
+            # DELETE ... RETURNING makes each OAuth state consumable only once,
+            # including when two callbacks race.
+            row = await database.fetch_one(states.delete().where(
+                (states.c.state_hash == digest) & (states.c.expires_at > now)
+            ).returning(*states.c))
+            if not row and login_states is not None:
+                login_row = await database.fetch_one(login_states.delete().where(
+                    (login_states.c.state_hash == digest) & (login_states.c.expires_at > now)
+                ).returning(*login_states.c))
+        if not row and not login_row:
+            return result("state_error")
         client_id = os.getenv("ORCID_CLIENT_ID", "").strip()
         client_secret = os.getenv("ORCID_CLIENT_SECRET", "").strip()
         redirect_uri = os.getenv("ORCID_REDIRECT_URI", "").strip()
@@ -105,6 +112,23 @@ def create_orcid_router(database, identities, states, get_current_user, frontend
             owner = await database.fetch_one(sqlalchemy.select(identities).where(
                 identities.c.orcid_id == orcid
             ))
+            if login_row:
+                if not owner:
+                    return result("not_linked")
+                if users_table is None or login_grants is None:
+                    return result("not_available")
+                user = await database.fetch_one(users_table.select().where(users_table.c.id == owner["user_id"]))
+                if not user or not user["email"] or not user["email_verified"]:
+                    return result("account_unavailable")
+                raw_code = secrets.token_urlsafe(32)
+                await database.execute(login_grants.insert().values(
+                    code_hash=hashlib.sha256(raw_code.encode()).hexdigest(),
+                    user_id=user["id"], expires_at=now + timedelta(seconds=60),
+                ))
+                target = f"{frontend_url}/fa/login?orcid_login={raw_code}"
+                return RedirectResponse(target, status_code=303, headers={
+                    "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"
+                })
             if owner and owner["user_id"] != row["user_id"]:
                 return result("already_linked")
             current = await database.fetch_one(sqlalchemy.select(identities).where(
