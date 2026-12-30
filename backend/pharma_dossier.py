@@ -10,6 +10,8 @@ from typing import Any
 
 from pharma_hypotheses import build_hypothesis_candidates
 from biomedical_evidence import normalize_evidence_record
+from biomedical_contradictions import assess_contradictions
+from pharma_evidence_quality import assess_chembl_activity, assess_clinical_study
 
 SCHEMA = "bioaiflow-pharma-dossier/v1"
 SOURCE_LICENSES = {
@@ -89,17 +91,21 @@ def build_intelligence_dossier(
         })
 
     def add_edge(source: str, target_key: str, relationship: str, provider: str,
-                 source_url: str = "", basis: str = "explicit_provider_record"):
+                 source_url: str = "", basis: str = "explicit_provider_record",
+                 evidence: dict | None = None):
         normalized_url = _text(source_url, 1000)
         edge_key = (source, target_key, relationship, provider, normalized_url, basis)
         # Never emit dangling graph relationships when a provider returned only a
         # partial record (for example, an activity without its selected compound).
         if source in node_ids and target_key in node_ids and edge_key not in seen_edges:
             seen_edges.add(edge_key)
-            edges.append({
+            edge = {
                 "source": source, "target": target_key, "relationship": relationship,
                 "provider": provider, "source_url": normalized_url, "basis": basis,
-            })
+            }
+            if isinstance(evidence, dict) and evidence:
+                edge["evidence"] = evidence
+            edges.append(edge)
 
     target = target if isinstance(target, dict) else {}
     drug = drug if isinstance(drug, dict) else {}
@@ -115,6 +121,27 @@ def build_intelligence_dossier(
                  {"name": _text(target.get("name") or target.get("approvedName"), 300)},
                  source_record=target)
         target_key = f"target:{tid}"
+        for association in (target.get("associated_diseases") or [])[:100]:
+            if not isinstance(association, dict):
+                continue
+            disease_id = _text(association.get("disease_id"), 80)
+            disease_name = _text(association.get("disease_name"), 300)
+            if not disease_id or not disease_name:
+                continue
+            association_url = _text(association.get("source_url") or target.get("source_url"), 1000)
+            association_score = association.get("association_score")
+            add_node(
+                "disease", disease_id, disease_name, "Open Targets Platform", association_url,
+                {"association_score": association_score,
+                 "datatype_scores": association.get("datatype_scores") or []},
+                source_record=association,
+            )
+            add_edge(
+                target_key, f"disease:{disease_id}", "target_associated_with_disease",
+                "Open Targets Platform", association_url, "open_targets_association_score",
+                {"association_score": association_score,
+                 "datatype_scores": association.get("datatype_scores") or []},
+            )
         for pathway in (target.get("pathways") or [])[:40]:
             if not isinstance(pathway, dict):
                 continue
@@ -264,11 +291,17 @@ def build_intelligence_dossier(
     evidence_records = []
     seen_evidence_ids = set()
 
-    def append_evidence(provider: str, record: dict | None):
+    def append_evidence(provider: str, record: dict | None, *,
+                        source_record_id: str = "", source_url: str = ""):
         if not isinstance(record, dict):
             return
+        payload = dict(record)
+        if source_record_id:
+            payload["source_record_id"] = source_record_id
+        if source_url:
+            payload["source_url"] = source_url
         try:
-            normalized = normalize_evidence_record(provider, record)
+            normalized = normalize_evidence_record(provider, payload)
         except ValueError:
             return
         if normalized["evidence_id"] not in seen_evidence_ids:
@@ -280,6 +313,29 @@ def build_intelligence_dossier(
             **target, "source_record_id": target.get("ensembl_id") or target.get("id") or target_id,
             "source_url": target.get("source_url") or target.get("url"),
         })
+        for association in (target.get("associated_diseases") or [])[:100]:
+            if not isinstance(association, dict):
+                continue
+            disease_id = _text(association.get("disease_id"), 80)
+            if not disease_id:
+                continue
+            symbol = _text(target.get("symbol") or target_id, 80)
+            disease_name = _text(association.get("disease_name") or disease_id, 300)
+            score = association.get("association_score")
+            append_evidence(
+                "Open Targets Platform",
+                {
+                    "claim": f"Open Targets database association: {symbol} — {disease_name} (score {score}).",
+                    "relationship": "target_associated_with_disease",
+                    "study_type": "database_association",
+                    "study_model": "computational",
+                    "direction_of_effect": "unknown",
+                    "finding_polarity": "unknown",
+                    "retrieved_at": association.get("retrieved_at") or target.get("retrieved_at"),
+                },
+                source_record_id=f"{target_id or target.get('ensembl_id')}:{disease_id}",
+                source_url=association.get("source_url") or target.get("source_url"),
+            )
         for pathway in (target.get("pathways") or [])[:40]:
             append_evidence("Reactome", pathway)
     if drug:
@@ -293,12 +349,43 @@ def build_intelligence_dossier(
             "source_url": compound.get("source_url") or compound.get("molecule_url"),
         })
     for activity in (activities.get("items") or [])[:25]:
-        append_evidence("ChEMBL", activity)
+        append_evidence(
+            "ChEMBL", activity,
+            source_url=(activity.get("document_url") or activity.get("assay_url")
+                        or activity.get("target_url") or activities.get("source_url") or ""),
+        )
     for study in trials[:20]:
         append_evidence("ClinicalTrials.gov", study)
     for publication in publications[:25]:
         append_evidence("Europe PMC", publication)
 
+    evidence_assessments = {
+        "clinical_trials": [
+            assess_clinical_study(study)
+            for study in trials[:20]
+            if isinstance(study, dict) and study.get("id")
+        ],
+        "chembl_activities": (
+            assess_chembl_activity(activities)
+            if isinstance(activities, dict) and isinstance(activities.get("items"), list)
+            else None
+        ),
+        "interpretation": (
+            "These checks describe selected metadata completeness and review flags only; "
+            "they are not risk-of-bias, evidence certainty, efficacy, safety, or causality assessments."
+        ),
+    }
+    contradiction_assessment = assess_contradictions(evidence_records)
+    disease_associations = [
+        row for row in (target.get("associated_diseases") or [])
+        if isinstance(row, dict) and isinstance(row.get("association_score"), (int, float))
+    ][:100]
+    priority_dimensions_available = ["disease_relevance"] if disease_associations else []
+    priority_dimensions_missing = [
+        "human_genetic_evidence", "experimental_validation", "pathway_relevance",
+        "drug_target_interaction", "druggability", "safety_profile",
+        "clinical_evidence", "evidence_consistency",
+    ]
     return {
         "schema": SCHEMA,
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -307,6 +394,8 @@ def build_intelligence_dossier(
         "graph": {"nodes": nodes, "edges": edges},
         "evidence_records": evidence_records,
         "evidence_record_count": len(evidence_records),
+        "evidence_assessments": evidence_assessments,
+        "contradiction_assessment": contradiction_assessment,
         "sources": sources,
         "coverage": {
             "node_count": len(nodes), "edge_count": len(edges),
@@ -323,7 +412,23 @@ def build_intelligence_dossier(
             "pathway_records": len(target.get("pathways") or []) if target else 0,
             "drug_mechanism_links": sum(1 for edge in edges if edge["relationship"] == "drug_mechanism_target"),
             "biological_priority_score": None,
-            "priority_note": "No biological target ranking is calculated; this section reports source coverage only.",
+            "disease_association_count": len(disease_associations),
+            "top_disease_associations": sorted(
+                disease_associations,
+                key=lambda item: (-float(item.get("association_score") or 0), str(item.get("disease_id") or "")),
+            )[:10],
+            "priority_assessment": {
+                "status": "insufficient_evidence",
+                "available_dimensions": priority_dimensions_available,
+                "missing_dimensions": priority_dimensions_missing,
+                "composite_score": None,
+                "note": (
+                    "Open Targets disease-association scores are exposed as one source-specific dimension. "
+                    "A composite therapeutic target-priority score is withheld until the remaining dimensions "
+                    "have independently assessed, source-backed values."
+                ),
+            },
+            "priority_note": "Disease association is not a complete therapeutic target-prioritization score.",
         },
         "interpretation_boundary": (
             "This dossier organizes public source records and explicit provider relationships. "
