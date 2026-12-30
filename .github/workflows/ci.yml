@@ -56,6 +56,8 @@ jobs:
         run: npm run test:evidence-export
       - name: Persian route parity unit tests
         run: npm run test:persian-routes
+      - name: Pharma product positioning structured-data tests
+        run: node --test src/app/pharma-positioning.test.mjs
       - name: Private order tracking token security tests
         run: npm run test:tracking-security
       - name: Order form privacy contract tests
