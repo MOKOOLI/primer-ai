@@ -16,6 +16,7 @@ type Dossier = {
   research_gaps: { source: string; area: string; status: string; note: string }[];
   follow_up_queue: { source: string; priority: string; area: string; reason: string }[];
   target_review: { target_id: string | null; status: string; pathway_records: number; drug_mechanism_links: number; biological_priority_score: number | null; priority_note: string };
+  hypothesis_candidates: { id: string; rule: string; title: string; research_question: string; rationale: string; evidence_level: string; review_required: boolean; evidence: { node_id: string; label: string; provider: string; source_url: string; source_record_id: string }[]; validation_requirements: string[]; limitations: string[] }[];
   interpretation_boundary: string;
 };
 
@@ -114,6 +115,7 @@ export default function PharmaIntelligenceDossierPage() {
       ["record_type", "id", "label", "provider", "source_url", "source_record_id", "retrieved_at", "license", "metadata_or_relationship"],
       ...dossier.graph.nodes.map((node) => ["node", node.id, node.label, node.provider, node.source_url || "", node.provenance?.source_record_id || "", node.provenance?.retrieved_at || "", node.provenance?.license || "", JSON.stringify(node.metadata || {})]),
       ...dossier.graph.edges.map((edge) => ["edge", edge.source, edge.target, edge.provider, edge.source_url || "", "", "", "", edge.relationship]),
+      ...dossier.hypothesis_candidates.map((item) => ["hypothesis_candidate", item.id, item.title, "BioAIFlow rule engine", "", "", "", item.evidence_level, JSON.stringify({ research_question: item.research_question, evidence: item.evidence, validation_requirements: item.validation_requirements, limitations: item.limitations })]),
     ];
     download("\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n"), "bioaiflow-pharma-dossier.csv", "text/csv;charset=utf-8");
   }
