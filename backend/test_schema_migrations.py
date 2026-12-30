@@ -39,6 +39,7 @@ class SchemaMigrationTests(unittest.TestCase):
                     "0001_users_email_verified",
                     "0002_pharma_company_directory_foundation",
                     "0003_pharma_company_intelligence_domains",
+                    "0004_pharma_company_review_decisions",
                 ])
             engine.dispose()
 

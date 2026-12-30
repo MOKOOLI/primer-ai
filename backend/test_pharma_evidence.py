@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 import requests
 
 from pharma_evidence import (
-    MAX_RESPONSE_BYTES, _fetch_json, load_chembl_activities, load_clinical_study,
+    MAX_RESPONSE_BYTES, _fetch_json, load_chembl_activities, load_clinical_study, search_clinical_trials,
 )
 
 
@@ -130,3 +130,44 @@ class ClinicalTrialsLoaderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClinicalTrialsSearchTests(unittest.TestCase):
+    @patch("pharma_evidence._fetch_json")
+    def test_search_returns_only_valid_nct_records_with_role_and_provenance(self, fetch):
+        fetch.return_value = {
+            "totalCount": 21,
+            "studies": [{
+                "protocolSection": {
+                    "identificationModule": {"nctId": "NCT00000001", "briefTitle": "Example study"},
+                    "statusModule": {"overallStatus": "RECRUITING", "startDateStruct": {"date": "2026-01"}},
+                    "designModule": {"studyType": "INTERVENTIONAL", "phases": ["PHASE2"]},
+                    "sponsorCollaboratorsModule": {"leadSponsor": {"name": "Example sponsor"}},
+                    "conditionsModule": {"conditions": ["Condition A"]},
+                    "armsInterventionsModule": {"interventions": [{"type": "DRUG", "name": "Drug A"}]},
+                }
+            }, {"protocolSection": {"identificationModule": {"nctId": "not-an-nct"}}}],
+        }
+        result = search_clinical_trials("drug A", 10)
+        self.assertEqual(result["total_matches"], 21)
+        self.assertEqual(len(result["items"]), 1)
+        item = result["items"][0]
+        self.assertEqual(item["id"], "NCT00000001")
+        self.assertEqual(item["record_type"], "clinical_trial_registration")
+        self.assertEqual(item["jurisdiction"], "registry")
+        self.assertEqual(item["sponsor"], "Example sponsor")
+        self.assertTrue(item["source_url"].endswith("/NCT00000001"))
+        self.assertIn("query.term", fetch.call_args.args[1])
+
+    def test_search_rejects_short_long_and_invalid_limits_before_fetch(self):
+        with patch("pharma_evidence._fetch_json") as fetch:
+            for query, limit in [("x", 10), ("valid query", 0), ("valid query", 21), ("a" * 121, 10)]:
+                with self.subTest(query=query[:8], limit=limit), self.assertRaises(ValueError):
+                    search_clinical_trials(query, limit)
+            fetch.assert_not_called()
+
+    @patch("pharma_evidence._fetch_json")
+    def test_search_rejects_unexpected_payload(self, fetch):
+        fetch.return_value = {"studies": "not-a-list"}
+        with self.assertRaisesRegex(RuntimeError, "unexpected study list"):
+            search_clinical_trials("example drug")

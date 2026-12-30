@@ -258,3 +258,101 @@ def compare_dailymed_versions(set_id: str, from_version: str, to_version: str):
             "A qualified reviewer must inspect the original source labels."
         ),
     }
+
+
+FDA_DRUGS_AT_FDA = "https://api.fda.gov/drug/drugsfda.json"
+
+
+def lookup_fda_approvals(name: str, limit: int = 10):
+    """Search FDA Drugs@FDA application records; preserve submission and product roles."""
+    term = re.sub(r"[^A-Za-z0-9 .-]", " ", str(name or ""))
+    term = re.sub(r"\s+", " ", term).strip()
+    if len(term) < 2:
+        return {"items": [], "total": 0}
+    safe_term = term.replace('"', " ")
+    search = (
+        f'(products.brand_name:"{safe_term}" OR '
+        f'products.active_ingredients.name:"{safe_term}" OR '
+        f'openfda.generic_name:"{safe_term}" OR '
+        f'openfda.brand_name:"{safe_term}" OR sponsor_name:"{safe_term}")'
+    )
+    try:
+        response = requests.get(
+            FDA_DRUGS_AT_FDA,
+            params={"search": search, "limit": max(1, min(int(limit), 20))},
+            headers=HEADERS,
+            timeout=(5, 25),
+        )
+        if response.status_code == 404:
+            return {"items": [], "total": 0}
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        raise RegulatorySourceUnavailable("FDA Drugs@FDA source unavailable") from exc
+
+    items = []
+    for row in payload.get("results") or []:
+        if not isinstance(row, dict):
+            continue
+        app_number = _plain(row.get("application_number"), 40)
+        products = []
+        for product in (row.get("products") or [])[:10]:
+            if not isinstance(product, dict):
+                continue
+            ingredients = product.get("active_ingredients") or []
+            products.append({
+                "product_number": _plain(product.get("product_number"), 40),
+                "brand_name": _plain(product.get("brand_name"), 160),
+                "dosage_form": _plain(product.get("dosage_form"), 100),
+                "route": _plain(product.get("route"), 100),
+                "marketing_status": _plain(product.get("marketing_status"), 80),
+                "active_ingredients": [
+                    {"name": _plain(item.get("name"), 160), "strength": _plain(item.get("strength"), 100)}
+                    for item in ingredients[:10] if isinstance(item, dict)
+                ],
+            })
+        submissions = []
+        for submission in (row.get("submissions") or []):
+            if not isinstance(submission, dict):
+                continue
+            docs = submission.get("application_docs") or []
+            submissions.append({
+                "submission_type": _plain(submission.get("submission_type"), 40),
+                "submission_number": _plain(submission.get("submission_number"), 40),
+                "submission_status": _plain(submission.get("submission_status"), 40),
+                "submission_status_date": _plain(submission.get("submission_status_date"), 20),
+                "submission_class_code": _plain(submission.get("submission_class_code"), 40),
+                "submission_class_code_description": _plain(submission.get("submission_class_code_description"), 200),
+                "review_priority": _plain(submission.get("review_priority"), 80),
+                "documents": [
+                    {"title": _plain(doc.get("title"), 200), "date": _plain(doc.get("date"), 20),
+                     "url": doc.get("url") if isinstance(doc.get("url"), str) and doc.get("url", "").startswith("https://www.accessdata.fda.gov/") else ""}
+                    for doc in docs[:5] if isinstance(doc, dict)
+                ],
+            })
+        submissions.sort(key=lambda item: item["submission_status_date"], reverse=True)
+        latest = submissions[0] if submissions else {}
+        items.append({
+            "application_number": app_number,
+            "sponsor_name": _plain(row.get("sponsor_name"), 200),
+            "brand_names": list(dict.fromkeys(item["brand_name"] for item in products if item["brand_name"])),
+            "active_ingredients": list(dict.fromkeys(
+                ingredient["name"] for product in products
+                for ingredient in product["active_ingredients"] if ingredient["name"]
+            )),
+            "marketing_statuses": list(dict.fromkeys(item["marketing_status"] for item in products if item["marketing_status"])),
+            "products": products,
+            "submissions": submissions[:10],
+            "latest_submission": latest,
+            "latest_submission_status": latest.get("submission_status", ""),
+            "latest_submission_date": latest.get("submission_status_date", ""),
+            "provider": "FDA Drugs@FDA",
+            "jurisdiction": "United States",
+            "record_type": "fda_application",
+            "regulatory_meaning": "application_submission_history_not_current_marketing_status",
+            "source_url": FDA_DRUGS_AT_FDA + "?search=application_number%3A%22" + quote(app_number, safe="") + "%22",
+        })
+    return {
+        "items": items,
+        "total": (payload.get("meta") or {}).get("results", {}).get("total", len(items)),
+    }

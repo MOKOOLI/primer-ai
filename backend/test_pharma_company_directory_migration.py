@@ -36,6 +36,7 @@ class PharmaCompanyDirectoryMigrationTests(unittest.TestCase):
             "pharma_company_ip_records", "pharma_company_publications",
             "pharma_company_funding_events", "pharma_company_partnerships",
             "pharma_company_market_presence", "pharma_company_certifications",
+            "pharma_company_review_decisions",
         }
         self.assertTrue(expected.issubset(set(sqlalchemy.inspect(self.engine).get_table_names())))
 
@@ -50,6 +51,7 @@ class PharmaCompanyDirectoryMigrationTests(unittest.TestCase):
             "0001_users_email_verified",
             "0002_pharma_company_directory_foundation",
             "0003_pharma_company_intelligence_domains",
+            "0004_pharma_company_review_decisions",
         })
 
     def test_invalid_verification_status_is_rejected(self):

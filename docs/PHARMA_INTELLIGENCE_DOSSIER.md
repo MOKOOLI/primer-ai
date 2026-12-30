@@ -48,3 +48,13 @@ Backend tests cover explicit graph relationships, exact/literal matching labels,
 ## Reproducible Markdown report
 
 The dossier page also exports a bilingual Markdown research report alongside JSON and CSV. The report captures the query scope, generation timestamp, provider status, source record identifiers, retrieval timestamps, license notes, graph relationships and their evidence basis, exploratory hypothesis leads with evidence and validation requirements, research gaps, follow-up queue, and interpretation boundary. Untrusted labels are normalized for line breaks and table delimiters; filenames are bounded and path-safe. The Markdown report is a point-in-time export of the current response and is not persisted server-side. It does not upgrade exploratory leads into validated biological claims.
+
+
+## Regulatory landscape cross-check
+
+The dossier workspace includes an independent FDA/EMA/ClinicalTrials.gov landscape search. It is a query-time discovery surface, not a regulatory decision engine. The three providers are queried independently, and the response retains source-specific record classes and jurisdictions. Similar-name matches are not linked into one canonical product/company entity. FDA label data are not approval proof; EMA dataset scope is not an exhaustive register of national authorisations; ClinicalTrials.gov records are not evidence of regulatory approval or clinical efficacy. Provider failures remain visible as partial coverage.
+
+
+## Four-source regulatory landscape
+
+The regulatory panel queries four independent official endpoints: openFDA Drug Labels, openFDA Drugs@FDA application/submission records, EMA medicines and regulatory-event datasets, and ClinicalTrials.gov API v2 registrations. It does not merge similarly named records. FDA label records are distinct from Drugs@FDA application/submission records; a submission status does not prove current marketing availability. EMA coverage remains bounded by the published dataset scope. ClinicalTrials.gov is a registry, not an approval database. Each source reports its own retrieval state and source links. Provider outages yield a partial result if another source responds; all-source failure returns an unavailable response. No records are persisted by this search.

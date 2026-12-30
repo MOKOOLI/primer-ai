@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import PharmaHypothesisCandidates from "./PharmaHypothesisCandidates";
+import PharmaRegulatoryLandscapePanel from "./PharmaRegulatoryLandscapePanel";
 import { buildPharmaDossierMarkdown, pharmaDossierMarkdownFilename } from "./pharma-dossier-report.mjs";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
@@ -167,6 +168,7 @@ export default function PharmaIntelligenceDossierPage() {
         {!token && <p className="mt-4 text-sm text-amber-200">{fa ? "برای فراخوانی منابع و ساخت پرونده نیاز به ورود دارید." : "Sign-in is required to query sources and build a dossier."} <Link href="/login" className="underline">{fa ? "ورود" : "Sign in"}</Link></p>}
         {error && <p role="alert" className="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">{error}</p>}
       </section>
+      <PharmaRegulatoryLandscapePanel token={token} lang={lang} />
       {dossier && <section aria-live="polite" className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-black">{fa ? "خلاصه پرونده" : "Dossier summary"}</h2><p className="mt-1 text-xs text-slate-400">{new Date(dossier.generated_at).toLocaleString(fa ? "fa-IR" : "en-US")}</p></div><div className="flex gap-2"><button onClick={exportJson} className="rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200">JSON</button><button onClick={exportCsv} className="rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200">CSV</button><button onClick={exportMarkdown} className="rounded-lg border border-teal-300/30 px-3 py-2 text-xs font-bold text-teal-200">Markdown</button></div></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -53,3 +53,20 @@ This register distinguishes authoritative identity/certification sources from ev
 ## Discovery evidence
 
 The official Knowledge-Based Companies network has publicly described the inquiry portal as the place to check company names by province, certification type and technology domain, and separately identifies the knowledge-based product list as a monthly-updated product resource. The official Food and Drug Administration's public communications identify TTAC as a medicines traceability and product-authenticity service. These references guide source selection; current portal availability and legal retrieval terms still require direct validation.
+
+
+## Federated regulatory landscape endpoint
+
+BioAIFlow exposes an authenticated, query-only regulatory landscape that independently searches (1) US openFDA human drug-label records, (2) the currently catalogued EMA public datasets (medicines, post-authorisation, DHPC, PSUSA, shortages and referrals), and (3) ClinicalTrials.gov API v2 registrations. The response reports provider-level status, counts, retrieval time and record-level source links. EMA dataset timestamps are preserved separately from retrieval timestamps. ClinicalTrials.gov sponsor and intervention fields remain registry-submitted claims.
+
+The landscape deliberately uses `identity_resolution=query_match_only`. It does not merge similarly named FDA labels, EMA records and trial registrations. It does not equate an FDA label with approval, an EMA procedure record with a marketing authorisation, a trial sponsor with a legal parent, or a labeler with the manufacturer. It does not assert product availability, ownership, efficacy or safety. A failed provider is reported separately; a partial response is not presented as comprehensive coverage. No new database persistence or scheduled synchronization is introduced.
+
+
+## FDA Drugs@FDA application records
+
+The federated landscape additionally queries the official openFDA Drugs@FDA endpoint. This dataset contains FDA application, product and submission information, including sponsor, product and submission-status fields. BioAIFlow preserves the application number, sponsor, product details and recent submission metadata separately. A submission marked approved is not a statement that a product is currently marketed or available; product-specific and current status must be checked against the source. The API is public without a key within published rate limits; no paid key or service is configured. See [openFDA Drugs@FDA overview](https://open.fda.gov/apis/drug/drugsfda/) and [field reference](https://open.fda.gov/apis/drug/drugsfda/searchable-fields/).
+
+
+## Human legal-entity review and audit
+
+The admin-only annotation workflow and legal-identity evidence hierarchy are specified in [Pharma Company Legal-Identity Review and Audit Policy](PHARMA_COMPANY_REVIEW_AUDIT.md). A review annotation does not verify a claim or publish a candidate.

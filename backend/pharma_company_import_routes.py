@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+from urllib.parse import urlsplit
 import sqlalchemy
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
@@ -19,6 +20,19 @@ from pharma_company_import import (
     import_company_candidate,
 )
 from pharma_helpers import _uid
+from pharma_company_evidence_policy import assess_evidence_source
+
+
+def _safe_https_url(value):
+    if not isinstance(value, str) or len(value) > 2048:
+        return None
+    try:
+        parsed = urlsplit(value.strip())
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            return None
+        return value.strip()
+    except ValueError:
+        return None
 
 
 class CompanyImportBody(BaseModel):
@@ -74,15 +88,16 @@ def create_company_import_router(*, engine, require_admin):
                     "id": company_id, "slug": value["slug"],
                     "legal_name": value["legal_name"], "display_name": value["display_name"],
                     "country_code": value["country_code"], "company_type": value["company_type"],
-                    "website_url": value["website_url"], "created_at": value["created_at"],
+                    "website_url": _safe_https_url(value["website_url"]), "created_at": value["created_at"],
                     "publication_status": "draft", "sources": [],
                 })
                 if value.get("source_id"):
                     item["sources"].append({
                         "id": value["source_id"], "provider": value["provider"],
-                        "source_record_id": value["source_record_id"], "source_url": value["source_url"],
+                        "source_record_id": value["source_record_id"], "source_url": _safe_https_url(value["source_url"]),
                         "source_title": value["source_title"], "retrieved_at": value["retrieved_at"],
                         "content_hash": value["content_hash"], "license_note": value["license_note"],
+                        "evidence_assessment": assess_evidence_source(value["source_url"]),
                     })
             return {"items": list(items.values()), "total": int(total or 0),
                     "limit": limit, "offset": offset,

@@ -80,3 +80,61 @@ class DailyMedRegulatoryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FdaDrugsAtFaTests(unittest.TestCase):
+    def test_application_search_preserves_submission_and_product_roles(self):
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {
+            "meta": {"results": {"total": 1}},
+            "results": [{
+                "application_number": "NDA123456",
+                "sponsor_name": "Example Sponsor",
+                "products": [{
+                    "product_number": "001",
+                    "brand_name": "Example",
+                    "dosage_form": "TABLET",
+                    "route": "ORAL",
+                    "marketing_status": "Prescription",
+                    "active_ingredients": [{"name": "example ingredient", "strength": "10 mg"}],
+                }],
+                "submissions": [
+                    {"submission_type": "ORIG", "submission_number": "1", "submission_status": "AP",
+                     "submission_status_date": "20260101", "review_priority": "STANDARD",
+                     "application_docs": [{"title": "Approval letter", "date": "20260101",
+                                           "url": "https://www.accessdata.fda.gov/example.pdf"}]},
+                    {"submission_type": "SUPPL", "submission_number": "2", "submission_status": "AP",
+                     "submission_status_date": "20250101"},
+                ],
+            }],
+        }
+        with patch.object(regulatory.requests, "get", return_value=response) as request:
+            result = regulatory.lookup_fda_approvals("Example", 5)
+        self.assertEqual(result["total"], 1)
+        item = result["items"][0]
+        self.assertEqual(item["record_type"], "fda_application")
+        self.assertEqual(item["sponsor_name"], "Example Sponsor")
+        self.assertEqual(item["products"][0]["active_ingredients"][0]["name"], "example ingredient")
+        self.assertEqual(item["latest_submission_status"], "AP")
+        self.assertEqual(item["latest_submission"]["documents"][0]["url"], "https://www.accessdata.fda.gov/example.pdf")
+        self.assertIn("products.brand_name", request.call_args.kwargs["params"]["search"])
+
+    def test_application_search_rejects_unsafe_document_urls(self):
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {
+            "results": [{
+                "application_number": "NDA1",
+                "submissions": [{"submission_status_date": "20260101",
+                                 "application_docs": [{"url": "https://evil.example/file"}]}],
+            }],
+        }
+        with patch.object(regulatory.requests, "get", return_value=response):
+            result = regulatory.lookup_fda_approvals("Example")
+        self.assertEqual(result["items"][0]["latest_submission"]["documents"][0]["url"], "")
+
+    def test_application_search_rejects_short_terms_without_network(self):
+        with patch.object(regulatory.requests, "get") as request:
+            self.assertEqual(regulatory.lookup_fda_approvals("x"), {"items": [], "total": 0})
+            request.assert_not_called()
