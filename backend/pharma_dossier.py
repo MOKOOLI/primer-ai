@@ -296,6 +296,7 @@ def build_intelligence_dossier(
         if not isinstance(record, dict):
             return
         payload = dict(record)
+        payload.setdefault("license", SOURCE_LICENSES.get(provider, "not_provided"))
         if source_record_id:
             payload["source_record_id"] = source_record_id
         if source_url:
