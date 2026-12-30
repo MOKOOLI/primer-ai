@@ -47,6 +47,7 @@ from pharma_normalize import (
     normalize_reactome,
     normalize_search,
     normalize_pathways,
+    normalize_target_associations,
 )
 from pharma_schemas import DockingRequest
 from pharma_structures import load_experimental_structure
@@ -388,9 +389,47 @@ def register_research_routes(
         jobs = []
         job_keys = []
         if target_id:
+            def fetch_target_context():
+                pathway_record = None
+                association_record = None
+                pathway_error = association_error = None
+                try:
+                    pathway_record = normalize_pathways(
+                        _ot_query(Q_TARGET_PATHWAYS, {"id": target_id})
+                    )
+                except Exception as exc:
+                    pathway_error = exc.__class__.__name__
+                try:
+                    association_record = normalize_target_associations(
+                        _ot_query(Q_TARGET_ASSOCIATIONS, {"id": target_id})
+                    )
+                except Exception as exc:
+                    association_error = exc.__class__.__name__
+                if pathway_record is None and association_record is None:
+                    raise UpstreamError("Open Targets target context unavailable")
+                merged = pathway_record or {
+                    "ensembl_id": target_id,
+                    "symbol": (association_record or {}).get("symbol") or "",
+                    "name": "",
+                    "pathways": [],
+                }
+                if association_record:
+                    merged["associated_diseases"] = association_record.get("associated_diseases") or []
+                    merged["association_count"] = association_record.get("association_count", 0)
+                else:
+                    merged["associated_diseases"] = []
+                    merged["association_count"] = 0
+                merged["target_context_status"] = {
+                    "pathways": "available" if pathway_record is not None else "failed",
+                    "disease_associations": "available" if association_record is not None else "failed",
+                    "pathway_error": pathway_error,
+                    "association_error": association_error,
+                }
+                return merged
+
             jobs.append(safe_source(
                 "open_targets", "Open Targets Platform", "intelligence_dossier_target",
-                lambda: normalize_pathways(_ot_query(Q_TARGET_PATHWAYS, {"id": target_id})),
+                fetch_target_context,
             ))
             job_keys.append("target")
         if compound_id:
@@ -446,6 +485,12 @@ def register_research_routes(
                 if target:
                     target["source_url"] = OT_TARGET_URL.format(id=target_id)
                     target["retrieved_at"] = datetime.now(timezone.utc).isoformat()
+                    for pathway in target.get("pathways") or []:
+                        if isinstance(pathway, dict):
+                            pathway.setdefault("retrieved_at", target["retrieved_at"])
+                    for association in target.get("associated_diseases") or []:
+                        if isinstance(association, dict):
+                            association.setdefault("retrieved_at", target["retrieved_at"])
             elif key == "drug":
                 drug = record
             elif key == "compound":
