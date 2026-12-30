@@ -68,6 +68,16 @@ export default function Login() {
     return () => { active = false; };
   }, [fa, handleGoogleCredential, isLogin]);
 
+  const startOrcidLogin = () => {
+    if (!isLogin) {
+      setNotice(fa
+        ? "برای ساخت حساب جدید، ابتدا ثبت‌نام ایمیلی را انجام دهید و سپس ORCID را به حساب خود متصل کنید."
+        : "For a new account, register with email first, then link your ORCID iD. ORCID sign-in works for already linked accounts.");
+      return;
+    }
+    window.location.assign(`${API}/auth/orcid/login`);
+  };
+
   const connectOrcid = async () => {
     const token = sessionStorage.getItem("token");
     if (!token) {
@@ -93,6 +103,7 @@ export default function Login() {
     const status = new URLSearchParams(window.location.search).get("orcid");
     const messages: Record<string, string> = fa ? {
       linked: "شناسه ORCID با موفقیت به حساب شما متصل شد.",
+      not_linked: "این شناسه هنوز به حسابی متصل نیست. ابتدا با ایمیل ثبت‌نام کنید و سپس ORCID را متصل کنید.",
       already_linked: "این شناسه ORCID به حساب دیگری متصل است.",
       account_has_other_orcid: "حساب شما از قبل به یک شناسه ORCID دیگر متصل است.",
       state_error: "درخواست ORCID منقضی یا نامعتبر است؛ دوباره تلاش کنید.",
@@ -102,6 +113,7 @@ export default function Login() {
       unavailable: "اتصال ORCID موقتاً در دسترس نیست."
     } : {
       linked: "Your ORCID iD was successfully linked.",
+      not_linked: "This ORCID iD is not linked to an account yet. Register by email, then link it from your account.",
       already_linked: "This ORCID iD is already linked to another account.",
       account_has_other_orcid: "Your account is already linked to a different ORCID iD.",
       state_error: "The ORCID request expired or could not be verified. Try again.",
@@ -115,6 +127,33 @@ export default function Login() {
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, [fa]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("orcid_login");
+    if (!code) return;
+    params.delete("orcid_login");
+    const cleanUrl = window.location.pathname + (params.toString() ? `?${params.toString()}` : "");
+    window.history.replaceState({}, "", cleanUrl);
+    let active = true;
+    setBusy(true);
+    fetch(`${API}/auth/orcid/exchange`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+      cache: "no-store",
+    }).then(async (res) => {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "ORCID sign-in failed.");
+      if (!active) return;
+      sessionStorage.setItem("token", data.access_token);
+      if (data.refresh_token) sessionStorage.setItem("refresh_token", data.refresh_token);
+      router.push("/");
+    }).catch((error: any) => {
+      if (active) setError(error?.message || (fa ? "ورود با ORCID انجام نشد." : "ORCID sign-in failed."));
+    }).finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [fa, router]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -170,27 +209,19 @@ export default function Login() {
                     {fa ? "Google هنوز پیکربندی نشده" : "Google not configured"}
                   </p>}
             </div>
-            <button type="button" onClick={connectOrcid} disabled={orcidBusy}
+            <button type="button" onClick={startOrcidLogin} disabled={busy || orcidBusy}
               className="min-w-0 flex flex-col items-center justify-center gap-1 rounded-lg border border-[#a6ce39] bg-white px-2 py-2 text-sm font-semibold text-slate-700 hover:bg-[#f6faed] disabled:opacity-60">
               <span className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="inline-grid place-items-center w-6 h-6 rounded-full bg-[#a6ce39] text-white text-[10px] font-black">iD</span>
                 <span>ORCID</span>
               </span>
-              <span className="text-[10px] font-normal text-slate-500">{fa ? "اتصال شناسه پژوهشی" : "Link researcher iD"}</span>
+              <span className="text-[10px] font-normal text-slate-500">{fa ? (isLogin ? "ورود با ORCID" : "ثبت‌نام با ایمیل، سپس اتصال") : (isLogin ? "Sign in with ORCID" : "Register by email, then link")}</span>
             </button>
           </div>
           <p className="text-center text-[11px] text-slate-500 mt-3">
-            {fa ? "برای اتصال ORCID ابتدا با ایمیل یا Google وارد شوید؛ ورود مستقل با ORCID هنوز فعال نشده است." : "Sign in with email or Google first to link ORCID. Standalone ORCID sign-in is not enabled yet."}
+            {fa ? "ورود مستقل برای شناسه‌های ORCID متصل‌شده فعال است. برای حساب جدید، ابتدا با ایمیل ثبت‌نام کنید." : "Standalone sign-in is available for already linked ORCID iDs. New users should register with email first."}
           </p>
         </div>
-
-        <button type="button" onClick={connectOrcid} disabled={orcidBusy}
-          className="w-full border border-[#a6ce39] text-[#315b25] hover:bg-[#f4f9e9] disabled:opacity-50 font-semibold py-3 rounded-lg transition mt-3">
-          {orcidBusy ? (fa ? "در حال اتصال به ORCID…" : "Connecting to ORCID…") : (fa ? "اتصال شناسه پژوهشگری ORCID" : "Connect researcher iD with ORCID")}
-        </button>
-        <p className="text-center text-xs text-slate-500 mt-2">
-          {fa ? "برای اتصال ORCID ابتدا وارد حساب خود شوید." : "Sign in first to link ORCID to your account."}
-        </p>
 
         {error && <div role="alert" className="bg-red-50 text-red-700 p-3 rounded-xl mb-4 text-sm">{error}</div>}
         {notice && <div role="status" className="bg-emerald-50 text-emerald-800 p-3 rounded-xl mb-4 text-sm">{notice}</div>}
