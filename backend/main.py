@@ -2964,6 +2964,7 @@ async def delete_account(request: Request, current_user: dict = Depends(get_curr
         await database.execute(google_identities.delete().where(google_identities.c.user_id == uid))
         await database.execute(orcid_identities.delete().where(orcid_identities.c.user_id == uid))
         await database.execute(orcid_oauth_states.delete().where(orcid_oauth_states.c.user_id == uid))
+        await database.execute(orcid_login_grants.delete().where(orcid_login_grants.c.user_id == uid))
         await database.execute(consent_events_table.delete().where(consent_events_table.c.user_id == uid))
         await database.execute(background_jobs_table.delete().where(background_jobs_table.c.user_id == uid))
         # Remove account-scoped Research Core records before deleting their parent projects.
