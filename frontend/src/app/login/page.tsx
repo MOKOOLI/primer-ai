@@ -85,7 +85,8 @@ export default function Login() {
       if (!res.ok) throw new Error(data.detail || (fa ? "ورود با Google انجام نشد." : "Google sign-in failed."));
       sessionStorage.setItem("token", data.access_token);
       if (data.refresh_token) sessionStorage.setItem("refresh_token", data.refresh_token);
-      if (await completeSso(data.access_token)) return;
+      const pendingSso = Boolean(sessionStorage.getItem("bioaiflow_sso_request"));
+      if (await completeSso(data.access_token) || pendingSso) return;
       router.push("/");
     } catch (e: any) {
       setError(e?.message || (fa ? "خطا در اتصال به Google." : "Could not connect to Google."));
