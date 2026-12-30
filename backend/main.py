@@ -242,7 +242,7 @@ google_identities = sqlalchemy.Table(
     sqlalchemy.Column("created_at", sqlalchemy.DateTime(timezone=True), server_default=_now),
 )
 
-orcid_identities, orcid_oauth_states = define_orcid_tables(metadata)
+orcid_identities, orcid_oauth_states, orcid_login_states, orcid_login_grants = define_orcid_tables(metadata)
 
 classrooms_table = sqlalchemy.Table(
     "classrooms", metadata,
@@ -2411,7 +2411,8 @@ def export_genbank(request: Request, req: GenbankRequest):
 
 
 app.include_router(create_orcid_router(
-    database, orcid_identities, orcid_oauth_states, get_current_user, APP_BASE_URL
+    database, orcid_identities, orcid_oauth_states, get_current_user, APP_BASE_URL,
+    orcid_login_states, orcid_login_grants, users_table, _issue_auth_token, create_access_token,
 ))
 
 # =====================================================================
