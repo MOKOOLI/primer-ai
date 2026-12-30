@@ -82,7 +82,7 @@ export default function PharmaRegulatoryLandscapePanel({ token, lang = "fa" }: {
     ? (({ available: "در دسترس", partial: "پوشش ناقص", failed: "ناموفق" } as Record<string, string>)[status] || status)
     : status;
   const providerLabel = (provider: string) => fa
-    ? ({
+    ? (({
         "US FDA openFDA Drug Labels": "برچسب‌های دارویی FDA آمریکا",
         "FDA Drugs@FDA Applications": "پرونده‌های دارویی و درخواست‌های FDA",
         "European Medicines Agency (EMA)": "آژانس دارویی اروپا (EMA)",
