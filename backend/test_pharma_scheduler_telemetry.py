@@ -127,7 +127,10 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["schedule_health"]["status"], "no_heartbeat")
 
     def test_no_heartbeat_is_explicitly_unhealthy(self):
-        self.assertEqual(_workflow_health(None)["status"], "no_heartbeat")
+        health = _workflow_health(None)
+        self.assertEqual(health["status"], "no_heartbeat")
+        self.assertTrue(health["alert"])
+        self.assertIsNone(health["missed_intervals_estimate"])
 
     async def test_recent_manual_run_does_not_mask_stale_scheduled_run(self):
         now = datetime.now(timezone.utc)
@@ -192,7 +195,9 @@ class PharmaWorkflowHeartbeatTests(unittest.IsolatedAsyncioTestCase):
         }
         result = _workflow_health(item, now=now)
         self.assertEqual(result["status"], "stale")
+        self.assertTrue(result["alert"])
         self.assertGreater(result["age_seconds"], result["stale_after_seconds"])
+        self.assertGreaterEqual(result["missed_intervals_estimate"], 2)
 
     def test_recently_completed_long_running_workflow_is_healthy(self):
         now = datetime.now(timezone.utc)
