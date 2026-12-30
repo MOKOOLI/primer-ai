@@ -460,7 +460,12 @@ def register_research_routes(
                 except Exception as exc:
                     association_error = exc.__class__.__name__
                 try:
-                    protein_record = _ot_query(Q_TARGET_PROTEINS, {"id": target_id})
+                    candidate_proteins = _ot_query(Q_TARGET_PROTEINS, {"id": target_id})
+                    protein_target = (candidate_proteins or {}).get("target") or {}
+                    if protein_target.get("id") == target_id:
+                        protein_record = candidate_proteins
+                    else:
+                        protein_error = "target_identifier_mismatch_or_missing"
                 except Exception as exc:
                     protein_error = exc.__class__.__name__
                 if pathway_record is None and association_record is None and protein_record is None:
