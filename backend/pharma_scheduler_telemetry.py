@@ -35,7 +35,9 @@ def _workflow_health(latest: dict | None, *, now: datetime | None = None) -> dic
     if not latest:
         return {
             "status": "no_heartbeat",
+            "alert": True,
             "age_seconds": None,
+            "missed_intervals_estimate": None,
             "stale_after_seconds": int(WORKFLOW_STALE_AFTER.total_seconds()),
             "expected_interval_seconds": int(WORKFLOW_EXPECTED_INTERVAL.total_seconds()),
         }
@@ -50,7 +52,9 @@ def _workflow_health(latest: dict | None, *, now: datetime | None = None) -> dic
     if reference is None:
         return {
             "status": "invalid_heartbeat_timestamp",
+            "alert": True,
             "age_seconds": None,
+            "missed_intervals_estimate": None,
             "stale_after_seconds": int(WORKFLOW_STALE_AFTER.total_seconds()),
             "expected_interval_seconds": int(WORKFLOW_EXPECTED_INTERVAL.total_seconds()),
         }
@@ -64,11 +68,15 @@ def _workflow_health(latest: dict | None, *, now: datetime | None = None) -> dic
         status = "last_run_failed"
     else:
         status = "healthy"
+    expected_seconds = int(WORKFLOW_EXPECTED_INTERVAL.total_seconds())
+    missed_intervals = max(0, (age // expected_seconds) - 1)
     return {
         "status": status,
+        "alert": status in {"stale", "stalled", "last_run_failed"},
         "age_seconds": age,
+        "missed_intervals_estimate": missed_intervals,
         "stale_after_seconds": int(WORKFLOW_STALE_AFTER.total_seconds()),
-        "expected_interval_seconds": int(WORKFLOW_EXPECTED_INTERVAL.total_seconds()),
+        "expected_interval_seconds": expected_seconds,
     }
 
 
