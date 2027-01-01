@@ -48,12 +48,14 @@ A score is withheld when observed weight coverage is below the caller's threshol
 
 ## Verification
 
-`backend/test_pharma_target_prioritization.py` tests deterministic scoring, missing-data handling, explicit weight requirements, provenance enforcement, coverage thresholds, and stable sorting.
+`backend/test_pharma_target_prioritization.py` tests deterministic scoring, missing-data handling, explicit weight requirements, provenance enforcement, coverage thresholds, and stable sorting, including partial-provider status preservation.
 
 ## Live source-specific association ranking
 
 The authenticated API endpoint `GET /intelligence/targets/association-ranking` accepts one disease identifier and between 2 and 20 Ensembl gene identifiers. It retrieves each target's disease-association rows from the official Open Targets GraphQL API and ranks exact disease-ID matches by the returned overall association score.
 
 Each ranked row retains the Open Targets target/disease reference and source record identifier. Provider failures and targets with no returned association remain unranked; neither is assigned a zero.
+
+Provider state is preserved explicitly: `available` results are ranked normally; `partial` results with an exact association remain visibly marked as partial; failed and not-requested providers remain separate states. A missing or malformed association collection is treated as no returned record, never as a biological negative. Unsupported provider states are rejected rather than silently mapped to failure. Partial ranked rows remain in the scored group but are distinguishable from complete provider results.
 
 This endpoint is deliberately named and labelled as a **disease-association ranking**, not a therapeutic target-priority score. Open Targets association scores are not probabilities, causal evidence, druggability, clinical efficacy, safety, or a treatment recommendation. The existing nine-dimension score remains separate and requires explicit, source-backed values and a versioned weight set.
