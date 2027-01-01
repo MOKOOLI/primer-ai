@@ -300,6 +300,36 @@ class AdminOrderListingContractTests(unittest.TestCase):
         self.assertIn("%pharma%", params.values())
         self.assertIn("%TP53%", params.values())
 
+    def test_page_enriches_orders_with_batched_quotes_and_latest_payments(self):
+        harness = OrderRouteHarness()
+        harness.database.fetch_one = AsyncMock(return_value=(2,))
+        harness.database.fetch_all = AsyncMock(side_effect=[
+            [
+                {"order_code": "BF-ONE", "service_groups": "[]", "services": "[]", "deliverables": "[]"},
+                {"order_code": "BF-TWO", "service_groups": "[]", "services": "[]", "deliverables": "[]"},
+            ],
+            [
+                {"order_code": "BF-ONE", "amount_toman": 1200000, "note": "Quote", "payment_token_hash": "secret-hash"},
+            ],
+            [
+                {"order_code": "BF-ONE", "id": 2, "status": "paid", "ref_id": "newer", "created_at": datetime(2026, 12, 26, tzinfo=timezone.utc)},
+                {"order_code": "BF-ONE", "id": 1, "status": "failed", "ref_id": "older", "created_at": datetime(2026, 12, 25, tzinfo=timezone.utc)},
+            ],
+        ])
+
+        result = asyncio.run(harness.admin_list_orders(
+            status=None, discipline=None, q=None, limit=50, offset=0,
+            admin={"email": "admin@example.test"},
+        ))
+
+        self.assertEqual(len(result["items"]), 2)
+        self.assertEqual(result["items"][0]["quote"]["amount_toman"], 1200000)
+        self.assertNotIn("payment_token_hash", result["items"][0]["quote"])
+        self.assertEqual(result["items"][0]["payment"]["ref_id"], "newer")
+        self.assertIsNone(result["items"][1]["quote"])
+        self.assertIsNone(result["items"][1]["payment"])
+        self.assertEqual(harness.database.fetch_all.await_count, 3)
+
     def test_total_count_is_zero_when_count_query_returns_no_row(self):
         harness = OrderRouteHarness()
         harness.database.fetch_one = AsyncMock(return_value=None)
