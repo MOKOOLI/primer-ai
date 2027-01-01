@@ -113,9 +113,9 @@ def infer_identifier_namespace(value: Any) -> str | None:
     return None
 
 
-def _timestamp(value: Any) -> str:
+def _timestamp(value: Any) -> str | None:
     if value is None or value == "":
-        raise ValueError("retrieved_at is required; a processing time must not be substituted for source retrieval time.")
+        return None
     if isinstance(value, datetime):
         parsed = value
     else:
