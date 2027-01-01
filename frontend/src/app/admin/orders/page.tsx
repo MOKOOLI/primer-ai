@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { serializeCsv } from "./order-csv.mjs";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://primer-ai.onrender.com";
 const statuses = [
@@ -37,6 +38,9 @@ const budgetLabel = (v: string) => ({
 export default function AdminOrdersPage() {
   const [token, setToken] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [page, setPage] = useState(0);
+  const pageSize = 50;
   const [selected, setSelected] = useState<Order | null>(null);
   const [status, setStatus] = useState("");
   const [discipline, setDiscipline] = useState("");
@@ -69,14 +73,21 @@ export default function AdminOrdersPage() {
       if (status) params.set("status", status);
       if (discipline) params.set("discipline", discipline);
       if (search) params.set("q", search);
+      params.set("limit", String(pageSize));
+      params.set("offset", String(page * pageSize));
       const data = await request("/admin/orders?" + params.toString());
       setOrders(data.items || []);
+      const nextTotal = Number(data.total ?? data.count ?? 0);
+      setTotalOrders(nextTotal);
+      if (page > 0 && page * pageSize >= nextTotal) {
+        setPage(Math.max(0, Math.ceil(nextTotal / pageSize) - 1));
+      }
       setSelected((old) => old ? (data.items || []).find((x: Order) => x.order_code === old.order_code) || null : null);
     } catch (e) { setError(e instanceof Error ? e.message : "خطا"); }
     finally { setLoading(false); }
-  }, [token, status, discipline, search, request]);
+  }, [token, status, discipline, search, page, request]);
 
-  useEffect(() => { if (token) void load(); }, [token, status, discipline, request, load]);
+  useEffect(() => { if (token) void load(); }, [token, load]);
 
   const stats = useMemo(() => ({
     total: orders.length,
@@ -84,6 +95,35 @@ export default function AdminOrdersPage() {
     payment: orders.filter(x => ["quoted", "awaiting_payment"].includes(x.status)).length,
     active: orders.filter(x => ["paid", "in_progress", "quality_review"].includes(x.status)).length,
   }), [orders]);
+
+  function exportVisibleOrders() {
+    const columns = [
+      { label: "کد سفارش", value: (o: Order) => o.order_code },
+      { label: "عنوان پروژه", value: (o: Order) => o.project_title },
+      { label: "نام متقاضی", value: (o: Order) => o.full_name },
+      { label: "ایمیل", value: (o: Order) => o.email },
+      { label: "تلفن", value: (o: Order) => o.phone || "" },
+      { label: "سازمان", value: (o: Order) => o.institution || "" },
+      { label: "تخصص", value: (o: Order) => o.discipline || "" },
+      { label: "وضعیت", value: (o: Order) => label(o.status) },
+      { label: "خدمات", value: (o: Order) => (o.services || []).join(" | ") },
+      { label: "خلاصه پروژه", value: (o: Order) => o.project_summary || "" },
+      { label: "بودجه", value: (o: Order) => budgetLabel(o.budget_range) },
+      { label: "زمان‌بندی", value: (o: Order) => deadlineLabel(o.deadline) },
+      { label: "مبلغ پیشنهادی (تومان)", value: (o: Order) => o.quote ? String(o.quote.amount_toman) : "" },
+      { label: "تاریخ ثبت", value: (o: Order) => o.created_at || "" },
+    ];
+    const csv = serializeCsv(columns, orders);
+    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "bioaiflow-orders-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   async function changeStatus(order: Order, next: string) {
     setBusy(true); setError("");
@@ -112,21 +152,30 @@ export default function AdminOrdersPage() {
     <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
       {error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[["کل سفارش‌های نمایش‌داده‌شده", stats.total], ["نیازمند بررسی", stats.pending], ["اعلام قیمت / پرداخت", stats.payment], ["در حال اجرا", stats.active]].map(([t,v]) => <div key={String(t)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="text-xs text-slate-500">{t}</div><div className="mt-2 text-3xl font-black tabular-nums">{v}</div></div>)}
+        {[["سفارش‌های این صفحه", stats.total], ["نیازمند بررسی در این صفحه", stats.pending], ["اعلام قیمت / پرداخت", stats.payment], ["در حال اجرا", stats.active]].map(([t,v]) => <div key={String(t)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="text-xs text-slate-500">{t}</div><div className="mt-2 text-3xl font-black tabular-nums">{v}</div></div>)}
       </section>
       <section className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(380px,.9fr)]">
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-black">صف سفارش‌ها</h2><button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-xs font-bold hover:bg-slate-50">به‌روزرسانی</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-black">صف سفارش‌ها</h2><div className="flex flex-wrap gap-2"><button onClick={exportVisibleOrders} disabled={orders.length === 0} className="rounded-lg border border-teal-200 px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-50 disabled:opacity-40">خروجی CSV همین صفحه</button><button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-xs font-bold hover:bg-slate-50">به‌روزرسانی</button></div></div>
+          <p className="mt-2 text-[11px] leading-5 text-slate-500">خروجی CSV فقط شامل سفارش‌های بارگذاری‌شده در همین صفحه و مطابق فیلترهاست؛ این فایل حاوی اطلاعات محرمانه مشتریان است.</p>
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
-            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="کد، نام، ایمیل یا عنوان..." className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"/>
-            <input value={discipline} onChange={e=>setDiscipline(e.target.value)} placeholder="فیلتر تخصص..." className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"/>
-            <select value={status} onChange={e=>setStatus(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm"><option value="">همه وضعیت‌ها</option>{statuses.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+            <input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="کد، نام، ایمیل یا عنوان..." className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"/>
+            <input value={discipline} onChange={e=>{setDiscipline(e.target.value);setPage(0);}} placeholder="فیلتر تخصص..." className="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"/>
+            <select value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}} className="rounded-xl border border-slate-200 px-3 py-2 text-sm"><option value="">همه وضعیت‌ها</option>{statuses.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
           </div>
           <div className="mt-4 space-y-2">
             {loading ? <div className="p-10 text-center text-sm text-slate-400">در حال دریافت سفارش‌ها...</div> : orders.length === 0 ? <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">سفارشی مطابق فیلترها پیدا نشد.</div> : orders.map(order => <button key={order.order_code} onClick={()=>{setSelected(order);setAmount(order.quote?.amount_toman ? String(order.quote.amount_toman) : "");setQuoteNote(order.quote?.note || "");setPaymentUrl("");}} className={"w-full rounded-xl border p-4 text-right transition hover:border-teal-300 "+(selected?.order_code===order.order_code?"border-teal-500 bg-teal-50/60":"border-slate-200 bg-white")}>
               <div className="flex flex-wrap items-start justify-between gap-2"><div><div className="text-[10px] font-bold tracking-wide text-teal-700">{order.order_code}</div><div className="mt-1 font-black">{order.project_title}</div><div className="mt-1 text-xs text-slate-500">{order.full_name} · {order.discipline || "تخصص ثبت نشده"}</div></div><span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold">{label(order.status)}</span></div>
               <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-slate-500"><span>{order.services?.length || 0} خدمت</span><span>·</span><span>{new Date(order.created_at).toLocaleDateString("fa-IR")}</span>{order.quote && <><span>·</span><b className="text-teal-700">{toman(order.quote.amount_toman)}</b></>}</div>
             </button>)}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500">
+            <span>نمایش {totalOrders === 0 ? 0 : page * pageSize + 1} تا {page * pageSize + orders.length} از {totalOrders} سفارش · هر صفحه {pageSize} سفارش</span>
+            <div className="flex items-center gap-2">
+              <button disabled={loading || page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))} className="rounded-lg border px-3 py-2 font-bold disabled:opacity-40">قبلی</button>
+              <span className="tabular-nums">صفحه {page + 1} از {Math.max(1, Math.ceil(totalOrders / pageSize))}</span>
+              <button disabled={loading || (page + 1) * pageSize >= totalOrders} onClick={() => setPage((current) => current + 1)} className="rounded-lg border px-3 py-2 font-bold disabled:opacity-40">بعدی</button>
+            </div>
           </div>
         </div>
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
