@@ -448,7 +448,9 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
     async def admin_list_orders(status: Optional[str] = None, discipline: Optional[str] = None,
                                 q: Optional[str] = None, limit: int = 100, offset: int = 0,
                                 admin: dict = Depends(get_admin_user)):
-        query = orders_table.select().order_by(orders_table.c.created_at.desc()).limit(min(max(limit, 1), 200)).offset(max(offset, 0))
+        query = orders_table.select().order_by(
+            orders_table.c.created_at.desc(), orders_table.c.id.desc()
+        ).limit(min(max(limit, 1), 200)).offset(max(offset, 0))
         conditions = []
         if status:
             if status not in ORDER_STATUSES:
@@ -466,6 +468,11 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             ))
         if conditions:
             query = query.where(sqlalchemy.and_(*conditions))
+        count_query = sqlalchemy.select(sqlalchemy.func.count()).select_from(orders_table)
+        if conditions:
+            count_query = count_query.where(sqlalchemy.and_(*conditions))
+        total_row = await database.fetch_one(count_query)
+        total_count = int(total_row[0]) if total_row else 0
         rows = await database.fetch_all(query)
         result = []
         for row in rows:
@@ -482,7 +489,13 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             ).order_by(payments_table.c.created_at.desc()).limit(1))
             item["payment"] = dict(payment) if payment else None
             result.append(item)
-        return {"items": result, "count": len(result), "limit": min(max(limit, 1), 200), "offset": max(offset, 0)}
+        return {
+            "items": result,
+            "count": len(result),
+            "total": total_count,
+            "limit": min(max(limit, 1), 200),
+            "offset": max(offset, 0),
+        }
 
     @router.get("/admin/orders/{order_code}")
     async def admin_get_order(order_code: str, admin: dict = Depends(get_admin_user)):
