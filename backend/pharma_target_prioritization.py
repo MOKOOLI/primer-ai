@@ -201,7 +201,7 @@ def rank_targets_for_disease(
             },
         })
     ranked.sort(key=lambda row: (
-        row["status"] != "ranked_by_association_score",
+        row["status"] not in {"ranked_by_association_score", "ranked_by_association_score_partial_data"},
         -(row["association_score"] if row["association_score"] is not None else 0),
         str(row.get("symbol") or ""),
         row["target_id"],
