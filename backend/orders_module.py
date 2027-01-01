@@ -474,20 +474,33 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
         total_row = await database.fetch_one(count_query)
         total_count = int(total_row[0]) if total_row else 0
         rows = await database.fetch_all(query)
+        order_codes = [row["order_code"] for row in rows]
+        quotes_by_order = {}
+        latest_payment_by_order = {}
+        if order_codes:
+            quote_rows = await database.fetch_all(quotes_table.select().where(
+                quotes_table.c.order_code.in_(order_codes)
+            ))
+            for quote_row in quote_rows:
+                quote = dict(quote_row)
+                quote.pop("payment_token_hash", None)
+                quotes_by_order[quote["order_code"]] = quote
+
+            payment_rows = await database.fetch_all(payments_table.select().where(
+                payments_table.c.order_code.in_(order_codes)
+            ).order_by(payments_table.c.created_at.desc(), payments_table.c.id.desc()))
+            for payment_row in payment_rows:
+                payment = dict(payment_row)
+                latest_payment_by_order.setdefault(payment["order_code"], payment)
+
         result = []
         for row in rows:
             item = dict(row)
             for key in ("service_groups", "services", "deliverables"):
                 try: item[key] = json.loads(item[key] or "[]")
                 except Exception: item[key] = []
-            quote = await database.fetch_one(quotes_table.select().where(quotes_table.c.order_code == item["order_code"]))
-            item["quote"] = dict(quote) if quote else None
-            if item["quote"]:
-                item["quote"].pop("payment_token_hash", None)
-            payment = await database.fetch_one(payments_table.select().where(
-                payments_table.c.order_code == item["order_code"]
-            ).order_by(payments_table.c.created_at.desc()).limit(1))
-            item["payment"] = dict(payment) if payment else None
+            item["quote"] = quotes_by_order.get(item["order_code"])
+            item["payment"] = latest_payment_by_order.get(item["order_code"])
             result.append(item)
         return {
             "items": result,
