@@ -47,6 +47,33 @@ class TargetPrioritizationTests(unittest.TestCase):
         self.assertEqual(result["ranking"][3]["status"], "provider_failed")
         self.assertIn("not a multidimensional", result["limitations"][0])
 
+    def test_partial_provider_status_is_preserved_and_can_rank_returned_evidence(self):
+        targets = [
+            {"target_id": "ENSG00000141510", "status": "partial", "record": {
+                "symbol": "TP53", "associated_diseases": [{
+                    "disease_id": "EFO_0001", "association_score": 0.42,
+                    "source_url": "https://platform.opentargets.org/target/ENSG00000141510?tab=associations",
+                }]
+            }},
+            {"target_id": "ENSG00000141511", "status": "partial", "record": {
+                "symbol": "BRCA1", "associated_diseases": None
+            }},
+            {"target_id": "ENSG00000141512", "status": "not_requested"},
+        ]
+        result = rank_targets_for_disease(targets, disease_id="EFO_0001")
+        self.assertEqual(result["ranking"][0]["status"], "ranked_by_association_score_partial_data")
+        self.assertEqual(result["ranking"][0]["provider_status"], "partial")
+        self.assertEqual(result["ranking"][1]["status"], "partial_no_association_record_returned")
+        self.assertEqual(result["ranking"][2]["status"], "provider_not_requested")
+        self.assertIsNone(result["ranking"][1]["association_score"])
+
+    def test_unknown_provider_status_is_rejected(self):
+        with self.assertRaises(ValueError):
+            rank_targets_for_disease(
+                [{"target_id": "ENSG00000141510", "status": "mystery"}],
+                disease_id="EFO_0001",
+            )
+
     def test_full_evidence_score_is_deterministic_and_explainable(self):
         values = {key: 0.8 for key in DIMENSIONS}
         result = score_target(target("ENSG00000141510", values),
