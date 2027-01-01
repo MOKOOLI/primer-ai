@@ -46,12 +46,19 @@ class BiomedicalContradictionTests(unittest.TestCase):
         ])
         self.assertEqual(result["clusters"][0]["status"], "consistent_support")
 
-    def test_duplicate_evidence_ids_are_deduplicated(self):
+    def test_identical_duplicate_evidence_ids_are_deduplicated(self):
         result = assess_contradictions([
             record("e1", "claim", "context", "supports"),
-            record("e1", "claim", "context", "refutes"),
+            record("e1", "claim", "context", "supports"),
         ])
         self.assertEqual(result["clusters"][0]["record_count"], 1)
+
+    def test_conflicting_duplicate_evidence_ids_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "duplicate evidence_id"):
+            assess_contradictions([
+                record("e1", "claim", "context", "supports"),
+                record("e1", "claim", "context", "refutes"),
+            ])
 
 
 if __name__ == "__main__":
