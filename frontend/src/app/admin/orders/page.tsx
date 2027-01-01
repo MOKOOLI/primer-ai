@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { serializeCsv } from "./order-csv.mjs";
 
@@ -28,6 +28,13 @@ const deadlineLabel = (v: string) => ({
   flexible: "شناور / قابل مذاکره", "1_week": "حداکثر یک هفته",
   "2_weeks": "حداکثر دو هفته", "1_month": "حداکثر یک ماه", urgent: "فوری؛ نیازمند بررسی",
 }[v] || "—");
+const subscribeToToken = (callback: () => void) => {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+};
+const getTokenSnapshot = () => localStorage.getItem("token") || "";
+const getServerTokenSnapshot = () => "";
+
 const budgetLabel = (v: string) => ({
   to_be_discussed: "پس از بررسی اعلام شود", under_5m: "کمتر از ۵ میلیون تومان",
   "5m_15m": "۵ تا ۱۵ میلیون تومان", "15m_40m": "۱۵ تا ۴۰ میلیون تومان",
@@ -36,7 +43,7 @@ const budgetLabel = (v: string) => ({
 
 
 export default function AdminOrdersPage() {
-  const [token, setToken] = useState("");
+  const token = useSyncExternalStore(subscribeToToken, getTokenSnapshot, getServerTokenSnapshot);
   const [orders, setOrders] = useState<Order[]>([]);
   const [totalOrders, setTotalOrders] = useState(0);
   const [page, setPage] = useState(0);
@@ -51,8 +58,6 @@ export default function AdminOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => { setToken(localStorage.getItem("token") || ""); }, []);
 
   const request = useCallback(async (path: string, init: RequestInit = {}) => {
     const res = await fetch(API + path, {
@@ -87,7 +92,16 @@ export default function AdminOrdersPage() {
     finally { setLoading(false); }
   }, [token, status, discipline, search, page, request]);
 
-  useEffect(() => { if (token) void load(); }, [token, load]);
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    const refresh = async () => {
+      await Promise.resolve();
+      if (active) await load();
+    };
+    void refresh();
+    return () => { active = false; };
+  }, [token, load]);
 
   const stats = useMemo(() => ({
     total: orders.length,
