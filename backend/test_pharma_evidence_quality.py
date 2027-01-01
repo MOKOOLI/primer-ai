@@ -105,6 +105,17 @@ class ClinicalRegistryAssessmentTests(unittest.TestCase):
         self.assertTrue(fields["phase_or_not_applicable"])
         self.assertTrue(fields["interventions_or_not_applicable"])
 
+    def test_boolean_is_not_accepted_as_an_enrollment_count(self):
+        result = assess_clinical_study({
+            "id": "NCT00000008", "title": "Boolean enrollment", "status": "COMPLETED",
+            "study_type": "OBSERVATIONAL", "enrollment_count": True,
+            "conditions": ["Condition"], "primary_outcomes": [{"measure": "Outcome"}],
+            "sponsor": "Sponsor", "eligibility_criteria": "Adults",
+        })
+        fields = {item["field"]: item["present"] for item in result["assessment"]["checks"]}
+        self.assertFalse(fields["enrollment_count"])
+        self.assertIn("ENROLLMENT_NOT_REPORTED", {flag["code"] for flag in result["review_flags"]})
+
     def test_missing_registry_fields_are_explicit_flags(self):
         result = assess_clinical_study({"id": "NCT00000002", "title": "Sparse"})
         self.assertLess(result["assessment"]["score"], 100)
