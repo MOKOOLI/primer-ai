@@ -23,3 +23,21 @@ test("tracking lookup sends bearer token in a POST body with no-store semantics"
   assert.match(page, /fetch\(\`\$\{API\}\/orders\/track\`/);
   assert.doesNotMatch(page, /\/orders\/track\/\$\{encodeURIComponent\(token\)\}/);
 });
+
+test("tracking page supports an explicit bilingual refresh without exposing the bearer token", () => {
+  assert.match(page, /loadTracking = useCallback/);
+  assert.match(page, /onClick=\{\(\) => void loadTracking\(true\)\}/);
+  assert.match(page, /disabled=\{refreshing\}/);
+  assert.match(page, /aria-label=\{fa \? "به‌روزرسانی وضعیت سفارش" : "Refresh order status"\}/);
+  assert.match(page, /Last updated:/);
+  assert.match(page, /آخرین به‌روزرسانی:/);
+  assert.match(page, /cache: "no-store"/);
+  assert.match(page, /referrerPolicy: "no-referrer"/);
+  assert.match(page, /new AbortController\(\)/);
+});
+
+test("failed manual refresh keeps the last successful tracking data visible", () => {
+  assert.match(page, /setData\(payload as Tracking\)/);
+  assert.match(page, /آخرین اطلاعات دریافت‌شده نمایش داده می‌شود/);
+  assert.match(page, /the last successfully retrieved information is still shown/);
+});
