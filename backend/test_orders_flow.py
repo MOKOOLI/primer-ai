@@ -292,8 +292,9 @@ class AdminOrderListingContractTests(unittest.TestCase):
         self.assertEqual(result["offset"], 100)
         self.assertEqual(harness.database.fetch_one.await_count, 1)
         self.assertEqual(harness.database.fetch_all.await_count, 1)
-        count_sql = str(harness.database.statements[0])
-        params = harness.database.statements[0].compile().params
+        count_query = harness.database.fetch_one.await_args.args[0]
+        count_sql = str(count_query)
+        params = count_query.compile().params
         self.assertIn("research_service_orders", count_sql)
         self.assertIn("under_review", params.values())
         self.assertIn("%pharma%", params.values())
