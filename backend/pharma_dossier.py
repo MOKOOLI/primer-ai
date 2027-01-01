@@ -292,6 +292,20 @@ def build_intelligence_dossier(
                      publication.get("url"), "literal_text_match_review_required")
 
     source_status = source_status if isinstance(source_status, dict) else {}
+    # A target context may be usable while one of its independent Open Targets
+    # sub-queries failed. Do not present that provider as fully available.
+    target_context_status = target.get("target_context_status") if isinstance(target, dict) else None
+    if isinstance(target_context_status, dict) and any(
+        target_context_status.get(component) != "available"
+        for component in ("pathways", "disease_associations", "protein_cross_references")
+    ):
+        open_targets_status = source_status.get("open_targets")
+        if isinstance(open_targets_status, dict) and open_targets_status.get("status") == "available":
+            source_status["open_targets"] = {
+                **open_targets_status,
+                "status": "partial",
+                "error": "one_or_more_target_context_components_unavailable",
+            }
     source_names = {
         "Open Targets Platform": "open_targets",
         "ChEMBL": "chembl",
