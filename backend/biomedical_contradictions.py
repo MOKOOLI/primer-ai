@@ -21,7 +21,7 @@ def assess_contradictions(records: list[dict[str, Any]]) -> dict[str, Any]:
         raise ValueError("records must be a list.")
     groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     unassessable = []
-    seen_ids = set()
+    seen_ids: dict[str, tuple[str, str, str]] = {}
 
     for record in records:
         if not isinstance(record, dict):
@@ -32,9 +32,12 @@ def assess_contradictions(records: list[dict[str, Any]]) -> dict[str, Any]:
         polarity = str(record.get("finding_polarity") or "unknown").strip().lower()
         if not evidence_id:
             raise ValueError("Every evidence record requires an evidence_id.")
+        fingerprint = (claim_key, context_key, polarity)
         if evidence_id in seen_ids:
+            if seen_ids[evidence_id] != fingerprint:
+                raise ValueError("A duplicate evidence_id has conflicting claim/context/polarity metadata.")
             continue
-        seen_ids.add(evidence_id)
+        seen_ids[evidence_id] = fingerprint
         if not claim_key or not context_key or polarity not in DIRECTIONAL_FINDINGS:
             unassessable.append({
                 "evidence_id": evidence_id,
