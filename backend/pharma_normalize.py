@@ -189,9 +189,26 @@ def normalize_publications(data: dict, query: str) -> list[dict]:
         summary = " · ".join(str(value) for value in (
             row.get("authorString"), row.get("journalTitle"), row.get("pubYear")
         ) if value)
+        publication_types = ((row.get("pubTypeList") or {}).get("pubType") or [])
+        if not isinstance(publication_types, list):
+            publication_types = [publication_types] if publication_types else []
+        doi = str(row.get("doi") or "").strip()
+        pmid = str(pmid or "").strip()
+        pmcid = str(pmcid or "").strip()
         out.append({
             "id": item_id, "type": "publication", "title": title[:500], "summary": summary[:1200],
             "url": url, "provider": "Europe PMC",
+            "pmid": pmid or None, "pmcid": pmcid or None, "doi": doi or None,
+            "doi_url": f"https://doi.org/{quote(doi, safe='/')}" if doi else None,
+            "author_string": clean_text(row.get("authorString"), 1200),
+            "journal_title": clean_text(row.get("journalTitle"), 300),
+            "journal_issn": clean_text(row.get("journalIssn"), 80),
+            "publication_year": str(row.get("pubYear") or "")[:4] or None,
+            "first_publication_date": str(row.get("firstPublicationDate") or "")[:40] or None,
+            "publication_types": [clean_text(value, 120) for value in publication_types[:20] if value],
+            "is_open_access": str(row.get("isOpenAccess") or "").upper() == "Y",
+            "open_access_status": clean_text(row.get("license"), 100) or None,
+            "abstract": clean_text(row.get("abstractText"), 4000) or None,
             "license": CATALOG_SOURCES["Europe PMC"]["license"],
         })
     return out
@@ -254,6 +271,58 @@ def normalize_pathways(data: dict) -> Optional[dict]:
         pathways.append({"id": pid, "name": name, "url": f"https://reactome.org/content/detail/{pid}"})
     return {"ensembl_id": t.get("id"), "symbol": t.get("approvedSymbol"),
             "name": t.get("approvedName") or "", "pathways": pathways[:MAX_PATHWAYS_PER_TARGET]}
+
+
+
+def normalize_target_associations(data: dict) -> Optional[dict]:
+    """Normalize Open Targets target–disease association scores without inferring causality."""
+    target = (data or {}).get("target")
+    if not isinstance(target, dict) or not target.get("id"):
+        return None
+    rows = ((target.get("associatedDiseases") or {}).get("rows") or [])
+    associations = []
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        disease = row.get("disease") if isinstance(row.get("disease"), dict) else {}
+        disease_id = str(disease.get("id") or "").strip()
+        disease_name = clean_text(disease.get("name") or "", 300)
+        raw_score = row.get("score")
+        if not disease_id or not disease_name or disease_id in seen:
+            continue
+        try:
+            score = float(raw_score)
+        except (TypeError, ValueError):
+            continue
+        if not 0 <= score <= 1:
+            continue
+        seen.add(disease_id)
+        datatype_scores = []
+        for item in row.get("datatypeScores") or []:
+            if not isinstance(item, dict) or not item.get("id"):
+                continue
+            try:
+                component_score = float(item.get("score"))
+            except (TypeError, ValueError):
+                continue
+            if 0 <= component_score <= 1:
+                datatype_scores.append({"id": str(item["id"])[:100], "score": component_score})
+        associations.append({
+            "disease_id": disease_id,
+            "disease_name": disease_name,
+            "association_score": score,
+            "datatype_scores": datatype_scores,
+            "source_url": f"{OT_TARGET_URL.format(id=target['id'])}?tab=associations",
+        })
+    associations.sort(key=lambda item: (-item["association_score"], item["disease_id"]))
+    return {
+        "ensembl_id": str(target.get("id") or ""),
+        "symbol": clean_text(target.get("approvedSymbol") or "", 80),
+        "associated_diseases": associations[:100],
+        "association_count": len(associations),
+        "provider": "Open Targets Platform",
+    }
 
 
 def clean_gene_list(items: list, allowed_origins=("open_targets", "user")) -> list[dict]:

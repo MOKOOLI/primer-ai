@@ -47,6 +47,7 @@ from pharma_normalize import (
     normalize_reactome,
     normalize_search,
     normalize_pathways,
+    normalize_target_associations,
 )
 from pharma_schemas import DockingRequest
 from pharma_structures import load_experimental_structure
@@ -69,6 +70,7 @@ from pharma_regulatory import (lookup_fda_labels, lookup_fda_approvals, Regulato
 from pharma_observability import docking_event, upstream_event
 from pharma_ema import DATASETS as EMA_DATASETS, EMA_CACHE_TTL, fetch_ema_dataset, search_ema_records
 from pharma_dossier import build_intelligence_dossier
+from pharma_target_prioritization import rank_targets_for_disease
 
 log = logging.getLogger("primerai.pharma")
 
@@ -328,6 +330,58 @@ def register_research_routes(
         }
 
 
+    @router.get("/intelligence/targets/association-ranking")
+    async def target_association_ranking(
+        disease_id: str = Query(..., min_length=2, max_length=80),
+        target_ids: list[str] = Query(...),
+        user=Depends(get_current_user),
+    ):
+        """Rank a bounded target set by exact Open Targets disease association scores."""
+        disease = disease_id.strip()
+        identifiers = list(dict.fromkeys(str(value).strip().upper() for value in target_ids))
+        if not re.fullmatch(r"[A-Z][A-Z0-9_:-]{1,79}", disease):
+            raise HTTPException(422, "disease_id must be a stable biomedical disease identifier.")
+        if len(identifiers) < 2 or len(identifiers) > 20:
+            raise HTTPException(422, "Provide between 2 and 20 unique Ensembl target identifiers.")
+        if any(not ENSG_RE.fullmatch(value) for value in identifiers):
+            raise HTTPException(422, "Every target_id must be a valid Ensembl gene identifier.")
+
+        semaphore = asyncio.Semaphore(4)
+
+        async def retrieve_target(target_identifier: str):
+            try:
+                async with semaphore:
+                    raw, retrieved_ts = await cached(
+                        f"target-associations:{target_identifier}",
+                        lambda: _ot_query(Q_TARGET_ASSOCIATIONS, {"id": target_identifier}),
+                        CATALOG_CACHE_TTL,
+                    )
+                record = normalize_target_associations(raw)
+                if record:
+                    retrieved_at = _iso(retrieved_ts)
+                    for association in record.get("associated_diseases") or []:
+                        association["retrieved_at"] = retrieved_at
+                return {
+                    "target_id": target_identifier,
+                    "status": "available",
+                    "record": record,
+                }
+            except HTTPException as exc:
+                if exc.status_code in (403, 503):
+                    raise
+                return {"target_id": target_identifier, "status": "failed", "error": "request_blocked"}
+            except Exception as exc:
+                log.warning("Target association ranking source failed: %s", exc.__class__.__name__)
+                return {"target_id": target_identifier, "status": "failed",
+                        "error": exc.__class__.__name__}
+
+        records = await asyncio.gather(*(retrieve_target(value) for value in identifiers))
+        result = rank_targets_for_disease(records, disease_id=disease)
+        result["requested_target_count"] = len(identifiers)
+        result["retrieved_target_count"] = sum(item.get("status") == "available" for item in records)
+        result["source"] = SOURCE_INFO
+        return result
+
     @router.get("/intelligence/dossier")
     async def pharma_intelligence_dossier(
         target_id: str = Query("", max_length=32),
@@ -352,7 +406,7 @@ def register_research_routes(
             raise HTTPException(422, "Provide a target, compound, trial identifier or research question.")
         source_status = {
             key: {"status": "not_requested"}
-            for key in ("open_targets", "chembl", "clinical_trials", "europe_pmc")
+            for key in ("open_targets", "chembl", "clinical_trials", "europe_pmc", "pubchem")
         }
         target = drug = compound = activities = None
         trials, publications = [], []
@@ -388,9 +442,73 @@ def register_research_routes(
         jobs = []
         job_keys = []
         if target_id:
+            def fetch_target_context():
+                pathway_record = None
+                association_record = None
+                protein_record = None
+                pathway_error = association_error = protein_error = None
+                try:
+                    pathway_record = normalize_pathways(
+                        _ot_query(Q_TARGET_PATHWAYS, {"id": target_id})
+                    )
+                except Exception as exc:
+                    pathway_error = exc.__class__.__name__
+                try:
+                    association_record = normalize_target_associations(
+                        _ot_query(Q_TARGET_ASSOCIATIONS, {"id": target_id})
+                    )
+                except Exception as exc:
+                    association_error = exc.__class__.__name__
+                try:
+                    candidate_proteins = _ot_query(Q_TARGET_PROTEINS, {"id": target_id})
+                    protein_target = (candidate_proteins or {}).get("target") or {}
+                    if protein_target.get("id") == target_id:
+                        protein_record = candidate_proteins
+                    else:
+                        protein_error = "target_identifier_mismatch_or_missing"
+                except Exception as exc:
+                    protein_error = exc.__class__.__name__
+                if pathway_record is None and association_record is None and protein_record is None:
+                    raise UpstreamError("Open Targets target context unavailable")
+                merged = pathway_record or {
+                    "ensembl_id": target_id,
+                    "symbol": (association_record or {}).get("symbol") or "",
+                    "name": "",
+                    "pathways": [],
+                }
+                if association_record:
+                    merged["associated_diseases"] = association_record.get("associated_diseases") or []
+                    merged["association_count"] = association_record.get("association_count", 0)
+                else:
+                    merged["associated_diseases"] = []
+                    merged["association_count"] = 0
+                protein_target = (protein_record or {}).get("target") or {}
+                protein_accessions = []
+                for row in protein_target.get("proteinIds") or []:
+                    if not isinstance(row, dict):
+                        continue
+                    accession = str(row.get("id") or "").upper()
+                    source = str(row.get("source") or "")
+                    if source in {"uniprot_swissprot", "uniprot_trembl"} and re.fullmatch(r"[A-Z0-9]{6,10}", accession):
+                        if accession not in {item["accession"] for item in protein_accessions}:
+                            protein_accessions.append({"accession": accession, "source": source})
+                    if len(protein_accessions) >= 30:
+                        break
+                merged["protein_accessions"] = protein_accessions
+                merged["protein_accessions_truncated"] = len(protein_target.get("proteinIds") or []) > 30
+                merged["target_context_status"] = {
+                    "pathways": "available" if pathway_record is not None else "failed",
+                    "disease_associations": "available" if association_record is not None else "failed",
+                    "protein_cross_references": "available" if protein_record is not None else "failed",
+                    "pathway_error": pathway_error,
+                    "association_error": association_error,
+                    "protein_error": protein_error,
+                }
+                return merged
+
             jobs.append(safe_source(
                 "open_targets", "Open Targets Platform", "intelligence_dossier_target",
-                lambda: normalize_pathways(_ot_query(Q_TARGET_PATHWAYS, {"id": target_id})),
+                fetch_target_context,
             ))
             job_keys.append("target")
         if compound_id:
@@ -446,6 +564,12 @@ def register_research_routes(
                 if target:
                     target["source_url"] = OT_TARGET_URL.format(id=target_id)
                     target["retrieved_at"] = datetime.now(timezone.utc).isoformat()
+                    for pathway in target.get("pathways") or []:
+                        if isinstance(pathway, dict):
+                            pathway.setdefault("retrieved_at", target["retrieved_at"])
+                    for association in target.get("associated_diseases") or []:
+                        if isinstance(association, dict):
+                            association.setdefault("retrieved_at", target["retrieved_at"])
             elif key == "drug":
                 drug = record
             elif key == "compound":
@@ -457,6 +581,33 @@ def register_research_routes(
             elif key == "publications" and record:
                 publications = record.get("items") or []
 
+        pubchem_record = None
+        if compound and compound.get("name"):
+            pubchem_record = await safe_source(
+                "pubchem", "PubChem", "intelligence_dossier_name_candidate",
+                lookup_pubchem, compound["name"],
+            )
+            if pubchem_record is not None:
+                pubchem_item = pubchem_record.get("item") if isinstance(pubchem_record, dict) else None
+                retrieved_at = datetime.now(timezone.utc).isoformat()
+                if isinstance(pubchem_item, dict) and isinstance(pubchem_item.get("cid"), int):
+                    pubchem_item.update({
+                        "source_record_id": str(pubchem_item["cid"]),
+                        "source_url": pubchem_item.get("url") or f"https://pubchem.ncbi.nlm.nih.gov/compound/{pubchem_item['cid']}",
+                        "retrieved_at": retrieved_at,
+                    })
+                    pubchem_record.update({
+                        "source_url": pubchem_item["source_url"],
+                        "retrieved_at": retrieved_at,
+                        "match_basis": "compound_name_search_candidate",
+                        "review_required": True,
+                    })
+                    source_status["pubchem"] = {"status": "available", "record": pubchem_record}
+                else:
+                    source_status["pubchem"] = {
+                        "status": "no_match",
+                        "record": {"retrieved_at": retrieved_at, "source_url": "https://pubchem.ncbi.nlm.nih.gov/"},
+                    }
         for key in ("open_targets", "chembl", "clinical_trials", "europe_pmc"):
             if source_status[key]["status"] == "available":
                 continue
@@ -475,7 +626,7 @@ def register_research_routes(
             target_id=target_id, compound_id=compound_id, trial_ids=trial_ids,
             research_question=research_question, target=target, drug=drug,
             compound=compound, activities=activities, trials=trials,
-            publications=publications, source_status=source_status,
+            publications=publications, pubchem=pubchem_record, source_status=source_status,
         )
 
     @router.get("/patents/epo/family/{family_identifier}")

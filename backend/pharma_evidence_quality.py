@@ -18,6 +18,11 @@ def _present(value: Any) -> bool:
     return True
 
 
+def _positive_integer(value: Any) -> bool:
+    """Reject booleans, which Python otherwise treats as integer counts."""
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
 def _score(checks: list[tuple[str, bool, int]]) -> dict:
     maximum = sum(weight for _, _, weight in checks)
     earned = sum(weight for _, passed, weight in checks if passed)
@@ -38,7 +43,7 @@ def assess_clinical_study(study: dict) -> dict:
         ("overall_status", _present(study.get("status")), 10),
         ("study_type", _present(study.get("study_type")), 10),
         ("phase_or_not_applicable", (not is_interventional) or _present(study.get("phases")), 10),
-        ("enrollment_count", isinstance(study.get("enrollment_count"), int) and study["enrollment_count"] > 0, 15),
+        ("enrollment_count", _positive_integer(study.get("enrollment_count")), 15),
         ("conditions", _present(study.get("conditions")), 10),
         ("interventions_or_not_applicable", (not is_interventional) or _present(study.get("interventions")), 10),
         ("primary_outcomes", _present(study.get("primary_outcomes")), 15),
@@ -49,7 +54,7 @@ def assess_clinical_study(study: dict) -> dict:
     if not _present(study.get("primary_outcomes")):
         flags.append({"code": "NO_PRIMARY_OUTCOME_RECORDED", "severity": "review",
                       "message": "No primary outcome is present in the normalized registry record."})
-    if not isinstance(study.get("enrollment_count"), int) or study.get("enrollment_count", 0) <= 0:
+    if not _positive_integer(study.get("enrollment_count")):
         flags.append({"code": "ENROLLMENT_NOT_REPORTED", "severity": "review",
                       "message": "A positive planned or actual enrollment count is not available."})
     if study.get("eligibility_truncated"):
@@ -70,6 +75,56 @@ def assess_clinical_study(study: dict) -> dict:
             "This percentage measures availability of selected registry fields only. "
             "It does not assess trial conduct, risk of bias, statistical power, efficacy, safety, "
             "or the certainty of clinical evidence."
+        ),
+    }
+
+
+def characterize_clinical_study(study: dict) -> dict:
+    """Expose source-coded trial design, population and outcome context without grading validity."""
+    if not isinstance(study, dict) or not study.get("id"):
+        raise ValueError("A normalized ClinicalTrials.gov study record is required")
+    raw_type = str(study.get("study_type") or "").strip().upper()
+    design_classification = {
+        "INTERVENTIONAL": "interventional",
+        "OBSERVATIONAL": "observational",
+        "EXPANDED_ACCESS": "expanded_access",
+    }.get(raw_type, "unknown")
+    return {
+        "record_id": str(study["id"]),
+        "provider": "ClinicalTrials.gov",
+        "source_url": study.get("source_url") or f"https://clinicaltrials.gov/study/{study['id']}",
+        "design": {
+            "source_study_type": raw_type or None,
+            "classification": design_classification,
+            "phases": study.get("phases") or [],
+            "allocation": study.get("design_allocation") or None,
+            "intervention_model": study.get("intervention_model") or None,
+            "primary_purpose": study.get("primary_purpose") or None,
+            "masking": study.get("masking") or None,
+            "masking_description": study.get("masking_description") or None,
+        },
+        "population": {
+            "conditions": study.get("conditions") or [],
+            "sex": study.get("sex") or None,
+            "minimum_age": study.get("minimum_age") or None,
+            "maximum_age": study.get("maximum_age") or None,
+            "standard_ages": study.get("standard_ages") or [],
+            "healthy_volunteers": study.get("healthy_volunteers"),
+            "enrollment_count": study.get("enrollment_count"),
+            "enrollment_type": study.get("enrollment_type") or None,
+            "eligibility_criteria_available": _present(study.get("eligibility_criteria")),
+            "eligibility_truncated": bool(study.get("eligibility_truncated")),
+        },
+        "outcomes": {
+            "primary_outcomes": study.get("primary_outcomes") or [],
+            "outcomes_truncated": bool(study.get("outcomes_truncated")),
+            "results_available": bool((study.get("trial_results") or {}).get("available")),
+            "reported_outcome_measure_count": (study.get("trial_results") or {}).get("outcome_measure_count", 0),
+        },
+        "interpretation": (
+            "Fields are reproduced from the registry record. Unknown or absent fields remain unknown; "
+            "this characterization does not assess protocol quality, risk of bias, efficacy, safety, "
+            "or evidence certainty."
         ),
     }
 

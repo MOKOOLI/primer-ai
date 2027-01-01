@@ -103,6 +103,8 @@ def load_clinical_study(nct_id: str) -> dict:
         raise RuntimeError("ClinicalTrials.gov returned a different study")
     status = protocol.get("statusModule") or {}
     design = protocol.get("designModule") or {}
+    design_info = design.get("designInfo") or {}
+    masking_info = design_info.get("maskingInfo") or {}
     eligibility = protocol.get("eligibilityModule") or {}
     conditions = protocol.get("conditionsModule") or {}
     sponsors = protocol.get("sponsorCollaboratorsModule") or {}
@@ -137,6 +139,13 @@ def load_clinical_study(nct_id: str) -> dict:
         "results_first_posted": (status.get("resultsFirstPostDateStruct") or {}).get("date") or "",
         "study_type": design.get("studyType") or "",
         "phases": design.get("phases") or [],
+        "design_allocation": design_info.get("allocation") or "",
+        "intervention_model": design_info.get("interventionModel") or "",
+        "primary_purpose": design_info.get("primaryPurpose") or "",
+        "masking": masking_info.get("masking") or "",
+        "masking_description": str(masking_info.get("maskingDescription") or "")[:1000],
+        "healthy_volunteers": eligibility.get("healthyVolunteers"),
+        "standard_ages": eligibility.get("stdAges") or [],
         "enrollment_count": enrollment.get("count"),
         "enrollment_type": enrollment.get("type") or "",
         "conditions": conditions.get("conditions") or [],
@@ -149,8 +158,13 @@ def load_clinical_study(nct_id: str) -> dict:
         "interventions": [{"type": row.get("type") or "", "name": row.get("name") or ""}
                           for row in (interventions.get("interventions") or [])[:30] if isinstance(row, dict)],
         "interventions_truncated": len(interventions.get("interventions") or []) > 30,
-        "primary_outcomes": [{"measure": row.get("measure") or "", "time_frame": row.get("timeFrame") or ""}
-                             for row in primary[:20] if isinstance(row, dict)],
+        "primary_outcomes": [
+            {"measure": str(row.get("measure") or "")[:500],
+             "time_frame": str(row.get("timeFrame") or "")[:300],
+             "description": str(row.get("description") or "")[:1000],
+             "type": "PRIMARY"}
+            for row in primary[:20] if isinstance(row, dict)
+        ],
         "outcomes_truncated": len(primary) > 20,
         "trial_results": {
             "available": bool(results_section),
