@@ -13,7 +13,7 @@ Each normalized record requires:
 - provider name;
 - stable source record identifier;
 - HTTPS source URL;
-- retrieval timestamp (timezone-aware; normalized to UTC).
+- retrieval timestamp when supplied (timezone-aware; normalized to UTC). If the source/retrieval pipeline does not provide one, the field remains null; processing time is never substituted.
 
 Known providers have source-host allowlists. A declared provider cannot attach a citation URL from an unrelated host. Unknown provider names still require HTTPS and must be reviewed before being added to the registry.
 
