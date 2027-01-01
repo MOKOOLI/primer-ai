@@ -111,6 +111,28 @@ class PharmaDossierTests(unittest.TestCase):
         self.assertEqual(gaps["clinical_trials"]["status"], "not_requested")
         self.assertEqual(dossier["coverage"]["node_count"], 0)
 
+    def test_partial_target_context_is_not_reported_as_fully_available(self):
+        dossier = build_intelligence_dossier(
+            target_id="ENSG00000141510",
+            target={
+                "id": "ENSG00000141510", "symbol": "TP53",
+                "source_url": "https://platform.opentargets.org/target/ENSG00000141510",
+                "retrieved_at": "2026-12-30T12:00:00Z",
+                "pathways": [], "associated_diseases": [], "protein_accessions": [],
+                "target_context_status": {
+                    "pathways": "available",
+                    "disease_associations": "failed",
+                    "protein_cross_references": "available",
+                },
+            },
+            source_status={"open_targets": {"status": "available"}},
+        )
+        source = next(item for item in dossier["sources"] if item["provider"] == "Open Targets Platform")
+        self.assertEqual(source["status"], "partial")
+        gap = next(item for item in dossier["research_gaps"] if item["source"] == "open_targets")
+        self.assertEqual(gap["status"], "partial")
+        self.assertIn("one_or_more_target_context_components_unavailable", source["error"])
+
     def test_duplicate_records_are_deduplicated_and_counts_are_derived(self):
         dossier = build_intelligence_dossier(
             compound_id="CHEMBL25",
