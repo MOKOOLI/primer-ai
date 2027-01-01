@@ -115,7 +115,7 @@ def infer_identifier_namespace(value: Any) -> str | None:
 
 def _timestamp(value: Any) -> str:
     if value is None or value == "":
-        return datetime.now(timezone.utc).isoformat()
+        raise ValueError("retrieved_at is required; a processing time must not be substituted for source retrieval time.")
     if isinstance(value, datetime):
         parsed = value
     else:
