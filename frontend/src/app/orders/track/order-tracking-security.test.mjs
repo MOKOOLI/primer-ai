@@ -17,7 +17,7 @@ test("new tracking links keep bearer tokens in fragments, not query strings", ()
 
 test("tracking lookup sends bearer token in a POST body with no-store semantics", () => {
   assert.match(page, /method:\s*"POST"/);
-  assert.match(page, /body:JSON\.stringify\(\{token\}\)/);
+  assert.match(page, /body:\s*JSON\.stringify\(\{\s*token\s*\}\)/);
   assert.match(page, /cache:\s*"no-store"/);
   assert.match(page, /referrerPolicy:\s*"no-referrer"/);
   assert.match(page, /fetch\(\`\$\{API\}\/orders\/track\`/);
