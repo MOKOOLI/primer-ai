@@ -149,25 +149,32 @@ def rank_targets_for_disease(
         if not isinstance(item, dict):
             continue
         target_id = str(item.get("target_id") or "").strip()
-        status = str(item.get("status") or "available")
+        status = str(item.get("status") or "available").strip().lower()
         if not target_id:
             continue
-        if status != "available":
+        if status not in {"available", "partial", "failed", "not_requested"}:
+            raise ValueError("Unsupported target provider status.")
+        if status in {"failed", "not_requested"}:
             ranked.append({
                 "target_id": target_id, "symbol": item.get("symbol") or target_id,
-                "status": "provider_failed", "association_score": None,
-                "error": str(item.get("error") or "provider_unavailable")[:100],
+                "status": "provider_failed" if status == "failed" else "provider_not_requested",
+                "provider_status": status, "association_score": None,
+                "error": str(item.get("error") or ("provider_unavailable" if status == "failed" else "not_requested"))[:100],
             })
             continue
         record = item.get("record") if isinstance(item.get("record"), dict) else {}
+        associations = record.get("associated_diseases")
+        if not isinstance(associations, list):
+            associations = []
         matches = [
-            row for row in record.get("associated_diseases", [])
+            row for row in associations
             if isinstance(row, dict) and str(row.get("disease_id") or "") == disease
         ]
         if not matches:
             ranked.append({
-                "target_id": target_id, "symbol": record.get("symbol") or target_id,
-                "status": "no_association_record_returned", "association_score": None,
+                "target_id": target_id, "symbol": record.get("symbol") or item.get("symbol") or target_id,
+                "status": "no_association_record_returned" if status == "available" else "partial_no_association_record_returned",
+                "provider_status": status, "association_score": None,
             })
             continue
         association = matches[0]
@@ -182,7 +189,8 @@ def rank_targets_for_disease(
         ranked.append({
             "target_id": target_id,
             "symbol": record.get("symbol") or target_id,
-            "status": "ranked_by_association_score",
+            "status": "ranked_by_association_score" if status == "available" else "ranked_by_association_score_partial_data",
+            "provider_status": status,
             "association_score": score,
             "datatype_scores": association.get("datatype_scores") or [],
             "evidence_ref": {
