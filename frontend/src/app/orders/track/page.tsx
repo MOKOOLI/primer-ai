@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -44,6 +44,8 @@ function TrackingContent({ fa }: { fa: boolean }) {
   const [data,setData] = useState<Tracking|null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
+  const [refreshing,setRefreshing] = useState(false);
+  const [lastUpdated,setLastUpdated] = useState<string | null>(null);
 
   useEffect(() => {
     const fragmentParams = new URLSearchParams(window.location.hash.slice(1));
@@ -59,30 +61,53 @@ function TrackingContent({ fa }: { fa: boolean }) {
     setTokenReady(true);
   }, []);
 
-  useEffect(() => {
+  const loadTracking = useCallback(async (manual = false, signal?: AbortSignal) => {
     if (!token) return;
-    let active = true;
-    fetch(`${API}/orders/track`,{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({token}),
-      cache:"no-store",
-      referrerPolicy:"no-referrer"
-    })
-      .then(async response => {
-        const payload = await response.json().catch(()=>({}));
-        if (!response.ok) {
-          if (fa && response.status === 404) throw new Error("لینک پیگیری معتبر نیست یا سفارش موردنظر پیدا نشد.");
-          if (fa && response.status === 410) throw new Error("اعتبار لینک پیگیری به پایان رسیده است. برای دریافت لینک تازه با پشتیبانی BioAIFlow تماس بگیرید.");
-          if (fa) throw new Error("دریافت وضعیت سفارش ناموفق بود. لطفاً کمی بعد دوباره تلاش کنید.");
-          throw new Error(typeof payload.detail === "string" ? payload.detail : "Could not retrieve the request status.");
-        }
-        if (active) setData(payload as Tracking);
-      })
-      .catch(reason => { if (active) setError(fa ? (reason instanceof Error && ["لینک پیگیری معتبر نیست یا سفارش موردنظر پیدا نشد.","اعتبار لینک پیگیری به پایان رسیده است. برای دریافت لینک تازه با پشتیبانی BioAIFlow تماس بگیرید.","دریافت وضعیت سفارش ناموفق بود. لطفاً کمی بعد دوباره تلاش کنید."].includes(reason.message) ? reason.message : "ارتباط با سرور برقرار نشد. لطفاً اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.") : (reason instanceof Error ? reason.message : "A server connection error occurred.")); })
-      .finally(()=>{ if (active) setLoading(false); });
-    return () => { active = false; };
-  },[token,fa]);
+    if (manual) setRefreshing(true);
+    else setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/orders/track`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        signal,
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (fa && response.status === 404) throw new Error("لینک پیگیری معتبر نیست یا سفارش موردنظر پیدا نشد.");
+        if (fa && response.status === 410) throw new Error("اعتبار لینک پیگیری به پایان رسیده است. برای دریافت لینک تازه با پشتیبانی BioAIFlow تماس بگیرید.");
+        if (fa) throw new Error("دریافت وضعیت سفارش ناموفق بود. لطفاً کمی بعد دوباره تلاش کنید.");
+        throw new Error(typeof payload.detail === "string" ? payload.detail : "Could not retrieve the request status.");
+      }
+      setData(payload as Tracking);
+      setLastUpdated(new Date().toISOString());
+    } catch (reason) {
+      if (signal?.aborted) return;
+      setError(fa
+        ? (reason instanceof Error && ["لینک پیگیری معتبر نیست یا سفارش موردنظر پیدا نشد.", "اعتبار لینک پیگیری به پایان رسیده است. برای دریافت لینک تازه با پشتیبانی BioAIFlow تماس بگیرید.", "دریافت وضعیت سفارش ناموفق بود. لطفاً کمی بعد دوباره تلاش کنید."].includes(reason.message)
+          ? reason.message
+          : "ارتباط با سرور برقرار نشد. لطفاً اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.")
+        : (reason instanceof Error ? reason.message : "A server connection error occurred."));
+    } finally {
+      if (!signal?.aborted) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
+  }, [token, fa]);
+
+  useEffect(() => {
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    void loadTracking(false, controller.signal);
+    return () => controller.abort();
+  }, [token, loadTracking]);
 
   const currentIndex = data ? statusSteps.indexOf(data.status === "needs_information" ? "under_review" : data.status) : -1;
   const visibleError = !tokenReady ? "" : token ? error : (fa ? "لینک پیگیری معتبر نیست یا توکن آن وجود ندارد." : "This tracking link is invalid or its token is missing.");
@@ -96,8 +121,15 @@ function TrackingContent({ fa }: { fa: boolean }) {
         <p className="mt-3 text-sm leading-7 text-slate-300">{fa ? "وضعیت بررسی، پیشنهاد مالی و پیشرفت درخواست خود را از این صفحه دنبال کنید." : "Follow the review status, quotation and progress of your request on this page."}</p>
       </header>
       {visibleLoading && <p className="mt-6 rounded-2xl bg-white p-6 text-sm text-slate-500">{fa ? "در حال دریافت وضعیت سفارش…" : "Retrieving request status…"}</p>}
-      {visibleError && !visibleLoading && <div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{visibleError}<p className="mt-2 text-xs">{fa ? "اگر لینک شما منقضی شده یا به‌درستی ذخیره نشده است، با پشتیبانی BioAIFlow تماس بگیرید." : "If your link has expired or was not saved correctly, contact BioAIFlow support."}</p></div>}
+      {visibleError && !visibleLoading && <div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{visibleError}<p className="mt-2 text-xs">{fa ? "اگر لینک شما منقضی شده یا به‌درستی ذخیره نشده است، با پشتیبانی BioAIFlow تماس بگیرید." : "If your link has expired or was not saved correctly, contact BioAIFlow support."}</p>{token && <button type="button" onClick={() => void loadTracking(true)} disabled={refreshing} className="mt-4 rounded-full border border-red-700 px-4 py-2 text-sm font-bold text-red-800 disabled:opacity-60">{refreshing ? (fa ? "در حال تلاش…" : "Retrying…") : (fa ? "تلاش دوباره" : "Try again")}</button>}</div>}
       {data && !visibleLoading && <>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">{lastUpdated ? (fa ? `آخرین به‌روزرسانی: ${formatDate(lastUpdated, fa)}` : `Last updated: ${formatDate(lastUpdated, fa)}`) : ""}</p>
+          <button type="button" onClick={() => void loadTracking(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-full border border-teal-700 px-4 py-2 text-sm font-bold text-teal-800 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-60" aria-label={fa ? "به‌روزرسانی وضعیت سفارش" : "Refresh order status"}>
+            <span aria-hidden="true" className={refreshing ? "animate-spin" : ""}>↻</span>
+            {refreshing ? (fa ? "در حال به‌روزرسانی…" : "Refreshing…") : (fa ? "به‌روزرسانی وضعیت" : "Refresh status")}
+          </button>
+        </div>
         <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><p className="text-xs text-slate-500">{fa ? "کد سفارش" : "Request reference"}</p><p dir="ltr" className="mt-1 text-xl font-black text-[#102b3b]">{data.order_code}</p></div>
@@ -105,6 +137,7 @@ function TrackingContent({ fa }: { fa: boolean }) {
           </div>
           <h2 className="mt-6 text-lg font-bold">{data.project_title}</h2>
           <p className="mt-2 text-xs text-slate-500">{fa ? "تاریخ ثبت:" : "Submitted:"} {formatDate(data.created_at,fa)}</p>
+          {error && <p role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{fa ? "به‌روزرسانی تازه انجام نشد؛ آخرین اطلاعات دریافت‌شده نمایش داده می‌شود." : "Refresh failed; the last successfully retrieved information is still shown."}</p>}
           <div className="mt-7 border-t border-slate-100 pt-6">
             <h3 className="font-black text-[#102b3b]">{fa ? "روند رسیدگی" : "Request progress"}</h3>
             <ol className="mt-5 space-y-4">
