@@ -72,9 +72,9 @@ class BiomedicalEvidenceContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_evidence_record("Europe PMC", self.record(retrieved_at="2026-12-30T12:00:00"))
 
-    def test_missing_retrieval_timestamp_is_not_replaced_with_processing_time(self):
-        with self.assertRaisesRegex(ValueError, "retrieved_at is required"):
-            normalize_evidence_record("Europe PMC", self.record(retrieved_at=None))
+    def test_missing_retrieval_timestamp_stays_unknown(self):
+        result = normalize_evidence_record("Europe PMC", self.record(retrieved_at=None))
+        self.assertIsNone(result["retrieved_at"])
 
     def test_missing_sample_size_stays_unknown(self):
         result = normalize_evidence_record("Europe PMC", self.record(sample_size=None))
