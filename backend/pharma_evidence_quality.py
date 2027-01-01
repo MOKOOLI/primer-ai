@@ -18,6 +18,11 @@ def _present(value: Any) -> bool:
     return True
 
 
+def _positive_integer(value: Any) -> bool:
+    """Reject booleans, which Python otherwise treats as integer counts."""
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
 def _score(checks: list[tuple[str, bool, int]]) -> dict:
     maximum = sum(weight for _, _, weight in checks)
     earned = sum(weight for _, passed, weight in checks if passed)
@@ -38,7 +43,7 @@ def assess_clinical_study(study: dict) -> dict:
         ("overall_status", _present(study.get("status")), 10),
         ("study_type", _present(study.get("study_type")), 10),
         ("phase_or_not_applicable", (not is_interventional) or _present(study.get("phases")), 10),
-        ("enrollment_count", isinstance(study.get("enrollment_count"), int) and study["enrollment_count"] > 0, 15),
+        ("enrollment_count", _positive_integer(study.get("enrollment_count")), 15),
         ("conditions", _present(study.get("conditions")), 10),
         ("interventions_or_not_applicable", (not is_interventional) or _present(study.get("interventions")), 10),
         ("primary_outcomes", _present(study.get("primary_outcomes")), 15),
@@ -49,7 +54,7 @@ def assess_clinical_study(study: dict) -> dict:
     if not _present(study.get("primary_outcomes")):
         flags.append({"code": "NO_PRIMARY_OUTCOME_RECORDED", "severity": "review",
                       "message": "No primary outcome is present in the normalized registry record."})
-    if not isinstance(study.get("enrollment_count"), int) or study.get("enrollment_count", 0) <= 0:
+    if not _positive_integer(study.get("enrollment_count")):
         flags.append({"code": "ENROLLMENT_NOT_REPORTED", "severity": "review",
                       "message": "A positive planned or actual enrollment count is not available."})
     if study.get("eligibility_truncated"):
