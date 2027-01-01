@@ -448,7 +448,9 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
     async def admin_list_orders(status: Optional[str] = None, discipline: Optional[str] = None,
                                 q: Optional[str] = None, limit: int = 100, offset: int = 0,
                                 admin: dict = Depends(get_admin_user)):
-        query = orders_table.select().order_by(orders_table.c.created_at.desc()).limit(min(max(limit, 1), 200)).offset(max(offset, 0))
+        query = orders_table.select().order_by(
+            orders_table.c.created_at.desc(), orders_table.c.id.desc()
+        ).limit(min(max(limit, 1), 200)).offset(max(offset, 0))
         conditions = []
         if status:
             if status not in ORDER_STATUSES:
@@ -466,23 +468,47 @@ def create_orders_router(database, metadata, engine, limiter, get_optional_user,
             ))
         if conditions:
             query = query.where(sqlalchemy.and_(*conditions))
+        count_query = sqlalchemy.select(sqlalchemy.func.count()).select_from(orders_table)
+        if conditions:
+            count_query = count_query.where(sqlalchemy.and_(*conditions))
+        total_row = await database.fetch_one(count_query)
+        total_count = int(total_row[0]) if total_row else 0
         rows = await database.fetch_all(query)
+        order_codes = [row["order_code"] for row in rows]
+        quotes_by_order = {}
+        latest_payment_by_order = {}
+        if order_codes:
+            quote_rows = await database.fetch_all(quotes_table.select().where(
+                quotes_table.c.order_code.in_(order_codes)
+            ))
+            for quote_row in quote_rows:
+                quote = dict(quote_row)
+                quote.pop("payment_token_hash", None)
+                quotes_by_order[quote["order_code"]] = quote
+
+            payment_rows = await database.fetch_all(payments_table.select().where(
+                payments_table.c.order_code.in_(order_codes)
+            ).order_by(payments_table.c.created_at.desc(), payments_table.c.id.desc()))
+            for payment_row in payment_rows:
+                payment = dict(payment_row)
+                latest_payment_by_order.setdefault(payment["order_code"], payment)
+
         result = []
         for row in rows:
             item = dict(row)
             for key in ("service_groups", "services", "deliverables"):
                 try: item[key] = json.loads(item[key] or "[]")
                 except Exception: item[key] = []
-            quote = await database.fetch_one(quotes_table.select().where(quotes_table.c.order_code == item["order_code"]))
-            item["quote"] = dict(quote) if quote else None
-            if item["quote"]:
-                item["quote"].pop("payment_token_hash", None)
-            payment = await database.fetch_one(payments_table.select().where(
-                payments_table.c.order_code == item["order_code"]
-            ).order_by(payments_table.c.created_at.desc()).limit(1))
-            item["payment"] = dict(payment) if payment else None
+            item["quote"] = quotes_by_order.get(item["order_code"])
+            item["payment"] = latest_payment_by_order.get(item["order_code"])
             result.append(item)
-        return {"items": result, "count": len(result), "limit": min(max(limit, 1), 200), "offset": max(offset, 0)}
+        return {
+            "items": result,
+            "count": len(result),
+            "total": total_count,
+            "limit": min(max(limit, 1), 200),
+            "offset": max(offset, 0),
+        }
 
     @router.get("/admin/orders/{order_code}")
     async def admin_get_order(order_code: str, admin: dict = Depends(get_admin_user)):
