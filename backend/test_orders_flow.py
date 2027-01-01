@@ -29,6 +29,10 @@ class RecordingDatabase:
         self.statements.append(statement)
         return self.fetch_one_result
 
+    async def fetch_all(self, statement):
+        self.statements.append(statement)
+        return []
+
 
 class OrderRouteHarness:
     def __init__(self, fetch_one_result=None):
@@ -45,6 +49,11 @@ class OrderRouteHarness:
         self.post_order = next(
             route.endpoint for route in self.router.routes
             if getattr(route, "path", None) == "/orders" and "POST" in getattr(route, "methods", set())
+        )
+        self.admin_list_orders = next(
+            route.endpoint for route in self.router.routes
+            if getattr(route, "path", None) == "/admin/orders"
+            and "GET" in getattr(route, "methods", set())
         )
         self.track_order = next(
             route.endpoint for route in self.router.routes
@@ -263,6 +272,45 @@ class OrderTrackingContractTests(unittest.TestCase):
             next(iter(lookup.compile().params.values())),
             hashlib.sha256(b"expired-token").hexdigest(),
         )
+
+
+class AdminOrderListingContractTests(unittest.TestCase):
+    def test_filtered_pagination_returns_filtered_total_not_page_length(self):
+        harness = OrderRouteHarness()
+        harness.database.fetch_one = AsyncMock(return_value=(137,))
+        harness.database.fetch_all = AsyncMock(return_value=[])
+
+        result = asyncio.run(harness.admin_list_orders(
+            status="under_review", discipline="pharma", q="TP53",
+            limit=50, offset=100, admin={"email": "admin@example.test"},
+        ))
+
+        self.assertEqual(result["items"], [])
+        self.assertEqual(result["count"], 0)
+        self.assertEqual(result["total"], 137)
+        self.assertEqual(result["limit"], 50)
+        self.assertEqual(result["offset"], 100)
+        self.assertEqual(harness.database.fetch_one.await_count, 1)
+        self.assertEqual(harness.database.fetch_all.await_count, 1)
+        count_sql = str(harness.database.statements[0])
+        params = harness.database.statements[0].compile().params
+        self.assertIn("research_service_orders", count_sql)
+        self.assertIn("under_review", params.values())
+        self.assertIn("%pharma%", params.values())
+        self.assertIn("%TP53%", params.values())
+
+    def test_total_count_is_zero_when_count_query_returns_no_row(self):
+        harness = OrderRouteHarness()
+        harness.database.fetch_one = AsyncMock(return_value=None)
+        harness.database.fetch_all = AsyncMock(return_value=[])
+
+        result = asyncio.run(harness.admin_list_orders(
+            status=None, discipline=None, q=None, limit=100, offset=0,
+            admin={"email": "admin@example.test"},
+        ))
+
+        self.assertEqual(result["total"], 0)
+
 
 
 if __name__ == "__main__":
