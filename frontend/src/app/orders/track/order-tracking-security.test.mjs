@@ -41,3 +41,9 @@ test("failed manual refresh keeps the last successful tracking data visible", ()
   assert.match(page, /آخرین اطلاعات دریافت‌شده نمایش داده می‌شود/);
   assert.match(page, /the last successfully retrieved information is still shown/);
 });
+
+test("tracking lookup errors offer a retry in both languages", () => {
+  assert.match(page, /Try again/);
+  assert.match(page, /تلاش دوباره/);
+  assert.match(page, /token && <button type="button"/);
+});
